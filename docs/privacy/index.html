@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en" class="h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Privacy | PixB</title>
+    <meta
+      name="description"
+      content="What this website and the PixB software do with your information."
+    />
+    <link rel="canonical" href="https://vulptik.github.io/pixb/privacy/" />
+    <link rel="icon" href="../favicon.ico" sizes="any" />
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PixB" />
+    <meta property="og:title" content="Privacy | PixB" />
+    <meta
+      property="og:description"
+      content="What this website and the PixB software do with your information."
+    />
+    <meta property="og:url" content="https://vulptik.github.io/pixb/privacy/" />
+    <meta property="og:image" content="https://vulptik.github.io/pixb/assets/library.webp" />
+    <script>
+      try {
+        const theme = localStorage.getItem('pixb-web-theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="../site.css" />
+    <script defer src="../site.js"></script>
+  </head>
+  <body class="flex min-h-full flex-col font-sans">
+    <a href="#main-content" class="skip-link">Skip to content</a>
+    <header class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
+      <a href="../" class="nav-link" aria-label="PixB home"
+        ><span class="inline-flex items-center gap-2.5 font-semibold text-heading"
+          ><span class="mark size-5" aria-hidden="true"
+            ><span></span><span></span><span></span><span></span></span
+          ><span>PixB<span class="text-accent">.</span></span></span
+        ></a
+      >
+      <div class="flex items-center gap-5">
+        <a
+          href="https://github.com/Vulptik/pixb"
+          class="nav-link text-sm font-semibold text-heading"
+          >GitHub</a
+        >
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Dark theme">
+          <svg
+            class="theme-icon-moon"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+            ></path>
+          </svg>
+          <svg
+            class="theme-icon-sun"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4"></circle>
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+            ></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1" class="flex-1">
+      <div class="mx-auto max-w-2xl px-6 pb-20 pt-12 sm:pt-16">
+        <a href="../" class="nav-link mb-12 inline-flex items-center gap-2 text-sm text-muted"
+          ><span aria-hidden="true">←</span>Back to homepage</a
+        >
+        <h1 class="font-display text-4xl tracking-[-0.03em] text-heading sm:text-5xl">Privacy</h1>
+        <p class="mt-5 leading-relaxed text-muted">
+          What this website and the PixB software do with your information.
+        </p>
+        <p class="mt-4 text-sm text-muted">Last updated November 28, 2026</p>
+        <div class="mt-10 space-y-10 text-[15px] leading-relaxed text-text">
+          <section>
+            <h2 class="font-display text-2xl tracking-[-0.02em] text-heading">This website</h2>
+            <div class="mt-3">
+              <p>
+                This site is served by GitHub Pages. GitHub receives the usual request information
+                needed to deliver it, such as IP addresses, requested files, timestamps and browser
+                details. GitHub’s privacy policy applies to that processing.
+              </p>
+              <p class="mt-4">
+                The PixB website itself has no cookies, analytics, advertising trackers or accounts,
+                and every font and asset is served from this site.
+              </p>
+            </div>
+          </section>
+          <section>
+            <h2 class="font-display text-2xl tracking-[-0.02em] text-heading">The PixB software</h2>
+            <div class="mt-3">
+              <p>
+                PixB runs on your own server. Your files, accounts and settings stay on that server
+                and are never sent to Vulptik. PixB has no telemetry or analytics, and it doesn’t
+                check in with Vulptik or anyone else.
+              </p>
+              <p class="mt-4">
+                Whoever runs a PixB server is responsible for the information on it. If you use
+                someone else’s PixB, ask them how they handle your data.
+              </p>
+            </div>
+          </section>
+          <section>
+            <h2 class="font-display text-2xl tracking-[-0.02em] text-heading">Contact</h2>
+            <div class="mt-3">
+              <p>
+                Questions about this policy can go to
+                <a href="mailto:privacy@vulptik.dev" class="text-link text-heading"
+                  >privacy@vulptik.dev</a
+                >. This page will be updated when anything here changes, with the date at the top.
+              </p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+    <footer class="border-t border-line">
+      <div class="mx-auto max-w-6xl px-6 py-8">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <a href="../" class="nav-link self-start" aria-label="PixB home"
+            ><span class="inline-flex items-center gap-2.5 font-semibold text-heading"
+              ><span class="mark size-5" aria-hidden="true"
+                ><span></span><span></span><span></span><span></span></span
+              ><span>PixB<span class="text-accent">.</span></span></span
+            ></a
+          >
+          <nav aria-label="Footer" class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+            <a href="https://github.com/Vulptik/pixb" class="nav-link text-text">GitHub</a
+            ><a href="https://github.com/Vulptik/pixb/tree/main/docs" class="nav-link text-text"
+              >Docs</a
+            ><a href="https://github.com/Vulptik/pixb/issues/new/choose" class="nav-link text-text"
+              >Report a bug</a
+            ><a href="./" class="nav-link text-text">Privacy</a>
+          </nav>
+        </div>
+        <div
+          class="mt-6 flex flex-col gap-3 border-t border-line pt-4 text-xs leading-relaxed text-muted sm:flex-row sm:items-baseline sm:justify-between sm:gap-8"
+        >
+          <p>
+            © <span data-year>2026</span> Vulptik. Free software under the AGPL-3.0. No cookies or
+            tracking.
+          </p>
+          <p class="shrink-0">
+            by <a href="https://vulptik.dev" class="nav-link text-text">vulptik</a>
+          </p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

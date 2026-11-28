@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en" class="h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Page not found | PixB</title>
+    <meta name="description" content="This page could not be found. Head back to PixB." />
+    <link rel="icon" href="/pixb/favicon.ico" sizes="any" />
+    <link rel="icon" href="/pixb/logo.svg" type="image/svg+xml" />
+    <script>
+      try {
+        const theme = localStorage.getItem('pixb-web-theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="/pixb/site.css" />
+    <script defer src="/pixb/site.js"></script>
+  </head>
+  <body class="flex min-h-full flex-col font-sans">
+    <a href="#main-content" class="skip-link">Skip to content</a>
+    <header class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
+      <a href="/pixb/" class="nav-link" aria-label="PixB home">
+        <span class="inline-flex items-center gap-2.5 font-semibold text-heading">
+          <span class="mark size-5" aria-hidden="true"
+            ><span></span><span></span><span></span><span></span
+          ></span>
+          <span>PixB<span class="text-accent">.</span></span>
+        </span>
+      </a>
+      <div class="flex items-center gap-5">
+        <a
+          href="https://github.com/Vulptik/pixb"
+          class="nav-link text-sm font-semibold text-heading"
+          >GitHub</a
+        >
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Dark theme">
+          <svg
+            class="theme-icon-moon"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+            ></path>
+          </svg>
+          <svg
+            class="theme-icon-sun"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4"></circle>
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+            ></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1" class="flex-1">
+      <section class="grid min-h-[70vh] place-items-center px-6 py-20 text-center">
+        <div class="flex flex-col items-center">
+          <span class="mark size-12" aria-hidden="true"
+            ><span></span><span></span><span></span><span></span
+          ></span>
+          <h1 class="mt-8 font-display text-5xl tracking-[-0.04em] text-heading sm:text-6xl">
+            Nothing here<span class="text-accent">.</span>
+          </h1>
+          <p class="mt-5 text-lg text-muted">This page wandered off, or never existed.</p>
+          <a href="/pixb/" class="button button-primary mt-9">Back to homepage</a>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

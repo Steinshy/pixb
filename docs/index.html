@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en" class="h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PixB: a quiet, self-hosted library for your files</title>
+    <meta
+      name="description"
+      content="Drop something in, find it later, and share it when you want to. PixB is a free, open-source file library that runs on your own server."
+    />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f2eb" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0f0f" />
+    <link rel="canonical" href="https://vulptik.github.io/pixb/" />
+    <link rel="icon" href="favicon.ico" sizes="any" />
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="apple-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PixB" />
+    <meta property="og:title" content="PixB: a quiet, self-hosted library for your files" />
+    <meta
+      property="og:description"
+      content="Drop something in, find it later, and share it when you want to. PixB is a free, open-source file library that runs on your own server."
+    />
+    <meta property="og:url" content="https://vulptik.github.io/pixb/" />
+    <meta property="og:image" content="https://vulptik.github.io/pixb/assets/library.webp" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script>
+      try {
+        const theme = localStorage.getItem('pixb-web-theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="site.css" />
+    <script defer src="site.js"></script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "PixB",
+        "description": "Drop something in, find it later, and share it when you want to. PixB is a free, open-source file library that runs on your own server.",
+        "applicationCategory": "UtilitiesApplication",
+        "operatingSystem": "Linux (Docker)",
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://www.gnu.org/licenses/agpl-3.0.html",
+        "url": "https://vulptik.github.io/pixb/",
+        "codeRepository": "https://github.com/Vulptik/pixb",
+        "author": { "@type": "Organization", "name": "Vulptik", "url": "https://vulptik.dev" }
+      }
+    </script>
+  </head>
+  <body class="flex min-h-full flex-col font-sans">
+    <a href="#main-content" class="skip-link">Skip to content</a>
+    <header class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
+      <a href="./" class="nav-link" aria-label="PixB home">
+        <span class="inline-flex items-center gap-2.5 font-semibold text-heading">
+          <span class="mark size-5" aria-hidden="true"
+            ><span></span><span></span><span></span><span></span
+          ></span>
+          <span>PixB<span class="text-accent">.</span></span>
+        </span>
+      </a>
+      <div class="flex items-center gap-5">
+        <a
+          href="https://github.com/Vulptik/pixb"
+          class="nav-link text-sm font-semibold text-heading"
+          >GitHub</a
+        >
+        <button type="button" class="theme-toggle" data-theme-toggle aria-label="Dark theme">
+          <svg
+            class="theme-icon-moon"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+            ></path>
+          </svg>
+          <svg
+            class="theme-icon-sun"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4"></circle>
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+            ></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main id="main-content" tabindex="-1" class="flex-1">
+      <section class="border-b border-line">
+        <div
+          class="mx-auto flex w-full max-w-6xl flex-col items-center px-6 pb-16 pt-16 text-center sm:pt-24"
+        >
+          <span class="mark mark-animated size-14 sm:size-16" aria-hidden="true"
+            ><span></span><span></span><span></span><span></span
+          ></span>
+          <div class="reveal mt-10" style="--reveal-delay: 0.15s">
+            <h1
+              class="font-display text-[clamp(2.75rem,7vw,5.25rem)] leading-[1.02] tracking-[-0.045em] text-heading"
+            >
+              A quiet home<br />for your files<span class="text-accent">.</span>
+            </h1>
+            <p class="mx-auto mt-6 max-w-lg text-lg leading-relaxed text-muted sm:text-xl">
+              Drop something in, find it later, and share it when you want to. PixB runs on your own
+              server, so your files stay yours.
+            </p>
+            <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+              <a href="#install" class="button button-primary">Install PixB</a>
+              <a href="https://github.com/Vulptik/pixb" class="button button-quiet"
+                >View on GitHub</a
+              >
+            </div>
+            <p class="mt-5 text-sm text-muted">Free and open source · Self-hosted · No tracking</p>
+          </div>
+          <div class="reveal mt-14 w-full sm:mt-16" style="--reveal-delay: 0.3s; --reveal-y: 32px">
+            <div class="rounded-2xl border border-line bg-panel p-1.5 sm:p-2">
+              <img
+                src="assets/library.webp"
+                alt="PixB's library in the light theme: a search box, file type filters, a drop area and four photos, two of them favorited."
+                class="h-auto w-full rounded-xl border border-line"
+              />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="border-b border-line bg-panel/60">
+        <div class="mx-auto w-full max-w-6xl px-6 py-20 sm:py-28">
+          <div class="reveal">
+            <h2 class="font-display text-4xl tracking-[-0.035em] text-heading sm:text-5xl">
+              Everything in its place<span class="text-accent">.</span>
+            </h2>
+            <p class="mt-5 max-w-xl text-lg leading-relaxed text-muted">
+              Three places to look: Library, Favorites and Collections. Nothing you have to learn.
+            </p>
+          </div>
+          <div class="reveal mt-12" style="--reveal-delay: 0.1s">
+            <ul class="grid gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">A private library each</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  Every account gets its own library. Drop files in, search by name and filter by
+                  type.
+                </p>
+              </li>
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">Favorites and collections</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  Put a file in as many collections as you like, without copies and without sharing
+                  it.
+                </p>
+              </li>
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">Previews in the browser</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  Photos, videos, audio and PDFs open right there. The original is always a click
+                  away.
+                </p>
+              </li>
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">Links you can take back</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  Share one file at a time. Turn a link off and the old address stops working for
+                  good.
+                </p>
+              </li>
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">Uploads that pick up again</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  Big file, shaky connection? Interrupted uploads carry on from where they stopped.
+                </p>
+              </li>
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">Passkeys and two-factor</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  Sign in with a passkey, or add authenticator codes on top of your password.
+                </p>
+              </li>
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">An API for your tools</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  Upload, organize and share from scripts and apps with scoped API keys.
+                </p>
+              </li>
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">Desktop and phone</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  Light and dark themes, touch-friendly, in English and French.
+                </p>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="border-b border-line">
+        <div
+          class="mx-auto grid w-full max-w-6xl gap-12 px-6 py-20 sm:py-28 lg:grid-cols-[1fr_1.1fr] lg:gap-16"
+        >
+          <div class="reveal">
+            <h2 class="font-display text-4xl tracking-[-0.035em] text-heading sm:text-5xl">
+              Your files stay home<span class="text-accent">.</span>
+            </h2>
+            <p class="mt-5 max-w-xl text-lg leading-relaxed text-muted">
+              PixB isn’t a service you sign up for. It’s software you run, on a NAS, a mini PC or a
+              server you trust.
+            </p>
+          </div>
+          <div class="reveal" style="--reveal-delay: 0.1s">
+            <ul class="divide-y divide-line border-y border-line">
+              <li class="py-5">
+                <h3 class="font-semibold text-heading">On your disks</h3>
+                <p class="mt-1 text-[15px] leading-relaxed text-muted">
+                  Files and their previews live on your server, with everything else in its own
+                  PostgreSQL database.
+                </p>
+              </li>
+              <li class="py-5">
+                <h3 class="font-semibold text-heading">Nothing phones home</h3>
+                <p class="mt-1 text-[15px] leading-relaxed text-muted">
+                  No telemetry or analytics, and every font and asset is served by your own
+                  instance.
+                </p>
+              </li>
+              <li class="py-5">
+                <h3 class="font-semibold text-heading">Your mail server, if any</h3>
+                <p class="mt-1 text-[15px] leading-relaxed text-muted">
+                  Email is optional. When you set it up, password resets go through the server you
+                  choose.
+                </p>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="install" class="scroll-mt-6 border-b border-line bg-panel/60">
+        <div
+          class="mx-auto grid w-full max-w-6xl gap-12 px-6 py-20 sm:py-28 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16"
+        >
+          <div class="reveal">
+            <h2 class="font-display text-4xl tracking-[-0.035em] text-heading sm:text-5xl">
+              Up in a few minutes<span class="text-accent">.</span>
+            </h2>
+            <p class="mt-5 max-w-xl text-lg leading-relaxed text-muted">
+              You’ll need Docker Compose on a Linux x86-64 machine. These commands fetch the latest
+              release, create the instance keys and start PixB with its database.
+            </p>
+            <p class="mt-5 max-w-xl leading-relaxed text-muted">
+              Then open
+              <span class="font-mono text-[15px] text-heading">localhost:3010/setup</span> to create
+              the first administrator, and drop in your first file.
+            </p>
+            <p class="mt-5 max-w-xl leading-relaxed text-muted">
+              Reaching it from other devices, behind a reverse proxy or on a NAS? The
+              <a
+                href="https://github.com/Vulptik/pixb/blob/main/docs/self-hosting.md"
+                class="text-link text-heading"
+                >self-hosting guide</a
+              >
+              covers addresses, upgrades and
+              <a
+                href="https://github.com/Vulptik/pixb/blob/main/docs/self-hosting.md#back-up"
+                class="text-link text-heading"
+                >backups</a
+              >.
+            </p>
+          </div>
+          <div class="reveal min-w-0 self-center" style="--reveal-delay: 0.1s">
+            <div class="overflow-hidden rounded-xl border border-line bg-code text-on-code">
+              <div
+                class="flex items-center justify-between gap-4 border-b border-white/10 py-2 pl-4 pr-2"
+              >
+                <span class="text-xs text-on-code/70">Terminal</span>
+                <button
+                  type="button"
+                  data-copy
+                  class="rounded-md px-2.5 py-1 text-xs font-semibold text-on-code/85 transition-colors duration-200 hover:bg-white/10 hover:text-on-code"
+                >
+                  <span class="copy-state" aria-live="polite">Copy</span>
+                </button>
+              </div>
+              <pre
+                class="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed"
+              ><code data-install-command>mkdir pixb &amp;&amp; cd pixb
+curl -fsSLO https://github.com/Vulptik/pixb/releases/latest/download/compose.production.yml
+curl -fsSL -o .env https://github.com/Vulptik/pixb/releases/latest/download/env.example
+
+docker compose -f compose.production.yml pull
+docker compose -f compose.production.yml run --rm --no-deps init-config
+docker compose -f compose.production.yml up -d --wait app</code></pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div
+          class="reveal mx-auto flex max-w-3xl flex-col items-center px-6 py-20 text-center sm:py-28"
+        >
+          <span class="mark size-10" aria-hidden="true"
+            ><span></span><span></span><span></span><span></span
+          ></span>
+          <h2 class="mt-8 font-display text-4xl tracking-[-0.035em] text-heading sm:text-5xl">
+            Free, open and yours<span class="text-accent">.</span>
+          </h2>
+          <p class="mt-5 max-w-xl text-lg leading-relaxed text-muted">
+            PixB is free software under the AGPL-3.0. Read the code, run it however you like, and
+            help make it better.
+          </p>
+          <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <a href="https://github.com/Vulptik/pixb" class="button button-primary"
+              >View on GitHub</a
+            >
+            <a
+              href="https://github.com/Vulptik/pixb/blob/main/CONTRIBUTING.md"
+              class="button button-quiet"
+              >Contribute</a
+            >
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="border-t border-line">
+      <div class="mx-auto max-w-6xl px-6 py-8">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <a href="./" class="nav-link self-start" aria-label="PixB home"
+            ><span class="inline-flex items-center gap-2.5 font-semibold text-heading"
+              ><span class="mark size-5" aria-hidden="true"
+                ><span></span><span></span><span></span><span></span></span
+              ><span>PixB<span class="text-accent">.</span></span></span
+            ></a
+          >
+          <nav aria-label="Footer" class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+            <a href="https://github.com/Vulptik/pixb" class="nav-link text-text">GitHub</a>
+            <a href="https://github.com/Vulptik/pixb/tree/main/docs" class="nav-link text-text"
+              >Docs</a
+            >
+            <a href="https://github.com/Vulptik/pixb/issues/new/choose" class="nav-link text-text"
+              >Report a bug</a
+            >
+            <a href="privacy/" class="nav-link text-text">Privacy</a>
+          </nav>
+        </div>
+        <div
+          class="mt-6 flex flex-col gap-3 border-t border-line pt-4 text-xs leading-relaxed text-muted sm:flex-row sm:items-baseline sm:justify-between sm:gap-8"
+        >
+          <p>
+            © <span data-year>2026</span> Vulptik. Free software under the AGPL-3.0. No cookies or
+            tracking.
+          </p>
+          <p class="shrink-0">
+            by <a href="https://vulptik.dev" class="nav-link text-text">vulptik</a>
+          </p>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
