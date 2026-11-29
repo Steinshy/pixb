@@ -19,6 +19,9 @@ const serializerMock = vi.hoisted(() => ({
 }));
 
 const avatarStorageMock = vi.hoisted(() => ({
+  AvatarTooLargeError: class AvatarTooLargeError extends Error {},
+  assertAvatarDataUrlSize: vi.fn(),
+  assertAvatarFileSize: vi.fn(),
   storeAvatarDataUrl: vi.fn(),
   storeAvatarFile: vi.fn(),
   deleteAllUserAvatars: vi.fn(),
@@ -117,5 +120,60 @@ describe('avatar profile routes', () => {
     expect(unauthorized.status).toBe(401);
     expect(emptyForm.status).toBe(422);
     expect(failed.status).toBe(500);
+  });
+
+  it('rejects oversized avatar inputs before deleting the existing avatar', async () => {
+    const profilePicture = await import('@/app/api/v1/user/update_profile_picture/route');
+    avatarStorageMock.assertAvatarFileSize.mockImplementationOnce(() => {
+      throw new avatarStorageMock.AvatarTooLargeError();
+    });
+    const form = new FormData();
+    form.set('avatar', new File(['large'], 'large.png', { type: 'image/png' }));
+    const multipart = await profilePicture.POST(
+      new Request('http://localhost/api/v1/user/update_profile_picture', {
+        method: 'POST',
+        body: form,
+      }),
+    );
+
+    avatarStorageMock.assertAvatarDataUrlSize.mockImplementationOnce(() => {
+      throw new avatarStorageMock.AvatarTooLargeError();
+    });
+    const dataUrl = await profilePicture.POST(
+      new Request('http://localhost/api/v1/user/update_profile_picture', {
+        method: 'POST',
+        body: JSON.stringify({ user: { avatar: 'data:image/png;base64,large' } }),
+      }),
+    );
+
+    expect(multipart.status).toBe(413);
+    expect(dataUrl.status).toBe(413);
+    await expect(multipart.json()).resolves.toMatchObject({ items: { avatar: ['is too large'] } });
+    expect(avatarStorageMock.deleteAllUserAvatars).not.toHaveBeenCalled();
+    expect(avatarStorageMock.storeAvatarFile).not.toHaveBeenCalled();
+    expect(avatarStorageMock.storeAvatarDataUrl).not.toHaveBeenCalled();
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects an oversized declared request before parsing its body', async () => {
+    const profilePicture = await import('@/app/api/v1/user/update_profile_picture/route');
+    for (const [contentType, contentLength] of [
+      ['multipart/form-data; boundary=test', 6 * 1024 * 1024],
+      ['application/json', 8 * 1024 * 1024],
+    ] as const) {
+      const response = await profilePicture.POST(
+        new Request('http://localhost/api/v1/user/update_profile_picture', {
+          method: 'POST',
+          headers: {
+            'content-type': contentType,
+            'content-length': String(contentLength),
+          },
+          body: 'not parsed',
+        }),
+      );
+      expect(response.status).toBe(413);
+    }
+    expect(avatarStorageMock.assertAvatarFileSize).not.toHaveBeenCalled();
+    expect(avatarStorageMock.deleteAllUserAvatars).not.toHaveBeenCalled();
   });
 });

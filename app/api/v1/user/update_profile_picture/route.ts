@@ -8,11 +8,28 @@ import {
   storeAvatarDataUrl,
   storeAvatarFile,
   deleteAllUserAvatars,
+  assertAvatarDataUrlSize,
+  assertAvatarFileSize,
+  AvatarTooLargeError,
 } from '@/lib/server/avatars/storage';
 import { logger, withAppRouteLogger } from '@/lib/server/logger';
+import { AVATAR_MAX_BYTES } from '@/lib/utils/avatar';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+const REQUEST_OVERHEAD_BYTES = 64 * 1024;
+
+function assertAvatarRequestSize(request: Request, contentType: string): void {
+  const value = request.headers.get('content-length');
+  if (!value) return;
+  const contentLength = Number(value);
+  if (!Number.isFinite(contentLength)) return;
+  const payloadLimit = contentType.includes('multipart/form-data')
+    ? AVATAR_MAX_BYTES
+    : Math.ceil(AVATAR_MAX_BYTES / 3) * 4;
+  if (contentLength > payloadLimit + REQUEST_OVERHEAD_BYTES) throw new AvatarTooLargeError();
+}
 
 export const POST = withAppRouteLogger(async (request: Request) => {
   try {
@@ -21,10 +38,8 @@ export const POST = withAppRouteLogger(async (request: Request) => {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    // Delete all existing avatars before uploading new one
-    await deleteAllUserAvatars(auth.user.id);
-
     const contentType = request.headers.get('content-type') || '';
+    assertAvatarRequestSize(request, contentType);
     let avatarData: string | null = null;
 
     if (contentType.includes('multipart/form-data')) {
@@ -36,17 +51,23 @@ export const POST = withAppRouteLogger(async (request: Request) => {
           { status: 422 },
         );
       }
+      assertAvatarFileSize(file);
+      await deleteAllUserAvatars(auth.user.id);
       const stored = await storeAvatarFile(file, auth.user.id);
       avatarData = stored.path;
     } else {
       const body = await request.json().catch(() => null);
       const avatar = body?.user?.avatar ?? null;
       if (typeof avatar === 'string' && avatar.startsWith('data:')) {
+        assertAvatarDataUrlSize(avatar);
+        await deleteAllUserAvatars(auth.user.id);
         const stored = await storeAvatarDataUrl(avatar, auth.user.id);
         avatarData = stored.path;
       } else if (typeof avatar === 'string' && /^(\/|https?:\/\/)/.test(avatar)) {
+        await deleteAllUserAvatars(auth.user.id);
         avatarData = avatar;
       } else {
+        await deleteAllUserAvatars(auth.user.id);
         avatarData = null;
       }
     }
@@ -58,6 +79,12 @@ export const POST = withAppRouteLogger(async (request: Request) => {
 
     return NextResponse.json(serializeUser(user, await getAppUrl(request)), { status: 200 });
   } catch (error) {
+    if (error instanceof AvatarTooLargeError) {
+      return NextResponse.json(
+        { message: 'Validation failed', items: { avatar: ['is too large'] } },
+        { status: 413 },
+      );
+    }
     logger.error({ error }, 'Error updating profile picture');
     return NextResponse.json({ message: 'Failed to update profile picture' }, { status: 500 });
   }

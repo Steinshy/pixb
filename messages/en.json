@@ -187,7 +187,8 @@
         "filePathNotFound": "File path not found."
       },
       "avatar": {
-        "required": "Avatar is required."
+        "required": "Avatar is required.",
+        "tooLarge": "The avatar must be 5 MB or smaller."
       },
       "quota": {
         "minOne": "Quota must be at least 1."
@@ -246,6 +247,7 @@
     "removeAvatar": "Remove",
     "avatarFormats": "Formats: .jpeg .jpg .png .webp",
     "avatarMaxSize": "Max size: 5MB",
+    "avatarTooLarge": "Choose an image no larger than 5MB.",
     "avatarRemoved": "Avatar removed!",
     "avatarUpdated": "Avatar updated!",
     "avatarUpdateFailed": "Failed to update avatar",

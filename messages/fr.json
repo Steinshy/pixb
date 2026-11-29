@@ -182,7 +182,8 @@
         "filePathNotFound": "Chemin du fichier introuvable."
       },
       "avatar": {
-        "required": "L'avatar est requis."
+        "required": "L'avatar est requis.",
+        "tooLarge": "L’avatar doit faire 5 Mo maximum."
       },
       "quota": {
         "minOne": "Le quota doit être d'au moins 1."
@@ -246,6 +247,7 @@
     "removeAvatar": "Supprimer",
     "avatarFormats": "Formats : .jpeg .jpg .png .webp",
     "avatarMaxSize": "Taille max : 5 Mo",
+    "avatarTooLarge": "Choisissez une image de 5 Mo maximum.",
     "avatarRemoved": "Avatar supprimé !",
     "avatarUpdated": "Avatar mis à jour !",
     "avatarUpdateFailed": "Échec de la mise à jour de l'avatar",

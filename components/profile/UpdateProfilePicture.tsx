@@ -32,6 +32,7 @@ import { showToast, uppyConfig } from '@/lib/utils/helpers';
 import { getApiUrlWithPort } from '@/lib/utils/config';
 import { IMAGE_TYPES } from '@/lib/utils/mimeTypes';
 import { getApiErrorMessage } from '@/lib/utils/apiErrorMessages';
+import { AVATAR_MAX_BYTES } from '@/lib/utils/avatar';
 import AvatarCropModal from '@/components/profile/AvatarCropModal';
 
 // Custom hook for avatar management
@@ -96,7 +97,11 @@ const useUppyUploader = () => {
     const instance = new Uppy<Meta, Record<string, never>>({
       ...uppyConfig,
       autoProceed: true,
-      restrictions: { ...uppyConfig.restrictions, maxNumberOfFiles: 1 },
+      restrictions: {
+        ...uppyConfig.restrictions,
+        maxFileSize: AVATAR_MAX_BYTES,
+        maxNumberOfFiles: 1,
+      },
     });
 
     const baseUrl = getApiUrlWithPort();
@@ -117,15 +122,16 @@ const useUppyUploader = () => {
 };
 
 // Custom hook for file handling
-const useFileHandler = () => {
+const useFileHandler = (onTooLarge: () => void) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const handleFileChange = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
     const file = event.target.files?.[0];
-    if (file) setSelectedFile(file);
+    if (file && file.size <= AVATAR_MAX_BYTES) setSelectedFile(file);
+    else if (file) onTooLarge();
     event.target.value = '';
-  }, []);
+  }, [onTooLarge]);
 
   const triggerFileSelect = useCallback(() => {
     fileInputRef.current?.click();
@@ -150,8 +156,12 @@ const UpdateProfilePicture: FC = (): JSX.Element | null => {
   } = useAvatarManager();
 
   const uppy = useUppyUploader();
+  const handleAvatarTooLarge = useCallback(
+    () => showToast(t('avatarTooLarge'), 'danger'),
+    [t],
+  );
   const { fileInputRef, handleFileChange, triggerFileSelect, selectedFile, setSelectedFile } =
-    useFileHandler();
+    useFileHandler(handleAvatarTooLarge);
 
   const handleCroppedAvatar = useCallback(
     (file: File) => {

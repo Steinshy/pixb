@@ -38,6 +38,7 @@ const ERROR_KEY_MAP: Record<string, string> = {
   'does not match': 'doesNotMatch',
   'is too long': 'tooLong',
   'is too short': 'tooShort',
+  'is too large': 'tooLarge',
   'cannot be replaced': 'cannotBeReplaced',
   'must be greater than or equal to 1': 'minOne',
   taken_in_parent: 'takenInParent',

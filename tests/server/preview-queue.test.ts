@@ -7,7 +7,7 @@ beforeEach(() => {
   warn.mockReset();
 });
 
-it('limits concurrency to four and starts queued jobs in order as slots free', async () => {
+it('limits concurrency to two and starts queued jobs in order as slots free', async () => {
   const { enqueuePreviewJob } = await import('@/lib/server/medias/previews');
   const started: number[] = [];
   const finish: Array<() => void> = [];
@@ -23,11 +23,17 @@ it('limits concurrency to four and starts queued jobs in order as slots free', a
     );
   }
   await nextTurn();
-  expect(started).toEqual([0, 1, 2, 3]);
+  expect(started).toEqual([0, 1]);
   finish[1]();
   await nextTurn();
-  expect(started).toEqual([0, 1, 2, 3, 4]);
+  expect(started).toEqual([0, 1, 2]);
   finish[0]();
+  await nextTurn();
+  expect(started).toEqual([0, 1, 2, 3]);
+  finish[2]();
+  await nextTurn();
+  expect(started).toEqual([0, 1, 2, 3, 4]);
+  finish[3]();
   await nextTurn();
   expect(started).toEqual([0, 1, 2, 3, 4, 5]);
   for (const resolve of finish) resolve();
@@ -55,4 +61,21 @@ it('logs failed previews with context and releases their slot for the next job',
     'Preview generation failed, continuing without preview',
   );
   expect(done).toHaveBeenCalledOnce();
+});
+
+it('shares preview slots with on-demand work', async () => {
+  const { acquirePreviewSlot, enqueuePreviewJob, releasePreviewSlot } = await import(
+    '@/lib/server/medias/previews'
+  );
+  await Promise.all([acquirePreviewSlot(), acquirePreviewSlot()]);
+  const background = vi.fn(async () => {});
+
+  enqueuePreviewJob(background, {});
+  await nextTurn();
+  expect(background).not.toHaveBeenCalled();
+
+  releasePreviewSlot();
+  await nextTurn();
+  expect(background).toHaveBeenCalledOnce();
+  releasePreviewSlot();
 });

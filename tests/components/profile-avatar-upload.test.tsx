@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
     addFile: ReturnType<typeof vi.fn>;
     cancelAll: ReturnType<typeof vi.fn>;
     close?: ReturnType<typeof vi.fn>;
+    options?: { restrictions?: { maxFileSize?: number; maxNumberOfFiles?: number } };
   }>,
 }));
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
@@ -25,7 +26,8 @@ vi.mock('@uppy/core', () => ({
     addFile = vi.fn();
     cancelAll = vi.fn();
     close = vi.fn();
-    constructor() {
+    constructor(options?: { restrictions?: { maxFileSize?: number; maxNumberOfFiles?: number } }) {
+      this.options = options;
       mocks.instances.push(this);
     }
     on(event: string, fn: (...args: unknown[]) => void) {
@@ -150,6 +152,19 @@ it('selects, cancels and crops avatar files, replacing pending uploads', () => {
     expect.objectContaining({ name: 'avatar.png', type: 'image/png' }),
   );
   expect(screen.queryByText('photo.png')).toBeNull();
+});
+it('rejects avatars larger than 5 MiB before opening the cropper', () => {
+  const { container, uppy } = mount();
+  const input = container.querySelector('input')!;
+  fireEvent.change(input, {
+    target: { files: [new File([new Uint8Array(5 * 1024 * 1024 + 1)], 'large.png')] },
+  });
+  expect(screen.queryByText('large.png')).toBeNull();
+  expect(mocks.toast).toHaveBeenCalledWith('avatarTooLarge', 'danger');
+  expect(uppy.options?.restrictions).toMatchObject({
+    maxFileSize: 5 * 1024 * 1024,
+    maxNumberOfFiles: 1,
+  });
 });
 it('shows upload progress, accepts successful avatar updates and tracks context changes', () => {
   const { uppy, update, rerender, store } = mount();

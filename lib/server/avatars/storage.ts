@@ -3,6 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 
 import { logger } from '@/lib/server/logger';
+import { AVATAR_MAX_BYTES } from '@/lib/utils/avatar';
 
 import { getMediaStorageDir } from '@/lib/server/storagePaths';
 
@@ -24,6 +25,29 @@ const MIME_EXTENSION_MAP: Record<string, string> = {
 type SharpModule = typeof import('sharp');
 type SharpFactory = SharpModule extends { default: infer T } ? T : SharpModule;
 let sharpFactoryPromise: Promise<SharpFactory> | null = null;
+
+export class AvatarTooLargeError extends Error {
+  constructor() {
+    super('Avatar is too large');
+    this.name = 'AvatarTooLargeError';
+  }
+}
+
+export function assertAvatarFileSize(file: File): void {
+  if (file.size > AVATAR_MAX_BYTES) throw new AvatarTooLargeError();
+}
+
+function parseAvatarDataUrl(dataUrl: string): { mimeType: string; data: string } {
+  const match = dataUrl.match(/^data:(.+?);base64,(.+)$/);
+  if (!match) throw new Error('Invalid data URL');
+  const [, mimeType, data] = match;
+  if (Buffer.byteLength(data, 'base64') > AVATAR_MAX_BYTES) throw new AvatarTooLargeError();
+  return { mimeType, data };
+}
+
+export function assertAvatarDataUrlSize(dataUrl: string): void {
+  parseAvatarDataUrl(dataUrl);
+}
 
 async function getSharpFactory(): Promise<SharpFactory> {
   if (!sharpFactoryPromise) {
@@ -123,6 +147,7 @@ export type StoredAvatarFile = {
 };
 
 export async function storeAvatarFile(file: File, userId: bigint): Promise<StoredAvatarFile> {
+  assertAvatarFileSize(file);
   const mimeType = file.type || 'image/png';
   const extension = resolveExtension(file.name || '', mimeType);
   const baseName = randomName();
@@ -142,13 +167,7 @@ export async function storeAvatarDataUrl(
   dataUrl: string,
   userId: bigint,
 ): Promise<StoredAvatarFile> {
-  const match = dataUrl.match(/^data:(.+?);base64,(.+)$/);
-  if (!match) {
-    throw new Error('Invalid data URL');
-  }
-
-  const mimeType = match[1];
-  const data = match[2];
+  const { mimeType, data } = parseAvatarDataUrl(dataUrl);
   const extension = resolveExtension('', mimeType);
   const baseName = randomName();
   const buffer = Buffer.from(data, 'base64');

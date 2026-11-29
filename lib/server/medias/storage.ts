@@ -5,6 +5,7 @@ import path from 'path';
 import { fileTypeFromBuffer } from 'file-type';
 
 import { IMAGE_TYPES, MIME_EXTENSION_MAP } from '@/lib/utils/mimeTypes';
+import { acquirePreviewSlot, releasePreviewSlot } from '@/lib/server/medias/previews';
 import { getMediaStorageDir } from '@/lib/server/storagePaths';
 import { assertStorageCapacity } from '@/lib/server/storageStatus';
 const THUMB_DIR_NAME = 'thumbnails';
@@ -144,12 +145,12 @@ export async function ensureMediaThumbnail(
     // Thumbnail missing, generate on demand.
   }
 
-  await acquireThumbSlot();
+  await acquirePreviewSlot();
   try {
     await createThumbnailForMedia(storagePath, mimeType, thumbPath);
     return thumbPath;
   } finally {
-    releaseThumbSlot();
+    releasePreviewSlot();
   }
 }
 
@@ -169,12 +170,12 @@ export async function ensureMediaCover(
     // Cover missing, generate on demand.
   }
 
-  await acquireThumbSlot();
+  await acquirePreviewSlot();
   try {
     await createVideoPreviews(storagePath);
     return coverPath;
   } finally {
-    releaseThumbSlot();
+    releasePreviewSlot();
   }
 }
 
@@ -220,27 +221,6 @@ export async function deleteMediaFiles(filePath?: string | null): Promise<void> 
 }
 
 const MAX_IMAGE_BYTES = 100 * 1024 * 1024; // 100 MB
-const MAX_CONCURRENT_THUMBS = 4;
-let activeThumbCount = 0;
-const thumbQueue: (() => void)[] = [];
-
-function acquireThumbSlot(): Promise<void> {
-  if (activeThumbCount < MAX_CONCURRENT_THUMBS) {
-    activeThumbCount++;
-    return Promise.resolve();
-  }
-  return new Promise((resolve) => thumbQueue.push(resolve));
-}
-
-function releaseThumbSlot(): void {
-  const next = thumbQueue.shift();
-  if (next) {
-    next();
-  } else {
-    activeThumbCount--;
-  }
-}
-
 async function createImageThumbnail(sourcePath: string, targetPath: string): Promise<void> {
   await mkdir(path.dirname(targetPath), { recursive: true });
   const sharp = await getSharpFactory();
