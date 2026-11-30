@@ -52,7 +52,15 @@ function compose(project, args) {
   return docker(['compose', '-p', project, '-f', 'compose.production.yml', ...args]);
 }
 function imageId(ref) {
-  const id = docker(['image', 'inspect', '--format', '{{.Id}}', ref]);
+  const inspect = () => docker(['image', 'inspect', '--format', '{{.Id}}', ref]);
+  let id;
+  try {
+    id = inspect();
+  } catch {
+    // Published upgrade images may not be present locally yet.
+    docker(['pull', '--quiet', ref]);
+    id = inspect();
+  }
   assert.match(id, /^sha256:[a-f0-9]{64}$/);
   return id;
 }
