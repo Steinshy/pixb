@@ -22,12 +22,14 @@ describe('/api/health', () => {
     expect(body.db).toBe('up');
   });
 
-  it('returns error when db fails', async () => {
-    prismaMock.$queryRaw.mockRejectedValueOnce(new Error('db down'));
+  it('returns a generic error when db fails', async () => {
+    prismaMock.$queryRaw.mockRejectedValueOnce(
+      new Error("Can't reach database server at 192.168.1.109:5432"),
+    );
     const { GET } = await import('@/app/api/health/route');
     const response = await GET();
     const body = await response.json();
     expect(response.status).toBe(500);
-    expect(body.db).toBe('down');
+    expect(body).toEqual({ status: 'error', db: 'down' });
   });
 });
