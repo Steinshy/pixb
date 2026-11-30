@@ -27,7 +27,7 @@ Clone the release you want and build with the build override, which names the im
 and `pixb-postgres:local`:
 
 ```sh
-git clone --branch v1.0.0 https://github.com/Vulptik/pixb.git
+git clone --branch v1.1.0 https://github.com/Vulptik/pixb.git
 cd pixb
 docker compose -f compose.production.yml -f compose.build.yml build
 ```
