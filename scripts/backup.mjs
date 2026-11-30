@@ -181,7 +181,7 @@ async function backup(project, directory) {
     dbEnv = environment(db);
   if (
     appEnv.STORAGE_PATH !== '/app/storage' ||
-    appEnv.DATABASE_HOST !== 'db' ||
+    !['db', 'db.'].includes(appEnv.DATABASE_HOST) ||
     appEnv.DATABASE_URL ||
     appEnv.POSTGRES_USER !== 'pixb' ||
     appEnv.POSTGRES_DB !== 'pixb' ||

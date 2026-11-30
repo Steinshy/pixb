@@ -65,7 +65,8 @@ node scripts/check-storage-safety.mjs
 node scripts/check-backup-restore.mjs
 ```
 
-Rehearse an upgrade between two application versions:
+Rehearse an upgrade between two application versions. The script pulls any image that is not
+present locally:
 
 ```sh
 node scripts/check-backup-restore.mjs --upgrade OLD_IMAGE NEW_IMAGE POSTGRES_IMAGE
@@ -416,12 +417,12 @@ owner for each step. A phase starts only after the previous one meets its exit c
 
 ### Environments
 
-| Environment         | Provides                                                       | Used for                            |
-| ------------------- | -------------------------------------------------------------- | ----------------------------------- |
-| Workstation         | Node.js from `.node-version`, npm, `gh`, Python 3, `jq`, Podman | Project checks, editing, GitHub     |
-| Docker host         | Linux x86-64 with Docker Engine and Docker Compose             | Container drills, catalog `ci.py`   |
-| TrueNAS test system | Disposable TrueNAS CE install on the target release            | Real install, upgrade, recovery     |
-| GitHub              | PixB Actions, GHCR, a `truenas/apps` fork                      | Release, images, catalog PR         |
+| Environment         | Provides                                                        | Used for                          |
+| ------------------- | --------------------------------------------------------------- | --------------------------------- |
+| Workstation         | Node.js from `.node-version`, npm, `gh`, Python 3, `jq`, Podman | Project checks, editing, GitHub   |
+| Docker host         | Linux x86-64 with Docker Engine and Docker Compose              | Container drills, catalog `ci.py` |
+| TrueNAS test system | Disposable TrueNAS CE install on the target release             | Real install, upgrade, recovery   |
+| GitHub              | PixB Actions, GHCR, a `truenas/apps` fork                       | Release, images, catalog PR       |
 
 Assigned hosts:
 
@@ -439,20 +440,20 @@ behavior. Rootless Podman results do not count as evidence for TrueNAS, which ru
 
 ### Phases
 
-| #   | Phase                    | Where                      | Tools and commands                                                                       | Owner      | Exit criterion                                                        |
-| --- | ------------------------ | -------------------------- | ---------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------- |
-| 0   | Decide and prepare       | Workstation                | Choose the canonical copy of this guide and the TrueNAS test system; prepare test datasets on the Docker host | Maintainer | Owners and environments named                                         |
-| 1   | Project checks on `main` | Workstation                | `npm ci`, `test:coverage`, `lint`, `typecheck`, `db:check`                               | Contributor | All pass, coverage at least 90%                                       |
-| 2   | Release the candidate    | GitHub                     | Bump past `1.0.0`; push the tag; watch with `gh run watch`; publish the draft release    | Maintainer | Release public; both images pullable by version tag                   |
-| 3   | Verify release artifacts | Workstation                | `podman manifest inspect` or `skopeo inspect` for digests and platform; `gh attestation verify` | Contributor | Digests recorded, `linux/amd64` only, provenance verified             |
-| 4   | Container and data drills | Docker host               | Clean checkout of the tag; image build; every `scripts/check-*.mjs` drill; upgrade rehearsal | Contributor | Every drill passes; data-safety list proven                           |
-| 5   | Product smoke test       | Docker host and a browser  | Production Compose from the release; real `PUBLIC_URL`, reverse proxy, HTTPS             | Contributor | All smoke-test steps pass, including passkeys over HTTPS              |
-| 6   | Coordinate upstream      | GitHub                     | `gh search issues` and `gh search prs` in `truenas/apps`; open an issue                  | Maintainer | Issue open; `amd64`-only and custom PostgreSQL image not rejected     |
-| 7   | Scaffold the catalog app | Fork of `truenas/apps`     | `gh repo fork truenas/apps`; copy a reference Community app; `devbox run copy-lib`       | Contributor | `ix-dev/community/pixb/` complete per Gate 2                          |
-| 8   | Catalog CI               | Docker host                | `port_validation.py`, `generate_metadata.py`, `ci.py` render, deploy, and wait per fixture | Contributor | Every fixture healthy; rendered Compose reviewed                      |
-| 9   | Real TrueNAS validation  | TrueNAS test system        | Install the rendered app; run the step 7 sequence; snapshot and isolated restore         | Contributor | Install, reboot, redeploy, upgrade, restore, and uninstall verified   |
-| 10  | Submit                   | GitHub                     | `App Addition` template; evidence from phases 3 to 9                                     | Maintainer | Pull request open with complete evidence                              |
-| 11  | Review and publish       | GitHub and TrueNAS         | Address CI and review; add CDN asset URLs; clean install from the published catalog      | Maintainer | Merged and installable from the catalog                               |
+| #   | Phase                     | Where                     | Tools and commands                                                                                            | Owner       | Exit criterion                                                      |
+| --- | ------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------- |
+| 0   | Decide and prepare        | Workstation               | Choose the canonical copy of this guide and the TrueNAS test system; prepare test datasets on the Docker host | Maintainer  | Owners and environments named                                       |
+| 1   | Project checks on `main`  | Workstation               | `npm ci`, `test:coverage`, `lint`, `typecheck`, `db:check`                                                    | Contributor | All pass, coverage at least 90%                                     |
+| 2   | Release the candidate     | GitHub                    | Bump past `1.0.0`; push the tag; watch with `gh run watch`; publish the draft release                         | Maintainer  | Release public; both images pullable by version tag                 |
+| 3   | Verify release artifacts  | Workstation               | `podman manifest inspect` or `skopeo inspect` for digests and platform; `gh attestation verify`               | Contributor | Digests recorded, `linux/amd64` only, provenance verified           |
+| 4   | Container and data drills | Docker host               | Clean checkout of the tag; image build; every `scripts/check-*.mjs` drill; upgrade rehearsal                  | Contributor | Every drill passes; data-safety list proven                         |
+| 5   | Product smoke test        | Docker host and a browser | Production Compose from the release; real `PUBLIC_URL`, reverse proxy, HTTPS                                  | Contributor | All smoke-test steps pass, including passkeys over HTTPS            |
+| 6   | Coordinate upstream       | GitHub                    | `gh search issues` and `gh search prs` in `truenas/apps`; open an issue                                       | Maintainer  | Issue open; `amd64`-only and custom PostgreSQL image not rejected   |
+| 7   | Scaffold the catalog app  | Fork of `truenas/apps`    | `gh repo fork truenas/apps`; copy a reference Community app; `devbox run copy-lib`                            | Contributor | `ix-dev/community/pixb/` complete per Gate 2                        |
+| 8   | Catalog CI                | Docker host               | `port_validation.py`, `generate_metadata.py`, `ci.py` render, deploy, and wait per fixture                    | Contributor | Every fixture healthy; rendered Compose reviewed                    |
+| 9   | Real TrueNAS validation   | TrueNAS test system       | Install the rendered app; run the step 7 sequence; snapshot and isolated restore                              | Contributor | Install, reboot, redeploy, upgrade, restore, and uninstall verified |
+| 10  | Submit                    | GitHub                    | `App Addition` template; evidence from phases 3 to 9                                                          | Maintainer  | Pull request open with complete evidence                            |
+| 11  | Review and publish        | GitHub and TrueNAS        | Address CI and review; add CDN asset URLs; clean install from the published catalog                           | Maintainer  | Merged and installable from the catalog                             |
 
 ### Working rules
 

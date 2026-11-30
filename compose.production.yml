@@ -22,7 +22,8 @@ services:
     ports:
       - '${PIXB_BIND_ADDRESS:-127.0.0.1}:${PIXB_PORT:-3010}:3000'
     environment:
-      DATABASE_HOST: db
+      # The trailing dot stops a stopped db service from resolving through the host's search domain.
+      DATABASE_HOST: db.
       POSTGRES_USER: pixb
       POSTGRES_DB: pixb
       POSTGRES_PASSWORD_FILE: /run/pixb-database/postgres-password

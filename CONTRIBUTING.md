@@ -84,7 +84,7 @@ node scripts/check-backup-restore.mjs
 ```
 
 `node scripts/check-backup-restore.mjs --upgrade OLD_IMAGE NEW_IMAGE POSTGRES_IMAGE` rehearses an
-upgrade between two app builds.
+upgrade between two app builds. It pulls any image that is not present locally.
 
 ## Releases
 
