@@ -1,0 +1,5 @@
+failure-threshold: warning
+
+# Debian packages track the explicitly versioned base image and are refreshed with it.
+ignored:
+  - DL3008

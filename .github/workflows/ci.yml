@@ -30,6 +30,18 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Lint application Dockerfile
+        uses: hadolint/hadolint-action@v3.5.0
+        with:
+          dockerfile: Dockerfile
+          failure-threshold: warning
+
+      - name: Lint PostgreSQL Dockerfile
+        uses: hadolint/hadolint-action@v3.5.0
+        with:
+          dockerfile: docker/postgres.Dockerfile
+          failure-threshold: warning
+
       - name: Set up Node.js
         uses: actions/setup-node@v7.1.0
         with:

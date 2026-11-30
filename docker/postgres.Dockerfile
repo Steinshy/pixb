@@ -8,6 +8,7 @@ RUN sh /tmp/trim-postgres.sh && rm /tmp/trim-postgres.sh
 # Copy the resulting filesystem so deleted LLVM files do not survive in layers.
 # Preserve the upstream entrypoint, ownership, volume layout, and stop behavior.
 FROM scratch
+# hadolint ignore=DL3067 # This stage deliberately preserves the trimmed upstream filesystem.
 COPY --from=trimmed / /
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     LANG=en_US.utf8 \
