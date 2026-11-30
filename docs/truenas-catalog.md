@@ -120,87 +120,84 @@ during simultaneous preview generation and uploads so the catalog defaults are u
 
 ## Gate 2: design the TrueNAS deployment
 
-The catalog deployment must preserve PixB's existing safety model. It must not add a second source of
-truth for schemas or secrets.
+The catalog deployment must preserve PixB's existing safety model and follow the catalog library's
+conventions. The design below was rendered, deployed, and tested with the catalog's `ci.py`.
 
 ### Services and startup order
 
-The rendered deployment needs these workloads:
+The rendered deployment runs these workloads in order:
 
-1. A permissions workload prepares only the writable paths that require UID/GID 1001.
-2. A one-shot initializer runs `node docker/config.js initialize-catalog` with the config,
-   database-secret, library, and PostgreSQL-state mounts present.
-3. PostgreSQL starts only after successful initialization and becomes healthy before PixB starts.
-4. PixB starts with its config mounted read-only and its library writable.
+1. `permissions` (library `deps.perms`) prepares the config and library storage for the `run_as`
+   user.
+2. `init`, a one-shot PixB container running `node docker/config.js initialize-catalog` as the
+   `run_as` user, with config and library mounted and the PostgreSQL data mounted read-only at
+   `/pixb-database-state`.
+3. PostgreSQL from the library's `deps.postgres` helper with the stock `postgres:18` image; the
+   library adds its `postgres_upgrade` container for later major-version upgrades. PostgreSQL starts
+   only after `init` succeeds and must be healthy before PixB starts.
+4. PixB as the `run_as` user, with config mounted read-only and the library writable.
 
-Mirror the runtime environment of `compose.production.yml`: `DATABASE_HOST`, `POSTGRES_USER`,
-`POSTGRES_DB`, `POSTGRES_PASSWORD_FILE=/run/pixb-database/postgres-password`, `PUBLIC_URL`, and
-`STORAGE_PATH=/app/storage`. PixB listens on container port 3000.
+PixB's environment: `DATABASE_HOST=postgres.` (the trailing dot stops a stopped database from
+resolving through the host's search domain), `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD`,
+`PUBLIC_URL`, and `STORAGE_PATH=/app/storage`. PixB listens on container port 3000; its health check
+is the library `node` test on `/api/health`.
 
-`initialize-catalog` (in `docker/config.js`) needs absolute paths in `PIXB_CONFIG_PATH` (default
-`/app/config`), `PIXB_DATABASE_SECRET_PATH` (default `/app/database-secret`),
-`PIXB_DATABASE_STATE_PATH`, and `STORAGE_PATH`. It refuses to run when `JWT_SECRET` or
-`ENCRYPTION_KEY` is set in the environment, keeps existing valid secrets unchanged, and refuses to
-create replacement secrets when database or library data is present. Validate that behavior in the rendered deployment, including failed and repeated starts.
-The initializer must run before PostgreSQL populates a new database directory; otherwise it cannot
-distinguish a new installation from one missing its secrets.
+`initialize-catalog` (in `docker/config.js`) runs with `PIXB_DATABASE_SECRET_PATH=/app/config`,
+`PIXB_DATABASE_STATE_PATH=/pixb-database-state`, and `STORAGE_PATH=/app/storage`. It creates the
+signing and encryption keys once, keeps existing valid keys unchanged, and refuses to create
+replacements when database or library data is present. It must run before PostgreSQL populates a new
+data directory; otherwise it cannot tell a new installation from one missing its keys. It also writes
+a `postgres-password` file that this deployment does not use; it is private (0600) and harmless.
 
-Do not expose `JWT_SECRET`, `ENCRYPTION_KEY`, or the PostgreSQL password as ordinary wizard fields.
-Do not force the PostgreSQL container to UID/GID 1001: preserve the database image's expected
-startup identity and ownership behavior. The database image is PostgreSQL 18 Alpine, so its data lives
-under `/var/lib/postgresql/18/docker` inside the mounted `/var/lib/postgresql`.
+`JWT_SECRET` and `ENCRYPTION_KEY` are never wizard fields. The PostgreSQL password is a required
+private field, as in every catalog app that uses `deps.postgres`; PixB accepts it through
+`POSTGRES_PASSWORD`. The library refuses images outside its supported list, so the catalog uses stock
+PostgreSQL rather than `ghcr.io/vulptik/pixb-postgres`.
 
 ### Persistent storage
 
-Keep four independent persistent locations:
+Three independent persistent locations:
 
-| Location           | Container path                                                                | Purpose                                             |
-| ------------------ | ----------------------------------------------------------------------------- | --------------------------------------------------- |
-| Application config | `/app/config`                                                                 | Signing and encryption keys                         |
-| Database secret    | `/app/database-secret` for initialization and `/run/pixb-database` at runtime | PostgreSQL password                                 |
-| Library            | `/app/storage`                                                                | Originals, previews, avatars, and resumable uploads |
-| PostgreSQL data    | `/var/lib/postgresql`                                                         | Database state                                      |
+| Location           | Container path        | Purpose                                             |
+| ------------------ | --------------------- | --------------------------------------------------- |
+| Application config | `/app/config`         | Signing and encryption keys                         |
+| Library            | `/app/storage`        | Originals, previews, avatars, and resumable uploads |
+| PostgreSQL data    | `/var/lib/postgresql` | Database state (owned by 999, the image's user)     |
 
-Offer TrueNAS-managed `ix_volume` storage as the default. If host-path storage is offered, test it as
-a separate supported configuration. The catalog template must handle ownership without recursively
-changing unrelated user data.
+`ix_volume` storage is the default. If host-path storage is offered, test it as a separate supported
+configuration. The permissions container must not recursively change unrelated user data.
 
-Validate these permission boundaries:
+Verified permission boundaries:
 
-- UID/GID 1001 can write application config during initialization and the library at runtime.
-- PixB can read the runtime config and database-password file.
-- PostgreSQL can initialize, read its password, and retain the ownership its image expects.
-- The database-password file and `secrets.json` remain private regular files and are not replaced on
+- The `run_as` user (default 568, TrueNAS `apps`) writes the config during initialization and the
+  library at runtime; the published PixB image runs as any non-root user.
+- `secrets.json` and `postgres-password` stay private regular files (0600) and are not replaced on
   redeploy.
+- PostgreSQL keeps the ownership its image expects.
 - The application cannot access storage paths that the user did not assign.
 
 ### Install wizard
 
-The wizard should expose only settings needed at deployment time:
+The wizard exposes only deployment-time settings:
 
-- Web port, with a catalog-unique default.
-- `PUBLIC_URL`, validated as an HTTP or HTTPS origin without a path, query, or credentials.
-- The four storage choices.
-- CPU and memory limits using the catalog's standard resource schema.
-- Standard optional extra environment variables only if the copied catalog pattern requires them.
+- Timezone, PostgreSQL version (18), the database password (private), and `PUBLIC_URL` (the address
+  people open; share links and passkeys depend on it).
+- User and group (`run_as`, default 568:568).
+- Web port, with a catalog-unique default from `port_validation.py`.
+- The three storage choices, labels, and the standard resource limits.
+- Standard optional extra environment variables.
 
 Add a portal to the PixB web UI. Document that first setup must remain private until the
-administrator exists. Use clear descriptions and safe defaults; hide irrelevant conditional fields.
+administrator exists.
 
-### Backup and recovery decision
+### Backup and recovery
 
-PixB's current `scripts/backup.mjs` targets the production Compose project, its labels, named
-volumes, and layout. Do not claim that it supports a TrueNAS-managed installation without adapting
-and testing it.
-
-Before submission, choose and validate one supported recovery path:
-
-- adapt the PixB backup/restore tool to catalog-created storage and lifecycle; or
-- document a TrueNAS-native snapshot, replication, and restore procedure that captures all four
-  persistent locations consistently.
-
-Restore into an isolated destination and verify the same accounts, secrets, files, previews,
-collections, sharing state, and database sequences before treating the procedure as valid.
+This is a PixB requirement, not a catalog one. `scripts/backup.mjs` targets the production Compose
+project and does not support catalog installations. At minimum, tell users to back up all three
+datasets together (losing the config while keeping data makes PixB refuse to start, by design). The
+recommended procedure is a recursive TrueNAS snapshot of the app's datasets, ideally taken with the
+app stopped; test it once by restoring into an isolated instance and checking accounts, files,
+previews, collections, and sharing state.
 
 ## Prepare the catalog contribution
 
@@ -208,8 +205,7 @@ collections, sharing state, and database sequences before treating the procedure
 
 Search the [`truenas/apps` issues](https://github.com/truenas/apps/issues) and
 [pull requests](https://github.com/truenas/apps/pulls) for PixB. Open an issue or early draft pull
-request to announce the work and confirm that an `amd64`-only application with a companion
-PostgreSQL image is acceptable.
+request to announce the work and confirm that an `amd64`-only application is acceptable.
 
 The catalog contribution guide sets no attribution rule; this is a PixB requirement. The PixB
 maintainer must either open the catalog pull request or receive commit attribution through a valid
@@ -275,7 +271,7 @@ In `app.yaml`:
 
 In `ix_values.yaml`:
 
-- pin the public PixB and PixB PostgreSQL image tags;
+- pin the public PixB image tag and the library's PostgreSQL images by digest;
 - use image keys ending in `image` or `_image`;
 - define container-name and internal-port constants;
 - prefer the existing GHCR images.
@@ -393,7 +389,7 @@ Before opening the pull request:
 Open the pull request using the repository's
 [`App Addition` template](https://github.com/truenas/apps/blob/master/.github/PULL_REQUEST_TEMPLATE/app_addition.md).
 Include the upstream repository, documentation, license, PixB version, platforms, fixtures tested,
-TrueNAS version tested, screenshots, first-setup warning, custom database-image rationale, and the
+TrueNAS version tested, screenshots, first-setup warning, and the
 backup/recovery limitation or procedure.
 
 Respond to CI and maintainer review. Reviewers upload accepted visual assets to the TrueNAS CDN and
