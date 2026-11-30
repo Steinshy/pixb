@@ -52,7 +52,9 @@ storage limit unless an administrator sets one.
 
 **Behind a reverse proxy,** make the proxy overwrite `X-Forwarded-Host` and `X-Forwarded-Proto`, and
 don't let anything else reach the app directly. Passkeys are tied to the domain people use, so moving
-to a new domain means adding them again.
+to a new domain means adding them again. Uploads are sent in 10 MiB parts, so a proxy that limits how
+long it reads a request slows uploads on slow connections. Raise that limit if needed; for Traefik, it
+is `transport.respondingTimeouts.readTimeout` on the entrypoint (60 seconds by default).
 
 ## Your data
 
