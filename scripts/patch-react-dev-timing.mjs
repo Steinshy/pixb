@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { Script } from 'node:vm';
 
-// Next 16.4.4's vendored Flight client still omits the nonnegative end-time guard
+// Next 16.4.6's vendored Flight client still omits the nonnegative end-time guard
 // in its errored/aborted tracks. A 404 or redirect can leave end = -Infinity.
 // Keep this local to development; never replace the browser's Performance API.
 // Revisit when upgrading Next: https://github.com/react/react/pull/37563
@@ -42,8 +42,8 @@ export function patchReactDevTiming() {
   const require = createRequire(import.meta.url);
   const nextRoot = dirname(require.resolve('next/package.json'));
   const { version } = JSON.parse(readFileSync(join(nextRoot, 'package.json'), 'utf8'));
-  if (version !== '16.4.4') {
-    throw new Error(`Review the development timing guard for Next ${version}; it targets 16.4.4.`);
+  if (version !== '16.4.6') {
+    throw new Error(`Review the development timing guard for Next ${version}; it targets 16.4.6.`);
   }
   // Cover both dev bundlers. Production bundles are deliberately untouched.
   const updates = ['webpack', 'turbopack'].map((bundler) => {
