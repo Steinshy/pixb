@@ -66,6 +66,143 @@
     }, 2200);
   });
 
+  const lightbox = document.querySelector('[data-lightbox-dialog]');
+  const shots = [...document.querySelectorAll('[data-lightbox]')];
+  if (lightbox && shots.length && typeof lightbox.showModal === 'function') {
+    const image = lightbox.querySelector('[data-lightbox-image]');
+    const caption = lightbox.querySelector('[data-lightbox-caption]');
+    const counter = lightbox.querySelector('[data-lightbox-counter]');
+    const morphName = 'lightbox-shot';
+    let index = 0;
+    let transition = null;
+
+    lightbox.querySelectorAll('[data-lightbox-step]').forEach((button) => {
+      button.hidden = shots.length < 2;
+    });
+
+    const thumbAt = (position) => shots[position].querySelector('img');
+    const canMorph = () => 'startViewTransition' in document && !reducedMotion.matches;
+    const isVisible = (element) => {
+      const rect = element.getBoundingClientRect();
+      return rect.width > 0 && rect.bottom > 0 && rect.top < window.innerHeight;
+    };
+
+    const show = async (position) => {
+      index = (position + shots.length) % shots.length;
+      const shot = shots[index];
+      image.src = shot.href;
+      image.alt = thumbAt(index).alt;
+      const figcaption = shot.closest('figure')?.querySelector('figcaption');
+      caption.replaceChildren(...(figcaption ? figcaption.cloneNode(true).childNodes : []));
+      counter.textContent = `${index + 1} / ${shots.length}`;
+      try {
+        await image.decode();
+      } catch {
+        // A newer image replaced this one, or it failed to load; the dialog still opens.
+      }
+    };
+
+    // Runs a dialog change as a view transition that morphs `from` into `to`.
+    const morph = async (from, to, update) => {
+      from.style.viewTransitionName = morphName;
+      lightbox.dataset.morph = '';
+      transition = document.startViewTransition(async () => {
+        from.style.viewTransitionName = '';
+        to.style.viewTransitionName = morphName;
+        await update();
+      });
+      // A skipped transition (hidden tab, Escape) rejects `ready`; the update still runs.
+      transition.ready.catch(() => {});
+      try {
+        await transition.finished;
+      } catch {
+        // The update itself failed; the cleanup below leaves a usable state.
+      } finally {
+        from.style.viewTransitionName = '';
+        to.style.viewTransitionName = '';
+        delete lightbox.dataset.morph;
+        transition = null;
+      }
+    };
+
+    // One open, close or step at a time; overlapping clicks and keys are ignored.
+    let busy = false;
+    const exclusive = (action) => async (argument) => {
+      if (busy) return;
+      busy = true;
+      try {
+        await action(argument);
+      } finally {
+        busy = false;
+      }
+    };
+
+    const open = exclusive(async (position) => {
+      if (lightbox.open) return;
+      const thumb = thumbAt(position);
+      if (canMorph() && isVisible(thumb)) {
+        await morph(thumb, image, async () => {
+          await show(position);
+          lightbox.showModal();
+        });
+        return;
+      }
+      await show(position);
+      lightbox.showModal();
+    });
+
+    const close = exclusive(async () => {
+      if (!lightbox.open) return;
+      const thumb = thumbAt(index);
+      if (canMorph() && isVisible(thumb)) {
+        await morph(image, thumb, () => lightbox.close());
+      }
+      if (lightbox.open) lightbox.close();
+    });
+
+    const step = exclusive(async (offset) => {
+      if (!lightbox.open || shots.length < 2) return;
+      if (canMorph()) {
+        await morph(image, image, () => show(index + offset));
+        return;
+      }
+      await show(index + offset);
+      if (!reducedMotion.matches) {
+        image.animate([{ opacity: 0.35 }, { opacity: 1 }], { duration: 240, easing: 'ease-out' });
+      }
+    });
+
+    shots.forEach((shot, position) => {
+      shot.addEventListener('click', (event) => {
+        if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+          return;
+        event.preventDefault();
+        open(position);
+      });
+    });
+
+    lightbox.addEventListener('click', (event) => {
+      const stepButton = event.target.closest('[data-lightbox-step]');
+      if (stepButton) step(Number(stepButton.dataset.lightboxStep));
+      else close();
+    });
+
+    lightbox.addEventListener('keydown', (event) => {
+      if (event.key === 'ArrowLeft') step(-1);
+      else if (event.key === 'ArrowRight') step(1);
+      else return;
+      event.preventDefault();
+    });
+
+    lightbox.addEventListener('cancel', (event) => {
+      // Escape mid-change finishes it instantly and lets the dialog close natively.
+      if (transition) transition.skipTransition();
+      if (busy) return;
+      event.preventDefault();
+      close();
+    });
+  }
+
   document.querySelectorAll('[data-year]').forEach((element) => {
     element.textContent = String(new Date().getFullYear());
   });
