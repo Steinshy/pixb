@@ -4,12 +4,13 @@
 
 # PixB
 
-**A quiet, self-hosted library for your files.**
+**Your files, on your server.**
 
-Drop something in, find it later, and share it when you want to.
+Upload, organize and share files. From any device. No cloud account.
 
 [![CI](https://github.com/Vulptik/pixb/actions/workflows/ci.yml/badge.svg)](https://github.com/Vulptik/pixb/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Vulptik/pixb)](https://github.com/Vulptik/pixb/releases/latest)
+[![Available in TrueNAS Apps](https://img.shields.io/badge/TrueNAS_Apps-available-0095D5?logo=truenas&logoColor=white)](https://apps.truenas.com/catalog/pixb_community/)
 [![License: AGPL-3.0](https://img.shields.io/github/license/Vulptik/pixb?cacheSeconds=86400)](LICENSE)
 
 [Install](#install) · [Features](#features) · [Privacy](#privacy) · [Develop](#develop) · [License](#license)
@@ -20,7 +21,9 @@ Drop something in, find it later, and share it when you want to.
 
 ## Install
 
-You'll need Docker Compose on a Linux x86-64 machine. Each release publishes ready-made app and database images, so all you download is the Compose file and its settings:
+Using TrueNAS? Find PixB in **Apps** and install it from the [Community catalog](https://apps.truenas.com/catalog/pixb_community/).
+
+On another server, you'll need Docker Compose on a Linux x86-64 machine. Each release publishes ready-made app and database images, so all you download is the Compose file and its settings:
 
 ```sh
 mkdir pixb && cd pixb
@@ -43,17 +46,25 @@ Use fresh volumes for a new installation. To move to a newer release later, foll
 
 ## Features
 
-- **A private library for each account.** Drop in files, resume interrupted uploads, search by name, and filter by file type, favorites, or shared files.
-- **Favorites and collections.** Put a file in several collections without making copies or changing who can access it.
-- **Previews in the browser.** Browse images, videos, audio, and PDFs where your browser supports them. The original stays available to download.
-- **Links you can revoke.** Choose which individual files to share. Anyone with an active link can open it, and revoking it disables the old link.
-- **Account security and administration.** Sign in with passkeys or use authenticator codes as a second factor. Administrators can configure storage quotas, a per-file limit, and optional password-reset email.
-- **An API for your own tools.** Upload, organize, and share files with scoped API keys. See the [file API](docs/api.md).
-- **At home on desktop and mobile.** Light and dark themes, with the interface in English and French.
+Library, Favorites and Collections keep everything easy to find.
+
+- **Private libraries.** Every account gets its own library. Drop files in, search by name and filter by type, favorites or shared files.
+- **Favorites and collections.** Put a file in as many collections as you like, without copies and without sharing it.
+- **Previews in the browser.** Photos, videos, audio and PDFs open right there. The original is always a click away.
+- **Revocable share links.** Share one file at a time. Turn a link off and the old address stops working for good.
+- **Resumable uploads.** Big file, shaky connection? Interrupted uploads carry on from where they stopped.
+- **Passkeys and two-factor.** Sign in with a passkey, or add authenticator codes on top of your password.
+- **Simple administration.** Set storage quotas and a per-file size limit for your accounts.
+- **API access.** Upload, organize and share from scripts and apps with scoped API keys. See the [file API](docs/api.md).
+- **Desktop and mobile.** Light and dark themes, touch-friendly, in English and French.
 
 ## Privacy
 
-Files and generated previews stay on your server, with account and library metadata in PostgreSQL. PixB generates media previews with tools on the server. The Compose build disables Next.js telemetry, and browser assets, including fonts, are served by your instance. If you configure email, password-reset messages use the SMTP server you choose.
+Your files stay home. A private library on hardware you choose, with no tracking and no outside services required.
+
+- **Your storage.** Originals and previews stay on your server, and account and library data stays in its PostgreSQL database. Previews are generated on the server.
+- **Nothing phones home.** No telemetry or analytics: the Compose build turns off Next.js telemetry, and fonts and every other browser asset come from your own instance.
+- **Email is optional.** Connect your own mail server only if you want password-reset emails.
 
 ## Develop
 
