@@ -16,7 +16,7 @@ Drop something in, find it later, and share it when you want to.
 
 </div>
 
-![PixB's light-theme library with photo previews, favorites, and collections](docs/assets/library.webp)
+![PixB's light-theme library with photo previews, favorites, and collections](site/assets/library.webp)
 
 ## Install
 
