@@ -12,7 +12,14 @@
   const quote = (value) => `'${String(value).replace(/'/g, `'\\''`)}'`;
 
   // ---------- Code blocks: header bar with a copy button ----------
-  const LABELS = { sh: 'Terminal', env: '.env', json: 'JSON', caddy: 'Caddyfile', nginx: 'nginx' };
+  const LABELS = {
+    sh: 'Terminal',
+    env: '.env',
+    json: 'JSON',
+    yaml: 'YAML',
+    caddy: 'Caddyfile',
+    nginx: 'nginx',
+  };
   const enhancePre = (pre) => {
     if (pre.parentElement?.classList.contains('code-block')) return;
     const state = el('span', { className: 'copy-state', textContent: 'Copy' });
@@ -443,7 +450,9 @@
       'POST',
       'PATCH',
       'DELETE',
+      'PUT',
       'ANY',
+      'none',
       'read',
       'write',
       'delete',
@@ -646,6 +655,8 @@
             );
           else if (field.kind === 'tri') {
             if (raw) setPath(json, field.name, raw === 'true');
+          } else if (field.type === 'number' && /^\d+$/.test(raw)) {
+            setPath(json, field.name, Number(raw));
           } else if (raw || field.required) setPath(json, field.name, raw || 'VALUE');
         }
       });
@@ -655,7 +666,14 @@
       const sendsData = endpoint.body.length > 0 || forms.length > 0;
       if (endpoint.method !== 'GET' && (endpoint.method !== 'POST' || !sendsData))
         parts[0] += ` -X ${endpoint.method}`;
-      parts.push(`-H ${quote(`Authorization: Bearer ${key}`)}`);
+      // Session and administrator endpoints take the session cookie, not a key; setup and
+      // sign-in set it. Public endpoints need neither.
+      if (['read', 'write', 'delete'].includes(endpoint.scope)) {
+        parts.push(`-H ${quote(`Authorization: Bearer ${key}`)}`);
+      } else if (endpoint.scope !== 'none') {
+        parts.push('-b cookies.txt');
+      }
+      if (endpoint.cookie) parts.push('-c cookies.txt');
       if (endpoint.body.length)
         parts.push(
           `-H ${quote('Content-Type: application/json')}`,

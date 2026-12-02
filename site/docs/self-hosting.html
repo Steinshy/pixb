@@ -192,6 +192,11 @@
                     <code>ghcr.io/vulptik/pixb-postgres</code>.
                   </li>
                   <li>
+                    About 850 MB to download for the two images (app 702 MB, database 148 MB). An
+                    idle install used about 190 MiB of memory in a test (app about 155 MiB, database
+                    about 37 MiB); expect more with real use.
+                  </li>
+                  <li>
                     Disk space for your files, plus the 128 MiB of free space that uploads keep as a
                     margin.
                   </li>
@@ -206,6 +211,13 @@ curl -fL -o .env https://github.com/Vulptik/pixb/releases/latest/download/env.ex
 docker compose -f compose.production.yml pull
 docker compose -f compose.production.yml run --rm --no-deps init-config
 docker compose -f compose.production.yml up -d --wait app</code></pre>
+                <p>
+                  <code>init-config</code> prints <code>Installation secrets created.</code>; run
+                  again later, it prints
+                  <code>Installation secrets already exist and were kept unchanged.</code> and
+                  changes nothing. <code>up --wait</code> returns when the app reports healthy
+                  (about 20 seconds on a fresh install).
+                </p>
                 <p>
                   The downloaded <code>.env</code> already holds
                   <code>PUBLIC_URL=http://localhost:3010</code>, which is right for a trial on the
@@ -225,6 +237,33 @@ docker compose -f compose.production.yml up -d --wait app</code></pre>
                     administrator:</strong
                   >
                   whoever reaches it first creates that account.
+                </p>
+              </section>
+              <section aria-labelledby="truenas">
+                <h2 id="truenas">Install on TrueNAS</h2>
+                <p>
+                  PixB is in the TrueNAS Community catalog: open Apps, find PixB and install it, or
+                  see
+                  <a href="https://apps.truenas.com/catalog/pixb_community/">its catalog page</a>.
+                  The install form asks for:
+                </p>
+                <ul>
+                  <li>
+                    <strong>Public URL</strong> (required): the address people use, for example
+                    <code>https://pixb.example.com</code>. Scheme and host only, no path.
+                  </li>
+                  <li>
+                    <strong>Database Password</strong> and the Postgres image choice: leave the
+                    defaults unless you know why you need to change them.
+                  </li>
+                  <li><strong>WebUI Port</strong>: <code>30641</code> by default.</li>
+                  <li><strong>User ID and Group ID</strong>: <code>568</code> by default.</li>
+                </ul>
+                <p>
+                  Open <code>/setup</code> on that address to create the first administrator, as in
+                  the Docker install. The rest of this page (configuration, reverse proxy, backups)
+                  is written for Docker Compose; on TrueNAS use the app’s own storage and backup
+                  tools.
                 </p>
               </section>
               <section aria-labelledby="install">
@@ -374,6 +413,27 @@ docker compose -f compose.production.yml -f compose.build.yml build</code></pre>
                 </p>
               </section>
 
+              <section aria-labelledby="next-steps">
+                <h2 id="next-steps">Next steps</h2>
+                <ol>
+                  <li>Create the first administrator at <code>/setup</code>.</li>
+                  <li>Add people under Settings → Users (administrators only).</li>
+                  <li>Upload from the Library in the web app.</li>
+                  <li>
+                    For scripts, create an API key under Settings → API keys, then follow the
+                    <a href="api.html#api-quick-start">API quick start</a>.
+                  </li>
+                  <li>
+                    Optional: under Settings → Instance → Advanced you can set a custom address and
+                    a maximum upload size, and under Settings → Instance you can set up
+                    <a href="#smtp">email for password resets</a>.
+                  </li>
+                  <li>
+                    Take a first <a href="#back-up">backup</a> and check it with
+                    <code>verify</code>.
+                  </li>
+                </ol>
+              </section>
               <section aria-labelledby="remote-access">
                 <h2 id="remote-access">Access from other machines</h2>
                 <p>
@@ -425,7 +485,10 @@ PUBLIC_URL=http://192.168.1.20:3010</code></pre>
                   to the domain.
                 </p>
                 <p>
-                  Uploads are sent in 10 MiB parts. Allow request bodies of at least that size and a
+                  The web app uploads in 10 MiB parts, but API clients send a whole file in one
+                  request. Don’t cap the request body size in the proxy (PixB enforces its own
+                  limit: see Maximum upload size in
+                  <a href="api.html#account-and-instance">Account and instance</a>) and allow a
                   generous read timeout.
                 </p>
                 <p>
@@ -444,14 +507,15 @@ PUBLIC_URL=http://192.168.1.20:3010</code></pre>
                 </p>
                 <h3 id="nginx">nginx example</h3>
                 <p>
-                  The body size and timeout below are example values above the 10 MiB upload part
-                  size; adjust them to your setup.
+                  <code>client_max_body_size 0</code> turns off nginx’s own limit, which would
+                  otherwise reject large API uploads with <code>413</code>. The timeout is an
+                  example value; adjust it to your setup.
                 </p>
                 <pre data-lang="nginx"><code>server {
     listen 443 ssl;
     server_name files.example.com;
     # ssl_certificate ... ; ssl_certificate_key ... ;
-    client_max_body_size 16m;
+    client_max_body_size 0;
     proxy_read_timeout 300s;
     location / {
         proxy_pass http://127.0.0.1:3010;
@@ -527,6 +591,55 @@ PUBLIC_URL=http://192.168.1.20:3010</code></pre>
                   seconds by default).
                 </p>
               </section>
+              <section aria-labelledby="smtp">
+                <h2 id="smtp">Email (SMTP)</h2>
+                <p>
+                  Email is optional. PixB only uses it to send password-reset links; without it, use
+                  <a href="#recover-the-administrator-password">the administrator recovery</a>.
+                  Administrators set it up under Settings → Instance → Password recovery email:
+                </p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Field</th>
+                        <th>Notes</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>SMTP host</td>
+                        <td>Your mail server.</td>
+                      </tr>
+                      <tr>
+                        <td>Port</td>
+                        <td>587 if left empty.</td>
+                      </tr>
+                      <tr>
+                        <td>SMTP username</td>
+                        <td>If your server needs one.</td>
+                      </tr>
+                      <tr>
+                        <td>SMTP password</td>
+                        <td>Leave blank to keep the saved password.</td>
+                      </tr>
+                      <tr>
+                        <td>Sender address</td>
+                        <td>The address reset mail comes from.</td>
+                      </tr>
+                      <tr>
+                        <td>Use TLS</td>
+                        <td>Turn on if your server expects a TLS connection from the start.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p>
+                  Reset links use your <code>PUBLIC_URL</code> (or the saved custom address), never
+                  the address a request arrived on. The password is never shown again; the API
+                  reports only whether SMTP is configured.
+                </p>
+              </section>
               <section aria-labelledby="your-data">
                 <h2 id="your-data">Your data</h2>
                 <p>Everything lives in four volumes. Back them up together:</p>
@@ -594,13 +707,21 @@ docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
                 <h2 id="back-up">Back up</h2>
                 <p>
                   The backup tool lives in the repository: run it from a checkout of the release
-                  you’re running, with Node 26.13 or later. It stops the app while it copies and
-                  starts it again afterwards.
+                  you’re running, with Node 26.13 or later. It pauses the app while it copies (the
+                  database stays online) and restarts it afterwards.
                 </p>
                 <pre
                   data-lang="sh"
                 ><code>node scripts/backup.mjs backup pixb-production /private/backups/pixb-backup
 node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
+                <p>
+                  <code>pixb-production</code> is the Compose project name from
+                  <code>compose.production.yml</code>; if you started with <code>-p</code>, use that
+                  name. The tool refuses the names <code>pixb</code> and <code>pixb-next</code>,
+                  which are development installations. <code>verify</code> checks the checksums only
+                  and does not replace a restore drill, so try a <a href="#restore">restore</a> from
+                  time to time.
+                </p>
                 <p class="callout">
                   A backup holds a database dump, all files and secrets, the Compose file, and a
                   manifest with checksums and the exact image IDs.
@@ -614,6 +735,22 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
                 <p>
                   The tool never overwrites an existing folder. A folder marked
                   <code>.incomplete</code> is a failed backup.
+                </p>
+                <h3 id="schedule-backups">Schedule backups</h3>
+                <p>
+                  The script isn’t in the image. Clone the release you run (the same tag as
+                  <code>PIXB_VERSION</code>); it uses only Node built-ins, so no
+                  <code>npm install</code> is needed. Each backup needs a new folder, so name it
+                  with the date. An example weekly <code>cron</code> entry for a user who can run
+                  Docker, to adapt:
+                </p>
+                <pre
+                  data-lang="sh"
+                ><code>git clone --depth 1 --branch v1.1.1 https://github.com/Vulptik/pixb.git /opt/pixb-release
+0 3 * * 0  cd /opt/pixb-release &amp;&amp; node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)</code></pre>
+                <p>
+                  Old backups are never removed for you, so delete the ones you no longer need, and
+                  keep a copy off the host.
                 </p>
               </section>
               <section aria-labelledby="restore">
@@ -645,10 +782,30 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
                   <li>
                     In the app container, run <code>node docker/db-check.js arm-recovery</code>.
                   </li>
-                  <li>Recreate the app with <code>RECOVERY_MODE=true</code>.</li>
+                  <li>
+                    Add <code>RECOVERY_MODE=true</code> to <code>.env</code> and recreate the app:
+                    <code
+                      >docker compose -f compose.production.yml up -d --no-deps --pull never --wait
+                      app</code
+                    >.
+                  </li>
                   <li>Open <code>/recover</code> and set the new password. It works once.</li>
-                  <li>Remove <code>RECOVERY_MODE</code> and recreate the app.</li>
+                  <li>
+                    Remove the <code>RECOVERY_MODE</code> line and recreate the app the same way.
+                  </li>
                 </ol>
+                <p class="callout">
+                  Releases up to 1.1.1 don’t pass <code>RECOVERY_MODE</code> from
+                  <code>.env</code> to the app. With one of those, save the file below as
+                  <code>recovery.override.yml</code> and add
+                  <code>-f recovery.override.yml</code> after
+                  <code>-f compose.production.yml</code> in the command of step 3, and leave it out
+                  of the command in step 5. No <code>.env</code> line is needed then.
+                </p>
+                <pre data-lang="yaml"><code>services:
+  app:
+    environment:
+      RECOVERY_MODE: "true"</code></pre>
               </section>
               <section aria-labelledby="storage-errors">
                 <h2 id="storage-errors">Storage errors</h2>
@@ -663,9 +820,28 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
                 <h2 id="troubleshooting">Troubleshooting</h2>
                 <h3 id="ts-public-url">"Set the client-facing PixB address"</h3>
                 <p>
-                  Compose stops with this when <code>PUBLIC_URL</code> is empty or missing. Set it
-                  in <code>.env</code>, next to <code>compose.production.yml</code>, and run the
-                  command again.
+                  Compose stops with
+                  <code
+                    >required variable PUBLIC_URL is missing a value: Set the client-facing PixB
+                    address</code
+                  >
+                  when <code>PUBLIC_URL</code> is empty or missing. Set it in <code>.env</code>,
+                  next to <code>compose.production.yml</code>, and run the command again.
+                </p>
+                <h3 id="ts-public-url-format">PUBLIC_URL must be a plain http or https address</h3>
+                <p>
+                  Use a plain origin such as <code>https://files.example.com</code>: no path, query,
+                  fragment or credentials. A value with no scheme is treated as
+                  <code>https://</code>.
+                </p>
+                <p>
+                  Releases after 1.1.1 refuse to start with a bad value: the container keeps
+                  restarting and
+                  <code>docker compose -f compose.production.yml logs app</code> shows
+                  <code>PUBLIC_URL must be a plain http or https address…</code>. Release 1.1.1
+                  starts anyway, then uploads fail with <code>requestFailed</code> and the log shows
+                  <code>Invalid public URL</code>. Fix the value in <code>.env</code> and recreate
+                  the app.
                 </p>
                 <h3 id="ts-port">Port already in use</h3>
                 <p>
@@ -696,15 +872,68 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
                 <p>See <a href="#storage-errors">Storage errors</a>.</p>
               </section>
 
+              <section aria-labelledby="stop-and-uninstall">
+                <h2 id="stop-and-uninstall">Stop and uninstall</h2>
+                <p>Stop PixB and keep everything:</p>
+                <pre data-lang="sh"><code>docker compose -f compose.production.yml stop
+docker compose -f compose.production.yml up -d --wait app</code></pre>
+                <p>
+                  <code>down</code> removes the containers and network but keeps the four volumes,
+                  so <code>up</code> brings the same installation back:
+                </p>
+                <pre data-lang="sh"><code>docker compose -f compose.production.yml down</code></pre>
+                <p class="callout">
+                  <strong>Add <code>-v</code> only to delete everything.</strong>
+                  <code>down -v</code> removes the volumes: your files, database and keys are gone
+                  for good. Take a <a href="#back-up">backup</a> first.
+                </p>
+                <p>
+                  To remove PixB completely after a backup, run <code>down -v</code>, remove the
+                  images (<code
+                    >docker image rm ghcr.io/vulptik/pixb:VERSION
+                    ghcr.io/vulptik/pixb-postgres:VERSION</code
+                  >) and delete the folder that holds <code>compose.production.yml</code> and
+                  <code>.env</code>.
+                </p>
+              </section>
               <section aria-labelledby="housekeeping">
                 <h2 id="housekeeping">Housekeeping</h2>
                 <p>
                   PixB cleans up expired sessions and abandoned uploads every hour and recounts
                   storage every day, with no cron job needed. It logs orphaned files but never
-                  deletes them on its own. <code>scripts/maintenance.ts</code> lists them and can
-                  remove one at a time with <code>--delete-orphan</code>.
+                  deletes them on its own. The maintenance script isn’t in the image. From a
+                  checkout of your release with its dependencies installed and access to the
+                  database, <code>npm run maintenance</code> lists orphaned files,
+                  <code>npm run maintenance -- --delete-orphan PATH</code> removes one, and
+                  <code>--apply</code> runs the cleanup now.
                 </p>
-                <p><code>GET /api/health</code> reports whether the app is up.</p>
+                <p>
+                  <code>GET /api/health</code> (also served as <code>/api/v1/health</code>) reports
+                  whether the app can reach its database; see
+                  <a href="#verify-install">Check that it works</a>.
+                </p>
+              </section>
+              <section aria-labelledby="security-checklist">
+                <h2 id="security-checklist">Security checklist</h2>
+                <ul>
+                  <li>Keep <code>/setup</code> private until the first administrator exists.</li>
+                  <li>
+                    Serve PixB over HTTPS through a reverse proxy, and keep the default
+                    <code>127.0.0.1</code> binding unless the proxy runs elsewhere.
+                  </li>
+                  <li>
+                    Make the proxy overwrite <code>X-Forwarded-Host</code> and
+                    <code>X-Forwarded-Proto</code>, and let nothing else reach the app directly.
+                  </li>
+                  <li>Give each API key only the scopes it needs, and a short expiry.</li>
+                  <li>
+                    Store backups somewhere private: they aren’t encrypted. Keep a copy off the
+                    host.
+                  </li>
+                  <li>Turn <code>RECOVERY_MODE</code> off as soon as the recovery is done.</li>
+                  <li>Never delete volumes or regenerate secrets to fix an error.</li>
+                  <li>Read the release notes, and take a backup, before every upgrade.</li>
+                </ul>
               </section>
             </div>
             <nav aria-label="Pages" class="docs-pager">
@@ -717,10 +946,12 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
             <nav aria-label="On this page" class="grid">
               <a href="#requirements" class="docs-link" data-depth="2">Requirements</a
               ><a href="#quick-start" class="docs-link" data-depth="2">Quick start</a
+              ><a href="#truenas" class="docs-link" data-depth="2">Install on TrueNAS</a
               ><a href="#install" class="docs-link" data-depth="2">Install</a
               ><a href="#release" class="docs-link" data-depth="3">Release</a
               ><a href="#build-from-source" class="docs-link" data-depth="3">Build from source</a
               ><a href="#verify-install" class="docs-link" data-depth="2">Check that it works</a
+              ><a href="#next-steps" class="docs-link" data-depth="2">Next steps</a
               ><a href="#remote-access" class="docs-link" data-depth="2"
                 >Access from other machines</a
               ><a href="#ssh-tunnel" class="docs-link" data-depth="3"
@@ -731,9 +962,11 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
               ><a href="#caddy" class="docs-link" data-depth="3">Caddy example</a
               ><a href="#nginx" class="docs-link" data-depth="3">nginx example</a
               ><a href="#configuration" class="docs-link" data-depth="2">Configuration</a
+              ><a href="#smtp" class="docs-link" data-depth="2">Email (SMTP)</a
               ><a href="#your-data" class="docs-link" data-depth="2">Your data</a
               ><a href="#upgrade" class="docs-link" data-depth="2">Upgrade</a
               ><a href="#back-up" class="docs-link" data-depth="2">Back up</a
+              ><a href="#schedule-backups" class="docs-link" data-depth="3">Schedule backups</a
               ><a href="#restore" class="docs-link" data-depth="2">Restore</a
               ><a href="#recover-the-administrator-password" class="docs-link" data-depth="2"
                 >Recover the administrator password</a
@@ -741,6 +974,8 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
               ><a href="#troubleshooting" class="docs-link" data-depth="2">Troubleshooting</a
               ><a href="#ts-public-url" class="docs-link" data-depth="3"
                 >"Set the client-facing PixB address"</a
+              ><a href="#ts-public-url-format" class="docs-link" data-depth="3"
+                >PUBLIC_URL must be a plain http or https address</a
               ><a href="#ts-port" class="docs-link" data-depth="3">Port already in use</a
               ><a href="#ts-permissions" class="docs-link" data-depth="3"
                 >Permission errors on host folders</a
@@ -748,7 +983,9 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
                 >Refuses to start: secrets don’t match</a
               ><a href="#ts-storage" class="docs-link" data-depth="3"
                 >Uploads fail with 507 or 503</a
-              ><a href="#housekeeping" class="docs-link" data-depth="2">Housekeeping</a>
+              ><a href="#stop-and-uninstall" class="docs-link" data-depth="2">Stop and uninstall</a
+              ><a href="#housekeeping" class="docs-link" data-depth="2">Housekeeping</a
+              ><a href="#security-checklist" class="docs-link" data-depth="2">Security checklist</a>
             </nav>
           </aside>
         </div>

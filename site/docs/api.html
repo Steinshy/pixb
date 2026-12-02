@@ -173,27 +173,20 @@
                   supplied bearer key always determines API scope, even when a session cookie also
                   exists. IDs and file sizes are JSON strings. Responses never expose physical
                   storage paths or saved credentials. Errors have an HTTP status and a
-                  <code>message</code> field; library errors also include a stable
-                  <code>code</code> for localization.
-                </p>
-                <p>
-                  The admin instance endpoint returns <code>settings.publicUrl</code> as the
-                  effective address and <code>settings.publicUrlOverride</code> as the explicitly
-                  saved override (empty when inherited). <code>PATCH /instance</code> accepts
-                  <code>settings.publicUrl</code> to set/clear the override; the derived
-                  <code>publicUrlOverride</code> field is read-only.
-                </p>
-                <p>
-                  Precedence is stored override, then installation <code>PUBLIC_URL</code>, then
-                  request origin for ordinary links only. Password-reset mail requires one of the
-                  trusted configured addresses. URLs must be HTTP/HTTPS origins; subpath hosting is
-                  unsupported.
+                  <code>message</code> field. Library routes (files, uploads, sharing, collections)
+                  also return a stable <code>code</code> that is used as the message, for example
+                  <code>{"message":"notFound","code":"notFound"}</code>. Account, instance, API key
+                  and setup routes return readable text without a <code>code</code>, for example
+                  <code>{"message":"Unauthorized"}</code>.
                 </p>
               </section>
               <section aria-labelledby="api-quick-start">
                 <h2 id="api-quick-start">API quick start</h2>
                 <ol>
-                  <li>Create a key in Settings → API keys. Give it read and write scope.</li>
+                  <li>
+                    Create a key in Settings → API keys. Give it read and write scope, and copy it:
+                    it is shown once. <a href="#api-keys">More on keys</a>.
+                  </li>
                   <li>
                     Send it as <code>Authorization: Bearer YOUR_KEY</code> to
                     <code>/api/v1</code> on your <code>PUBLIC_URL</code>.
@@ -201,29 +194,48 @@
                 </ol>
                 <h3 id="api-qs-upload">Upload a file</h3>
                 <pre data-lang="sh"><code>curl -H 'Authorization: Bearer YOUR_KEY' \
-  -F 'file=@picture.png' \
+  -F 'file=@notes.txt' \
   https://files.example.com/api/v1/uploads</code></pre>
                 <p>
-                  It returns HTTP 201 with <code>{file, shareUrl, rawUrl}</code>. Uploads are
-                  private, so <code>shareUrl</code> is <code>null</code>.
+                  It returns HTTP 201. Uploads are private, so <code>shareUrl</code> is
+                  <code>null</code>:
                 </p>
+                <pre data-lang="json"><code>{
+  "file": {
+    "id": "1", "name": "notes.txt", "mime": "text/plain", "size": "17",
+    "createdAt": "2026-12-02T17:42:44.559Z", "kind": "document",
+    "favorite": false, "shared": false, "collections": [],
+    "links": {
+      "original": "https://files.example.com/raw/AbC…xyz.txt",
+      "download": "https://files.example.com/dl/AbC…xyz.txt",
+      "thumbnail": null, "poster": null, "preview": null,
+      "share": "https://files.example.com/s/AbC…xyz.txt"
+    }
+  },
+  "shareUrl": null,
+  "rawUrl": "https://files.example.com/raw/AbC…xyz.txt"
+}</code></pre>
                 <p>Add <code>-F 'share=true'</code> to publish it at once.</p>
                 <h3 id="api-qs-share">Share an existing file</h3>
                 <pre data-lang="sh"><code>curl -X POST -H 'Authorization: Bearer YOUR_KEY' \
   https://files.example.com/api/v1/medias/FILE_ID/share</code></pre>
                 <p>
-                  It returns <code>{file, shareUrl, rawUrl}</code>. <code>DELETE</code> on the same
-                  path turns sharing off and breaks the old links.
+                  It returns the same <code>{file, shareUrl, rawUrl}</code> with
+                  <code>shared: true</code> and a real <code>shareUrl</code>. <code>DELETE</code> on
+                  the same path turns sharing off and breaks the old links.
                 </p>
                 <h3 id="api-qs-list">List your files</h3>
                 <pre data-lang="sh"><code>curl -H 'Authorization: Bearer YOUR_KEY' \
   'https://files.example.com/api/v1/medias?page=1'</code></pre>
                 <p>
-                  It returns <code>{files, total, page, hasMore}</code>, up to 40 files per page.
+                  It returns <code>{"files":[…],"total":1,"page":1,"hasMore":false}</code>, up to 40
+                  files per page. See <a href="#paginate">Paginate</a> for more than one page.
                 </p>
-                <p>IDs and sizes are strings. Errors carry a <code>message</code> field.</p>
+                <p>
+                  IDs and sizes are strings. Errors carry a <code>message</code> field; see the
+                  <a href="#overview">overview</a> for their two shapes.
+                </p>
               </section>
-
               <section aria-labelledby="explorer" data-explorer hidden>
                 <h2 id="explorer">Endpoint explorer</h2>
                 <p>
@@ -521,26 +533,13 @@
                       "example": null
                     },
                     {
-                      "id": "api-keys",
-                      "method": "ANY",
-                      "path": "/api_keys",
-                      "scope": "session",
-                      "group": "Account and instance",
-                      "summary": "Create, list (without secret) and revoke API keys; requires a live session",
-                      "anchor": "account-and-instance",
-                      "query": [],
-                      "body": [],
-                      "multipart": [],
-                      "example": null
-                    },
-                    {
                       "id": "get-instance",
                       "method": "GET",
                       "path": "/instance",
                       "scope": "admin",
                       "group": "Account and instance",
                       "summary": "Instance settings; settings.publicUrl effective, settings.publicUrlOverride saved",
-                      "anchor": "overview",
+                      "anchor": "account-and-instance",
                       "query": [],
                       "body": [],
                       "multipart": [],
@@ -553,7 +552,7 @@
                       "scope": "admin",
                       "group": "Account and instance",
                       "summary": "Update instance settings; set or clear the public URL override",
-                      "anchor": "overview",
+                      "anchor": "account-and-instance",
                       "query": [],
                       "body": [
                         {
@@ -561,19 +560,207 @@
                           "type": "string",
                           "required": false,
                           "note": "Sets/clears the override; HTTP/HTTPS origin, no subpath; publicUrlOverride is read-only"
+                        },
+                        {
+                          "name": "settings.maxUploadSize",
+                          "type": "number",
+                          "required": false,
+                          "note": "Whole MB; 0 for unlimited; larger uploads get 413 fileTooLarge"
                         }
                       ],
                       "multipart": [],
                       "example": null
                     },
                     {
-                      "id": "settings-smtp",
-                      "method": "ANY",
+                      "id": "list-api-keys",
+                      "method": "GET",
+                      "path": "/api_keys",
+                      "scope": "session",
+                      "group": "Account and instance",
+                      "summary": "List your unexpired keys, 10 per page; the secret is never shown",
+                      "anchor": "api-keys",
+                      "query": [
+                        { "name": "page", "values": "1, 2, ...", "note": "" },
+                        { "name": "query", "values": "text", "note": "Filter by key name" }
+                      ],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "create-api-key",
+                      "method": "POST",
+                      "path": "/api_keys",
+                      "scope": "session",
+                      "group": "Account and instance",
+                      "summary": "Create a key; the secret is returned once as encoded_token (HTTP 201)",
+                      "anchor": "api-keys",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "api_key.name",
+                          "type": "string",
+                          "required": true,
+                          "note": "Up to 20 characters"
+                        },
+                        {
+                          "name": "api_key.description",
+                          "type": "string",
+                          "required": false,
+                          "note": "Up to 80 characters"
+                        },
+                        {
+                          "name": "api_key.expiration",
+                          "type": "number",
+                          "required": true,
+                          "note": "0 = 1 day, 1 = 7 days, 2 = 30 days, 3 = 365 days, 4 = never"
+                        },
+                        {
+                          "name": "api_key.scopes",
+                          "type": "string[]",
+                          "required": true,
+                          "note": "read, write, delete"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "revoke-api-key",
+                      "method": "DELETE",
+                      "path": "/api_keys/:id",
+                      "scope": "session",
+                      "group": "Account and instance",
+                      "summary": "Revoke a key",
+                      "anchor": "api-keys",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "get-smtp",
+                      "method": "GET",
                       "path": "/settings/smtp",
                       "scope": "admin",
                       "group": "Account and instance",
-                      "summary": "SMTP settings; requires an administrator",
+                      "summary": "SMTP settings; never includes the password",
                       "anchor": "account-and-instance",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "put-smtp",
+                      "method": "PUT",
+                      "path": "/settings/smtp",
+                      "scope": "admin",
+                      "group": "Account and instance",
+                      "summary": "Save SMTP settings",
+                      "anchor": "account-and-instance",
+                      "query": [],
+                      "body": [
+                        { "name": "host", "type": "string", "required": false, "note": "" },
+                        {
+                          "name": "port",
+                          "type": "number",
+                          "required": false,
+                          "note": "587 if empty"
+                        },
+                        { "name": "user", "type": "string", "required": false, "note": "" },
+                        {
+                          "name": "pass",
+                          "type": "string",
+                          "required": false,
+                          "note": "Leave out to keep the saved password"
+                        },
+                        {
+                          "name": "from",
+                          "type": "string",
+                          "required": false,
+                          "note": "Sender address"
+                        },
+                        {
+                          "name": "secure",
+                          "type": "boolean",
+                          "required": false,
+                          "note": "Use TLS"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "setup",
+                      "method": "POST",
+                      "path": "/setup",
+                      "scope": "none",
+                      "group": "Account and instance",
+                      "summary": "Create the first administrator (only before one exists); sets the session cookie",
+                      "anchor": "setup-and-sign-in",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "admin.username",
+                          "type": "string",
+                          "required": true,
+                          "note": ""
+                        },
+                        { "name": "admin.email", "type": "string", "required": true, "note": "" },
+                        {
+                          "name": "admin.password",
+                          "type": "string",
+                          "required": true,
+                          "note": ""
+                        },
+                        {
+                          "name": "admin.password_confirmation",
+                          "type": "string",
+                          "required": true,
+                          "note": ""
+                        },
+                        {
+                          "name": "settings.public_url",
+                          "type": "string",
+                          "required": false,
+                          "note": "Saved as the custom address"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null,
+                      "cookie": "write"
+                    },
+                    {
+                      "id": "sign-in",
+                      "method": "POST",
+                      "path": "/sessions",
+                      "scope": "none",
+                      "group": "Account and instance",
+                      "summary": "Sign in; sets the session cookie",
+                      "anchor": "setup-and-sign-in",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "user.login",
+                          "type": "string",
+                          "required": true,
+                          "note": "Username or email"
+                        },
+                        { "name": "user.password", "type": "string", "required": true, "note": "" }
+                      ],
+                      "multipart": [],
+                      "example": null,
+                      "cookie": "write"
+                    },
+                    {
+                      "id": "health",
+                      "method": "GET",
+                      "path": "/health",
+                      "scope": "none",
+                      "group": "Account and instance",
+                      "summary": "Reports whether the app can reach its database",
+                      "anchor": "setup-and-sign-in",
                       "query": [],
                       "body": [],
                       "multipart": [],
@@ -633,6 +820,46 @@
                   </table>
                 </div>
                 <p>
+                  An unknown <code>type</code> or a <code>page</code> below 1 is not rejected: the
+                  request still succeeds with HTTP 200.
+                </p>
+                <h3 id="file-objects">File objects</h3>
+                <p>Every file is returned in the same shape (IDs and sizes are strings):</p>
+                <pre data-lang="json"><code>{
+  "id": "1",
+  "name": "notes.txt",
+  "mime": "text/plain",
+  "size": "17",
+  "createdAt": "2026-12-02T17:42:44.559Z",
+  "kind": "document",
+  "favorite": false,
+  "shared": false,
+  "collections": [],
+  "links": {
+    "original": "/raw/…", "download": "/dl/…", "thumbnail": null,
+    "poster": null, "preview": null, "share": "/s/…"
+  }
+}</code></pre>
+                <p>
+                  In list, get and update responses <code>links</code> are paths on your server (add
+                  your address in front); in upload and share responses they are full URLs.
+                  <code>links.share</code> is filled in even for a private file, but it only works
+                  once sharing is enabled: use <code>shareUrl</code> to tell whether a file is
+                  shared.
+                </p>
+                <h3 id="paginate">Paginate</h3>
+                <p>
+                  Keep requesting the next page while <code>hasMore</code> is <code>true</code>. A
+                  shell example with <code>jq</code> (to adapt):
+                </p>
+                <pre data-lang="sh"><code>page=1
+while :; do
+  body=$(curl -s -H 'Authorization: Bearer YOUR_KEY' "https://files.example.com/api/v1/medias?page=$page")
+  echo "$body" | jq -r '.files[].name'
+  [ "$(echo "$body" | jq .hasMore)" = true ] || break
+  page=$((page + 1))
+done</code></pre>
+                <p>
                   <code>GET /medias/:id</code> requires read.
                   <code>PATCH /medias/:id</code> requires write and accepts
                   <code>{name?, favorite?}</code>. <code>DELETE /medias/:id</code> requires delete
@@ -647,6 +874,9 @@
                   containing <code>file</code>, optionally <code>collection</code> (an owned
                   collection ID). Uploads are private by default. Optional per-user quotas, content
                   validation, and upload-size limits are enforced. There is no file-type allowlist.
+                  An administrator can set a maximum upload size (in MB, <code>0</code> for
+                  unlimited) under Settings → Instance → Advanced; a larger file is refused with
+                  HTTP 413 and <code>{"message":"fileTooLarge","code":"fileTooLarge"}</code>.
                 </p>
                 <p>
                   New users, including the first administrator, have no per-user limit by default.
@@ -729,11 +959,156 @@
                 <h2 id="account-and-instance">Account and instance</h2>
                 <p>
                   The application retains authenticated user/profile, sessions,
-                  passkey/TOTP/recovery, and <code>/api_keys</code> endpoints. Keys can be created,
-                  listed without their secret, and revoked. Account security operations require a
-                  live session rather than a scoped uploader key. <code>/instance</code>, user
-                  administration, and <code>/settings/smtp</code> require an administrator. No
-                  registration, folders, public upload requests, or statistics API is provided.
+                  passkey/TOTP/recovery, and <code>/api_keys</code> endpoints. Account security
+                  operations require a live session rather than a scoped uploader key.
+                  <code>/instance</code>, user administration, and
+                  <code>/settings/smtp</code> require an administrator signed in with a session: an
+                  API key, even an administrator’s, gets <code>401</code>. No registration, folders,
+                  public upload requests, or statistics API is provided.
+                </p>
+                <h3 id="instance-settings">Instance settings</h3>
+                <p>
+                  The admin instance endpoint returns <code>settings.publicUrl</code> as the
+                  effective address and <code>settings.publicUrlOverride</code> as the explicitly
+                  saved override (empty when inherited). <code>PATCH /instance</code> accepts
+                  <code>settings.publicUrl</code> to set/clear the override; the derived
+                  <code>publicUrlOverride</code> field is read-only.
+                </p>
+                <p>
+                  Precedence is stored override, then installation <code>PUBLIC_URL</code>, then
+                  request origin for ordinary links only. Password-reset mail requires one of the
+                  trusted configured addresses. URLs must be HTTP/HTTPS origins; subpath hosting is
+                  unsupported.
+                </p>
+                <p>
+                  <code>GET /instance</code> returns
+                  <code>{"settings":{"publicUrl","publicUrlOverride","maxUploadSize"}}</code>.
+                  <code>PATCH /instance</code> accepts <code>settings.publicUrl</code> (a plain
+                  origin, or an empty string to clear the override) and
+                  <code>settings.maxUploadSize</code> (whole MB, <code>0</code> for unlimited). A
+                  path in <code>publicUrl</code> is refused with 422.
+                </p>
+                <h3 id="smtp-settings">SMTP settings</h3>
+                <p>
+                  <code>GET /settings/smtp</code> returns
+                  <code>{host, port, user, from, secure, configured}</code> and never the password.
+                  <code>PUT /settings/smtp</code> takes <code>host</code>, <code>port</code> (587 if
+                  empty), <code>user</code>, <code>pass</code> (leave out to keep the saved
+                  password), <code>from</code> and <code>secure</code>, and answers
+                  <code>{"message":"SMTP settings saved."}</code>.
+                </p>
+              </section>
+              <section aria-labelledby="api-keys">
+                <h2 id="api-keys">API keys</h2>
+                <p>
+                  Create keys under Settings → API keys, or with <code>POST /api_keys</code> and a
+                  session. The secret is shown once, so copy it then; the list never shows it again.
+                </p>
+                <div class="table-wrap">
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Field</th>
+                          <th>Rules</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td><code>name</code></td>
+                          <td>Required, up to 20 characters.</td>
+                        </tr>
+                        <tr>
+                          <td><code>description</code></td>
+                          <td>Optional, up to 80 characters.</td>
+                        </tr>
+                        <tr>
+                          <td><code>expiration</code></td>
+                          <td>
+                            Required: <code>0</code> is 1 day, <code>1</code> is 7 days,
+                            <code>2</code> is 30 days, <code>3</code> is 365 days,
+                            <code>4</code> never expires.
+                          </td>
+                        </tr>
+                        <tr>
+                          <td><code>scopes</code></td>
+                          <td>
+                            Required, any of <code>read</code>, <code>write</code>,
+                            <code>delete</code>.
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <p>
+                  The request body is
+                  <code>{"api_key":{"name":"backup","expiration":1,"scopes":["read"]}}</code> and
+                  the response (HTTP 201) is <code>{"encoded_token":"…"}</code>.
+                  <code>GET /api_keys</code> lists only keys that haven’t expired, 10 per page (use
+                  <code>page</code>, and <code>query</code> to filter by name), and
+                  <code>DELETE /api_keys/:id</code> revokes one. A key can’t be used to manage keys:
+                  that needs a live session.
+                </p>
+                <div class="table-wrap">
+                  <div class="table-wrap">
+                    <table>
+                      <thead>
+                        <tr>
+                          <th>Scope</th>
+                          <th>Allows</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td><code>read</code></td>
+                          <td>
+                            List and read files and collections; read originals and downloads of
+                            your own files.
+                          </td>
+                        </tr>
+                        <tr>
+                          <td><code>write</code></td>
+                          <td>
+                            Upload, rename and favorite files, enable and disable sharing, create
+                            and rename collections, change collection members.
+                          </td>
+                        </tr>
+                        <tr>
+                          <td><code>delete</code></td>
+                          <td>Delete files and collections.</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+                <p>
+                  A key without the scope an endpoint needs gets <code>403</code> with
+                  <code>forbidden</code>. A bearer key decides the scope even when a session cookie
+                  is also sent.
+                </p>
+              </section>
+              <section aria-labelledby="setup-and-sign-in">
+                <h2 id="setup-and-sign-in">Setup, sign-in and health</h2>
+                <p>
+                  For scripted installs, <code>POST /api/v1/setup</code> creates the first
+                  administrator, and only while no administrator exists (otherwise 409
+                  <code>Setup already completed.</code>; 10 attempts per 15 minutes per address).
+                  The body is
+                  <code
+                    >{"admin":{"username","email","password","password_confirmation"},"settings":{"public_url"}}</code
+                  >. It answers 201 with <code>{token, expires_at}</code> and sets the session
+                  cookie. Passing <code>settings.public_url</code> saves it as the custom address.
+                </p>
+                <p>
+                  <code>POST /api/v1/sessions</code> signs in with
+                  <code>{"user":{"login","password"}}</code>, where <code>login</code> is the
+                  username or email, and sets the session cookie.
+                </p>
+                <p>
+                  <code>GET /api/health</code> and <code>GET /api/v1/health</code> need no
+                  authentication and return <code>{"status":"ok","db":"up","latency_ms":2}</code>,
+                  or HTTP 500 with <code>{"status":"error","db":"down"}</code>.
                 </p>
               </section>
             </div>
@@ -752,11 +1127,18 @@
               ><a href="#api-qs-list" class="docs-link" data-depth="3">List your files</a
               ><a href="#explorer" class="docs-link" data-depth="2">Endpoint explorer</a
               ><a href="#library" class="docs-link" data-depth="2">Library</a
+              ><a href="#file-objects" class="docs-link" data-depth="3">File objects</a
+              ><a href="#paginate" class="docs-link" data-depth="3">Paginate</a
               ><a href="#upload" class="docs-link" data-depth="2">Upload</a
               ><a href="#sharing" class="docs-link" data-depth="2">Sharing</a
               ><a href="#collections" class="docs-link" data-depth="2">Collections</a
               ><a href="#account-and-instance" class="docs-link" data-depth="2"
                 >Account and instance</a
+              ><a href="#instance-settings" class="docs-link" data-depth="3">Instance settings</a
+              ><a href="#smtp-settings" class="docs-link" data-depth="3">SMTP settings</a
+              ><a href="#api-keys" class="docs-link" data-depth="2">API keys</a
+              ><a href="#setup-and-sign-in" class="docs-link" data-depth="2"
+                >Setup, sign-in and health</a
               >
             </nav>
           </aside>
