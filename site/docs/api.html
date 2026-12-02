@@ -172,12 +172,19 @@
                   <code>Authorization: Bearer &lt;key&gt;</code> or an application session cookie. A
                   supplied bearer key always determines API scope, even when a session cookie also
                   exists. IDs and file sizes are JSON strings. Responses never expose physical
-                  storage paths or saved credentials. Errors have an HTTP status and a
-                  <code>message</code> field. Library routes (files, uploads, sharing, collections)
-                  also return a stable <code>code</code> that is used as the message, for example
-                  <code>{"message":"notFound","code":"notFound"}</code>. Account, instance, API key
-                  and setup routes return readable text without a <code>code</code>, for example
-                  <code>{"message":"Unauthorized"}</code>.
+                  storage paths or saved credentials. Errors have an HTTP status and a JSON body
+                  with a <code>message</code> and a stable <code>code</code>, for example
+                  <code>{"message":"Unauthorized","code":"unauthorized"}</code>; validation errors
+                  also carry <code>items</code>. Match on <code>code</code>: on library routes
+                  (files, uploads, sharing, collections) it is specific and
+                  <code>message</code> repeats it (for example <code>fileTooLarge</code>), while on
+                  other routes <code>message</code> is readable text that may change and
+                  <code>code</code> is the one for the HTTP status: <code>badRequest</code> (400),
+                  <code>unauthorized</code> (401), <code>forbidden</code> (403),
+                  <code>notFound</code> (404), <code>conflict</code> (409),
+                  <code>invalidInput</code> (422), <code>rateLimited</code> (429) and
+                  <code>requestFailed</code> (5xx). Releases up to 1.1.1 return no
+                  <code>code</code> on routes outside the library.
                 </p>
               </section>
               <section aria-labelledby="api-quick-start">
@@ -233,7 +240,7 @@
                 </p>
                 <p>
                   IDs and sizes are strings. Errors carry a <code>message</code> field; see the
-                  <a href="#overview">overview</a> for their two shapes.
+                  <a href="#overview">overview</a> for their format.
                 </p>
               </section>
               <section aria-labelledby="explorer" data-explorer hidden>

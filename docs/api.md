@@ -2,7 +2,7 @@
 
 ## Overview
 
-Base: `/api/v1`. Authenticate using `Authorization: Bearer <key>` or an application session cookie. A supplied bearer key always determines API scope, even when a session cookie also exists. IDs and file sizes are JSON strings. Responses never expose physical storage paths or saved credentials. Errors have an HTTP status and a `message` field. Library routes (files, uploads, sharing, collections) also return a stable `code` that is used as the message, for example `{"message":"notFound","code":"notFound"}`. Account, instance, API key and setup routes return readable text without a `code`, for example `{"message":"Unauthorized"}`.
+Base: `/api/v1`. Authenticate using `Authorization: Bearer <key>` or an application session cookie. A supplied bearer key always determines API scope, even when a session cookie also exists. IDs and file sizes are JSON strings. Responses never expose physical storage paths or saved credentials. Errors have an HTTP status and a JSON body with a `message` and a stable `code`, for example `{"message":"Unauthorized","code":"unauthorized"}`; validation errors also carry `items`. Match on `code`: on library routes (files, uploads, sharing, collections) it is specific and `message` repeats it (for example `fileTooLarge`), while on other routes `message` is readable text that may change and `code` is the one for the HTTP status: `badRequest` (400), `unauthorized` (401), `forbidden` (403), `notFound` (404), `conflict` (409), `invalidInput` (422), `rateLimited` (429) and `requestFailed` (5xx). Releases up to 1.1.1 return no `code` on routes outside the library.
 
 ## API quick start
 
@@ -65,7 +65,7 @@ curl -H 'Authorization: Bearer YOUR_KEY' \
 
 It returns `{"files":[…],"total":1,"page":1,"hasMore":false}`, up to 40 files per page. See [Paginate](#paginate) for more than one page.
 
-IDs and sizes are strings. Errors carry a `message` field; see the [overview](#overview) for their two shapes.
+IDs and sizes are strings. Errors carry a `message` field; see the [overview](#overview) for their format.
 
 ## Library
 
