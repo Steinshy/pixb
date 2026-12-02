@@ -1,13 +1,12 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { normalizePublicUrl } from '@/lib/server/publicUrl';
 
 const require = createRequire(import.meta.url);
-const {
-  databaseUrl,
-  assertMigrationState,
-  armRecovery,
-  checkRecovery,
-} = require('../../docker/db-check.js');
+const dbCheck = require('../../docker/db-check.js');
+const { databaseUrl, assertMigrationState, armRecovery, checkRecovery } = dbCheck;
+const { validatePublicUrl, PUBLIC_URL_ERROR } = require('../../docker/startup.js');
 
 function database(hasHistory: boolean, hasTables: boolean, history: object[] = []) {
   return {
@@ -132,5 +131,100 @@ describe('explicit operator recovery', () => {
     await armRecovery(client);
     expect(client.query.mock.calls[1][0]).toContain('updated_at');
     expect(client.query.mock.calls[1][0]).toContain('ON CONFLICT');
+  });
+
+  it('forwards RECOVERY_MODE from .env to the production app container', () => {
+    const compose = readFileSync('compose.production.yml', 'utf8');
+    const app = compose.slice(compose.indexOf('\n  app:'), compose.indexOf('\n  db:'));
+    expect(app).toMatch(/^ {6}RECOVERY_MODE: \$\{RECOVERY_MODE:-\}$/m);
+  });
+});
+
+describe('container public address check', () => {
+  let active: { mockRestore(): void }[] = [];
+
+  afterEach(() => {
+    for (const spy of active) spy.mockRestore();
+    active = [];
+  });
+
+  // startup.js binds its helpers when loaded, so spy first and load a fresh copy.
+  function loadStartup() {
+    const spies = [
+      vi.spyOn(dbCheck, 'databaseUrl').mockReturnValue('postgresql://u:p@db/pixb?schema=public'),
+      vi.spyOn(dbCheck, 'loadMigrations').mockReturnValue(new Map([['init', 'checksum']])),
+      vi.spyOn(dbCheck, 'waitForDb').mockResolvedValue(undefined),
+      vi.spyOn(dbCheck, 'withClient').mockResolvedValue({}),
+    ];
+    active = [...spies, vi.spyOn(console, 'log').mockImplementation(() => {})];
+    const file = require.resolve('../../docker/startup.js');
+    delete require.cache[file];
+    const { startup } = require(file);
+    delete require.cache[file];
+    const run = vi.fn().mockReturnValue({ status: 0 });
+    return { startup, spies, run };
+  }
+
+  it.each([
+    'http://localhost:3010/sub',
+    'http://u:p@localhost:3010',
+    'https://files.example.com/?a=1',
+    'https://files.example.com/#x',
+    'ftp://files.example.com',
+  ])('refuses %s before touching the database', async (value) => {
+    const { startup, spies, run } = loadStartup();
+    await expect(startup({ PUBLIC_URL: value }, run)).rejects.toThrow(PUBLIC_URL_ERROR);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('reports the exact operator message for an invalid address', async () => {
+    const { startup, run } = loadStartup();
+    await expect(startup({ PUBLIC_URL: 'http://localhost:3010/sub' }, run)).rejects.toThrow(
+      new Error(
+        'PUBLIC_URL must be a plain http or https address such as https://files.example.com (no path, query or credentials).',
+      ),
+    );
+  });
+
+  it.each([
+    'http://localhost:3010',
+    'https://files.example.com:8443',
+    'files.example.com',
+    'https://files.example.com/',
+    undefined,
+  ])('starts with %s', async (value) => {
+    const { startup, run } = loadStartup();
+    await expect(startup({ PUBLIC_URL: value }, run)).resolves.toBeUndefined();
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    '',
+    '   ',
+    'http://localhost:3010',
+    ' HTTPS://Files.Example.com:443/ ',
+    'files.example.com',
+    'files.example.com:8443',
+    'http://[::1]:3010',
+    'http://localhost:3010/sub',
+    'http://u:p@localhost:3010',
+    'http://u@localhost:3010',
+    'https://files.example.com/?a=1',
+    'https://files.example.com/?',
+    'https://files.example.com/#x',
+    'ftp://files.example.com',
+    'javascript:alert(1)',
+    'https://',
+    'http://exa mple.com',
+  ])('agrees with the app on %j', (value) => {
+    let expected: string | null;
+    try {
+      expected = normalizePublicUrl(value);
+    } catch {
+      expected = null;
+    }
+    if (expected === null) expect(() => validatePublicUrl(value)).toThrow(PUBLIC_URL_ERROR);
+    else expect(validatePublicUrl(value)).toBe(expected);
   });
 });

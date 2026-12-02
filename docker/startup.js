@@ -9,7 +9,34 @@ const {
   checkRecovery,
 } = require('./db-check');
 
+const PUBLIC_URL_ERROR =
+  'PUBLIC_URL must be a plain http or https address such as https://files.example.com (no path, query or credentials).';
+
+// Same rules as normalizePublicUrl in lib/server/publicUrl.ts (tests keep them in agreement).
+// Empty stays allowed: Compose requires the value and other launchers set their own.
+function validatePublicUrl(value = '') {
+  const trimmed = value.trim();
+  if (!trimmed) return '';
+  let url;
+  try {
+    url = new URL(/^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`);
+  } catch {
+    throw new Error(PUBLIC_URL_ERROR);
+  }
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    /[^/]/.test(url.pathname)
+  )
+    throw new Error(PUBLIC_URL_ERROR);
+  return url.origin;
+}
+
 async function startup(env = process.env, run = spawnSync) {
+  validatePublicUrl(env.PUBLIC_URL);
   const url = databaseUrl(env);
   const checksums = loadMigrations();
   console.log('Waiting for PostgreSQL...');
@@ -48,4 +75,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { startup };
+module.exports = { startup, validatePublicUrl, PUBLIC_URL_ERROR };
