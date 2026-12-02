@@ -163,13 +163,6 @@
               Everything you need to install, configure, upgrade and back up PixB with Docker
               Compose.
             </p>
-            <p class="mt-3 text-sm text-muted">
-              <a
-                href="https://github.com/Vulptik/pixb/blob/main/docs/self-hosting.md"
-                class="text-link text-heading"
-                >Edit on GitHub</a
-              >
-            </p>
             <div class="prose mt-10 text-[15.5px] text-text" data-prose>
               <section aria-labelledby="requirements">
                 <h2 id="requirements">Requirements</h2>
@@ -205,12 +198,14 @@
               <section aria-labelledby="quick-start">
                 <h2 id="quick-start">Quick start</h2>
                 <p>On the machine that will run PixB:</p>
-                <pre data-lang="sh"><code>mkdir pixb &amp;&amp; cd pixb
-curl -fLO https://github.com/Vulptik/pixb/releases/latest/download/compose.production.yml
-curl -fL -o .env https://github.com/Vulptik/pixb/releases/latest/download/env.example
-docker compose -f compose.production.yml pull
-docker compose -f compose.production.yml run --rm --no-deps init-config
-docker compose -f compose.production.yml up -d --wait app</code></pre>
+                <pre data-lang="sh"><code>
+                  mkdir pixb &amp;&amp; cd pixb
+                  curl -fLO https://github.com/Vulptik/pixb/releases/latest/download/compose.production.yml
+                  curl -fL -o .env https://github.com/Vulptik/pixb/releases/latest/download/env.example
+                  docker compose -f compose.production.yml pull
+                  docker compose -f compose.production.yml run --rm --no-deps init-config
+                  docker compose -f compose.production.yml up -d --wait app
+                </code></pre>
                 <p>
                   <code>init-config</code> prints <code>Installation secrets created.</code>; run
                   again later, it prints
@@ -219,11 +214,9 @@ docker compose -f compose.production.yml up -d --wait app</code></pre>
                   (about 20 seconds on a fresh install).
                 </p>
                 <p>
-                  The downloaded <code>.env</code> already holds
-                  <code>PUBLIC_URL=http://localhost:3010</code>, which is right for a trial on the
-                  same machine. For anything else, set <code>PUBLIC_URL</code> to the address people
-                  will use before you run <code>up</code>, and keep the port in it if you changed
-                  <code>PIXB_PORT</code>.
+                  <code>PUBLIC_URL</code> defaults to <code>http://localhost:3010</code>, fine for a
+                  local trial. Otherwise set it to the address people will use (with the port, if
+                  you changed <code>PIXB_PORT</code>) before running <code>up</code>.
                 </p>
                 <p>
                   Then <a href="#verify-install">check that it works</a> and open
@@ -277,9 +270,11 @@ docker compose -f compose.production.yml up -d --wait app</code></pre>
                 </p>
                 <div data-tab="release" data-tab-label="Release">
                   <h3 id="release">Release</h3>
-                  <pre data-lang="sh"><code>docker compose -f compose.production.yml pull
-docker compose -f compose.production.yml run --rm --no-deps init-config
-docker compose -f compose.production.yml up -d --wait app</code></pre>
+                  <pre data-lang="sh"><code>
+                    docker compose -f compose.production.yml pull
+                    docker compose -f compose.production.yml run --rm --no-deps init-config
+                    docker compose -f compose.production.yml up -d --wait app
+                  </code></pre>
                   <p class="callout">
                     Open <code>/setup</code> to create the first administrator.
                     <strong>Keep <code>/setup</code> private until then:</strong> whoever reaches it
@@ -292,11 +287,11 @@ docker compose -f compose.production.yml up -d --wait app</code></pre>
                     Clone the release you want and build with the build override, which names the
                     images <code>pixb:local</code> and <code>pixb-postgres:local</code>:
                   </p>
-                  <pre
-                    data-lang="sh"
-                  ><code>git clone --branch v1.1.1 https://github.com/Vulptik/pixb.git
-cd pixb
-docker compose -f compose.production.yml -f compose.build.yml build</code></pre>
+                  <pre data-lang="sh"><code>
+                    git clone --branch v1.1.1 https://github.com/Vulptik/pixb.git
+                    cd pixb
+                    docker compose -f compose.production.yml -f compose.build.yml build
+                  </code></pre>
                   <p>
                     Set <code>PIXB_IMAGE=pixb:local</code> and
                     <code>PIXB_DATABASE_IMAGE=pixb-postgres:local</code> in <code>.env</code>, then
@@ -368,7 +363,8 @@ docker compose -f compose.production.yml -f compose.build.yml build</code></pre>
                       <span class="field-error" id="err-version" data-error="PIXB_VERSION"></span>
                     </div>
                   </div>
-                  <pre data-lang="env" data-nocopy-empty><code data-env-output></code></pre>
+                  <pre data-lang="env" data-nocopy-empty><code data-env-output>
+                  </code></pre>
                   <div class="mt-4 flex flex-wrap items-center gap-3">
                     <button type="button" class="button button-primary" data-download-env disabled>
                       Download .env
@@ -397,16 +393,20 @@ docker compose -f compose.production.yml -f compose.build.yml build</code></pre>
                 <h2 id="verify-install">Check that it works</h2>
                 <p><code>up --wait</code> returns once the containers are running.</p>
                 <p>Ask the app if it can reach its database.</p>
-                <pre data-lang="sh"><code>curl http://127.0.0.1:3010/api/health</code></pre>
+                <pre data-lang="sh"><code>
+                  curl http://127.0.0.1:3010/api/health
+                </code></pre>
                 <p>A healthy install answers:</p>
-                <pre data-lang="json"><code>{"status":"ok","db":"up","latency_ms":2}</code></pre>
+                <pre data-lang="json"><code>
+                  {"status":"ok","db":"up","latency_ms":2}
+                </code></pre>
                 <p>
                   If the database is unreachable, you get HTTP 500 and
                   <code>{"status":"error","db":"down"}</code>. Read the logs:
                 </p>
-                <pre
-                  data-lang="sh"
-                ><code>docker compose -f compose.production.yml logs app db</code></pre>
+                <pre data-lang="sh"><code>
+                  docker compose -f compose.production.yml logs app db
+                </code></pre>
                 <p>
                   Then open <code>http://127.0.0.1:3010/setup</code> to create the first
                   administrator.
@@ -442,7 +442,9 @@ docker compose -f compose.production.yml -f compose.build.yml build</code></pre>
                 </p>
                 <p>On a NAS or VPS, pick one option.</p>
                 <h3 id="ssh-tunnel">SSH tunnel (simplest, private)</h3>
-                <pre data-lang="sh"><code>ssh -L 3010:127.0.0.1:3010 you@your-server</code></pre>
+                <pre data-lang="sh"><code>
+                  ssh -L 3010:127.0.0.1:3010 you@your-server
+                </code></pre>
                 <p>
                   Keep <code>PUBLIC_URL=http://localhost:3010</code> and open that address on your
                   laptop.
@@ -452,8 +454,10 @@ docker compose -f compose.production.yml -f compose.build.yml build</code></pre>
                   Set <code>PIXB_BIND_ADDRESS</code> in <code>.env</code> to the server's LAN
                   address, and <code>PUBLIC_URL</code> to the matching address.
                 </p>
-                <pre data-lang="sh"><code>PIXB_BIND_ADDRESS=192.168.1.20
-PUBLIC_URL=http://192.168.1.20:3010</code></pre>
+                <pre data-lang="sh"><code>
+                  PIXB_BIND_ADDRESS=192.168.1.20
+                  PUBLIC_URL=http://192.168.1.20:3010
+                </code></pre>
                 <p>
                   Recreate the app with
                   <code>docker compose -f compose.production.yml up -d --wait app</code>.
@@ -494,13 +498,14 @@ PUBLIC_URL=http://192.168.1.20:3010</code></pre>
                 <p>
                   PixB builds its links from <code>X-Forwarded-Host</code> and
                   <code>X-Forwarded-Proto</code> and reads the visitor address from
-                  <code>X-Forwarded-For</code>. The examples below are starting points to adapt, not
-                  a full production setup.
+                  <code>X-Forwarded-For</code>. Adapt these examples to your setup.
                 </p>
                 <h3 id="caddy">Caddy example</h3>
-                <pre data-lang="caddy"><code>files.example.com {
-	reverse_proxy 127.0.0.1:3010
-}</code></pre>
+                <pre data-lang="caddy"><code>
+                  files.example.com {
+                  	reverse_proxy 127.0.0.1:3010
+                  }
+                </code></pre>
                 <p>
                   Caddy sets the forwarded headers itself, replacing any a visitor sends, and gets
                   the HTTPS certificate for you.
@@ -511,24 +516,78 @@ PUBLIC_URL=http://192.168.1.20:3010</code></pre>
                   otherwise reject large API uploads with <code>413</code>. The timeout is an
                   example value; adjust it to your setup.
                 </p>
-                <pre data-lang="nginx"><code>server {
-    listen 443 ssl;
-    server_name files.example.com;
-    # ssl_certificate ... ; ssl_certificate_key ... ;
-    client_max_body_size 0;
-    proxy_read_timeout 300s;
-    location / {
-        proxy_pass http://127.0.0.1:3010;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Host $host;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header X-Forwarded-For $remote_addr;
-        proxy_http_version 1.1;
-    }
-}</code></pre>
+                <pre data-lang="nginx"><code>
+                  server {
+                      listen 443 ssl;
+                      server_name files.example.com;
+                      # ssl_certificate ... ; ssl_certificate_key ... ;
+                      client_max_body_size 0;
+                      proxy_read_timeout 300s;
+                      location / {
+                          proxy_pass http://127.0.0.1:3010;
+                          proxy_set_header Host $host;
+                          proxy_set_header X-Forwarded-Host $host;
+                          proxy_set_header X-Forwarded-Proto $scheme;
+                          proxy_set_header X-Forwarded-For $remote_addr;
+                          proxy_http_version 1.1;
+                      }
+                  }
+                </code></pre>
+                <h3 id="traefik">Traefik example</h3>
                 <p>
-                  For Traefik, raise <code>transport.respondingTimeouts.readTimeout</code> on the
-                  entrypoint (60 seconds by default).
+                  Traefik reaches PixB on <code>127.0.0.1:3010</code>, so run it on the host, or in
+                  Docker with <code>network_mode: host</code>. Two files: the static configuration
+                  sets the entrypoints, the certificate and the longer read timeout (60 seconds by
+                  default), and the dynamic one routes your domain to PixB. The email, domain and
+                  paths are examples to adapt.
+                </p>
+                <pre data-lang="yaml"><code>
+                  # traefik.yml (static configuration)
+                  entryPoints:
+                    web:
+                      address: ':80'
+                      http:
+                        redirections:
+                          entryPoint:
+                            to: websecure
+                            scheme: https
+                    websecure:
+                      address: ':443'
+                      transport:
+                        respondingTimeouts:
+                          readTimeout: 300s
+                  certificatesResolvers:
+                    letsencrypt:
+                      acme:
+                        email: you@example.com
+                        storage: /letsencrypt/acme.json
+                        httpChallenge:
+                          entryPoint: web
+                  providers:
+                    file:
+                      filename: /etc/traefik/pixb.yml
+                </code></pre>
+                <pre data-lang="yaml"><code>
+                  # pixb.yml (dynamic configuration)
+                  http:
+                    routers:
+                      pixb:
+                        rule: Host(`files.example.com`)
+                        entryPoints: [websecure]
+                        service: pixb
+                        tls:
+                          certResolver: letsencrypt
+                    services:
+                      pixb:
+                        loadBalancer:
+                          servers:
+                            - url: http://127.0.0.1:3010
+                </code></pre>
+                <p>
+                  Traefik has no request body limit, so large API uploads pass. It replaces the
+                  <code>X-Forwarded-*</code> headers a visitor sends, as long as you leave
+                  <code>forwardedHeaders.trustedIPs</code> unset. Set it only when another proxy
+                  sits in front of Traefik.
                 </p>
               </section>
 
@@ -584,9 +643,8 @@ PUBLIC_URL=http://192.168.1.20:3010</code></pre>
                   <strong>Behind a reverse proxy,</strong> make the proxy overwrite
                   <code>X-Forwarded-Host</code> and <code>X-Forwarded-Proto</code>, and don’t let
                   anything else reach the app directly. Passkeys are tied to the domain people use,
-                  so moving to a new domain means adding them again. Uploads are sent in 10 MiB
-                  parts, so a proxy that limits how long it reads a request slows uploads on slow
-                  connections. Raise that limit if needed; for Traefik, it is
+                  so moving to a new domain means adding them again. Raise the proxy’s read timeout
+                  if slow connections struggle with uploads; for Traefik, it is
                   <code>transport.respondingTimeouts.readTimeout</code> on the entrypoint (60
                   seconds by default).
                 </p>
@@ -672,8 +730,10 @@ PUBLIC_URL=http://192.168.1.20:3010</code></pre>
                   </table>
                 </div>
                 <p class="callout">
-                  The app runs as UID and GID 1001. If you use host folders instead of named
-                  volumes, give that user access yourself.
+                  With Docker Compose the app runs as UID and GID 1001 and PostgreSQL as 999. On
+                  TrueNAS the app runs as the user and group you choose (default 568, apps) and
+                  PostgreSQL as 999. If you use host folders instead of named volumes, give those
+                  users access yourself.
                   <strong>Never delete volumes or regenerate secrets to fix an error:</strong> PixB
                   refuses to start with keys from another installation, and new keys can’t read
                   existing data.
@@ -694,8 +754,10 @@ PUBLIC_URL=http://192.168.1.20:3010</code></pre>
                     Set <code>PIXB_VERSION</code> in <code>.env</code> to the new version, then:
                   </li>
                 </ol>
-                <pre data-lang="sh"><code>docker compose -f compose.production.yml pull app
-docker compose -f compose.production.yml up -d --no-deps --pull never --wait app</code></pre>
+                <pre data-lang="sh"><code>
+                  docker compose -f compose.production.yml pull app
+                  docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
+                </code></pre>
                 <p>
                   The new version applies its database migrations on start. Check existing files, a
                   new upload and your share links before letting people back in. PixB never
@@ -704,16 +766,16 @@ docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
                 </p>
               </section>
               <section aria-labelledby="back-up">
-                <h2 id="back-up">Back up</h2>
+                <h2 id="back-up">Backup</h2>
                 <p>
                   The backup tool lives in the repository: run it from a checkout of the release
                   you’re running, with Node 26.13 or later. It pauses the app while it copies (the
                   database stays online) and restarts it afterwards.
                 </p>
-                <pre
-                  data-lang="sh"
-                ><code>node scripts/backup.mjs backup pixb-production /private/backups/pixb-backup
-node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
+                <pre data-lang="sh"><code>
+                  node scripts/backup.mjs backup pixb-production /private/backups/pixb-backup
+                  node scripts/backup.mjs verify /private/backups/pixb-backup
+                </code></pre>
                 <p>
                   <code>pixb-production</code> is the Compose project name from
                   <code>compose.production.yml</code>; if you started with <code>-p</code>, use that
@@ -729,25 +791,24 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
                   the host. <strong>Images are recorded, not included:</strong> save them too, or
                   you can’t restore on a new machine.
                 </p>
-                <pre
-                  data-lang="sh"
-                ><code>docker image save --output /private/pixb-images.tar APP_IMAGE_ID DATABASE_IMAGE_ID</code></pre>
+                <pre data-lang="sh"><code>
+                  docker image save --output /private/pixb-images.tar APP_IMAGE_ID DATABASE_IMAGE_ID
+                </code></pre>
                 <p>
                   The tool never overwrites an existing folder. A folder marked
                   <code>.incomplete</code> is a failed backup.
                 </p>
                 <h3 id="schedule-backups">Schedule backups</h3>
                 <p>
-                  The script isn’t in the image. Clone the release you run (the same tag as
-                  <code>PIXB_VERSION</code>); it uses only Node built-ins, so no
-                  <code>npm install</code> is needed. Each backup needs a new folder, so name it
-                  with the date. An example weekly <code>cron</code> entry for a user who can run
-                  Docker, to adapt:
+                  Clone the release you run (the same tag as <code>PIXB_VERSION</code>); it needs
+                  only Node built-ins, so no <code>npm install</code>. Each backup needs a new
+                  folder, so name it with the date. An example weekly <code>cron</code> entry for a
+                  user who can run Docker, to adapt:
                 </p>
-                <pre
-                  data-lang="sh"
-                ><code>git clone --depth 1 --branch v1.1.1 https://github.com/Vulptik/pixb.git /opt/pixb-release
-0 3 * * 0  cd /opt/pixb-release &amp;&amp; node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)</code></pre>
+                <pre data-lang="sh"><code>
+                  git clone --depth 1 --branch v1.1.1 https://github.com/Vulptik/pixb.git /opt/pixb-release
+                  0 3 * * 0  cd /opt/pixb-release &amp;&amp; node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)
+                </code></pre>
                 <p>
                   Old backups are never removed for you, so delete the ones you no longer need, and
                   keep a copy off the host.
@@ -760,10 +821,10 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
                   from the backup, with the exact recorded images (load them first with
                   <code>docker image load</code>):
                 </p>
-                <pre
-                  data-lang="sh"
-                ><code>node scripts/backup.mjs restore /private/backups/pixb-backup \
-  https://files.example.com /private/restores/pixb</code></pre>
+                <pre data-lang="sh"><code>
+                  node scripts/backup.mjs restore /private/backups/pixb-backup \
+                    https://files.example.com /private/restores/pixb
+                </code></pre>
                 <p>
                   The restored app listens on a free local port, which the tool prints, and is
                   managed with the <code>compose.restore.yml</code> it writes. Settings, share links
@@ -802,10 +863,12 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
                   <code>-f compose.production.yml</code> in the command of step 3, and leave it out
                   of the command in step 5. No <code>.env</code> line is needed then.
                 </p>
-                <pre data-lang="yaml"><code>services:
-  app:
-    environment:
-      RECOVERY_MODE: "true"</code></pre>
+                <pre data-lang="yaml"><code>
+                  services:
+                    app:
+                      environment:
+                        RECOVERY_MODE: "true"
+                </code></pre>
               </section>
               <section aria-labelledby="storage-errors">
                 <h2 id="storage-errors">Storage errors</h2>
@@ -850,10 +913,15 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
                 </p>
                 <h3 id="ts-permissions">Permission errors on host folders</h3>
                 <p>
-                  The app runs as UID and GID 1001. If you replaced a named volume with a host
-                  folder, give that user access:
+                  With Docker Compose the app runs as UID and GID 1001 (on TrueNAS, the user and
+                  group you set, 568 by default). If you replaced a named volume with a host folder,
+                  give that user access. The same applies to a database folder, which belongs to
+                  PostgreSQL (UID and GID 999):
                 </p>
-                <pre data-lang="sh"><code>sudo chown -R 1001:1001 /path/to/folder</code></pre>
+                <pre data-lang="sh"><code>
+                  sudo chown -R 1001:1001 /path/to/folder
+                  sudo chown -R 999:999 /path/to/database-folder
+                </code></pre>
                 <h3 id="ts-keys">Refuses to start: secrets don’t match</h3>
                 <p>
                   The log says
@@ -875,13 +943,17 @@ node scripts/backup.mjs verify /private/backups/pixb-backup</code></pre>
               <section aria-labelledby="stop-and-uninstall">
                 <h2 id="stop-and-uninstall">Stop and uninstall</h2>
                 <p>Stop PixB and keep everything:</p>
-                <pre data-lang="sh"><code>docker compose -f compose.production.yml stop
-docker compose -f compose.production.yml up -d --wait app</code></pre>
+                <pre data-lang="sh"><code>
+                  docker compose -f compose.production.yml stop
+                  docker compose -f compose.production.yml up -d --wait app
+                </code></pre>
                 <p>
                   <code>down</code> removes the containers and network but keeps the four volumes,
                   so <code>up</code> brings the same installation back:
                 </p>
-                <pre data-lang="sh"><code>docker compose -f compose.production.yml down</code></pre>
+                <pre data-lang="sh"><code>
+                  docker compose -f compose.production.yml down
+                </code></pre>
                 <p class="callout">
                   <strong>Add <code>-v</code> only to delete everything.</strong>
                   <code>down -v</code> removes the volumes: your files, database and keys are gone
@@ -961,11 +1033,12 @@ docker compose -f compose.production.yml up -d --wait app</code></pre>
               ><a href="#reverse-proxy" class="docs-link" data-depth="2">Reverse proxy and HTTPS</a
               ><a href="#caddy" class="docs-link" data-depth="3">Caddy example</a
               ><a href="#nginx" class="docs-link" data-depth="3">nginx example</a
+              ><a href="#traefik" class="docs-link" data-depth="3">Traefik example</a
               ><a href="#configuration" class="docs-link" data-depth="2">Configuration</a
               ><a href="#smtp" class="docs-link" data-depth="2">Email (SMTP)</a
               ><a href="#your-data" class="docs-link" data-depth="2">Your data</a
               ><a href="#upgrade" class="docs-link" data-depth="2">Upgrade</a
-              ><a href="#back-up" class="docs-link" data-depth="2">Back up</a
+              ><a href="#back-up" class="docs-link" data-depth="2">Backup</a
               ><a href="#schedule-backups" class="docs-link" data-depth="3">Schedule backups</a
               ><a href="#restore" class="docs-link" data-depth="2">Restore</a
               ><a href="#recover-the-administrator-password" class="docs-link" data-depth="2"

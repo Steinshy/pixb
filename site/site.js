@@ -4,6 +4,18 @@
   const darkQuery = '(prefers-color-scheme: dark)';
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  // Code blocks are indented in the HTML like everything else; strip that indent (and the blank
+  // first and last lines) so the displayed and copied text starts at column 0.
+  document.querySelectorAll('pre > code').forEach((code) => {
+    const lines = code.textContent.split('\n');
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && !lines.at(-1).trim()) lines.pop();
+    const indent = Math.min(
+      ...lines.filter((line) => line.trim()).map((line) => line.search(/\S/)),
+    );
+    code.textContent = lines.map((line) => line.slice(indent)).join('\n');
+  });
+
   const isDark = () => {
     const chosen = root.dataset.theme;
     return chosen ? chosen === 'dark' : window.matchMedia(darkQuery).matches;
