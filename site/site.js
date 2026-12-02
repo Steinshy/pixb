@@ -203,6 +203,53 @@
     });
   }
 
+  // Hero headline: the last word rolls out and the next rolls in while the line is on screen.
+  // It rests on "files." (and stays there with reduced motion).
+  const swap = document.querySelector('[data-swap]');
+  if (swap) {
+    const slots = [...swap.querySelectorAll('.swap-word')];
+    const WORDS = ['photos', 'videos', 'documents', 'files'];
+    const HOLD_MS = 1800;
+    const LAST = WORDS.length - 1;
+    let index = LAST;
+    let front = 0;
+    let onScreen = false;
+    let timer = 0;
+    const show = (next) => {
+      const leaving = slots[front];
+      front = 1 - front;
+      index = next;
+      slots[front].textContent = `${WORDS[index]}.`;
+      leaving.dataset.state = 'out';
+      slots[front].dataset.state = 'in';
+    };
+    const rest = () => {
+      slots[front].textContent = `${WORDS[LAST]}.`;
+      slots[front].dataset.state = 'rest';
+      slots[1 - front].dataset.state = 'idle';
+      index = LAST;
+    };
+    const schedule = () => {
+      window.clearTimeout(timer);
+      if (reducedMotion.matches) {
+        if (index !== LAST || slots[front].dataset.state !== 'rest') rest();
+        return;
+      }
+      if (!onScreen) return;
+      timer = window.setTimeout(() => {
+        show((index + 1) % WORDS.length);
+        schedule();
+      }, HOLD_MS);
+    };
+    if ('IntersectionObserver' in window) {
+      new IntersectionObserver(([entry]) => {
+        onScreen = entry.isIntersecting;
+        schedule();
+      }).observe(swap);
+    }
+    reducedMotion.addEventListener('change', schedule);
+  }
+
   document.querySelectorAll('[data-year]').forEach((element) => {
     element.textContent = String(new Date().getFullYear());
   });

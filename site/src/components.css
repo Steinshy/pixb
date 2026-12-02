@@ -1,0 +1,194 @@
+.button {
+  transition:
+    background-color 0.22s var(--ease),
+    border-color 0.22s var(--ease),
+    color 0.18s var(--ease),
+    translate 0.28s var(--settle);
+  border: 1px solid #0000;
+  border-radius: 0.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.35rem;
+  font-weight: 600;
+  display: inline-flex;
+}
+.button:hover {
+  translate: 0 -2px;
+}
+.button:active {
+  transition-duration: 90ms;
+  translate: 0;
+}
+.button-primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.button-primary:hover {
+  background: var(--accent-hover);
+}
+.button-quiet {
+  border-color: var(--border);
+  background: var(--raised);
+  color: var(--heading);
+}
+.button-quiet:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.mark {
+  grid-template-columns: repeat(2, 1fr);
+  gap: 17%;
+  display: grid;
+  rotate: -9deg;
+}
+.mark span {
+  aspect-ratio: 1;
+  background: var(--accent);
+  border-radius: 28%;
+}
+.mark span:nth-child(2) {
+  opacity: 0.72;
+}
+.mark span:nth-child(3) {
+  opacity: 0.45;
+}
+/* Hero mark: tiles appear one after another, clockwise, while the mark turns a quarter and
+   settles at its resting angle. On hover the tiles loosen apart, then close again. */
+.mark-animated {
+  animation: mark-turn 1.5s var(--settle) backwards;
+  transition: rotate 0.5s var(--settle);
+}
+.mark-animated span {
+  animation: mark-pop 0.6s var(--settle) backwards;
+  transition: translate 0.5s var(--settle);
+}
+.mark-animated span:nth-child(1) {
+  --from: 40% 40%;
+  --loose: -9% -9%;
+  animation-delay: 0.05s;
+}
+.mark-animated span:nth-child(2) {
+  --from: -40% 40%;
+  --loose: 9% -9%;
+  animation-delay: 0.25s;
+}
+.mark-animated span:nth-child(4) {
+  --from: -40% -40%;
+  --loose: 9% 9%;
+  animation-delay: 0.45s;
+}
+.mark-animated span:nth-child(3) {
+  --from: 40% -40%;
+  --loose: -9% 9%;
+  animation-delay: 0.65s;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .mark-animated:hover {
+    rotate: -3deg;
+  }
+  .mark-animated:hover span {
+    translate: var(--loose);
+  }
+}
+@keyframes mark-pop {
+  0% {
+    opacity: 0;
+    translate: var(--from);
+    scale: 0.5;
+  }
+}
+@keyframes mark-turn {
+  0% {
+    rotate: -99deg;
+  }
+}
+.reveal {
+  animation: reveal-in 0.76s var(--ease) var(--reveal-delay, 0s) backwards;
+}
+.reveal[data-waiting] {
+  opacity: 0;
+  animation: none;
+}
+@keyframes reveal-in {
+  0% {
+    opacity: 0;
+    transform: translateY(var(--reveal-y, 24px));
+  }
+}
+.copy-state {
+  transition: opacity 0.18s var(--ease);
+}
+.theme-toggle {
+  border: 1px solid var(--border);
+  background: var(--raised);
+  width: 2.375rem;
+  height: 2.375rem;
+  color: var(--heading);
+  transition:
+    border-color 0.22s var(--ease),
+    color 0.18s var(--ease),
+    translate 0.28s var(--settle);
+  border-radius: 999px;
+  place-items: center;
+  display: inline-grid;
+  position: relative;
+}
+.theme-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  translate: 0 -1px;
+}
+.theme-toggle:active {
+  transition-duration: 90ms;
+  translate: 0;
+}
+.theme-toggle svg {
+  transition:
+    opacity 0.26s var(--ease),
+    rotate 0.42s var(--settle);
+  grid-area: 1/1;
+}
+.theme-icon-sun,
+:root[data-theme='dark'] .theme-icon-moon {
+  opacity: 0;
+  rotate: -40deg;
+}
+:root[data-theme='dark'] .theme-icon-sun {
+  opacity: 1;
+  rotate: 0deg;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .theme-icon-moon {
+    opacity: 0;
+    rotate: -40deg;
+  }
+  :root:not([data-theme='light']) .theme-icon-sun {
+    opacity: 1;
+    rotate: 0deg;
+  }
+}
+:root.theme-changing,
+:root.theme-changing *,
+:root.theme-changing :before,
+:root.theme-changing :after {
+  transition:
+    background-color 0.32s var(--ease),
+    border-color 0.32s var(--ease),
+    color 0.32s var(--ease) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  :before,
+  :after {
+    transition-property:
+      color, background-color, border-color, text-decoration-color, opacity !important;
+    animation: none !important;
+  }
+  .button:hover,
+  .theme-toggle:hover {
+    translate: none;
+  }
+}

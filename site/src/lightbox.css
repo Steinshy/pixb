@@ -1,0 +1,170 @@
+/* Screenshot lightbox */
+.shot {
+  display: block;
+  border-radius: 0.75rem;
+  cursor: zoom-in;
+}
+.shot img {
+  transition:
+    border-color 0.22s var(--ease),
+    translate 0.32s var(--settle);
+}
+.shot:hover img {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.shot:active img {
+  transition-duration: 90ms;
+  translate: 0;
+}
+@media (hover: hover) {
+  .shot:hover img {
+    translate: 0 -2px;
+  }
+}
+html:has(.lightbox[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+.lightbox {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 0;
+  background: transparent;
+  color: var(--heading);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 1rem;
+  overflow: hidden;
+  cursor: zoom-out;
+  opacity: 1;
+  transition:
+    opacity 0.3s var(--ease),
+    display 0.3s allow-discrete,
+    overlay 0.3s allow-discrete;
+}
+.lightbox:not([open]) {
+  display: none;
+  opacity: 0;
+}
+.lightbox::backdrop {
+  background: var(--page, #f5f2eb);
+  opacity: 1;
+  transition:
+    opacity 0.3s var(--ease),
+    display 0.3s allow-discrete,
+    overlay 0.3s allow-discrete;
+}
+.lightbox:not([open])::backdrop {
+  opacity: 0;
+}
+.lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+}
+.lightbox-stage {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  place-items: center;
+  min-height: 0;
+}
+.lightbox-image {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel);
+  transition: translate 0.5s var(--settle);
+}
+.lightbox:not([open]) .lightbox-image {
+  translate: 0 8px;
+}
+.lightbox-caption {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+}
+.lightbox-caption:empty {
+  visibility: hidden;
+}
+.lightbox-button {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--heading);
+  cursor: pointer;
+  transition:
+    border-color 0.22s var(--ease),
+    color 0.18s var(--ease),
+    translate 0.28s var(--settle);
+}
+.lightbox-button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.lightbox-button:active {
+  transition-duration: 90ms;
+  translate: 0;
+}
+.lightbox-button[hidden] {
+  display: none;
+}
+@media (hover: hover) {
+  .lightbox-button:hover {
+    translate: 0 -1px;
+  }
+}
+@starting-style {
+  .lightbox[open] {
+    opacity: 0;
+  }
+  .lightbox[open]::backdrop {
+    opacity: 0;
+  }
+  .lightbox[open] .lightbox-image {
+    translate: 0 14px;
+  }
+}
+.lightbox[data-morph],
+.lightbox[data-morph]::backdrop,
+.lightbox[data-morph] .lightbox-image {
+  transition: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.34s;
+  animation-timing-function: var(--ease);
+}
+::view-transition-group(lightbox-shot),
+::view-transition-old(lightbox-shot),
+::view-transition-new(lightbox-shot) {
+  animation-duration: 0.5s;
+  animation-timing-function: var(--ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .shot:hover img,
+  .lightbox-button:hover {
+    translate: none;
+  }
+  .lightbox:not([open]) .lightbox-image {
+    translate: none;
+  }
+}

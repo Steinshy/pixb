@@ -1,0 +1,74 @@
+:root {
+  color-scheme: light;
+  --page: #f5f2eb;
+  --text: #403b34;
+  --heading: #302b25;
+  --muted: #6f685e;
+  --border: #ded8cd;
+  --panel: #ece7dd;
+  --raised: #fffcf6;
+  --accent: #825923;
+  --accent-hover: #67451c;
+  --on-accent: #fffaf1;
+  --code: #2b2620;
+  --on-code: #f1e9da;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --settle: cubic-bezier(0.18, 0.82, 0.24, 1.08);
+}
+
+/* Explicit dark choice, and system dark unless light was chosen. Keep both in sync. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --page: #0f0f0f;
+  --text: #ccc8c0;
+  --heading: #ede6d1;
+  --muted: #a49d91;
+  --border: #302d28;
+  --panel: #191816;
+  --raised: #24211c;
+  --accent: #f2c077;
+  --accent-hover: #f6d39e;
+  --on-accent: #272015;
+  --code: #191816;
+  --on-code: #ede6d1;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+    --page: #0f0f0f;
+    --text: #ccc8c0;
+    --heading: #ede6d1;
+    --muted: #a49d91;
+    --border: #302d28;
+    --panel: #191816;
+    --raised: #24211c;
+    --accent: #f2c077;
+    --accent-hover: #f6d39e;
+    --on-accent: #272015;
+    --code: #191816;
+    --on-code: #ede6d1;
+  }
+}
+
+@font-face {
+  font-family: Lora;
+  src: url(fonts/lora.latin.woff2) format('woff2');
+  font-style: normal;
+  font-weight: 400 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Source Sans 3';
+  src: url(fonts/source-sans-3.latin.woff2) format('woff2');
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url(fonts/jetbrains-mono.web.woff2) format('woff2');
+  font-style: normal;
+  font-weight: 400 500;
+  font-display: swap;
+}
