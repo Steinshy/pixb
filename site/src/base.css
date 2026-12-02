@@ -1,0 +1,74 @@
+html {
+  scroll-behavior: smooth;
+}
+body {
+  background: var(--page);
+  color: var(--text);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+pre {
+  scrollbar-color: #ffffff38 transparent;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  z-index: 100;
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--heading);
+  padding: 0.75rem 1rem;
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  transform: translateY(-200%);
+}
+.skip-link:focus {
+  transform: translateY(0);
+}
+
+.text-link,
+.nav-link {
+  text-underline-offset: 4px;
+  transition:
+    color 0.18s var(--ease),
+    text-decoration-color 0.18s var(--ease);
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+}
+.text-link {
+  text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.nav-link {
+  text-decoration-color: transparent;
+}
+.text-link:hover,
+.nav-link:hover {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}

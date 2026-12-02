@@ -48,10 +48,10 @@
       }
     </script>
   </head>
-  <body class="flex min-h-full flex-col font-sans">
+  <body id="top" class="flex min-h-full flex-col font-sans">
     <a href="#main-content" class="skip-link">Skip to content</a>
     <header class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
-      <a href="./" class="nav-link" aria-label="PixB home">
+      <a href="#top" class="nav-link" aria-label="PixB home">
         <span class="inline-flex items-center gap-2.5 font-semibold text-heading">
           <span class="mark size-5" aria-hidden="true"
             ><span></span><span></span><span></span><span></span
@@ -119,7 +119,14 @@
               Your files,<br />on your server<span class="text-accent">.</span>
             </h1>
             <p class="mx-auto mt-6 max-w-lg text-lg leading-relaxed text-muted sm:text-xl">
-              Upload, organize and share files.
+              <span class="sr-only">Upload, organize and share files.</span>
+              <span aria-hidden="true" data-swap>
+                <span class="block">Upload, organize and share</span>
+                <span class="swap-line">
+                  <span class="swap-word" data-state="rest">files.</span>
+                  <span class="swap-word" data-state="idle"></span>
+                </span>
+              </span>
               <span class="block">From any device. No cloud account.</span>
             </p>
             <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
@@ -143,27 +150,24 @@
                 </svg>
                 View on GitHub
               </a>
-            </div>
-            <p class="mt-5 inline-flex items-center gap-2 text-sm text-muted">
-              <svg
-                width="15"
-                height="15"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                class="text-accent"
-                aria-hidden="true"
+              <a
+                href="https://apps.truenas.com/catalog/pixb_community/"
+                class="button button-quiet"
               >
-                <path d="M20 6 9 17l-5-5"></path>
-              </svg>
-              <span>
-                Available in
-                <a href="#install" class="nav-link font-semibold text-heading">TrueNAS Apps</a>.
-              </span>
-            </p>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M24 10.049v5.114l-10.949 6.324v-5.114L24 10.049zm-24 0v5.114l10.956 6.324v-5.114L0 10.049zm12.004-.605l-4.433 2.559 4.433 2.559 4.429-2.559-4.429-2.559zm10.952-1.207l-9.905-5.723v5.118l5.473 3.164 4.432-2.559zm-12-.605V2.513L1.044 8.236l4.432 2.555 5.48-3.159z"
+                  ></path>
+                </svg>
+                View on TrueNAS Apps
+              </a>
+            </div>
           </div>
           <div class="reveal mt-14 w-full sm:mt-16" style="--reveal-delay: 0.3s; --reveal-y: 32px">
             <div class="rounded-2xl border border-line bg-panel p-1.5 sm:p-2">
@@ -347,9 +351,23 @@
                 <p class="max-w-xl text-lg leading-relaxed text-muted">
                   Using TrueNAS? Find PixB in Apps and install it from the Community catalog.
                 </p>
-                <a href="https://apps.truenas.com/catalog/pixb_community/" class="button button-primary mt-5"
-                  >Find PixB in TrueNAS Apps</a
+                <a
+                  href="https://apps.truenas.com/catalog/pixb_community/"
+                  class="button button-primary mt-5"
                 >
+                  <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="currentColor"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M24 10.049v5.114l-10.949 6.324v-5.114L24 10.049zm-24 0v5.114l10.956 6.324v-5.114L0 10.049zm12.004-.605l-4.433 2.559 4.433 2.559 4.429-2.559-4.429-2.559zm10.952-1.207l-9.905-5.723v5.118l5.473 3.164 4.432-2.559zm-12-.605V2.513L1.044 8.236l4.432 2.555 5.48-3.159z"
+                    ></path>
+                  </svg>
+                  View on TrueNAS Apps
+                </a>
               </div>
               <p class="mt-8 max-w-xl leading-relaxed text-muted">
                 On another Linux x86-64 server, use Docker Compose. These commands fetch the latest
@@ -449,7 +467,7 @@ docker compose -f compose.production.yml up -d --wait app</code></pre>
     <footer class="border-t border-line">
       <div class="mx-auto max-w-6xl px-6 py-8">
         <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <a href="./" class="nav-link self-start" aria-label="PixB home"
+          <a href="#top" class="nav-link self-start" aria-label="PixB home"
             ><span class="inline-flex items-center gap-2.5 font-semibold text-heading"
               ><span class="mark size-5" aria-hidden="true"
                 ><span></span><span></span><span></span><span></span></span
@@ -464,7 +482,7 @@ docker compose -f compose.production.yml up -d --wait app</code></pre>
             <a href="https://github.com/Vulptik/pixb/issues/new/choose" class="nav-link text-text"
               >Report a bug</a
             >
-            <a href="privacy/" class="nav-link text-text">Privacy</a>
+            <a href="privacy.html" class="nav-link text-text">Privacy</a>
           </nav>
         </div>
         <div

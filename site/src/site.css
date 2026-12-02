@@ -1,0 +1,25 @@
+/* Source for ../site.css. Build: npm run site:build */
+@import 'tailwindcss' source(none);
+@source "../index.html";
+@source "../404.html";
+@source "../privacy.html";
+
+@theme inline {
+  --font-display: Lora, Georgia, serif;
+  --font-mono: 'JetBrains Mono', Consolas, monospace;
+  --font-sans: 'Source Sans 3', 'Segoe UI', system-ui, sans-serif;
+  --color-line: var(--border);
+  --color-panel: var(--panel);
+  --color-code: var(--code);
+  --color-heading: var(--heading);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-text: var(--text);
+  --color-on-code: var(--on-code);
+}
+
+@import './tokens.css';
+@import './base.css';
+@import './components.css';
+@import './swap.css';
+@import './lightbox.css';

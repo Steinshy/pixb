@@ -1,0 +1,44 @@
+/* Hero headline word swap: old word rolls up and out, the next rolls in from below and settles.
+   Both share one clipped line so the layout never jumps. */
+.swap-line {
+  display: grid;
+  overflow: hidden;
+  padding-block: 0.06em 0.14em;
+  margin-block: -0.06em -0.14em;
+}
+.swap-word {
+  grid-area: 1 / 1;
+  justify-self: center;
+  color: var(--accent);
+}
+.swap-word[data-state='in'] {
+  animation: roll-in 0.62s var(--settle) both;
+}
+.swap-word[data-state='out'] {
+  animation: roll-out 0.42s var(--ease) both;
+}
+.swap-word[data-state='idle'] {
+  opacity: 0;
+}
+@keyframes roll-in {
+  from {
+    opacity: 0;
+    transform: translateY(105%) rotateX(-35deg);
+    transform-origin: 50% 100%;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes roll-out {
+  from {
+    opacity: 1;
+    transform: none;
+    transform-origin: 50% 0;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-105%) rotateX(35deg);
+  }
+}
