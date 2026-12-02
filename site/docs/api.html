@@ -1,0 +1,821 @@
+<!doctype html>
+<html lang="en" class="h-full antialiased">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>API | PixB</title>
+    <meta name="description" content="Authenticate, upload and manage your library over HTTP." />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f5f2eb" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f0f0f" />
+    <link rel="canonical" href="https://vulptik.github.io/pixb/docs/api.html" />
+    <link rel="icon" href="../favicon.ico" sizes="any" />
+    <link rel="icon" href="../logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="../apple-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="PixB" />
+    <meta property="og:title" content="API | PixB" />
+    <meta
+      property="og:description"
+      content="Authenticate, upload and manage your library over HTTP."
+    />
+    <meta property="og:url" content="https://vulptik.github.io/pixb/docs/api.html" />
+    <meta property="og:image" content="https://vulptik.github.io/pixb/assets/library.webp" />
+    <script>
+      try {
+        const theme = localStorage.getItem('pixb-web-theme');
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="../site.css" />
+    <script defer src="../site.js"></script>
+    <script defer src="../docs.js"></script>
+  </head>
+  <body class="flex min-h-full flex-col font-sans" data-docs="api">
+    <a href="#main-content" class="skip-link">Skip to content</a>
+    <header class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
+      <a href="../index.html" class="nav-link" aria-label="PixB home"
+        ><span class="inline-flex items-center gap-2.5 font-semibold text-heading"
+          ><span class="mark size-5" aria-hidden="true"
+            ><span></span><span></span><span></span><span></span></span
+          ><span>PixB<span class="text-accent">.</span></span></span
+        ></a
+      >
+      <div class="flex items-center gap-5">
+        <a href="index.html" class="nav-link text-sm font-semibold text-heading" aria-current="page"
+          >Docs</a
+        >
+        <a
+          href="https://github.com/Vulptik/pixb"
+          class="nav-link text-sm font-semibold text-heading"
+          >GitHub</a
+        >
+        <button
+          type="button"
+          class="theme-toggle"
+          data-theme-toggle
+          aria-label="Dark theme"
+          style="cursor: pointer"
+        >
+          <svg
+            class="theme-icon-moon"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+            ></path>
+          </svg>
+          <svg
+            class="theme-icon-sun"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4"></circle>
+            <path
+              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+            ></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+    <main id="main-content" tabindex="-1" class="flex-1">
+      <div class="mx-auto w-full max-w-6xl px-6 pb-20 pt-6 sm:pt-10">
+        <details class="docs-menu mb-8">
+          <summary>
+            Documentation
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
+          </summary>
+          <div class="docs-menu-body">
+            <p class="docs-label mb-3">Documentation</p>
+            <nav aria-label="Documentation" class="grid">
+              <a href="index.html" class="docs-link">Overview</a
+              ><a href="self-hosting.html" class="docs-link">Self-hosting</a
+              ><a href="api.html" class="docs-link" aria-current="page">API</a>
+            </nav>
+          </div>
+        </details>
+        <div class="docs-grid">
+          <aside class="docs-side docs-side-desktop" aria-label="Documentation menu">
+            <p class="docs-label mb-3">Documentation</p>
+            <nav aria-label="Documentation" class="grid">
+              <a href="index.html" class="docs-link">Overview</a
+              ><a href="self-hosting.html" class="docs-link">Self-hosting</a
+              ><a href="api.html" class="docs-link" aria-current="page">API</a>
+            </nav>
+          </aside>
+          <article class="min-w-0">
+            <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
+              <nav aria-label="Breadcrumb" class="text-sm text-muted">
+                <a href="index.html" class="nav-link">Docs</a> <span aria-hidden="true">/</span>
+                <span aria-current="page">API</span>
+              </nav>
+              <button type="button" class="search-trigger" data-search-open hidden>
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <path d="m21 21-4.3-4.3"></path>
+                </svg>
+                <span>Search</span><kbd>/</kbd>
+              </button>
+            </div>
+            <h1 class="font-display text-4xl tracking-[-0.03em] text-heading sm:text-5xl">API</h1>
+            <p class="mt-5 text-lg leading-relaxed text-muted">
+              Authenticate, upload and manage your library over HTTP.
+            </p>
+            <p class="mt-3 text-sm text-muted">
+              <a
+                href="https://github.com/Vulptik/pixb/blob/main/docs/api.md"
+                class="text-link text-heading"
+                >Edit on GitHub</a
+              >
+            </p>
+            <div class="prose mt-10 text-[15.5px] text-text" data-prose>
+              <section aria-labelledby="overview">
+                <h2 id="overview">Overview</h2>
+                <p>
+                  Base: <code>/api/v1</code>. Authenticate using
+                  <code>Authorization: Bearer &lt;key&gt;</code> or an application session cookie. A
+                  supplied bearer key always determines API scope, even when a session cookie also
+                  exists. IDs and file sizes are JSON strings. Responses never expose physical
+                  storage paths or saved credentials. Errors have an HTTP status and a
+                  <code>message</code> field; library errors also include a stable
+                  <code>code</code> for localization.
+                </p>
+                <p>
+                  The admin instance endpoint returns <code>settings.publicUrl</code> as the
+                  effective address and <code>settings.publicUrlOverride</code> as the explicitly
+                  saved override (empty when inherited). <code>PATCH /instance</code> accepts
+                  <code>settings.publicUrl</code> to set/clear the override; the derived
+                  <code>publicUrlOverride</code> field is read-only.
+                </p>
+                <p>
+                  Precedence is stored override, then installation <code>PUBLIC_URL</code>, then
+                  request origin for ordinary links only. Password-reset mail requires one of the
+                  trusted configured addresses. URLs must be HTTP/HTTPS origins; subpath hosting is
+                  unsupported.
+                </p>
+              </section>
+              <section aria-labelledby="api-quick-start">
+                <h2 id="api-quick-start">API quick start</h2>
+                <ol>
+                  <li>Create a key in Settings → API keys. Give it read and write scope.</li>
+                  <li>
+                    Send it as <code>Authorization: Bearer YOUR_KEY</code> to
+                    <code>/api/v1</code> on your <code>PUBLIC_URL</code>.
+                  </li>
+                </ol>
+                <h3 id="api-qs-upload">Upload a file</h3>
+                <pre data-lang="sh"><code>curl -H 'Authorization: Bearer YOUR_KEY' \
+  -F 'file=@picture.png' \
+  https://files.example.com/api/v1/uploads</code></pre>
+                <p>
+                  It returns HTTP 201 with <code>{file, shareUrl, rawUrl}</code>. Uploads are
+                  private, so <code>shareUrl</code> is <code>null</code>.
+                </p>
+                <p>Add <code>-F 'share=true'</code> to publish it at once.</p>
+                <h3 id="api-qs-share">Share an existing file</h3>
+                <pre data-lang="sh"><code>curl -X POST -H 'Authorization: Bearer YOUR_KEY' \
+  https://files.example.com/api/v1/medias/FILE_ID/share</code></pre>
+                <p>
+                  It returns <code>{file, shareUrl, rawUrl}</code>. <code>DELETE</code> on the same
+                  path turns sharing off and breaks the old links.
+                </p>
+                <h3 id="api-qs-list">List your files</h3>
+                <pre data-lang="sh"><code>curl -H 'Authorization: Bearer YOUR_KEY' \
+  'https://files.example.com/api/v1/medias?page=1'</code></pre>
+                <p>
+                  It returns <code>{files, total, page, hasMore}</code>, up to 40 files per page.
+                </p>
+                <p>IDs and sizes are strings. Errors carry a <code>message</code> field.</p>
+              </section>
+
+              <section aria-labelledby="explorer" data-explorer hidden>
+                <h2 id="explorer">Endpoint explorer</h2>
+                <p>
+                  Filter every documented endpoint, open one for its parameters, and build a
+                  matching <code>curl</code> command. The builder runs in your browser and sends
+                  nothing.
+                </p>
+                <div
+                  class="chips"
+                  role="group"
+                  aria-label="Filter by method"
+                  data-chips="method"
+                ></div>
+                <div
+                  class="chips"
+                  role="group"
+                  aria-label="Filter by scope"
+                  data-chips="scope"
+                ></div>
+                <label class="field mt-4"
+                  ><span class="sr-only">Filter endpoints</span>
+                  <input
+                    type="search"
+                    placeholder="Filter by path or description"
+                    autocomplete="off"
+                    spellcheck="false"
+                    data-endpoint-filter
+                /></label>
+                <ul class="endpoint-list" data-endpoint-list></ul>
+                <p class="empty-note" role="status" data-endpoint-empty hidden>
+                  No endpoint matches those filters.
+                </p>
+                <div class="tool" data-curl-builder>
+                  <h3 class="tool-title">curl builder</h3>
+                  <p class="tool-hint">
+                    Pick an endpoint and fill in its fields. Use a placeholder instead of a real key
+                    if you share the command.
+                  </p>
+                  <div class="field-grid">
+                    <label class="field field-wide"
+                      >Endpoint<select data-curl-endpoint></select
+                    ></label>
+                    <label class="field"
+                      >Base URL
+                      <input
+                        type="text"
+                        value="http://localhost:3010"
+                        autocomplete="off"
+                        spellcheck="false"
+                        data-curl-base
+                        aria-describedby="err-base" />
+                      <span class="field-error" id="err-base" data-curl-error></span
+                    ></label>
+                    <label class="field"
+                      >API key
+                      <input
+                        type="text"
+                        value="YOUR_KEY"
+                        autocomplete="off"
+                        spellcheck="false"
+                        data-curl-key
+                    /></label>
+                  </div>
+                  <div class="field-grid" data-curl-fields></div>
+                  <pre data-lang="sh"><code data-curl-output></code></pre>
+                </div>
+                <script type="application/json" data-endpoints>
+                  [
+                    {
+                      "id": "list-medias",
+                      "method": "GET",
+                      "path": "/medias",
+                      "scope": "read",
+                      "group": "Library",
+                      "summary": "List owner files; returns {files, total, page, hasMore}, up to 40 per page",
+                      "anchor": "library",
+                      "query": [
+                        {
+                          "name": "q",
+                          "values": "text",
+                          "note": "Case-insensitive filename search"
+                        },
+                        {
+                          "name": "type",
+                          "values": "all, image, video, audio, document, other",
+                          "note": ""
+                        },
+                        { "name": "order", "values": "newest (default), oldest", "note": "" },
+                        { "name": "favorite", "values": "true", "note": "Include only favorites" },
+                        {
+                          "name": "shared",
+                          "values": "true",
+                          "note": "Include only files with active share links"
+                        },
+                        {
+                          "name": "collection",
+                          "values": "collection ID",
+                          "note": "Owner collection ID"
+                        },
+                        {
+                          "name": "page",
+                          "values": "1, 2, ...",
+                          "note": "Positive page number, starting at 1"
+                        }
+                      ],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "get-media",
+                      "method": "GET",
+                      "path": "/medias/:id",
+                      "scope": "read",
+                      "group": "Library",
+                      "summary": "Get a file",
+                      "anchor": "library",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "update-media",
+                      "method": "PATCH",
+                      "path": "/medias/:id",
+                      "scope": "write",
+                      "group": "Library",
+                      "summary": "Update a file's name or favorite flag",
+                      "anchor": "library",
+                      "query": [],
+                      "body": [
+                        { "name": "name", "type": "string", "required": false, "note": "" },
+                        { "name": "favorite", "type": "boolean", "required": false, "note": "" }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "delete-media",
+                      "method": "DELETE",
+                      "path": "/medias/:id",
+                      "scope": "delete",
+                      "group": "Library",
+                      "summary": "Remove original, generated derivatives and memberships; no recycle bin",
+                      "anchor": "library",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "upload",
+                      "method": "POST",
+                      "path": "/uploads",
+                      "scope": "write",
+                      "group": "Upload",
+                      "summary": "Multipart upload; private by default; returns 201 {file, shareUrl, rawUrl}",
+                      "anchor": "upload",
+                      "query": [],
+                      "body": [],
+                      "multipart": [
+                        { "name": "file", "type": "file", "required": true, "note": "" },
+                        {
+                          "name": "collection",
+                          "type": "string",
+                          "required": false,
+                          "note": "An owned collection ID"
+                        },
+                        {
+                          "name": "share",
+                          "type": "string",
+                          "required": false,
+                          "note": "Send share=true to publish the upload; omit for private"
+                        }
+                      ],
+                      "example": "curl -H 'Authorization: Bearer YOUR_KEY' \\\n  -F 'file=@picture.png' -F 'share=true' \\\n  http://localhost:3010/api/v1/uploads"
+                    },
+                    {
+                      "id": "share-media",
+                      "method": "POST",
+                      "path": "/medias/:id/share",
+                      "scope": "write",
+                      "group": "Sharing",
+                      "summary": "Enable sharing; returns {file, shareUrl, rawUrl}; repeating returns the existing link",
+                      "anchor": "sharing",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "unshare-media",
+                      "method": "DELETE",
+                      "path": "/medias/:id/share",
+                      "scope": "write",
+                      "group": "Sharing",
+                      "summary": "Disable sharing and atomically rotate the public UID",
+                      "anchor": "sharing",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "list-collections",
+                      "method": "GET",
+                      "path": "/collections",
+                      "scope": "read",
+                      "group": "Collections",
+                      "summary": "List collections; returns {collections}",
+                      "anchor": "collections",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "create-collection",
+                      "method": "POST",
+                      "path": "/collections",
+                      "scope": "write",
+                      "group": "Collections",
+                      "summary": "Create a collection",
+                      "anchor": "collections",
+                      "query": [],
+                      "body": [{ "name": "name", "type": "string", "required": true, "note": "" }],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "rename-collection",
+                      "method": "PATCH",
+                      "path": "/collections/:id",
+                      "scope": "write",
+                      "group": "Collections",
+                      "summary": "Rename a collection",
+                      "anchor": "collections",
+                      "query": [],
+                      "body": [{ "name": "name", "type": "string", "required": true, "note": "" }],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "delete-collection",
+                      "method": "DELETE",
+                      "path": "/collections/:id",
+                      "scope": "delete",
+                      "group": "Collections",
+                      "summary": "Remove the collection and memberships, preserving files",
+                      "anchor": "collections",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "add-collection-members",
+                      "method": "POST",
+                      "path": "/collections/:id/members",
+                      "scope": "write",
+                      "group": "Collections",
+                      "summary": "Add files to a collection; idempotent, all-or-nothing",
+                      "anchor": "collections",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "ids",
+                          "type": "string[]",
+                          "required": true,
+                          "note": "1–200 file IDs; all must belong to the authenticated user"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "remove-collection-members",
+                      "method": "DELETE",
+                      "path": "/collections/:id/members",
+                      "scope": "write",
+                      "group": "Collections",
+                      "summary": "Remove files from a collection; idempotent, all-or-nothing",
+                      "anchor": "collections",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "ids",
+                          "type": "string[]",
+                          "required": true,
+                          "note": "1–200 file IDs; all must belong to the authenticated user"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "api-keys",
+                      "method": "ANY",
+                      "path": "/api_keys",
+                      "scope": "session",
+                      "group": "Account and instance",
+                      "summary": "Create, list (without secret) and revoke API keys; requires a live session",
+                      "anchor": "account-and-instance",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "get-instance",
+                      "method": "GET",
+                      "path": "/instance",
+                      "scope": "admin",
+                      "group": "Account and instance",
+                      "summary": "Instance settings; settings.publicUrl effective, settings.publicUrlOverride saved",
+                      "anchor": "overview",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "update-instance",
+                      "method": "PATCH",
+                      "path": "/instance",
+                      "scope": "admin",
+                      "group": "Account and instance",
+                      "summary": "Update instance settings; set or clear the public URL override",
+                      "anchor": "overview",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "settings.publicUrl",
+                          "type": "string",
+                          "required": false,
+                          "note": "Sets/clears the override; HTTP/HTTPS origin, no subpath; publicUrlOverride is read-only"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "settings-smtp",
+                      "method": "ANY",
+                      "path": "/settings/smtp",
+                      "scope": "admin",
+                      "group": "Account and instance",
+                      "summary": "SMTP settings; requires an administrator",
+                      "anchor": "account-and-instance",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    }
+                  ]
+                </script>
+              </section>
+              <section aria-labelledby="library">
+                <h2 id="library">Library</h2>
+                <p>
+                  <code>GET /medias</code> requires read scope and returns
+                  <code>{files, total, page, hasMore}</code>. Pages contain up to 40 owner files.
+                  Optional query fields combine on the server:
+                </p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Field</th>
+                        <th>Values</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><code>q</code></td>
+                        <td>Case-insensitive filename search</td>
+                      </tr>
+                      <tr>
+                        <td><code>type</code></td>
+                        <td>
+                          <code>all</code>, <code>image</code>, <code>video</code>,
+                          <code>audio</code>, <code>document</code>, <code>other</code>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><code>order</code></td>
+                        <td><code>newest</code> (default), <code>oldest</code></td>
+                      </tr>
+                      <tr>
+                        <td><code>favorite</code></td>
+                        <td><code>true</code> to include only favorites</td>
+                      </tr>
+                      <tr>
+                        <td><code>shared</code></td>
+                        <td><code>true</code> to include only files with active share links</td>
+                      </tr>
+                      <tr>
+                        <td><code>collection</code></td>
+                        <td>Owner collection ID</td>
+                      </tr>
+                      <tr>
+                        <td><code>page</code></td>
+                        <td>Positive page number, starting at 1</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p>
+                  <code>GET /medias/:id</code> requires read.
+                  <code>PATCH /medias/:id</code> requires write and accepts
+                  <code>{name?, favorite?}</code>. <code>DELETE /medias/:id</code> requires delete
+                  and removes the original, generated derivatives, and memberships. There is no
+                  recycle bin.
+                </p>
+              </section>
+              <section aria-labelledby="upload">
+                <h2 id="upload">Upload</h2>
+                <p>
+                  <code>POST /uploads</code> requires write scope. Send multipart form data
+                  containing <code>file</code>, optionally <code>collection</code> (an owned
+                  collection ID). Uploads are private by default. Optional per-user quotas, content
+                  validation, and upload-size limits are enforced. There is no file-type allowlist.
+                </p>
+                <p>
+                  New users, including the first administrator, have no per-user limit by default.
+                  In user create/update requests, <code>quota</code> is a non-negative whole number
+                  in GB; <code>0</code> means no per-user limit. Omitting it on create uses
+                  <code>0</code>; omitting it on update preserves the existing limit. User responses
+                  keep <code>quotaLimit: 0</code> for unrestricted accounts and return
+                  <code>quota.unlimited: true</code>, <code>quota.total: null</code>, and
+                  <code>quota.readable_total: null</code>; usage and file counts remain available.
+                  There is no instance-wide default-quota setting. Physical storage and configured
+                  per-file limits still apply.
+                </p>
+                <p class="callout">
+                  <strong
+                    >External uploaders must explicitly send <code>share=true</code> to publish an
+                    upload.</strong
+                  >
+                  Omit that field for private uploads. A successful upload returns HTTP 201 with
+                  <code>{file, shareUrl, rawUrl}</code>. <code>shareUrl</code> is null for a private
+                  upload; <code>rawUrl</code> still requires owner authentication until sharing is
+                  enabled. Do not treat a private raw URL as a public link.
+                </p>
+                <pre data-lang="sh"><code>curl -H 'Authorization: Bearer YOUR_KEY' \
+  -F 'file=@picture.png' -F 'share=true' \
+  http://localhost:3010/api/v1/uploads</code></pre>
+                <p>
+                  The web application uses authenticated resumable TUS at <code>/files</code>.
+                  Upload ownership is checked on creation, continuation, status, and cancellation.
+                  Uploads from within a collection gain that membership; otherwise files remain
+                  uncollected. API clients can use multipart without implementing TUS.
+                </p>
+                <p>
+                  Storage failures return HTTP 507 (<code>storageFull</code>) or 503
+                  (<code>storageUnavailable</code>). Multipart returns <code>{message, code}</code>;
+                  TUS returns the code in its response body. Free space or restore mount access
+                  before retrying. TUS preserves received bytes, and a fully received upload is
+                  reported complete only after library finalization succeeds. See
+                  <a href="self-hosting.html#storage-errors">storage errors</a> for recovery.
+                </p>
+              </section>
+              <section aria-labelledby="sharing">
+                <h2 id="sharing">Sharing</h2>
+                <p>
+                  <code>POST /medias/:id/share</code> requires write. It enables sharing and returns
+                  <code>{file, shareUrl, rawUrl}</code>. Repeating it returns the existing link. The
+                  recipient page and raw URL are separate.
+                </p>
+                <p>
+                  <code>DELETE /medias/:id/share</code> requires write. It disables sharing and
+                  atomically rotates the public UID. Previous recipient and asset URLs stop working.
+                  Sharing again creates links using the new UID. Collection membership has no
+                  influence on public access.
+                </p>
+                <p>
+                  Private asset requests by non-owners return 404, including metadata, originals,
+                  downloads, thumbnails, video posters, and PDF previews. Owners can authenticate
+                  asset reads with a session or a read-scoped key. Native media responses support
+                  byte ranges. <code>/preview/:uid</code> permits PDF only; it does not enable
+                  inline HTML or SVG.
+                </p>
+              </section>
+              <section aria-labelledby="collections">
+                <h2 id="collections">Collections</h2>
+                <p>
+                  <code>GET /collections</code> requires read and returns
+                  <code>{collections}</code>. <code>POST /collections</code> requires write and
+                  accepts <code>{name}</code>. <code>PATCH /collections/:id</code> renames with
+                  <code>{name}</code>. <code>DELETE /collections/:id</code> requires delete and
+                  removes the collection and memberships, preserving files.
+                </p>
+                <p>
+                  <code>POST /collections/:id/members</code> and
+                  <code>DELETE /collections/:id/members</code> require write and accept
+                  <code>{ids: ["file-id", ...]}</code> (1–200 IDs). Both operations are idempotent.
+                  Every collection and every selected file must belong to the authenticated user;
+                  mixed-owner requests fail without applying partial changes.
+                </p>
+              </section>
+              <section aria-labelledby="account-and-instance">
+                <h2 id="account-and-instance">Account and instance</h2>
+                <p>
+                  The application retains authenticated user/profile, sessions,
+                  passkey/TOTP/recovery, and <code>/api_keys</code> endpoints. Keys can be created,
+                  listed without their secret, and revoked. Account security operations require a
+                  live session rather than a scoped uploader key. <code>/instance</code>, user
+                  administration, and <code>/settings/smtp</code> require an administrator. No
+                  registration, folders, public upload requests, or statistics API is provided.
+                </p>
+              </section>
+            </div>
+            <nav aria-label="Pages" class="docs-pager">
+              <a href="self-hosting.html"><small>Previous</small><strong>Self-hosting</strong></a
+              ><span></span>
+            </nav>
+          </article>
+          <aside class="docs-toc" aria-label="On this page">
+            <p class="docs-label mb-3">On this page</p>
+            <nav aria-label="On this page" class="grid">
+              <a href="#overview" class="docs-link" data-depth="2">Overview</a
+              ><a href="#api-quick-start" class="docs-link" data-depth="2">API quick start</a
+              ><a href="#api-qs-upload" class="docs-link" data-depth="3">Upload a file</a
+              ><a href="#api-qs-share" class="docs-link" data-depth="3">Share an existing file</a
+              ><a href="#api-qs-list" class="docs-link" data-depth="3">List your files</a
+              ><a href="#explorer" class="docs-link" data-depth="2">Endpoint explorer</a
+              ><a href="#library" class="docs-link" data-depth="2">Library</a
+              ><a href="#upload" class="docs-link" data-depth="2">Upload</a
+              ><a href="#sharing" class="docs-link" data-depth="2">Sharing</a
+              ><a href="#collections" class="docs-link" data-depth="2">Collections</a
+              ><a href="#account-and-instance" class="docs-link" data-depth="2"
+                >Account and instance</a
+              >
+            </nav>
+          </aside>
+        </div>
+      </div>
+    </main>
+    <footer class="border-t border-line">
+      <div class="mx-auto max-w-6xl px-6 py-8">
+        <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+          <a href="../index.html" class="nav-link self-start" aria-label="PixB home"
+            ><span class="inline-flex items-center gap-2.5 font-semibold text-heading"
+              ><span class="mark size-5" aria-hidden="true"
+                ><span></span><span></span><span></span><span></span></span
+              ><span>PixB<span class="text-accent">.</span></span></span
+            ></a
+          >
+          <nav aria-label="Footer" class="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm">
+            <a href="https://github.com/Vulptik/pixb" class="nav-link text-text">GitHub</a
+            ><a href="index.html" class="nav-link text-text">Docs</a
+            ><a href="https://github.com/Vulptik/pixb/issues/new/choose" class="nav-link text-text"
+              >Report a bug</a
+            ><a href="../privacy.html" class="nav-link text-text">Privacy</a>
+          </nav>
+        </div>
+        <div
+          class="mt-6 flex flex-col gap-3 border-t border-line pt-4 text-xs leading-relaxed text-muted sm:flex-row sm:items-baseline sm:justify-between sm:gap-8"
+        >
+          <p>
+            © <span data-year>2026</span> Vulptik. Free software under the AGPL-3.0. No cookies or
+            tracking.
+          </p>
+          <p class="shrink-0">
+            by <a href="https://vulptik.dev" class="nav-link text-text">Vulptik</a>
+          </p>
+        </div>
+      </div>
+    </footer>
+    <dialog class="search-dialog" data-search-dialog aria-label="Search the docs">
+      <input
+        type="text"
+        class="search-input"
+        data-search-input
+        placeholder="Search the docs"
+        autocomplete="off"
+        spellcheck="false"
+        aria-label="Search the docs"
+        role="combobox"
+        aria-expanded="true"
+        aria-autocomplete="list"
+        aria-controls="search-results"
+      />
+      <p class="sr-only" role="status" data-search-status></p>
+      <ul
+        class="search-results"
+        id="search-results"
+        role="listbox"
+        aria-label="Results"
+        data-search-results
+      ></ul>
+    </dialog>
+  </body>
+</html>

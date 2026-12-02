@@ -3,6 +3,8 @@
 @source "../index.html";
 @source "../404.html";
 @source "../privacy.html";
+@source "../docs/*.html";
+@source "../docs.js";
 
 @theme inline {
   --font-display: Lora, Georgia, serif;
@@ -23,3 +25,4 @@
 @import './components.css';
 @import './swap.css';
 @import './lightbox.css';
+@import './docs.css';
