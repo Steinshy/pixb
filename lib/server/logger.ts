@@ -3,6 +3,8 @@ import { createRequire } from 'module';
 import { NextResponse, type NextRequest } from 'next/server';
 import pino, { type TransportTargetOptions } from 'pino';
 
+import { withErrorCode } from '@/lib/server/errorCodes';
+
 const isProduction = process.env.NODE_ENV === 'production';
 const isTest = process.env.NODE_ENV === 'test' || Boolean(process.env.VITEST);
 const level = isTest ? 'silent' : isProduction ? 'info' : 'debug';
@@ -142,7 +144,10 @@ export function withAppRouteLogger<TContext>(
 
         // If Sec-Fetch-Site is present (modern browsers), check it
         if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
-          return NextResponse.json({ message: 'CSRF validation failed' }, { status: 403 });
+          return NextResponse.json(
+            { message: 'CSRF validation failed', code: 'forbidden' },
+            { status: 403 },
+          );
         }
 
         // If Origin is present, verify it matches the host
@@ -151,17 +156,23 @@ export function withAppRouteLogger<TContext>(
           try {
             const originHost = new URL(origin).host;
             if (host && originHost !== host) {
-              return NextResponse.json({ message: 'CSRF validation failed' }, { status: 403 });
+              return NextResponse.json(
+                { message: 'CSRF validation failed', code: 'forbidden' },
+                { status: 403 },
+              );
             }
           } catch {
-            return NextResponse.json({ message: 'CSRF validation failed' }, { status: 403 });
+            return NextResponse.json(
+              { message: 'CSRF validation failed', code: 'forbidden' },
+              { status: 403 },
+            );
           }
         }
       }
     }
 
     try {
-      const response = await handler(request, context);
+      const response = await withErrorCode(await handler(request, context));
       if (logEnabled) {
         log.info(
           { event: 'http.response', status: response.status, duration_ms: Date.now() - startedAt },
