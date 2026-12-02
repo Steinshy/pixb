@@ -35,6 +35,21 @@
   border-color: var(--accent);
   color: var(--accent);
 }
+.guide-cta {
+  border-color: var(--accent);
+  background: transparent;
+  color: var(--accent);
+}
+.guide-cta:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.guide-arrow {
+  transition: translate 0.28s var(--settle);
+}
+.guide-cta:hover .guide-arrow,
+.guide-cta:focus-visible .guide-arrow {
+  translate: 3px 0;
+}
 .mark {
   grid-template-columns: repeat(2, 1fr);
   gap: 17%;
@@ -188,7 +203,9 @@
     animation: none !important;
   }
   .button:hover,
-  .theme-toggle:hover {
+  .theme-toggle:hover,
+  .guide-cta:hover .guide-arrow,
+  .guide-cta:focus-visible .guide-arrow {
     translate: none;
   }
 }

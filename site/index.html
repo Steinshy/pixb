@@ -348,9 +348,12 @@
           </div>
           <div class="mt-12 grid gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
             <div class="reveal" style="--reveal-delay: 0.08s">
-              <div class="border-y border-line py-5">
-                <p class="max-w-xl text-lg leading-relaxed text-muted">
-                  Using TrueNAS? Find PixB in Apps and install it from the Community catalog.
+              <div class="border-y border-line py-6">
+                <h3 class="font-display text-2xl tracking-[-0.02em] text-heading">
+                  Using TrueNAS?
+                </h3>
+                <p class="mt-2 max-w-xl leading-relaxed text-muted">
+                  Find PixB in Apps and install it from the Community catalog.
                 </p>
                 <a
                   href="https://apps.truenas.com/catalog/pixb_community/"
@@ -370,29 +373,53 @@
                   View on TrueNAS Apps
                 </a>
               </div>
-              <p class="mt-8 max-w-xl leading-relaxed text-muted">
-                On another Linux x86-64 server, use Docker Compose. These commands fetch the latest
-                release, create the instance keys and start PixB with its database.
-              </p>
-              <p class="mt-5 max-w-xl leading-relaxed text-muted">
-                Then open
-                <span class="font-mono text-[15px] text-heading">localhost:3010/setup</span> to
-                create the first administrator, and drop in your first file.
-              </p>
-              <p class="mt-5 max-w-xl leading-relaxed text-muted">
-                Reaching it from other devices, behind a reverse proxy or on a NAS? The
-                <a
-                  href="https://github.com/Vulptik/pixb/blob/main/docs/self-hosting.md"
-                  class="text-link text-heading"
-                  >self-hosting guide</a
-                >
-                covers addresses, upgrades and
-                <a
-                  href="https://github.com/Vulptik/pixb/blob/main/docs/self-hosting.md#back-up"
-                  class="text-link text-heading"
-                  >backups</a
-                >.
-              </p>
+              <div class="guide border-b border-line py-6">
+                <h3 class="font-display text-2xl tracking-[-0.02em] text-heading">
+                  Self-hosting guide
+                </h3>
+                <p class="mt-2 max-w-xl leading-relaxed text-muted">
+                  Reverse proxy, other devices, upgrades and backups.
+                </p>
+                <a href="docs/self-hosting.html" class="button button-quiet guide-cta mt-5">
+                  Read the guide
+                  <svg
+                    class="guide-arrow"
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14M13 6l6 6-6 6"></path>
+                  </svg>
+                </a>
+                <ul class="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+                  <li>
+                    <a href="docs/self-hosting.html#remote-access" class="text-link text-heading"
+                      >Addresses</a
+                    >
+                  </li>
+                  <li>
+                    <a href="docs/self-hosting.html#reverse-proxy" class="text-link text-heading"
+                      >Reverse proxy</a
+                    >
+                  </li>
+                  <li>
+                    <a href="docs/self-hosting.html#upgrade" class="text-link text-heading"
+                      >Upgrades</a
+                    >
+                  </li>
+                  <li>
+                    <a href="docs/self-hosting.html#back-up" class="text-link text-heading"
+                      >Backups</a
+                    >
+                  </li>
+                </ul>
+              </div>
             </div>
             <div class="reveal min-w-0" style="--reveal-delay: 0.16s">
               <div class="overflow-hidden rounded-xl border border-line bg-code text-on-code">
@@ -410,14 +437,25 @@
                 </div>
                 <pre
                   class="overflow-x-auto p-4 font-mono text-[13px] leading-relaxed"
-                ><code data-install-command>mkdir pixb &amp;&amp; cd pixb
-curl -fsSLO https://github.com/Vulptik/pixb/releases/latest/download/compose.production.yml
-curl -fsSL -o .env https://github.com/Vulptik/pixb/releases/latest/download/env.example
+                ><code data-install-command>
+                  mkdir pixb &amp;&amp; cd pixb
+                  curl -fsSLO https://github.com/Vulptik/pixb/releases/latest/download/compose.production.yml
+                  curl -fsSL -o .env https://github.com/Vulptik/pixb/releases/latest/download/env.example
 
-docker compose -f compose.production.yml pull
-docker compose -f compose.production.yml run --rm --no-deps init-config
-docker compose -f compose.production.yml up -d --wait app</code></pre>
+                  docker compose -f compose.production.yml pull
+                  docker compose -f compose.production.yml run --rm --no-deps init-config
+                  docker compose -f compose.production.yml up -d --wait app
+                </code></pre>
               </div>
+              <p class="mt-6 max-w-xl leading-relaxed text-muted">
+                On another Linux x86-64 server, use Docker Compose. These commands fetch the latest
+                release, create the instance keys and start PixB with its database.
+              </p>
+              <p class="mt-5 max-w-xl leading-relaxed text-muted">
+                Then open
+                <span class="font-mono text-[15px] text-heading">localhost:3010/setup</span> to
+                create the first administrator, and drop in your first file.
+              </p>
             </div>
           </div>
         </div>
