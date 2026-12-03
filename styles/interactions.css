@@ -9,6 +9,7 @@
 .locale,
 .account-trigger,
 .theme-toggle,
+.theme-toggle-face,
 .settings-nav button,
 .settings-panel .pixb-input-wrapper,
 .shelf-form :is(input, select, textarea) {
@@ -52,11 +53,16 @@
   pointer-events: none;
 }
 .account-trigger,
-.shelf > .topbar > .theme-toggle {
-  --header-ring: transparent;
-  outline: 2px solid var(--header-ring);
+.shelf > .topbar > .theme-toggle > .theme-toggle-face {
+  outline: 2px solid var(--header-ring, transparent);
   outline-offset: 0;
+}
+.account-trigger,
+.shelf > .topbar > .theme-toggle {
   box-shadow: none;
+}
+.shelf > .topbar > .theme-toggle {
+  outline: none;
 }
 .account-trigger:focus-visible,
 .account-trigger[data-state='open'],
@@ -70,12 +76,15 @@
     border-color: var(--accent-soft);
     background: var(--panel);
   }
-  .locale:hover,
-  .theme-toggle:hover {
+  .locale:hover {
     background: var(--tint-hover);
     color: var(--heading);
   }
   .theme-toggle:hover {
+    color: var(--heading);
+  }
+  .theme-toggle:hover > .theme-toggle-face {
+    background: var(--tint-hover);
     border-color: var(--accent-soft);
   }
   .account-trigger:hover,
@@ -83,9 +92,11 @@
     --header-ring: var(--accent-soft);
   }
   .shelf > .topbar > .theme-toggle:hover {
+    color: var(--muted);
+  }
+  .shelf > .topbar > .theme-toggle:hover > .theme-toggle-face {
     background: var(--raised);
     border-color: var(--border);
-    color: var(--muted);
   }
   .settings-nav button:hover {
     background: var(--tint-hover);
@@ -137,6 +148,7 @@
   .locale,
   .account-trigger,
   .theme-toggle,
+  .theme-toggle-face,
   .settings-nav button,
   .settings-panel .pixb-input-wrapper,
   .shelf-form :is(input, select, textarea) {

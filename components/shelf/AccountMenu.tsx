@@ -41,7 +41,7 @@ export function AccountMenu({ username }: { username: string }) {
           <DropdownMenu.Item asChild>
             <Link href="/settings">
               <Settings size={15} />
-              {t('settings')}
+              <span className="navbar-menu-text">{t('settings')}</span>
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild>
@@ -53,7 +53,7 @@ export function AccountMenu({ username }: { username: string }) {
               }}
             >
               <LogOut size={15} />
-              {t('logout')}
+              <span className="navbar-menu-text">{t('logout')}</span>
             </button>
           </DropdownMenu.Item>
         </DropdownMenu.Content>

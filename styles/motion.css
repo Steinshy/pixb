@@ -88,7 +88,7 @@
       box-shadow var(--motion-fast) var(--motion-ease),
       transform var(--motion-surface) var(--motion-settle);
   }
-  .theme-toggle > svg,
+  .theme-toggle-face > svg,
   .auth-password-toggle > svg,
   .password-requirements svg {
     animation: glyph-enter 220ms var(--motion-settle) both;
@@ -163,23 +163,54 @@
       transform var(--motion-fast) var(--motion-ease);
   }
 
-  .account-trigger:active,
   .shelf .button:active,
-  .shelf .icon-button:active {
+  .shelf .icon-button:not(.theme-toggle):active {
     transform: scale(0.97);
   }
+  .theme-toggle:active > .theme-toggle-face {
+    transform: translateY(1px);
+  }
 
-  .account-menu,
   .library-sort-menu {
     transform-origin: var(--radix-dropdown-menu-content-transform-origin);
   }
-  .account-menu[data-state='open'],
   .library-sort-menu[data-state='open'] {
     animation: menu-enter 180ms var(--motion-ease) both;
   }
-  .account-menu[data-state='closed'],
   .library-sort-menu[data-state='closed'] {
     animation: menu-exit 120ms ease-in both;
+  }
+  :is(.account-menu, .theme-menu)[data-state='open'] {
+    animation: surface-fade 140ms var(--motion-ease) both;
+  }
+  :is(.account-menu, .theme-menu)[data-state='closed'] {
+    animation: navbar-menu-exit 120ms ease-in both;
+  }
+  .account-menu > [role='menuitem'],
+  .account-menu > .account-preferences > [role='menuitem'],
+  .theme-menu [role='menuitemradio'] {
+    --navbar-row-delay-total: calc(var(--navbar-row-offset, 0ms) + var(--navbar-row-delay, 0ms));
+    animation: surface-fade 195ms var(--motion-ease) var(--navbar-row-delay-total) both;
+  }
+  :is(.account-menu, .theme-menu) .navbar-menu-text {
+    display: block;
+    animation: navbar-menu-text-enter 195ms var(--motion-settle) var(--navbar-row-delay-total) both;
+  }
+  :is(.account-menu, .theme-menu) [role^='menuitem'] svg {
+    animation: navbar-menu-icon-enter 180ms ease-out calc(var(--navbar-row-delay-total) + 35ms) both;
+  }
+  .account-menu > [role='menuitem'] ~ [role='menuitem'],
+  .account-preferences > [role='menuitem'] ~ [role='menuitem'],
+  .theme-menu [role='menuitemradio']:nth-child(2) {
+    --navbar-row-delay: 24ms;
+  }
+  .theme-menu [role='menuitemradio']:nth-child(3) {
+    --navbar-row-delay: 48ms;
+  }
+  @media (max-width: 700px) {
+    .account-menu > [role='menuitem'] {
+      --navbar-row-offset: 48ms;
+    }
   }
 
   .picture {
@@ -299,7 +330,7 @@
   .collection-card:hover img,
   .collection-card:focus-visible,
   .recipient-image-stage > img,
-  .theme-toggle > svg,
+  .theme-toggle-face > svg,
   .auth-password-toggle > svg,
   .password-strength-bars > span,
   .password-requirements svg,
@@ -361,6 +392,32 @@
   }
   to {
     opacity: 1;
+  }
+}
+@keyframes navbar-menu-exit {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes navbar-menu-text-enter {
+  from {
+    translate: 0 6px;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes navbar-menu-icon-enter {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
   }
 }
 @keyframes menu-enter {

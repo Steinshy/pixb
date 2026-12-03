@@ -27,7 +27,7 @@ function ThemeOptions() {
           <DropdownMenu.RadioItem key={mode} value={mode} className="library-sort-option">
             <span className="theme-menu-label">
               <Icon size={15} aria-hidden="true" />
-              {t(label)}
+              <span className="navbar-menu-text">{t(label)}</span>
             </span>
             <DropdownMenu.ItemIndicator>
               <Check size={15} aria-hidden="true" />
@@ -52,7 +52,9 @@ export function ThemeToggle() {
           title={t('appearance')}
           aria-label={t('appearance')}
         >
-          <Icon size={17} aria-hidden="true" />
+          <span className="theme-toggle-face" aria-hidden="true">
+            <Icon size={17} />
+          </span>
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
@@ -85,8 +87,8 @@ export function AccountThemeOptions() {
       >
         <button type="button" aria-label={t('appearance')} aria-expanded={expanded}>
           <Icon size={17} aria-hidden="true" />
-          <span>{t('appearance')}</span>
-          <span className="account-preference-value">{t(label)}</span>
+          <span className="navbar-menu-text">{t('appearance')}</span>
+          <span className="account-preference-value navbar-menu-text">{t(label)}</span>
           <ChevronDown className="account-theme-chevron" size={14} aria-hidden="true" />
         </button>
       </DropdownMenu.Item>
@@ -125,8 +127,8 @@ export function LocaleToggle({ labelled = false, ...props }: ToggleProps) {
       {labelled ? (
         <>
           <Languages size={17} aria-hidden="true" />
-          <span>{t('languageName')}</span>
-          <span className="account-preference-value">
+          <span className="navbar-menu-text">{t('languageName')}</span>
+          <span className="account-preference-value navbar-menu-text">
             {t(locale === 'en' ? 'english' : 'french')}
           </span>
         </>
