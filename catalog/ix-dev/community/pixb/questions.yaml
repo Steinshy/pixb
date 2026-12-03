@@ -54,8 +54,10 @@ questions:
         - variable: public_url
           label: Public URL
           description: |
-            The address people use to open PixB, for example https://pixb.example.com.</br>
-            Used for share links and passkeys. Scheme and host only, with no path.
+            The address you use to open PixB. On your home network, use your NAS IP and WebUI port,
+            for example http://192.168.1.20:30641. With a domain, use its HTTPS address, for example
+            https://pixb.example.com.</br>
+            Used for share links and passkeys. No path: don't add /setup.
           schema:
             type: uri
             default: ""
