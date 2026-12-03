@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const state = vi.hoisted(() => ({
@@ -106,4 +108,13 @@ it('rejects malformed share identifiers before querying files', async () => {
     generateMetadata({ params: Promise.resolve({ id: 'public-file.png.exe' }) }),
   ).rejects.toThrow('NEXT_NOT_FOUND');
   expect(state.findFirst).not.toHaveBeenCalled();
+});
+
+it('keeps loading boundaries off the share route so missing links return HTTP 404', () => {
+  // A loading.tsx above the page starts streaming first, and notFound() then keeps status 200.
+  const segments = ['app', '(recipient)', 's', '[id]'];
+  const boundaries = segments
+    .map((_, i) => path.join(process.cwd(), ...segments.slice(0, i + 1), 'loading.tsx'))
+    .filter((file) => existsSync(file));
+  expect(boundaries).toEqual([]);
 });
