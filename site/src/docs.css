@@ -90,7 +90,37 @@
   rotate: 180deg;
 }
 .docs-menu-body {
+  max-height: min(28rem, 65dvh);
+  overflow-y: auto;
   padding-bottom: 1rem;
+}
+.docs-menu-body .docs-label {
+  margin: 1.25rem 0 0.5rem;
+}
+/* Calm open and close where the browser can animate the details content. */
+:root {
+  interpolate-size: allow-keywords;
+}
+.docs-menu::details-content {
+  block-size: 0;
+  overflow: clip;
+}
+/* Only the open state animates: a tapped link closes the menu at once, so the page scrolls
+   to its final position instead of one computed while the menu is still sliding shut. */
+.docs-menu[open]::details-content {
+  block-size: auto;
+  transition:
+    block-size 0.32s var(--ease),
+    content-visibility 0.32s allow-discrete;
+}
+/* Below the wide layout the page sections sit in the sidebar instead of a right column. */
+.docs-side .docs-toc-inline {
+  margin-top: 1.75rem;
+}
+@media (min-width: 80rem) {
+  .docs-side .docs-toc-inline {
+    display: none;
+  }
 }
 @media (min-width: 64rem) {
   .docs-menu {
@@ -186,6 +216,13 @@
   padding: 0.05em 0.35em;
   font-family: var(--font-mono);
   font-size: 0.86em;
+}
+/* Short tokens stay whole; docs.js adds .nw to them and .code-long to long runs, which get
+   <wbr> hints and break only there (or, as a last resort, anywhere). */
+.nw {
+  white-space: nowrap;
+}
+.code-long {
   overflow-wrap: anywhere;
 }
 .prose pre {
@@ -203,8 +240,10 @@
 .prose :is(h2, h3) {
   position: relative;
 }
-/* The "#" hangs in the left margin so the heading text stays where it is. */
+/* The "#" hangs in the left margin so the heading text stays where it is. Without a sidebar
+   or a pointer there is no margin to hang in, so it is hidden there. */
 .heading-anchor {
+  display: none;
   position: absolute;
   top: 50%;
   right: 100%;
@@ -221,9 +260,9 @@
 .heading-anchor:focus-visible {
   opacity: 1;
 }
-@media (hover: none) {
+@media (min-width: 64rem) and (hover: hover) {
   .heading-anchor {
-    opacity: 0.6;
+    display: block;
   }
 }
 
@@ -360,43 +399,16 @@
   --reveal-y: 8px;
 }
 
-/* Step checklist */
-.steps {
-  list-style: none !important;
-  padding-left: 0 !important;
-  counter-reset: step;
-}
-.steps > li {
-  counter-increment: step;
-  display: flex;
-  gap: 0.75rem;
-  align-items: baseline;
-}
-.steps > li::before {
-  content: counter(step) '.';
-  flex: none;
-  min-inline-size: 1.25rem;
-  color: var(--muted);
-}
-.step-check {
-  flex: none;
-  width: 1.1rem;
-  height: 1.1rem;
-  translate: 0 0.2rem;
-  accent-color: var(--accent);
-  cursor: pointer;
-}
-.steps > li:has(.step-check:checked) > :not(.step-check) {
-  color: var(--muted);
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
-}
-
 /* Tools (config builder, curl builder, explorer) */
 .tool {
   margin-top: 1.25rem;
   border-block: 1px solid var(--border);
   padding-block: 1.25rem;
+}
+/* The section divider already closes a tool that ends its section. */
+.tool:not(.builder):last-child {
+  border-block-end: 0;
+  padding-block-end: 0;
 }
 .tool-title {
   margin: 0 0 0.25rem;
@@ -434,6 +446,37 @@
 .field input:hover,
 .field select:hover {
   border-color: var(--muted);
+}
+/* Same chevron as the endpoint picker (.builder-pick). */
+.select-wrap {
+  position: relative;
+  display: block;
+}
+.select-wrap::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: -0.35rem;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  rotate: 45deg;
+  pointer-events: none;
+}
+.field select {
+  appearance: none;
+  padding-right: 2.25rem;
+  cursor: pointer;
+}
+.field select :is(option, optgroup) {
+  background: var(--raised);
+  color: var(--heading);
+}
+/* The empty-state message is prose, not config: let it wrap. */
+.code-block pre.is-empty {
+  white-space: pre-wrap;
 }
 .field input[aria-invalid='true'] {
   border-color: #b3402a;
@@ -559,7 +602,6 @@
   color: var(--heading);
   font-family: var(--font-mono);
   font-size: 0.875rem;
-  overflow-wrap: anywhere;
 }
 .endpoint-scope {
   color: var(--muted);
@@ -663,6 +705,11 @@
   font-family: var(--font-mono);
   font-size: 0.7rem;
 }
+@media (hover: none), (pointer: coarse) {
+  .search-trigger kbd {
+    display: none;
+  }
+}
 .search-dialog {
   position: fixed;
   top: 12vh;
@@ -743,8 +790,7 @@ html:has(.search-dialog[open]) {
   text-decoration: none;
   color: var(--text);
 }
-.search-result a[aria-selected='true'],
-.search-result a:hover {
+.search-result a[aria-selected='true'] {
   background: var(--panel);
 }
 .search-result strong {
@@ -803,7 +849,8 @@ html:has(.search-dialog[open]) {
   }
   .tab-indicator,
   .endpoint-body,
-  .docs-menu summary svg {
+  .docs-menu summary svg,
+  .docs-menu::details-content {
     transition: none !important;
   }
   .search-dialog,

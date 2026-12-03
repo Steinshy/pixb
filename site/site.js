@@ -16,6 +16,30 @@
     code.textContent = lines.map((line) => line.slice(indent)).join('\n');
   });
 
+  // Code blocks scroll sideways: mark the ones with more code off to the right so the CSS can
+  // fade that edge. docs.js calls this for blocks it creates or reveals later.
+  const watched = new WeakSet();
+  window.pixbWatchCode = (pre) => {
+    if (watched.has(pre)) return;
+    watched.add(pre);
+    const update = () =>
+      pre.toggleAttribute(
+        'data-more',
+        pre.scrollWidth - pre.clientWidth - pre.scrollLeft > 1 ||
+          pre.scrollHeight - pre.clientHeight - pre.scrollTop > 1,
+      );
+    pre.addEventListener('scroll', update, { passive: true });
+    if ('ResizeObserver' in window) new ResizeObserver(update).observe(pre);
+    new MutationObserver(update).observe(pre, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    document.fonts?.ready.then(update);
+    update();
+  };
+  document.querySelectorAll('pre').forEach(window.pixbWatchCode);
+
   const isDark = () => {
     const chosen = root.dataset.theme;
     return chosen ? chosen === 'dark' : window.matchMedia(darkQuery).matches;
