@@ -5,11 +5,10 @@ import { getAuthFromRequest } from '@/lib/server/auth';
 import { getAppUrl } from '@/lib/server/appUrl';
 import { serializeUser } from '@/lib/server/serializers/user';
 import { withAppRouteLogger } from '@/lib/server/logger';
+import { isThemeMode, themeModes } from '@/lib/utils/theme';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-
-const VALID_THEMES = ['light', 'dark'];
 
 export const PATCH = withAppRouteLogger(async (request: Request) => {
   const auth = await getAuthFromRequest();
@@ -20,11 +19,11 @@ export const PATCH = withAppRouteLogger(async (request: Request) => {
   const body = await request.json().catch(() => null);
   const theme = body?.theme;
 
-  if (!theme || !VALID_THEMES.includes(theme)) {
+  if (!isThemeMode(theme)) {
     return NextResponse.json(
       {
         message: 'Invalid theme',
-        items: { theme: ['must be one of: ' + VALID_THEMES.join(', ')] },
+        items: { theme: ['must be one of: ' + themeModes.join(', ')] },
       },
       { status: 422 },
     );

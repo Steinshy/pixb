@@ -1524,8 +1524,10 @@ img[data-priority] {
 .settings-instance-size > span {
   white-space: nowrap;
 }
-.settings-panel .settings-instance-form > .button {
+.settings-panel :is(.settings-instance-form, .settings-mail-form) > .button {
   align-self: flex-end;
+}
+.settings-panel .settings-instance-form > .button {
   margin-top: 18px;
 }
 .settings-panel .shelf-form input:not([type='radio']) {
@@ -2616,6 +2618,14 @@ img[data-priority] {
 }
 .library-sort-option svg {
   color: var(--accent);
+}
+.theme-menu {
+  min-width: 132px;
+}
+.theme-menu-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 @media (max-width: 700px) {
   .library-search {

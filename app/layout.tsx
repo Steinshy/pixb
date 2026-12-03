@@ -5,7 +5,24 @@ import { cookies } from 'next/headers';
 import { getLocale, getMessages } from 'next-intl/server';
 import { NextIntlClientProvider } from 'next-intl';
 import { RootThemeProvider } from '@/components/providers/RootThemeProvider';
+import { getPageAuth } from '@/lib/server/pageAuth';
 import { getSiteMetadata } from '@/lib/server/pageMetadata';
+import { isThemeMode, themeBackgrounds } from '@/lib/utils/theme';
+
+// Color the browser canvas before the stylesheet and application are ready.
+const earlyThemeStyles = `
+  :root { color-scheme: light; background-color: var(--page, ${themeBackgrounds.light}); }
+  :root[data-theme='dark'] { color-scheme: dark; background-color: var(--page, ${themeBackgrounds.dark}); }
+`;
+const initializeSystemTheme = `
+  (() => {
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    document.documentElement.classList.toggle('dark', dark);
+    document.querySelector('meta[name="theme-color"]').content =
+      dark ? '${themeBackgrounds.dark}' : '${themeBackgrounds.light}';
+  })();
+`;
 export const viewport = {
   width: 'device-width',
   initialScale: 1,
@@ -33,16 +50,24 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     cookies(),
   ]);
   const stored = cookieStore.get('pixb_theme')?.value;
-  const theme = stored === 'dark' ? 'dark' : stored === 'light' ? 'light' : 'system';
-  const init =
-    "(()=>{try{const c=document.cookie.match(/(?:^|;\\s*)pixb_theme=(light|dark)(?:;|$)/)?.[1];const t=c||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=t;document.documentElement.classList.toggle('dark',t==='dark')}catch{}})()";
+  const accountTheme =
+    !isThemeMode(stored) && cookieStore.has('pixb_session')
+      ? (await getPageAuth())?.user?.theme
+      : undefined;
+  const theme = isThemeMode(stored) ? stored : isThemeMode(accountTheme) ? accountTheme : 'system';
   return (
     <html
       lang={locale}
       data-theme={theme === 'system' ? undefined : theme}
+      className={theme === 'dark' ? 'dark' : undefined}
       suppressHydrationWarning
     >
       <head>
+        <meta name="theme-color" content={themeBackgrounds[theme === 'dark' ? 'dark' : 'light']} />
+        <style>{earlyThemeStyles}</style>
+        {theme === 'system' && (
+          <script dangerouslySetInnerHTML={{ __html: initializeSystemTheme }} />
+        )}
         <link
           rel="preload"
           href="/fonts/source-sans-3.latin.woff2"
@@ -57,8 +82,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           type="font/woff2"
           crossOrigin="anonymous"
         />
-        <meta name="theme-color" content={theme === 'dark' ? '#0f0f0f' : '#f5f2eb'} />
-        <script dangerouslySetInnerHTML={{ __html: init }} />
       </head>
       <body>
         <NextIntlClientProvider locale={locale} messages={messages}>

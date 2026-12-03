@@ -32,15 +32,37 @@
 .settings-panel .pixb-input-wrapper input:focus-visible {
   outline: none;
 }
-.account-trigger {
-  --account-ring: transparent;
-  outline: 2px solid var(--account-ring);
-  outline-offset: 3px;
+.shelf > .topbar > .theme-toggle {
+  width: 36px;
+  height: 36px;
+}
+.shelf > .topbar > .account-trigger {
+  width: 42px;
+  height: 42px;
+  position: relative;
+  background: var(--raised);
+  font-size: var(--text-body);
+}
+.shelf > .topbar > .account-trigger::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  pointer-events: none;
+}
+.account-trigger,
+.shelf > .topbar > .theme-toggle {
+  --header-ring: transparent;
+  outline: 2px solid var(--header-ring);
+  outline-offset: 0;
   box-shadow: none;
 }
 .account-trigger:focus-visible,
-.account-trigger[data-state='open'] {
-  --account-ring: var(--accent-soft);
+.account-trigger[data-state='open'],
+.shelf > .topbar > .theme-toggle[data-state='open'],
+.shelf > .topbar > .theme-toggle:focus-visible {
+  --header-ring: var(--accent-soft);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -56,8 +78,14 @@
   .theme-toggle:hover {
     border-color: var(--accent-soft);
   }
-  .account-trigger:hover {
-    --account-ring: var(--accent-soft);
+  .account-trigger:hover,
+  .shelf > .topbar > .theme-toggle:hover {
+    --header-ring: var(--accent-soft);
+  }
+  .shelf > .topbar > .theme-toggle:hover {
+    background: var(--raised);
+    border-color: var(--border);
+    color: var(--muted);
   }
   .settings-nav button:hover {
     background: var(--tint-hover);

@@ -1,21 +1,33 @@
 'use client';
 import { createContext, useContext, useState, useLayoutEffect, useCallback } from 'react';
+import { isThemeMode, themeBackgrounds, type ThemeMode } from '@/lib/utils/theme';
+
+const colorSchemeQuery = '(prefers-color-scheme: dark)';
+
+function getThemeMode() {
+  const cookie = document.cookie.match(/(?:^|;\s*)pixb_theme=(light|dark|system)(?:;|$)/)?.[1];
+  return isThemeMode(cookie) ? cookie : undefined;
+}
+
+function resolveTheme(mode: ThemeMode, prefersDark: boolean) {
+  return mode === 'system' ? (prefersDark ? 'dark' : 'light') : mode;
+}
+
 export const appThemes = [
-  { id: 'light', nameKey: 'light', previewColor: '#825923', previewBg: '#f5f2eb' },
-  { id: 'dark', nameKey: 'dark', previewColor: '#f2c077', previewBg: '#0f0f0f' },
+  { id: 'light', nameKey: 'light', previewColor: '#825923', previewBg: themeBackgrounds.light },
+  { id: 'dark', nameKey: 'dark', previewColor: '#f2c077', previewBg: themeBackgrounds.dark },
 ];
 type ThemeContextType = {
-  themeId: string;
+  themeId: 'light' | 'dark';
+  themeMode: ThemeMode;
   setTheme: (id: string) => void;
   themes: typeof appThemes;
 };
 export const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
-function apply(id: string) {
+function apply(id: keyof typeof themeBackgrounds) {
   document.documentElement.dataset.theme = id;
   document.documentElement.classList.toggle('dark', id === 'dark');
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', id === 'dark' ? '#0f0f0f' : '#f5f2eb');
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeBackgrounds[id]);
 }
 export function ThemeProvider({
   children,
@@ -26,37 +38,30 @@ export function ThemeProvider({
   initialTheme?: string;
   persist?: boolean;
 }) {
-  const [themeId, setThemeId] = useState(initialTheme === 'dark' ? 'dark' : 'light');
+  const fallbackMode = isThemeMode(initialTheme) ? initialTheme : 'system';
+  const [themeMode, setThemeMode] = useState(fallbackMode);
+  const [themeId, setThemeId] = useState(() => resolveTheme(fallbackMode, false));
+  const updateTheme = useCallback((mode: ThemeMode, prefersDark: boolean) => {
+    const resolved = resolveTheme(mode, prefersDark);
+    setThemeMode(mode);
+    setThemeId(resolved);
+    apply(resolved);
+  }, []);
+
   useLayoutEffect(() => {
-    const cookie = document.cookie.match(/(?:^|;\s*)pixb_theme=(light|dark)(?:;|$)/)?.[1];
-    const preference = matchMedia('(prefers-color-scheme: dark)');
-    const initial =
-      cookie ||
-      (['light', 'dark'].includes(initialTheme || '')
-        ? initialTheme!
-        : preference.matches
-          ? 'dark'
-          : 'light');
-    setThemeId(initial);
-    apply(initial);
+    const preference = matchMedia(colorSchemeQuery);
+    const syncTheme = () => updateTheme(getThemeMode() ?? fallbackMode, preference.matches);
+    syncTheme();
     const followSystem = () => {
-      if (
-        document.cookie.match(/(?:^|;\s*)pixb_theme=(light|dark)(?:;|$)/) ||
-        ['light', 'dark'].includes(initialTheme || '')
-      )
-        return;
-      const next = preference.matches ? 'dark' : 'light';
-      setThemeId(next);
-      apply(next);
+      if ((getThemeMode() ?? fallbackMode) === 'system') syncTheme();
     };
     preference.addEventListener?.('change', followSystem);
     return () => preference.removeEventListener?.('change', followSystem);
-  }, [initialTheme]);
+  }, [fallbackMode, updateTheme]);
   const setTheme = useCallback(
     (id: string) => {
-      if (id !== 'light' && id !== 'dark') return;
-      setThemeId(id);
-      apply(id);
+      if (!isThemeMode(id)) return;
+      updateTheme(id, matchMedia(colorSchemeQuery).matches);
       document.cookie = `pixb_theme=${id};path=/;max-age=31536000;SameSite=Lax`;
       if (persist)
         void fetch('/api/v1/user/update_theme', {
@@ -65,10 +70,10 @@ export function ThemeProvider({
           body: JSON.stringify({ theme: id }),
         }).catch(() => {});
     },
-    [persist],
+    [persist, updateTheme],
   );
   return (
-    <ThemeContext.Provider value={{ themeId, setTheme, themes: appThemes }}>
+    <ThemeContext.Provider value={{ themeId, themeMode, setTheme, themes: appThemes }}>
       {children}
     </ThemeContext.Provider>
   );

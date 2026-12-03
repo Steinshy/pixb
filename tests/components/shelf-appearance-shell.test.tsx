@@ -23,7 +23,7 @@ vi.mock('next/navigation', () => ({
   usePathname: () => state.path,
 }));
 vi.mock('@/lib/contexts/ThemeContext', () => ({
-  useTheme: () => ({ themeId: state.theme, setTheme: state.setTheme }),
+  useTheme: () => ({ themeMode: state.theme, setTheme: state.setTheme }),
 }));
 vi.mock('@/components/shelf/ShelfUploads', () => ({
   useShelfUploads: () => ({ dragging: state.dragging }),
@@ -52,16 +52,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('appearance preferences', () => {
-  it.each(['dark', 'light'])('switches the %s theme and respects cancelled clicks', (theme) => {
-    state.theme = theme;
-    const onClick = vi.fn();
-    const { rerender } = render(<ThemeToggle labelled onClick={onClick} />);
-    fireEvent.click(screen.getByRole('button'));
-    expect(onClick).toHaveBeenCalledOnce();
-    expect(state.setTheme).toHaveBeenCalledWith(theme === 'dark' ? 'light' : 'dark');
-    rerender(<ThemeToggle onClick={(e) => e.preventDefault()} />);
-    fireEvent.click(screen.getByRole('button'));
-    expect(state.setTheme).toHaveBeenCalledOnce();
+  it('shows all three themes, marks the active choice and allows choosing System', () => {
+    render(<ThemeToggle />);
+    const trigger = screen.getByRole('button', { name: 'appearance' });
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(3);
+    expect(screen.getByRole('menuitemradio', { name: 'lightMode' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    );
+    expect(screen.getByRole('menuitemradio', { name: 'darkMode' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'systemMode' }));
+    expect(state.setTheme).toHaveBeenCalledWith('system');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
   it.each(['en', 'fr'])(
     'persists a switch from %s locale and refreshes even when the account update fails',
@@ -86,7 +92,7 @@ describe('appearance preferences', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(state.refresh).not.toHaveBeenCalled();
   });
-  it('keeps the preference menu open while changing theme and language', async () => {
+  it('opens the theme picker from the account menu and keeps the menu open for language changes', async () => {
     render(
       <DropdownMenu.Root open modal={false}>
         <DropdownMenu.Trigger>account</DropdownMenu.Trigger>
@@ -95,12 +101,17 @@ describe('appearance preferences', () => {
         </DropdownMenu.Content>
       </DropdownMenu.Root>,
     );
-    fireEvent.click(screen.getByRole('menuitem', { name: 'switchLight' }));
-    expect(state.setTheme).toHaveBeenCalledWith('light');
-    expect(screen.getByRole('menu')).toBeVisible();
     await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'language' })));
     expect(state.refresh).toHaveBeenCalledOnce();
     expect(screen.getByRole('menu')).toBeVisible();
+    const appearance = screen.getByRole('menuitem', { name: 'appearance' });
+    fireEvent.click(appearance);
+    expect(appearance).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(appearance);
+    expect(screen.queryByRole('menuitemradio', { name: 'lightMode' })).not.toBeInTheDocument();
+    fireEvent.click(appearance);
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'lightMode' }));
+    expect(state.setTheme).toHaveBeenCalledWith('light');
   });
 });
 describe('shelf navigation', () => {
