@@ -32,7 +32,7 @@ export function AccountMenu({ username }: { username: string }) {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className="account-menu"
+          className="account-menu staggered-menu"
           align="end"
           sideOffset={12}
           collisionPadding={12}
@@ -41,7 +41,7 @@ export function AccountMenu({ username }: { username: string }) {
           <DropdownMenu.Item asChild>
             <Link href="/settings">
               <Settings size={15} />
-              <span className="navbar-menu-text">{t('settings')}</span>
+              <span className="menu-option-text">{t('settings')}</span>
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild>
@@ -53,7 +53,7 @@ export function AccountMenu({ username }: { username: string }) {
               }}
             >
               <LogOut size={15} />
-              <span className="navbar-menu-text">{t('logout')}</span>
+              <span className="menu-option-text">{t('logout')}</span>
             </button>
           </DropdownMenu.Item>
         </DropdownMenu.Content>

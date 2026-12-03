@@ -1081,7 +1081,9 @@ describe('collection creation and recovery', () => {
     fireEvent.keyDown(screen.getByRole('button', { name: 'Sort collections: Newest first' }), {
       key: 'Enter',
     });
-    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Oldest first' }));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Oldest first' }), { detail: 1 });
+    const sort = screen.getByRole('button', { name: 'Sort collections: Oldest first' });
+    expect(sort).toHaveAttribute('data-pointer-selection');
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/collections/1',
       '/collections/48',
@@ -1092,7 +1094,9 @@ describe('collection creation and recovery', () => {
     expect(empty).toBeVisible();
     fireEvent.click(within(empty.parentElement!).getByRole('button', { name: 'Clear search' }));
     expect(screen.getByText('48 collections')).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Sort collections: Oldest first' })).toBeVisible();
+    expect(sort).toBeVisible();
+    fireEvent.keyDown(sort, { key: 'Enter' });
+    expect(sort).not.toHaveAttribute('data-pointer-selection');
   });
   it('cancels collection creation without submitting the form', async () => {
     state.api.mockResolvedValue({ collections: [] });

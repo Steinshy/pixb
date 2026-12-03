@@ -25,9 +25,9 @@ function ThemeOptions() {
         const { label, icon: Icon } = themeOptions[mode];
         return (
           <DropdownMenu.RadioItem key={mode} value={mode} className="library-sort-option">
-            <span className="theme-menu-label">
+            <span className="menu-option-label">
               <Icon size={15} aria-hidden="true" />
-              <span className="navbar-menu-text">{t(label)}</span>
+              <span className="menu-option-text">{t(label)}</span>
             </span>
             <DropdownMenu.ItemIndicator>
               <Check size={15} aria-hidden="true" />
@@ -59,7 +59,7 @@ export function ThemeToggle() {
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className="library-sort-menu theme-menu"
+          className="library-sort-menu theme-menu staggered-menu"
           align="end"
           sideOffset={10}
           collisionPadding={12}
@@ -87,8 +87,8 @@ export function AccountThemeOptions() {
       >
         <button type="button" aria-label={t('appearance')} aria-expanded={expanded}>
           <Icon size={17} aria-hidden="true" />
-          <span className="navbar-menu-text">{t('appearance')}</span>
-          <span className="account-preference-value navbar-menu-text">{t(label)}</span>
+          <span className="menu-option-text">{t('appearance')}</span>
+          <span className="account-preference-value menu-option-text">{t(label)}</span>
           <ChevronDown className="account-theme-chevron" size={14} aria-hidden="true" />
         </button>
       </DropdownMenu.Item>
@@ -127,8 +127,8 @@ export function LocaleToggle({ labelled = false, ...props }: ToggleProps) {
       {labelled ? (
         <>
           <Languages size={17} aria-hidden="true" />
-          <span className="navbar-menu-text">{t('languageName')}</span>
-          <span className="account-preference-value navbar-menu-text">
+          <span className="menu-option-text">{t('languageName')}</span>
+          <span className="account-preference-value menu-option-text">
             {t(locale === 'en' ? 'english' : 'french')}
           </span>
         </>
