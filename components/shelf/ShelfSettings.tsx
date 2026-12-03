@@ -918,7 +918,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
               ? 'revokeSession'
               : confirmation.warning === 'keyWarning'
                 ? 'revokeKey'
-                : 'deleteUser',
+                : 'confirmDeleteUser',
           )}
           canClose={!busy}
           onClose={() => {

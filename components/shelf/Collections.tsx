@@ -5,27 +5,37 @@ import { CollectionCover } from './CollectionCover';
 import { FormError } from '@/components/ui/FormError';
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { Plus } from 'lucide-react';
 import { shelfApi, ShelfApiError } from './api';
 import { Dialog } from './Dialog';
 import { Button } from '@/components/ui/primitives';
 import { LibraryEmptyState } from './LibraryEmptyState';
+import { LibrarySearch } from './LibrarySearch';
+import { LibrarySort } from './LibrarySort';
 import { MotionGrid } from '@/components/ui/MotionGrid';
 import { useShelfUploads } from './ShelfUploads';
 import type { LibraryCollection } from '@/types/library';
 import { COLLECTION_NAME_MAX_LENGTH } from '@/lib/config/library';
 import { useServerHydration } from '@/lib/hooks/useServerHydration';
+
+function normalizeSearch(text: string, locale: string) {
+  return text.toLocaleLowerCase(locale).normalize('NFD').replace(/\p{M}/gu, '');
+}
+
 export function Collections({
   initialCollections,
 }: { initialCollections?: LibraryCollection[] } = {}) {
   const tc = useTranslations('common');
+  const locale = useLocale();
   const t = useTranslations('shelf'),
     { revision, refresh, notify } = useShelfUploads();
   const serverHydration = useServerHydration();
   const initialRequest = useRef(initialCollections !== undefined && serverHydration);
   const initialRevalidation = useRef(initialCollections !== undefined && !serverHydration);
   const [items, setItems] = useState<LibraryCollection[]>(initialCollections ?? []),
+    [query, setQuery] = useState(''),
+    [order, setOrder] = useState<'newest' | 'oldest'>('newest'),
     [open, setOpen] = useState(false),
     [name, setName] = useState(''),
     [busy, setBusy] = useState(false),
@@ -79,20 +89,37 @@ export function Collections({
       setBusy(false);
     }
   }
+  const search = normalizeSearch(query.trim(), locale);
+  const matches = search
+    ? items.filter((item) => normalizeSearch(item.name, locale).includes(search))
+    : items;
+  // The Collections endpoint already returns a stable newest-first order.
+  const results = order === 'oldest' ? [...matches].reverse() : matches;
+  const noMatches = items.length > 0 && results.length === 0;
+
   return (
     <>
-      <section className="intro">
-        <h1>{t('collections')}</h1>
-        <p>{t('collectionsIntro')}</p>
-      </section>
-      <div className="library-heading">
-        <span>
-          {!loading && !error && items.length > 0 && t('collectionCount', { count: items.length })}
-        </span>
-        <button className="button primary-button" onClick={() => setOpen(true)}>
-          <Plus size={16} />
-          {t('newCollection')}
+      <section className="intro collections-intro">
+        <div>
+          <h1>{t('collections')}</h1>
+          <p>{t('collectionsIntro')}</p>
+        </div>
+        <button
+          className="button primary-button new-collection-button"
+          onClick={() => setOpen(true)}
+        >
+          <Plus size={16} aria-hidden="true" />
+          <span>{t('newCollection')}</span>
         </button>
+      </section>
+      <div className="library-heading collection-controls">
+        <LibrarySearch scope="collections" value={query} onChange={setQuery} />
+        <div className="sort">
+          {!loading && !error && results.length > 0 && (
+            <span>{t('collectionCount', { count: results.length })}</span>
+          )}
+          <LibrarySort scope="collections" value={order} onChange={setOrder} />
+        </div>
       </div>
       {error && !open && (
         <p role="alert">
@@ -107,9 +134,9 @@ export function Collections({
       ) : (
         <MotionGrid
           className="gallery collection-gallery"
-          layoutKey={items.map((item) => item.id).join(',')}
+          layoutKey={results.map((item) => item.id).join(',')}
         >
-          {items.map((c, index) => (
+          {results.map((c, index) => (
             <Link
               className="collection-card"
               href={`/collections/${c.id}`}
@@ -125,16 +152,22 @@ export function Collections({
           ))}
         </MotionGrid>
       )}
-      {!loading && !error && !items.length && (
+      {!loading && !error && !results.length && (
         <LibraryEmptyState
-          variant="collection"
-          title={t('noCollections')}
-          description={t('emptyCollectionsHint')}
+          variant={noMatches ? 'search' : 'collection'}
+          title={t(noMatches ? 'noCollectionMatches' : 'noCollections')}
+          description={t(noMatches ? 'noCollectionMatchesHint' : 'emptyCollectionsHint')}
         >
-          <button className="text-button" onClick={() => setOpen(true)}>
-            <Plus size={16} />
-            {t('newCollection')}
-          </button>
+          {noMatches ? (
+            <button type="button" className="text-button" onClick={() => setQuery('')}>
+              {t('clearSearch')}
+            </button>
+          ) : (
+            <button className="text-button new-collection-button" onClick={() => setOpen(true)}>
+              <Plus size={16} aria-hidden="true" />
+              <span>{t('newCollection')}</span>
+            </button>
+          )}
         </LibraryEmptyState>
       )}
       {open && (

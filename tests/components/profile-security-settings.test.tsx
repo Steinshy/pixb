@@ -277,7 +277,7 @@ describe('security settings requests and feedback', () => {
     const phone = screen.getByRole('button', { name: 'Delete passkey Phone' });
     const requests = () =>
       mocks.fetch.mock.calls.filter(([, options]) => options?.method === 'DELETE');
-    const confirm = () => screen.getByRole('dialog', { name: 'deletePasskey' });
+    const confirm = () => screen.getByRole('dialog', { name: 'confirmDeletePasskey' });
     fireEvent.click(laptop);
     expect(within(confirm()).getByText('Delete “Laptop”?')).toBeVisible();
     expect(requests()).toHaveLength(0);

@@ -16,7 +16,6 @@ import {
   Check,
   Copy,
   Layers,
-  Search,
   Trash2,
   X,
   ArrowDownToLine,
@@ -35,6 +34,7 @@ import { shelfApi, ShelfApiError } from './api';
 import { Dialog } from './Dialog';
 import { Button } from '@/components/ui/primitives';
 import { LibrarySort } from './LibrarySort';
+import { LibrarySearch } from './LibrarySearch';
 import { LibraryEmptyState } from './LibraryEmptyState';
 import { LibraryUploadCard } from './LibraryUploadCard';
 import { FileIcon, FileThumbnail } from './FilePreview';
@@ -538,20 +538,7 @@ export function Library({
       </section>
       <section className="library">
         <div className="library-heading">
-          <label className="search library-search">
-            <Search size={16} />
-            <input
-              aria-label={t('searchLabel')}
-              placeholder={t('search')}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-            {query && (
-              <button aria-label={t('clearSearch')} onClick={() => setQuery('')}>
-                <X size={14} />
-              </button>
-            )}
-          </label>
+          <LibrarySearch value={query} onChange={setQuery} />
           <div className="sort">
             {!loading && !error && total > 0 && <span>{t('count', { count: total })}</span>}
             <LibrarySort value={order} onChange={setOrder} />
@@ -862,7 +849,7 @@ export function Library({
           <div className="file-secondary-actions">
             <button className="text-button" onClick={() => openAction('rename')}>
               <Pencil size={14} />
-              {t('rename')}
+              {tc('rename')}
             </button>
             <button className="text-button" onClick={() => openAction('organize')}>
               <Layers size={14} />
@@ -896,7 +883,7 @@ export function Library({
             )}
             <button className="text-button" onClick={() => openAction('delete')}>
               <Trash2 size={14} />
-              {t('remove')}
+              {tc('delete')}
             </button>
           </div>
         </Dialog>
@@ -913,7 +900,7 @@ export function Library({
                 : action === 'renameCollection'
                   ? 'renameCollection'
                   : action === 'deleteCollection'
-                    ? 'deleteCollection'
+                    ? 'confirmDeleteCollection'
                     : 'rename',
             { count: targets.length },
           )}
@@ -1020,7 +1007,9 @@ export function Library({
                 </>
               ) : action === 'deleteCollection' ? (
                 <p>
-                  {t('deleteCollectionHint', { name: activeCollection?.name || t('collections') })}
+                  <strong>{activeCollection?.name || t('collections')}</strong>
+                  <br />
+                  {t('deleteCollectionHint')}
                 </p>
               ) : (
                 <label>
@@ -1058,9 +1047,7 @@ export function Library({
                   className="button primary-button"
                 >
                   {busy && <LoadingMark size={18} />}
-                  {action === 'delete'
-                    ? tc('delete')
-                    : t(action === 'deleteCollection' ? 'deleteCollection' : 'save')}
+                  {tc(action === 'delete' || action === 'deleteCollection' ? 'delete' : 'rename')}
                 </button>
               </div>
             </form>

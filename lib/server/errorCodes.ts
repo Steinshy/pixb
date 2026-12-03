@@ -13,6 +13,26 @@ const CODES: Record<number, string> = {
   429: 'rateLimited',
 };
 
+// Human-readable `message` for a library code, so every route pairs plain text with a stable code.
+const MESSAGES: Record<string, string> = {
+  unauthorized: 'Unauthorized',
+  forbidden: 'Forbidden',
+  notFound: 'Not found',
+  collectionNotFound: 'Collection not found',
+  invalidInput: 'Invalid input',
+  invalidName: 'Invalid name',
+  rateLimited: 'Too many requests',
+  fileTooLarge: 'File too large',
+  quotaExceeded: 'Quota exceeded',
+  uploadFailed: 'Upload failed',
+  storageFull: 'Storage is full',
+  storageUnavailable: 'Storage is unavailable',
+};
+
+export function errorMessageForCode(code: string): string {
+  return MESSAGES[code] ?? 'Request failed';
+}
+
 export function errorCodeForStatus(status: number): string {
   return CODES[status] ?? (status >= 500 ? 'requestFailed' : 'badRequest');
 }

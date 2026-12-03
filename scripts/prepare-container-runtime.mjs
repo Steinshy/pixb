@@ -3,6 +3,7 @@
 import { access, cp, mkdir, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { build } from 'esbuild';
 import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
@@ -12,7 +13,21 @@ const { download } = require('@prisma/fetch-engine');
 const root = process.cwd();
 const standalone = path.join(root, '.next/standalone');
 const config = path.join(root, 'prisma.config.ts');
+const maintenance = '.next/pixb-maintenance.mjs';
 await access(path.join(standalone, 'server.js'));
+
+// Bundle the app's housekeeping code for `node docker/maintenance.js`; packages stay external
+// and are traced below. next/server needs its file name under ESM resolution.
+await build({
+  entryPoints: ['scripts/maintenance.ts'],
+  outfile: maintenance,
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  packages: 'external',
+  alias: { 'next/server': 'next/server.js' },
+  logLevel: 'warning',
+});
 
 // npm ci deliberately skips install scripts. Fetch the target platform's schema
 // engine now, so first startup/migrate deploy also works without internet access.
@@ -31,6 +46,7 @@ const { fileList, warnings } = await nodeFileTrace(
     'docker/db-check.js',
     'docker/config.js',
     'docker/backup.js',
+    maintenance,
   ],
   {
     base: root,
@@ -94,4 +110,5 @@ for (const filename of fileList) {
   await cp(path.join(root, filename), destination, { verbatimSymlinks: true });
   copied++;
 }
+await cp(maintenance, path.join(standalone, 'docker/maintenance.mjs'));
 console.log(`Packaged ${copied} traced startup/migration files, including the native engine.`);

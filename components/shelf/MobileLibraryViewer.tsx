@@ -196,7 +196,7 @@ export function MobileLibraryViewer({
               <div className="mobile-viewer-sheet-actions">
                 <button onClick={() => manage('rename')}>
                   <Pencil size={18} />
-                  {t('rename')}
+                  {tc('rename')}
                 </button>
                 <button onClick={() => manage('organize')}>
                   <Layers size={18} />
@@ -204,7 +204,7 @@ export function MobileLibraryViewer({
                 </button>
                 <button className="mobile-viewer-danger" onClick={() => manage('delete')}>
                   <Trash2 size={18} />
-                  {t('remove')}
+                  {tc('delete')}
                 </button>
               </div>
             ) : (

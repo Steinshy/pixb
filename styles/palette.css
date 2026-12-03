@@ -78,12 +78,24 @@
   color: var(--accent);
 }
 .theme-toggle {
-  background: var(--raised);
-  border: 1px solid var(--border);
   border-radius: 50%;
 }
+.theme-toggle:active {
+  transform: none;
+}
 .theme-toggle:hover {
+  background: transparent;
   color: var(--accent);
+}
+.theme-toggle-face {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  pointer-events: none;
 }
 .topbar {
   gap: 20px;

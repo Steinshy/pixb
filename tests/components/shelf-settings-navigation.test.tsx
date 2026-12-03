@@ -540,7 +540,7 @@ it('deletes another user after confirmation', async () => {
   render(settingsTree());
   fireEvent.click(screen.getByRole('button', { name: 'Users', exact: true }));
   fireEvent.click(await screen.findByRole('button', { name: 'Delete user' }));
-  const dialog = screen.getByRole('dialog');
+  const dialog = screen.getByRole('dialog', { name: 'Delete this user?' });
   expect(dialog).toHaveTextContent('member_2');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Delete user' }));
   await waitFor(() =>

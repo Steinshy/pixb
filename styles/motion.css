@@ -88,7 +88,7 @@
       box-shadow var(--motion-fast) var(--motion-ease),
       transform var(--motion-surface) var(--motion-settle);
   }
-  .theme-toggle > svg,
+  .theme-toggle-face > svg,
   .auth-password-toggle > svg,
   .password-requirements svg {
     animation: glyph-enter 220ms var(--motion-settle) both;
@@ -163,23 +163,55 @@
       transform var(--motion-fast) var(--motion-ease);
   }
 
-  .account-trigger:active,
   .shelf .button:active,
-  .shelf .icon-button:active {
+  .shelf .icon-button:not(.theme-toggle):active {
     transform: scale(0.97);
   }
+  .theme-toggle:active > .theme-toggle-face {
+    transform: translateY(1px);
+  }
+  .library-sort-chevron {
+    transition: transform var(--motion-fast);
+  }
 
-  .account-menu,
   .library-sort-menu {
     transform-origin: var(--radix-dropdown-menu-content-transform-origin);
   }
-  .account-menu[data-state='open'],
   .library-sort-menu[data-state='open'] {
     animation: menu-enter 180ms var(--motion-ease) both;
   }
-  .account-menu[data-state='closed'],
   .library-sort-menu[data-state='closed'] {
     animation: menu-exit 120ms ease-in both;
+  }
+  .staggered-menu[data-state='open'] {
+    animation: surface-fade 140ms var(--motion-ease) both;
+  }
+  .staggered-menu[data-state='closed'] {
+    animation: menu-fade-out 120ms ease-in both;
+  }
+  .staggered-menu > [role='menuitem'],
+  .staggered-menu > [role='group'] > [role^='menuitem'] {
+    --menu-row-delay-total: calc(var(--menu-row-offset, 0ms) + var(--menu-row-delay, 0ms));
+    animation: surface-fade 195ms var(--motion-ease) var(--menu-row-delay-total) both;
+  }
+  .staggered-menu .menu-option-text {
+    display: block;
+    animation: menu-text-enter 195ms var(--motion-settle) var(--menu-row-delay-total) both;
+  }
+  .staggered-menu [role^='menuitem'] svg {
+    animation: menu-icon-enter 180ms ease-out calc(var(--menu-row-delay-total) + 35ms) both;
+  }
+  .account-menu > [role='menuitem'] ~ [role='menuitem'],
+  .staggered-menu > [role='group'] > [role^='menuitem']:nth-child(2) {
+    --menu-row-delay: 24ms;
+  }
+  .staggered-menu > [role='group'] > [role^='menuitem']:nth-child(3) {
+    --menu-row-delay: 48ms;
+  }
+  @media (max-width: 700px) {
+    .account-menu > [role='menuitem'] {
+      --menu-row-offset: 48ms;
+    }
   }
 
   .picture {
@@ -299,7 +331,7 @@
   .collection-card:hover img,
   .collection-card:focus-visible,
   .recipient-image-stage > img,
-  .theme-toggle > svg,
+  .theme-toggle-face > svg,
   .auth-password-toggle > svg,
   .password-strength-bars > span,
   .password-requirements svg,
@@ -361,6 +393,32 @@
   }
   to {
     opacity: 1;
+  }
+}
+@keyframes menu-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes menu-text-enter {
+  from {
+    translate: 0 6px;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes menu-icon-enter {
+  from {
+    opacity: 0;
+    scale: 0.8;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
   }
 }
 @keyframes menu-enter {
