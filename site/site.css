@@ -831,6 +831,9 @@
     .sm\:mt-16 {
       margin-top: calc(var(--spacing) * 16);
     }
+    .sm\:flex {
+      display: flex;
+    }
     .sm\:size-16 {
       width: calc(var(--spacing) * 16);
       height: calc(var(--spacing) * 16);
@@ -840,6 +843,9 @@
     }
     .sm\:flex-row {
       flex-direction: row;
+    }
+    .sm\:flex-wrap {
+      flex-wrap: wrap;
     }
     .sm\:items-baseline {
       align-items: baseline;
@@ -881,15 +887,20 @@
       line-height: var(--tw-leading, var(--text-xl--line-height));
     }
   }
+  @media (min-width: 48rem) {
+    .md\:grid-cols-3 {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
   @media (min-width: 64rem) {
     .lg\:grid-cols-4 {
       grid-template-columns: repeat(4, minmax(0, 1fr));
     }
-    .lg\:grid-cols-\[0\.75fr_1\.25fr\] {
-      grid-template-columns: 0.75fr 1.25fr;
+    .lg\:grid-cols-\[0\.7fr_1\.3fr\] {
+      grid-template-columns: 0.7fr 1.3fr;
     }
-    .lg\:gap-16 {
-      gap: calc(var(--spacing) * 16);
+    .lg\:gap-12 {
+      gap: calc(var(--spacing) * 12);
     }
   }
 }
@@ -992,7 +1003,15 @@ body {
   background: var(--muted);
 }
 pre {
-  scrollbar-color: #ffffff38 transparent;
+  scrollbar-color: #fff6 #ffffff14;
+}
+pre[data-more] {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), #0000);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 3rem), #0000);
+}
+.docs-menu-body[data-more] {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 2.5rem), #0000);
+  mask-image: linear-gradient(#000 calc(100% - 2.5rem), #0000);
 }
 ::selection {
   background: var(--accent);
@@ -1575,7 +1594,33 @@ html:has(.lightbox[open]) {
   rotate: 180deg;
 }
 .docs-menu-body {
+  max-height: min(28rem, 65dvh);
   padding-bottom: 1rem;
+  overflow-y: auto;
+}
+.docs-menu-body .docs-label {
+  margin: 1.25rem 0 0.5rem;
+}
+:root {
+  interpolate-size: allow-keywords;
+}
+.docs-menu::details-content {
+  block-size: 0;
+  overflow: clip;
+}
+.docs-menu[open]::details-content {
+  block-size: auto;
+  transition:
+    block-size 0.32s var(--ease),
+    content-visibility 0.32s allow-discrete;
+}
+.docs-side .docs-toc-inline {
+  margin-top: 1.75rem;
+}
+@media (min-width: 80rem) {
+  .docs-side .docs-toc-inline {
+    display: none;
+  }
 }
 @media (min-width: 64rem) {
   .docs-menu {
@@ -1679,10 +1724,15 @@ html:has(.lightbox[open]) {
   border: 1px solid var(--border);
   background: var(--panel);
   font-family: var(--font-mono);
-  overflow-wrap: anywhere;
   border-radius: 0.375rem;
   padding: 0.05em 0.35em;
   font-size: 0.86em;
+}
+.nw {
+  white-space: nowrap;
+}
+.code-long {
+  overflow-wrap: anywhere;
 }
 .prose pre {
   margin-top: 1rem;
@@ -1713,6 +1763,7 @@ html:has(.lightbox[open]) {
   transition: opacity 0.18s var(--ease);
   padding-right: 0.45em;
   font-size: 0.7em;
+  display: none;
   position: absolute;
   top: 50%;
   right: 100%;
@@ -1723,9 +1774,9 @@ html:has(.lightbox[open]) {
 .heading-anchor:focus-visible {
   opacity: 1;
 }
-@media (hover: none) {
+@media (min-width: 64rem) and (hover: hover) {
   .heading-anchor {
-    opacity: 0.6;
+    display: block;
   }
 }
 .table-wrap {
@@ -1866,49 +1917,14 @@ html:has(.lightbox[open]) {
   animation: reveal-in 0.4s var(--ease) backwards;
   --reveal-y: 8px;
 }
-.steps {
-  counter-reset: step;
-  padding-left: 0 !important;
-  list-style: none !important;
-}
-.steps > li {
-  counter-increment: step;
-  align-items: baseline;
-  gap: 0.75rem;
-  display: flex;
-}
-.steps > li:before {
-  content: counter(step) '.';
-  min-inline-size: 1.25rem;
-  color: var(--muted);
-  flex: none;
-}
-.step-check {
-  width: 1.1rem;
-  height: 1.1rem;
-  accent-color: var(--accent);
-  cursor: pointer;
-  flex: none;
-  translate: 0 0.2rem;
-}
-.steps > li:has(.step-check:checked) > :not(.step-check) {
-  color: var(--muted);
-  text-decoration: line-through;
-  -webkit-text-decoration-color: var(--muted);
-  -webkit-text-decoration-color: var(--muted);
-  text-decoration-color: var(--muted);
-}
-@supports (color: color-mix(in lab, red, red)) {
-  .steps > li:has(.step-check:checked) > :not(.step-check) {
-    -webkit-text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
-    -webkit-text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
-    text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
-  }
-}
 .tool {
   border-block: 1px solid var(--border);
   margin-top: 1.25rem;
   padding-block: 1.25rem;
+}
+.tool:not(.builder):last-child {
+  border-block-end: 0;
+  padding-block-end: 0;
 }
 .tool-title {
   color: var(--heading);
@@ -1946,6 +1962,35 @@ html:has(.lightbox[open]) {
 .field input:hover,
 .field select:hover {
   border-color: var(--muted);
+}
+.select-wrap {
+  display: block;
+  position: relative;
+}
+.select-wrap:after {
+  content: '';
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  pointer-events: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  margin-top: -0.35rem;
+  position: absolute;
+  top: 50%;
+  right: 1rem;
+  rotate: 45deg;
+}
+.field select {
+  appearance: none;
+  cursor: pointer;
+  padding-right: 2.25rem;
+}
+.field select :is(option, optgroup) {
+  background: var(--raised);
+  color: var(--heading);
+}
+.code-block pre.is-empty {
+  white-space: pre-wrap;
 }
 .field input[aria-invalid='true'] {
   border-color: #b3402a;
@@ -2068,7 +2113,6 @@ html:has(.lightbox[open]) {
 .endpoint-path {
   color: var(--heading);
   font-family: var(--font-mono);
-  overflow-wrap: anywhere;
   font-size: 0.875rem;
 }
 .endpoint-scope {
@@ -2187,6 +2231,11 @@ html:has(.lightbox[open]) {
   padding: 0 0.35rem;
   font-size: 0.7rem;
 }
+@media (hover: none), (pointer: coarse) {
+  .search-trigger kbd {
+    display: none;
+  }
+}
 .search-dialog {
   border: 1px solid var(--border);
   background: var(--raised);
@@ -2274,8 +2323,7 @@ html:has(.search-dialog[open]) {
   text-decoration: none;
   display: block;
 }
-.search-result a[aria-selected='true'],
-.search-result a:hover {
+.search-result a[aria-selected='true'] {
   background: var(--panel);
 }
 .search-result strong {
@@ -2333,6 +2381,9 @@ html:has(.search-dialog[open]) {
   .tab-indicator,
   .endpoint-body,
   .docs-menu summary svg {
+    transition: none !important;
+  }
+  .docs-menu::details-content {
     transition: none !important;
   }
   .search-dialog,

@@ -42,7 +42,7 @@ Prefer to build the images yourself? Clone the repository and follow [build from
 > [!IMPORTANT]
 > Keep the setup page local until you've created the first administrator. For remote access, see the [reverse proxy and public address guidance](docs/self-hosting.md#configuration).
 
-Use fresh volumes for a new installation. To move to a newer release later, follow the [upgrade guide](docs/self-hosting.md#upgrade) and take a [backup](docs/self-hosting.md#back-up) first.
+Use fresh volumes for a new installation. To move to a newer release later, follow the [upgrade guide](docs/self-hosting.md#upgrade) and take a [backup](docs/self-hosting.md#backup) first.
 
 ## Features
 

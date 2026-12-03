@@ -1,4 +1,4 @@
-// Documentation pages: code copy, tabs, checklists, scroll-spy, config builder, API explorer,
+// Documentation pages: code copy, tabs, scroll-spy, config builder, API explorer,
 // curl builder and search. Everything is local; nothing is sent anywhere. Pages stay readable
 // without this script.
 (() => {
@@ -50,13 +50,14 @@
     const bar = el(
       'div',
       { className: 'code-bar' },
-      el('span', { textContent: LABELS[pre.dataset.lang] ?? 'Code' }),
+      el('span', { textContent: pre.dataset.title ?? LABELS[pre.dataset.lang] ?? 'Code' }),
       button,
       status,
     );
     const wrapper = el('div', { className: 'code-block' });
     pre.replaceWith(wrapper);
     wrapper.append(bar, pre);
+    window.pixbWatchCode?.(pre);
   };
 
   if (prose) {
@@ -187,18 +188,6 @@
   document.fonts?.ready.then(reselectTabs);
   window.addEventListener('resize', reselectTabs);
 
-  // ---------- Checklists (in-memory only) ----------
-  document.querySelectorAll('[data-steps] > li').forEach((item, number) => {
-    const body = el('span');
-    body.append(...item.childNodes);
-    const box = el('input', {
-      type: 'checkbox',
-      className: 'step-check',
-      ariaLabel: `Mark step ${number + 1} done`,
-    });
-    item.append(box, body);
-  });
-
   // ---------- Mobile menu ----------
   const menu = document.querySelector('.docs-menu');
   menu?.addEventListener('keydown', (event) => {
@@ -207,12 +196,34 @@
     menu.querySelector('summary').focus();
   });
 
+  // The page sections also go into the mobile menu and, where the right column is missing, the
+  // sidebar, so every width has a way to jump around a long page.
+  const tocNav = document.querySelector('.docs-toc nav');
+  const sectionList = () => {
+    const nav = tocNav.cloneNode(true);
+    nav.setAttribute('aria-label', 'On this page sections');
+    return [el('p', { className: 'docs-label mb-3', textContent: 'On this page' }), nav];
+  };
+  if (tocNav) {
+    const body = menu?.querySelector('.docs-menu-body');
+    if (body) {
+      body.append(...sectionList());
+      window.pixbWatchCode?.(body);
+      // Close before the browser follows the link, so it scrolls to the final layout.
+      body.addEventListener('click', (event) => {
+        if (event.target.closest('a')) menu.open = false;
+      });
+    }
+    const side = document.querySelector('.docs-side-desktop');
+    if (side) side.append(el('div', { className: 'docs-toc-inline' }, ...sectionList()));
+  }
+
   // ---------- Scroll-spy ----------
-  const tocLinks = [...document.querySelectorAll('.docs-toc a[href^="#"]')];
+  const tocLinks = [...document.querySelectorAll('nav[aria-label^="On this page"] a[href^="#"]')];
   if (tocLinks.length && 'IntersectionObserver' in window) {
-    const headings = tocLinks
-      .map((link) => document.getElementById(link.hash.slice(1)))
-      .filter(Boolean);
+    const headings = [
+      ...new Set(tocLinks.map((link) => document.getElementById(link.hash.slice(1)))),
+    ].filter(Boolean);
     let current = null;
     // The current section is the last visible heading above the upper quarter of the viewport.
     const mark = () => {
@@ -315,6 +326,7 @@
       const version = inputs.PIXB_VERSION.value.trim().replace(/^v/, '');
       const pinned = version && /^[\w.+-]+$/.test(version);
       downloadCompose.href = `https://github.com/Vulptik/pixb/releases/${pinned ? `download/v${version}` : 'latest/download'}/compose.production.yml`;
+      pre.classList.toggle('is-empty', !ready);
       output.textContent = ready
         ? `# Add to .env\n${lines.join('\n')}\n\n# Then run\n${COMMANDS}`
         : valid
@@ -410,7 +422,13 @@
         'button',
         { type: 'button', className: 'endpoint-head' },
         methodBadge(endpoint.method),
-        el('span', { className: 'endpoint-path', textContent: endpoint.path }),
+        el(
+          'span',
+          { className: 'endpoint-path' },
+          ...endpoint.path
+            .split(/(?<=\/)/)
+            .flatMap((part, i) => (i ? [document.createElement('wbr'), part] : [part])),
+        ),
         el('span', { className: 'endpoint-scope', textContent: endpoint.scope }),
         el('span', { className: 'endpoint-summary', textContent: endpoint.summary }),
       );
@@ -584,7 +602,9 @@
           'div',
           { className: 'field' },
           el('label', { htmlFor: control.id, textContent: label }),
-          control,
+          control.tagName === 'SELECT'
+            ? el('span', { className: 'select-wrap' }, control)
+            : control,
         );
         if (hint) {
           const note = el('small', { id: `curl-hint-${fieldCount}`, textContent: hint });
@@ -758,7 +778,7 @@
         {},
         el('code', {
           textContent: commandFor(endpoint, specsFor(endpoint), {
-            origin: 'http://localhost:3010',
+            origin: 'https://files.example.com',
             key: 'YOUR_KEY',
             param: () => resourceOf(endpoint).placeholder,
             value: () => '',
@@ -771,6 +791,28 @@
       enhancePre(code);
     });
   }
+
+  // ---------- Inline code ----------
+  // Short space-free tokens never wrap; long ones break only after , : / . { } (via <wbr>).
+  document.querySelectorAll('[data-prose] :not(pre) > code, .tool-hint code').forEach((code) => {
+    if (code.children.length || code.closest('pre')) return;
+    const text = code.textContent;
+    if (!/\s/.test(text) && text.length <= 40) {
+      code.classList.add('nw');
+      return;
+    }
+    const nodes = text.split(/(\s+)/).flatMap((part) => {
+      if (!part || /^\s/.test(part)) return [part];
+      if (part.length <= 40) return [el('span', { className: 'nw', textContent: part })];
+      const long = el('span', { className: 'code-long' });
+      part.split(/(?<=[,:/.{}])/).forEach((piece, i) => {
+        if (i) long.append(document.createElement('wbr'));
+        long.append(piece);
+      });
+      return [long];
+    });
+    code.replaceChildren(...nodes);
+  });
 
   // ---------- Search ----------
   const dialog = document.querySelector('[data-search-dialog]');
@@ -790,6 +832,14 @@
     let latest = 0;
     const status = dialog.querySelector('[data-search-status]');
 
+    // Section text without UI added by this script (code headers, copy buttons, tabs, anchors).
+    const plainText = (node) => {
+      const copy = node.cloneNode(true);
+      copy
+        .querySelectorAll('script, .code-bar, .heading-anchor, .tablist, .sr-only')
+        .forEach((chrome) => chrome.remove());
+      return copy.textContent;
+    };
     const entriesFrom = (doc, file, pageTitle) => {
       const found = [];
       doc.querySelectorAll('[data-prose] h2[id], [data-prose] h3[id]').forEach((heading) => {
@@ -799,7 +849,7 @@
           node && !/^H[23]$/.test(node.tagName);
           node = node.nextElementSibling
         )
-          if (node.tagName !== 'SCRIPT') text += ` ${node.textContent}`;
+          text += ` ${plainText(node)}`;
         const title = [...heading.childNodes]
           .filter((node) => node.nodeType === Node.TEXT_NODE)
           .map((node) => node.textContent)
@@ -846,8 +896,15 @@
 
     const snippet = (text, token) => {
       const at = Math.max(0, text.toLowerCase().indexOf(token));
-      const slice = text.slice(Math.max(0, at - 40), at + 90).trim();
-      return `${at > 40 ? '…' : ''}${slice}${text.length > at + 90 ? '…' : ''}`;
+      const head = at > 40;
+      const tail = text.length > at + 90;
+      const start = Math.max(0, at - 40);
+      let slice = text.slice(start, at + 90).trim();
+      // Start on a whole word: drop the cut-off word before the match.
+      if (head && /\S/.test(text[start - 1])) slice = slice.replace(/^\S*\s*/, '');
+      if (head) slice = slice.replace(/^[\s.,;:!?)\]]+/, '');
+      if (tail) slice = slice.replace(/[\s,;:]+$/, '');
+      return `${head ? '…' : ''}${slice}${tail ? '…' : ''}`;
     };
     const choose = (position) => {
       const links = [...results.querySelectorAll('a')];
@@ -904,13 +961,19 @@
       choose(0);
     };
 
-    const open = () => {
+    let opener = null;
+    const open = (event) => {
       if (dialog.open) return;
+      opener = event?.currentTarget?.matches?.('[data-search-open]') ? event.currentTarget : null;
       dialog.showModal();
       input.select();
       load();
     };
     triggers.forEach((trigger) => trigger.addEventListener('click', open));
+    // Focus goes back to the Search button, also when opened with the / or Ctrl+K shortcut.
+    dialog.addEventListener('close', () => {
+      (opener ?? triggers.find((trigger) => trigger.offsetParent))?.focus({ preventScroll: true });
+    });
     document.addEventListener('keydown', (event) => {
       const typing =
         /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '') ||
@@ -922,6 +985,12 @@
         event.preventDefault();
         open();
       }
+    });
+    // Hovering moves the one highlight (pointermove, so scrolling under a still pointer doesn't).
+    results.addEventListener('pointermove', (event) => {
+      const link = event.target.closest?.('a');
+      const links = [...results.querySelectorAll('a')];
+      if (link && links.indexOf(link) !== selected) choose(links.indexOf(link));
     });
     input.addEventListener('input', search);
     input.addEventListener('keydown', (event) => {

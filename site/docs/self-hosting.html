@@ -115,7 +115,6 @@
             </svg>
           </summary>
           <div class="docs-menu-body">
-            <p class="docs-label mb-3">Documentation</p>
             <nav aria-label="Documentation" class="grid">
               <a href="index.html" class="docs-link">Overview</a
               ><a href="self-hosting.html" class="docs-link" aria-current="page">Self-hosting</a
@@ -179,15 +178,10 @@
                     A free host port: PixB uses <code>3010</code> unless you set
                     <code>PIXB_PORT</code>.
                   </li>
+                  <li>Network access to <code>ghcr.io</code> to pull the images.</li>
                   <li>
-                    Network access to <code>ghcr.io</code> to pull
-                    <code>ghcr.io/vulptik/pixb</code> and
-                    <code>ghcr.io/vulptik/pixb-postgres</code>.
-                  </li>
-                  <li>
-                    About 850 MB to download for the two images (app 702 MB, database 148 MB). An
-                    idle install used about 190 MiB of memory in a test (app about 155 MiB, database
-                    about 37 MiB); expect more with real use.
+                    About 850 MB of images to download, and about 200 MiB of memory when idle (more
+                    with real use).
                   </li>
                   <li>
                     Disk space for your files, plus the 128 MiB of free space that uploads keep as a
@@ -195,23 +189,24 @@
                   </li>
                 </ul>
               </section>
-              <section aria-labelledby="quick-start">
-                <h2 id="quick-start">Quick start</h2>
+              <section aria-labelledby="install">
+                <span id="quick-start"></span>
+                <h2 id="install">Install</h2>
                 <p>On the machine that will run PixB:</p>
                 <pre data-lang="sh"><code>
                   mkdir pixb &amp;&amp; cd pixb
-                  curl -fLO https://github.com/Vulptik/pixb/releases/latest/download/compose.production.yml
-                  curl -fL -o .env https://github.com/Vulptik/pixb/releases/latest/download/env.example
+                  curl -fLO \
+                    https://github.com/Vulptik/pixb/releases/latest/download/compose.production.yml
+                  curl -fL -o .env \
+                    https://github.com/Vulptik/pixb/releases/latest/download/env.example
                   docker compose -f compose.production.yml pull
                   docker compose -f compose.production.yml run --rm --no-deps init-config
                   docker compose -f compose.production.yml up -d --wait app
                 </code></pre>
                 <p>
-                  <code>init-config</code> prints <code>Installation secrets created.</code>; run
-                  again later, it prints
-                  <code>Installation secrets already exist and were kept unchanged.</code> and
-                  changes nothing. <code>up --wait</code> returns when the app reports healthy
-                  (about 20 seconds on a fresh install).
+                  <code>init-config</code> creates the instance keys once and never overwrites them.
+                  <code>up --wait</code> returns when the app reports healthy (about 20 seconds on a
+                  fresh install).
                 </p>
                 <p>
                   <code>PUBLIC_URL</code> defaults to <code>http://localhost:3010</code>, fine for a
@@ -231,76 +226,24 @@
                   >
                   whoever reaches it first creates that account.
                 </p>
-              </section>
-              <section aria-labelledby="truenas">
-                <h2 id="truenas">Install on TrueNAS</h2>
+                <h3 id="build-from-source">Build from source</h3>
                 <p>
-                  PixB is in the TrueNAS Community catalog: open Apps, find PixB and install it, or
-                  see
-                  <a href="https://apps.truenas.com/catalog/pixb_community/">its catalog page</a>.
-                  The install form asks for:
+                  Clone the release you want and build with the build override, which names the
+                  images <code>pixb:local</code> and <code>pixb-postgres:local</code>:
                 </p>
-                <ul>
-                  <li>
-                    <strong>Public URL</strong> (required): the address people use, for example
-                    <code>https://pixb.example.com</code>. Scheme and host only, no path.
-                  </li>
-                  <li>
-                    <strong>Database Password</strong> and the Postgres image choice: leave the
-                    defaults unless you know why you need to change them.
-                  </li>
-                  <li><strong>WebUI Port</strong>: <code>30641</code> by default.</li>
-                  <li><strong>User ID and Group ID</strong>: <code>568</code> by default.</li>
-                </ul>
+                <pre data-lang="sh"><code>
+                  git clone --branch v1.1.1 https://github.com/Vulptik/pixb.git
+                  cd pixb
+                  docker compose -f compose.production.yml -f compose.build.yml build
+                </code></pre>
                 <p>
-                  Open <code>/setup</code> on that address to create the first administrator, as in
-                  the Docker install. The rest of this page (configuration, reverse proxy, backups)
-                  is written for Docker Compose; on TrueNAS use the app’s own storage and backup
-                  tools.
+                  Set <code>PIXB_IMAGE=pixb:local</code> and
+                  <code>PIXB_DATABASE_IMAGE=pixb-postgres:local</code> in <code>.env</code>, then
+                  run <code>init-config</code> and start the app as above, without the
+                  <code>pull</code>.
                 </p>
-              </section>
-              <section aria-labelledby="install">
-                <h2 id="install">Install</h2>
-                <p>
-                  Every release attaches <code>compose.production.yml</code> and
-                  <code>env.example</code>. Put them in an empty folder, save
-                  <code>env.example</code> as <code>.env</code>, and set <code>PUBLIC_URL</code> to
-                  the address people will use, including the port if there is one (for example
-                  <code>https://files.example.com</code>). Then:
-                </p>
-                <div data-tab="release" data-tab-label="Release">
-                  <h3 id="release">Release</h3>
-                  <pre data-lang="sh"><code>
-                    docker compose -f compose.production.yml pull
-                    docker compose -f compose.production.yml run --rm --no-deps init-config
-                    docker compose -f compose.production.yml up -d --wait app
-                  </code></pre>
-                  <p class="callout">
-                    Open <code>/setup</code> to create the first administrator.
-                    <strong>Keep <code>/setup</code> private until then:</strong> whoever reaches it
-                    first creates that account.
-                  </p>
-                </div>
-                <div data-tab="source" data-tab-label="Build from source">
-                  <h3 id="build-from-source">Build from source</h3>
-                  <p>
-                    Clone the release you want and build with the build override, which names the
-                    images <code>pixb:local</code> and <code>pixb-postgres:local</code>:
-                  </p>
-                  <pre data-lang="sh"><code>
-                    git clone --branch v1.1.1 https://github.com/Vulptik/pixb.git
-                    cd pixb
-                    docker compose -f compose.production.yml -f compose.build.yml build
-                  </code></pre>
-                  <p>
-                    Set <code>PIXB_IMAGE=pixb:local</code> and
-                    <code>PIXB_DATABASE_IMAGE=pixb-postgres:local</code> in <code>.env</code>, then
-                    run <code>init-config</code> and start the app as above, without the
-                    <code>pull</code>.
-                  </p>
-                </div>
                 <div class="tool" data-config-builder hidden>
-                  <h3 class="tool-title">Config builder</h3>
+                  <h3 class="tool-title" id="config-builder">Config builder</h3>
                   <p class="tool-hint">
                     Type your values to get the <code>.env</code> lines and commands. Nothing leaves
                     your browser.
@@ -356,22 +299,30 @@
                         type="text"
                         autocomplete="off"
                         spellcheck="false"
-                        placeholder="Leave empty to use the release the Compose file came from"
+                        placeholder="e.g. 1.1.1"
                         data-field="PIXB_VERSION"
-                        aria-describedby="err-version"
+                        aria-describedby="hint-version err-version"
                       />
+                      <small id="hint-version"
+                        >Leave empty to use the release your Compose file came from.</small
+                      >
                       <span class="field-error" id="err-version" data-error="PIXB_VERSION"></span>
                     </div>
                   </div>
                   <pre data-lang="env" data-nocopy-empty><code data-env-output>
                   </code></pre>
-                  <div class="mt-4 flex flex-wrap items-center gap-3">
-                    <button type="button" class="button button-primary" data-download-env disabled>
+                  <div class="mt-4 grid gap-3 sm:flex sm:flex-wrap sm:items-center">
+                    <button
+                      type="button"
+                      class="button button-primary justify-center"
+                      data-download-env
+                      disabled
+                    >
                       Download .env
                     </button>
                     <a
                       href="https://github.com/Vulptik/pixb/releases/latest/download/compose.production.yml"
-                      class="button button-quiet"
+                      class="button button-quiet justify-center"
                       data-download-compose
                       >Download compose file</a
                     >
@@ -382,16 +333,36 @@
                     browser renames the download, rename it to <code>.env</code>.
                   </p>
                 </div>
+              </section>
+              <section aria-labelledby="truenas">
+                <h2 id="truenas">Install on TrueNAS</h2>
                 <p>
-                  The app listens on <code>127.0.0.1:3010</code>; <code>PIXB_BIND_ADDRESS</code> and
-                  <code>PIXB_PORT</code> change that. <code>init-config</code> creates the instance
-                  keys and database password, only when you run it, and never replaces secrets that
-                  already exist.
+                  PixB is in the TrueNAS Community catalog: open Apps, find PixB and install it, or
+                  see
+                  <a href="https://apps.truenas.com/catalog/pixb_community/">its catalog page</a>.
+                  The install form asks for:
+                </p>
+                <ul>
+                  <li>
+                    <strong>Public URL</strong> (required): the address people use, for example
+                    <code>https://pixb.example.com</code>. Scheme and host only, no path.
+                  </li>
+                  <li>
+                    <strong>Database Password</strong> and the Postgres image choice: leave the
+                    defaults unless you know why you need to change them.
+                  </li>
+                  <li><strong>WebUI Port</strong>: <code>30641</code> by default.</li>
+                  <li><strong>User ID and Group ID</strong>: <code>568</code> by default.</li>
+                </ul>
+                <p>
+                  Open <code>/setup</code> on that address to create the first administrator, as in
+                  the Docker install. The rest of this page (configuration, reverse proxy, backups)
+                  is written for Docker Compose; on TrueNAS use the app’s own storage and backup
+                  tools.
                 </p>
               </section>
               <section aria-labelledby="verify-install">
                 <h2 id="verify-install">Check that it works</h2>
-                <p><code>up --wait</code> returns once the containers are running.</p>
                 <p>Ask the app if it can reach its database.</p>
                 <pre data-lang="sh"><code>
                   curl http://127.0.0.1:3010/api/health
@@ -407,16 +378,11 @@
                 <pre data-lang="sh"><code>
                   docker compose -f compose.production.yml logs app db
                 </code></pre>
-                <p>
-                  Then open <code>http://127.0.0.1:3010/setup</code> to create the first
-                  administrator.
-                </p>
               </section>
 
               <section aria-labelledby="next-steps">
                 <h2 id="next-steps">Next steps</h2>
                 <ol>
-                  <li>Create the first administrator at <code>/setup</code>.</li>
                   <li>Add people under Settings → Users (administrators only).</li>
                   <li>Upload from the Library in the web app.</li>
                   <li>
@@ -440,7 +406,10 @@
                   By default the app listens on <code>127.0.0.1:3010</code>. Only the server itself
                   can reach it.
                 </p>
-                <p>On a NAS or VPS, pick one option.</p>
+                <p>
+                  On a NAS or VPS, pick one: an SSH tunnel, listening on the network, or a reverse
+                  proxy with HTTPS (see <a href="#reverse-proxy">Reverse proxy</a>).
+                </p>
                 <h3 id="ssh-tunnel">SSH tunnel (simplest, private)</h3>
                 <pre data-lang="sh"><code>
                   ssh -L 3010:127.0.0.1:3010 you@your-server
@@ -466,8 +435,6 @@
                   This serves plain HTTP. Do not expose it to the internet. Browsers only allow
                   passkeys on HTTPS (or on <code>localhost</code>).
                 </p>
-                <h3 id="via-proxy">With HTTPS and a domain</h3>
-                <p>For HTTPS and a domain, see <a href="#reverse-proxy">Reverse proxy</a>.</p>
               </section>
 
               <section aria-labelledby="reverse-proxy">
@@ -481,8 +448,10 @@
                   <code>https://files.example.com</code>.
                 </p>
                 <p>
-                  The proxy must <strong>overwrite</strong> <code>X-Forwarded-Host</code> and
-                  <code>X-Forwarded-Proto</code>. Nothing else should reach the app directly.
+                  PixB builds its links from <code>X-Forwarded-Host</code> and
+                  <code>X-Forwarded-Proto</code> and reads the visitor address from
+                  <code>X-Forwarded-For</code>, so the proxy must <strong>overwrite</strong> them,
+                  and nothing else should reach the app directly.
                 </p>
                 <p>
                   Use HTTPS. Browsers only allow passkeys on secure origins, and passkeys are tied
@@ -495,11 +464,7 @@
                   <a href="api.html#account-and-instance">Account and instance</a>) and allow a
                   generous read timeout.
                 </p>
-                <p>
-                  PixB builds its links from <code>X-Forwarded-Host</code> and
-                  <code>X-Forwarded-Proto</code> and reads the visitor address from
-                  <code>X-Forwarded-For</code>. Adapt these examples to your setup.
-                </p>
+                <p>Adapt these examples to your setup.</p>
                 <h3 id="caddy">Caddy example</h3>
                 <pre data-lang="caddy"><code>
                   files.example.com {
@@ -541,8 +506,7 @@
                   default), and the dynamic one routes your domain to PixB. The email, domain and
                   paths are examples to adapt.
                 </p>
-                <pre data-lang="yaml"><code>
-                  # traefik.yml (static configuration)
+                <pre data-lang="yaml" data-title="traefik.yml · static configuration"><code>
                   entryPoints:
                     web:
                       address: ':80'
@@ -567,8 +531,7 @@
                     file:
                       filename: /etc/traefik/pixb.yml
                 </code></pre>
-                <pre data-lang="yaml"><code>
-                  # pixb.yml (dynamic configuration)
+                <pre data-lang="yaml" data-title="pixb.yml · dynamic configuration"><code>
                   http:
                     routers:
                       pixb:
@@ -605,7 +568,8 @@
                       <tr>
                         <td><code>PUBLIC_URL</code></td>
                         <td>
-                          The address people use. A plain origin: no path, query or credentials.
+                          The address people use. A plain origin: no path, query or credentials;
+                          hosting under a subpath isn’t supported.
                         </td>
                       </tr>
                       <tr>
@@ -635,18 +599,7 @@
                 </div>
                 <p>
                   Administrators can override the public address under Settings → Instance →
-                  Advanced. Hosting under a subpath isn’t supported. Email (SMTP) is optional and
-                  only sends password resets. Accounts have no storage limit unless an administrator
-                  sets one.
-                </p>
-                <p>
-                  <strong>Behind a reverse proxy,</strong> make the proxy overwrite
-                  <code>X-Forwarded-Host</code> and <code>X-Forwarded-Proto</code>, and don’t let
-                  anything else reach the app directly. Passkeys are tied to the domain people use,
-                  so moving to a new domain means adding them again. Raise the proxy’s read timeout
-                  if slow connections struggle with uploads; for Traefik, it is
-                  <code>transport.respondingTimeouts.readTimeout</code> on the entrypoint (60
-                  seconds by default).
+                  Advanced.
                 </p>
               </section>
               <section aria-labelledby="smtp">
@@ -694,8 +647,7 @@
                 </div>
                 <p>
                   Reset links use your <code>PUBLIC_URL</code> (or the saved custom address), never
-                  the address a request arrived on. The password is never shown again; the API
-                  reports only whether SMTP is configured.
+                  the address a request arrived on.
                 </p>
               </section>
               <section aria-labelledby="your-data">
@@ -730,39 +682,33 @@
                   </table>
                 </div>
                 <p class="callout">
-                  With Docker Compose the app runs as UID and GID 1001 and PostgreSQL as 999. On
-                  TrueNAS the app runs as the user and group you choose (default 568, apps) and
-                  PostgreSQL as 999. If you use host folders instead of named volumes, give those
-                  users access yourself.
+                  If you use host folders instead of named volumes, give the app and database users
+                  access: see <a href="#ts-permissions">Permission errors on host folders</a>.
                   <strong>Never delete volumes or regenerate secrets to fix an error:</strong> PixB
                   refuses to start with keys from another installation, and new keys can’t read
                   existing data.
                 </p>
-                <p>
-                  At startup PixB checks the database before changing anything and stops, without
-                  repairing anything, if it finds a schema it doesn’t recognize or a failed
-                  migration. Keep your data as it is, read the logs, and go back to the matching
-                  image or a backup.
-                </p>
               </section>
               <section aria-labelledby="upgrade">
                 <h2 id="upgrade">Upgrade</h2>
-                <ol class="steps" data-steps>
+                <ol>
                   <li>Read the release notes for every version you’re skipping.</li>
                   <li>Take a <a href="#back-up">backup</a>.</li>
                   <li>
                     Set <code>PIXB_VERSION</code> in <code>.env</code> to the new version, then:
+                    <pre data-lang="sh"><code>
+                      docker compose -f compose.production.yml pull app
+                      docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
+                    </code></pre>
                   </li>
                 </ol>
-                <pre data-lang="sh"><code>
-                  docker compose -f compose.production.yml pull app
-                  docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
-                </code></pre>
                 <p>
                   The new version applies its database migrations on start. Check existing files, a
                   new upload and your share links before letting people back in. PixB never
                   downgrades a database, so going back means <a href="#restore">restoring</a> the
-                  backup you took.
+                  backup you took. If a migration fails or the schema isn’t recognized, PixB stops
+                  without changing anything: keep your data as it is, read the logs, and go back to
+                  the previous image or restore your backup.
                 </p>
               </section>
               <section aria-labelledby="back-up">
@@ -779,10 +725,8 @@
                 <p>
                   <code>pixb-production</code> is the Compose project name from
                   <code>compose.production.yml</code>; if you started with <code>-p</code>, use that
-                  name. The tool refuses the names <code>pixb</code> and <code>pixb-next</code>,
-                  which are development installations. <code>verify</code> checks the checksums only
-                  and does not replace a restore drill, so try a <a href="#restore">restore</a> from
-                  time to time.
+                  name. <code>verify</code> checks the checksums only and does not replace a restore
+                  drill, so try a <a href="#restore">restore</a> from time to time.
                 </p>
                 <p class="callout">
                   A backup holds a database dump, all files and secrets, the Compose file, and a
@@ -838,7 +782,7 @@
                   This resets the first administrator’s password; their authenticator app and
                   passkeys stay.
                 </p>
-                <ol class="steps" data-steps>
+                <ol>
                   <li>Make sure only you can reach PixB.</li>
                   <li>
                     In the app container, run <code>node docker/db-check.js arm-recovery</code>.
@@ -855,29 +799,6 @@
                     Remove the <code>RECOVERY_MODE</code> line and recreate the app the same way.
                   </li>
                 </ol>
-                <p class="callout">
-                  Releases up to 1.1.1 don’t pass <code>RECOVERY_MODE</code> from
-                  <code>.env</code> to the app. With one of those, save the file below as
-                  <code>recovery.override.yml</code> and add
-                  <code>-f recovery.override.yml</code> after
-                  <code>-f compose.production.yml</code> in the command of step 3, and leave it out
-                  of the command in step 5. No <code>.env</code> line is needed then.
-                </p>
-                <pre data-lang="yaml"><code>
-                  services:
-                    app:
-                      environment:
-                        RECOVERY_MODE: "true"
-                </code></pre>
-              </section>
-              <section aria-labelledby="storage-errors">
-                <h2 id="storage-errors">Storage errors</h2>
-                <p>
-                  Uploads keep a 128 MiB free-space margin. <code>507 storageFull</code> means the
-                  disk is full; <code>503 storageUnavailable</code> means the storage mount or its
-                  permissions broke. Fix the cause and retry: resumable uploads carry on from where
-                  they stopped. A failed preview never removes the original.
-                </p>
               </section>
               <section aria-labelledby="troubleshooting">
                 <h2 id="troubleshooting">Troubleshooting</h2>
@@ -898,13 +819,10 @@
                   <code>https://</code>.
                 </p>
                 <p>
-                  Releases after 1.1.1 refuse to start with a bad value: the container keeps
-                  restarting and
+                  With a bad value the container keeps restarting, and
                   <code>docker compose -f compose.production.yml logs app</code> shows
-                  <code>PUBLIC_URL must be a plain http or https address…</code>. Release 1.1.1
-                  starts anyway, then uploads fail with <code>requestFailed</code> and the log shows
-                  <code>Invalid public URL</code>. Fix the value in <code>.env</code> and recreate
-                  the app.
+                  <code>PUBLIC_URL must be a plain http or https address…</code>. Fix the value in
+                  <code>.env</code> and recreate the app.
                 </p>
                 <h3 id="ts-port">Port already in use</h3>
                 <p>
@@ -936,8 +854,13 @@
                   <strong>Never delete volumes or regenerate secrets to fix this.</strong> New keys
                   cannot read existing data.
                 </p>
-                <h3 id="ts-storage">Uploads fail with 507 or 503</h3>
-                <p>See <a href="#storage-errors">Storage errors</a>.</p>
+                <h3 id="storage-errors">Uploads fail with 507 or 503</h3>
+                <p>
+                  Uploads keep a 128 MiB free-space margin. <code>507 storageFull</code> means the
+                  disk is full; <code>503 storageUnavailable</code> means the storage mount or its
+                  permissions broke. Fix the cause and retry: resumable uploads carry on from where
+                  they stopped. A failed preview never removes the original.
+                </p>
               </section>
 
               <section aria-labelledby="stop-and-uninstall">
@@ -972,17 +895,14 @@
                 <h2 id="housekeeping">Housekeeping</h2>
                 <p>
                   PixB cleans up expired sessions and abandoned uploads every hour and recounts
-                  storage every day, with no cron job needed. It logs orphaned files but never
-                  deletes them on its own. The maintenance script isn’t in the image. From a
-                  checkout of your release with its dependencies installed and access to the
-                  database, <code>npm run maintenance</code> lists orphaned files,
-                  <code>npm run maintenance -- --delete-orphan PATH</code> removes one, and
-                  <code>--apply</code> runs the cleanup now.
+                  storage every day; no cron job needed. It logs orphaned files but never deletes
+                  them on its own.
                 </p>
                 <p>
-                  <code>GET /api/health</code> (also served as <code>/api/v1/health</code>) reports
-                  whether the app can reach its database; see
-                  <a href="#verify-install">Check that it works</a>.
+                  To list or remove orphaned files, run <code>npm run maintenance</code> from a
+                  checkout of your release (with its dependencies installed and access to the
+                  database); add <code>-- --delete-orphan PATH</code> to remove one, or
+                  <code>-- --apply</code> to run the cleanup now.
                 </p>
               </section>
               <section aria-labelledby="security-checklist">
@@ -1017,11 +937,9 @@
             <p class="docs-label mb-3">On this page</p>
             <nav aria-label="On this page" class="grid">
               <a href="#requirements" class="docs-link" data-depth="2">Requirements</a
-              ><a href="#quick-start" class="docs-link" data-depth="2">Quick start</a
-              ><a href="#truenas" class="docs-link" data-depth="2">Install on TrueNAS</a
               ><a href="#install" class="docs-link" data-depth="2">Install</a
-              ><a href="#release" class="docs-link" data-depth="3">Release</a
               ><a href="#build-from-source" class="docs-link" data-depth="3">Build from source</a
+              ><a href="#truenas" class="docs-link" data-depth="2">Install on TrueNAS</a
               ><a href="#verify-install" class="docs-link" data-depth="2">Check that it works</a
               ><a href="#next-steps" class="docs-link" data-depth="2">Next steps</a
               ><a href="#remote-access" class="docs-link" data-depth="2"
@@ -1029,7 +947,6 @@
               ><a href="#ssh-tunnel" class="docs-link" data-depth="3"
                 >SSH tunnel (simplest, private)</a
               ><a href="#bind-address" class="docs-link" data-depth="3">Listen on the network</a
-              ><a href="#via-proxy" class="docs-link" data-depth="3">With HTTPS and a domain</a
               ><a href="#reverse-proxy" class="docs-link" data-depth="2">Reverse proxy and HTTPS</a
               ><a href="#caddy" class="docs-link" data-depth="3">Caddy example</a
               ><a href="#nginx" class="docs-link" data-depth="3">nginx example</a
@@ -1043,7 +960,6 @@
               ><a href="#restore" class="docs-link" data-depth="2">Restore</a
               ><a href="#recover-the-administrator-password" class="docs-link" data-depth="2"
                 >Recover the administrator password</a
-              ><a href="#storage-errors" class="docs-link" data-depth="2">Storage errors</a
               ><a href="#troubleshooting" class="docs-link" data-depth="2">Troubleshooting</a
               ><a href="#ts-public-url" class="docs-link" data-depth="3"
                 >"Set the client-facing PixB address"</a
@@ -1054,7 +970,7 @@
                 >Permission errors on host folders</a
               ><a href="#ts-keys" class="docs-link" data-depth="3"
                 >Refuses to start: secrets don’t match</a
-              ><a href="#ts-storage" class="docs-link" data-depth="3"
+              ><a href="#storage-errors" class="docs-link" data-depth="3"
                 >Uploads fail with 507 or 503</a
               ><a href="#stop-and-uninstall" class="docs-link" data-depth="2">Stop and uninstall</a
               ><a href="#housekeeping" class="docs-link" data-depth="2">Housekeeping</a

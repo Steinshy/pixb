@@ -112,7 +112,6 @@
             </svg>
           </summary>
           <div class="docs-menu-body">
-            <p class="docs-label mb-3">Documentation</p>
             <nav aria-label="Documentation" class="grid">
               <a href="index.html" class="docs-link">Overview</a
               ><a href="self-hosting.html" class="docs-link">Self-hosting</a
@@ -175,15 +174,15 @@
                 </ul>
                 <h3 id="errors">Errors</h3>
                 <p>
-                  An error has an HTTP status and a JSON body, for example
+                  Errors have an HTTP status and a JSON body with a <code>message</code> and a
+                  stable <code>code</code>, for example
                   <code>{"message":"Unauthorized","code":"unauthorized"}</code>. Validation errors
-                  add <code>items</code>. Always match on <code>code</code>.
+                  add <code>items</code>.
                 </p>
                 <p>
-                  <strong>Library routes</strong> (files, uploads, sharing, collections) return a
-                  specific code, such as <code>fileTooLarge</code>.
-                  <strong>Other routes</strong> return a code that follows the status, and their
-                  <code>message</code> may change:
+                  Match on <code>code</code>, not <code>message</code>. Library routes (files,
+                  uploads, sharing, collections) can return a more specific code such as
+                  <code>fileTooLarge</code>; otherwise the code follows the status:
                 </p>
                 <div class="table-wrap">
                   <table>
@@ -229,7 +228,6 @@
                     </tbody>
                   </table>
                 </div>
-                <p>Releases up to 1.1.1 return no <code>code</code> outside the library routes.</p>
               </section>
               <section aria-labelledby="api-quick-start">
                 <h2 id="api-quick-start">API quick start</h2>
@@ -250,26 +248,10 @@
                     https://files.example.com/api/v1/uploads
                 </code></pre>
                 <p>
-                  It returns HTTP 201. Uploads are private, so <code>shareUrl</code> is
-                  <code>null</code>:
+                  It returns HTTP 201 with <code>{file, shareUrl, rawUrl}</code>; uploads are
+                  private, so <code>shareUrl</code> is <code>null</code>. See
+                  <a href="#file-objects">File objects</a> for the <code>file</code> fields.
                 </p>
-                <pre data-lang="json"><code>
-                  {
-                    "file": {
-                      "id": "1", "name": "notes.txt", "mime": "text/plain", "size": "17",
-                      "createdAt": "2026-12-02T17:42:44.559Z", "kind": "document",
-                      "favorite": false, "shared": false, "collections": [],
-                      "links": {
-                        "original": "https://files.example.com/raw/AbC…xyz.txt",
-                        "download": "https://files.example.com/dl/AbC…xyz.txt",
-                        "thumbnail": null, "poster": null, "preview": null,
-                        "share": "https://files.example.com/s/AbC…xyz.txt"
-                      }
-                    },
-                    "shareUrl": null,
-                    "rawUrl": "https://files.example.com/raw/AbC…xyz.txt"
-                  }
-                </code></pre>
                 <p>Add <code>-F 'share=true'</code> to publish it at once.</p>
                 <h3 id="api-qs-share">Share an existing file</h3>
                 <pre data-lang="sh"><code>
@@ -289,10 +271,6 @@
                 <p>
                   It returns <code>{"files":[…],"total":1,"page":1,"hasMore":false}</code>, up to 40
                   files per page. See <a href="#paginate">Paginate</a> for more than one page.
-                </p>
-                <p>
-                  IDs and sizes are strings. Errors carry a <code>message</code> field; see the
-                  <a href="#overview">overview</a> for their format.
                 </p>
               </section>
               <section aria-labelledby="explorer" data-explorer hidden>
@@ -496,7 +474,7 @@
                           "note": "Send share=true to publish the upload; omit for private"
                         }
                       ],
-                      "example": "curl -H 'Authorization: Bearer YOUR_KEY' \\\n  -F 'file=@picture.png' -F 'share=true' \\\n  http://localhost:3010/api/v1/uploads"
+                      "example": "curl -H 'Authorization: Bearer YOUR_KEY' \\\n  -F 'file=@picture.png' -F 'share=true' \\\n  https://files.example.com/api/v1/uploads"
                     },
                     {
                       "id": "share-media",
@@ -517,7 +495,7 @@
                       "path": "/medias/:id/share",
                       "scope": "write",
                       "group": "Sharing",
-                      "summary": "Disable sharing and atomically rotate the public UID",
+                      "summary": "Disable sharing; old links stop working",
                       "anchor": "sharing",
                       "query": [],
                       "body": [],
@@ -1007,7 +985,10 @@
                   <span class="method" data-method="POST">POST</span> <code>/uploads</code>
                   <span class="scope-tag">write</span>
                 </p>
-                <p>Send multipart form data. Uploads are private by default.</p>
+                <p>
+                  Send multipart form data. Uploads are private by default. Example: see
+                  <a href="#api-qs-upload">Upload a file</a>.
+                </p>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1038,11 +1019,6 @@
                     </tbody>
                   </table>
                 </div>
-                <pre data-lang="sh"><code>
-                  curl -H 'Authorization: Bearer YOUR_KEY' \
-                    -F 'file=@picture.png' -F 'share=true' \
-                    http://localhost:3010/api/v1/uploads
-                </code></pre>
                 <p class="callout">
                   <strong
                     >Success returns HTTP 201 with <code>{file, shareUrl, rawUrl}</code>.</strong
@@ -1065,33 +1041,20 @@
                     and <code>{"message":"fileTooLarge","code":"fileTooLarge"}</code>.
                   </li>
                   <li>
-                    <strong>Quota:</strong> new users have no per-user limit. In user create and
-                    update requests, <code>quota</code> is a whole number of GB and
-                    <code>0</code> means unlimited. Omitting it on create uses <code>0</code>;
-                    omitting it on update keeps the current limit.
-                  </li>
-                  <li>
-                    <strong>Unlimited accounts</strong> report <code>quotaLimit: 0</code> and
-                    <code>quota.unlimited: true</code>, with <code>quota.total</code> and
-                    <code>quota.readable_total</code> set to <code>null</code>. Usage and file
-                    counts stay available. There is no instance-wide default quota, and physical
-                    storage and per-file limits still apply.
+                    <strong>Quota:</strong> an administrator can give each user a storage quota in
+                    GB; <code>0</code> means unlimited, the default.
                   </li>
                 </ul>
                 <h3 id="upload-resumable">Resumable uploads</h3>
                 <p>
-                  The web app uses authenticated resumable TUS at <code>/files</code>. Ownership is
-                  checked on creation, continuation, status and cancellation. Uploading from inside
-                  a collection adds the file to it; otherwise it stays uncollected. API clients can
-                  use multipart and skip TUS.
+                  The web app uses resumable uploads at <code>/files</code>; API clients send a
+                  normal multipart upload.
                 </p>
                 <h3 id="upload-storage-errors">Storage errors</h3>
                 <p>
-                  A full disk returns HTTP 507 (<code>storageFull</code>) and an unavailable one 503
-                  (<code>storageUnavailable</code>). Multipart returns <code>{message, code}</code>;
-                  TUS puts the code in its response body. Free space or restore the mount before
-                  retrying: TUS keeps the bytes it received, and reports an upload complete only
-                  after library finalization succeeds. See
+                  A full disk returns HTTP 507 (<code>storageFull</code>) and unavailable storage
+                  returns 503 (<code>storageUnavailable</code>), both with
+                  <code>{message, code}</code>. Free space or fix the mount, then retry; see
                   <a href="self-hosting.html#storage-errors">storage errors</a> for recovery.
                 </p>
               </section>
@@ -1112,8 +1075,8 @@
                   <code>/medias/:id/share</code> <span class="scope-tag">write</span>
                 </p>
                 <p>
-                  Disables sharing and atomically rotates the public UID, so old links stop working;
-                  sharing again creates new ones. Collection membership has no influence on public
+                  Disables sharing and gives the file a new link ID, so old links stop working;
+                  sharing again creates new links. Collection membership has no influence on public
                   access.
                 </p>
                 <h3 id="share-visibility">Who can see what</h3>
@@ -1129,8 +1092,7 @@
                   </li>
                   <li><strong>Media</strong> responses support byte ranges.</li>
                   <li>
-                    <strong>Previews:</strong> <code>/preview/:uid</code> permits PDF only. It does
-                    not enable inline HTML or SVG.
+                    <strong>Previews:</strong> <code>/preview/:uid</code> works for PDFs only.
                   </li>
                 </ul>
               </section>
@@ -1221,18 +1183,13 @@
                 <p>These need a signed-in session, not a scoped key.</p>
                 <ul>
                   <li>
-                    <strong>Account security</strong> (profile, sessions, passkeys, TOTP, recovery)
-                    and <code>/api_keys</code> need a live session rather than a scoped uploader
-                    key.
+                    <strong>Account:</strong> profile, sessions, passkeys, TOTP, recovery and
+                    <code>/api_keys</code>.
                   </li>
                   <li>
                     <strong>Administration:</strong> <code>/instance</code>, user administration and
                     <code>/settings/smtp</code> need an administrator signed in with a session. An
                     API key, even an administrator’s, gets <code>401</code>.
-                  </li>
-                  <li>
-                    <strong>Not provided:</strong> registration, folders, public upload requests and
-                    a statistics API.
                   </li>
                 </ul>
                 <h3 id="instance-settings">Instance settings</h3>
@@ -1282,10 +1239,6 @@
                   <li>The installation <code>PUBLIC_URL</code>.</li>
                   <li>The request origin, for ordinary links only.</li>
                 </ol>
-                <p>
-                  Password-reset mail requires one of the trusted configured addresses. URLs must be
-                  HTTP or HTTPS origins; subpath hosting is unsupported.
-                </p>
                 <h3 id="smtp-settings">SMTP settings</h3>
                 <p class="endpoint-line">
                   <span class="method" data-method="GET">GET</span> <code>/settings/smtp</code>
@@ -1427,7 +1380,6 @@
                     </tbody>
                   </table>
                 </div>
-                <p>A key can’t be used to manage keys: that needs a live session.</p>
                 <h3 id="key-scopes">Scopes</h3>
                 <div class="table-wrap">
                   <table>
@@ -1461,8 +1413,7 @@
                 </div>
                 <p>
                   A key without the scope an endpoint needs gets <code>403</code> with
-                  <code>forbidden</code>. A bearer key decides the scope even when a session cookie
-                  is also sent.
+                  <code>forbidden</code>.
                 </p>
               </section>
               <section aria-labelledby="setup-and-sign-in">
@@ -1526,7 +1477,7 @@
                 <pre data-lang="sh"><code>
                   curl -c cookies.txt -H 'Content-Type: application/json' \
                     -d '{"admin":{"username":"admin","email":"you@example.com","password":"YOUR_PASSWORD","password_confirmation":"YOUR_PASSWORD"}}' \
-                    http://localhost:3010/api/v1/setup
+                    https://files.example.com/api/v1/setup
                 </code></pre>
                 <h3 id="api-sign-in">Sign in</h3>
                 <p class="endpoint-line">
@@ -1559,7 +1510,7 @@
                 <pre data-lang="sh"><code>
                   curl -c cookies.txt -H 'Content-Type: application/json' \
                     -d '{"user":{"login":"admin","password":"YOUR_PASSWORD"}}' \
-                    http://localhost:3010/api/v1/sessions
+                    https://files.example.com/api/v1/sessions
                 </code></pre>
                 <h3 id="api-health">Health</h3>
                 <p class="endpoint-line">
@@ -1570,11 +1521,15 @@
                 <ul>
                   <li>
                     <strong>Healthy:</strong>
-                    <code>{"status":"ok","db":"up","latency_ms":2}</code>
+                    <pre data-lang="json"><code>
+                      {"status":"ok","db":"up","latency_ms":2}
+                    </code></pre>
                   </li>
                   <li>
-                    <strong>Database down:</strong> HTTP 500,
-                    <code>{"status":"error","db":"down"}</code>
+                    <strong>Database down:</strong> HTTP 500
+                    <pre data-lang="json"><code>
+                      {"status":"error","db":"down"}
+                    </code></pre>
                   </li>
                 </ul>
               </section>
