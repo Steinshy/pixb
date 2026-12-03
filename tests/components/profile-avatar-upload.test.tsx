@@ -185,14 +185,26 @@ it('shows upload progress, accepts successful avatar updates and tracks context 
   expect(screen.queryByText('100%')).toBeNull();
   act(() =>
     uppy.handlers['upload-success'](undefined, {
-      body: { attributes: { avatar: { large: 'new' } } },
+      body: {
+        attributes: {
+          avatar: {
+            small: 'http://localhost:3001/avatar/token/small',
+            medium: 'http://localhost:3001/avatar/token/medium',
+            large: 'http://localhost:3001/avatar/token/large',
+          },
+        },
+      },
     }),
   );
-  expect(screen.getByTestId('avatar')).toHaveAttribute('data-src', 'new');
+  expect(screen.getByTestId('avatar')).toHaveAttribute('data-src', 'old');
   expect(update).toHaveBeenCalledWith(
     expect.objectContaining({
       attributes: expect.objectContaining({
-        avatar: { small: 'new', medium: 'new', large: 'new' },
+        avatar: {
+          small: '/avatar/token/small',
+          medium: '/avatar/token/medium',
+          large: '/avatar/token/large',
+        },
       }),
     }),
   );

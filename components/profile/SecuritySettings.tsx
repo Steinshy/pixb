@@ -46,7 +46,7 @@ const SecuritySettings: FC = (): JSX.Element => {
 
   return (
     <div className="settings-list">
-      <section className="settings-group">
+      <section className="settings-security-section">
         <div className="settings-feature-heading">
           <div className="settings-feature-title">
             <Shield size={18} />

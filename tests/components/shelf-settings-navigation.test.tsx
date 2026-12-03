@@ -2,11 +2,12 @@
 import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '@/messages/en.json';
 const state = vi.hoisted(() => ({
   api: vi.fn(),
+  role: 'admin',
   refresh: vi.fn(),
   notify: vi.fn(),
   routerRefresh: vi.fn(),
@@ -14,7 +15,11 @@ const state = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: state.routerRefresh }) }));
 vi.mock('@/lib/contexts/UserContext', async () => {
   const { createContext } = await import('react');
-  return { default: createContext({ data: { id: '1', attributes: { role: 'admin' } } }) };
+  return {
+    default: createContext({
+      data: { id: '1', attributes: { get role() { return state.role; } } },
+    }),
+  };
 });
 vi.mock('@/components/profile/UpdateProfile', () => ({
   default: () => <div>Account profile</div>,
@@ -33,7 +38,54 @@ vi.mock('@/components/shelf/ShelfUploads', () => ({
 }));
 vi.mock('@/components/shelf/api', () => ({ shelfApi: state.api }));
 import { ShelfSettings } from '@/components/shelf/ShelfSettings';
-afterEach(cleanup);
+beforeEach(() => {
+  state.role = 'admin';
+  window.history.replaceState(null, '', '/settings');
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+it('opens a linked tab and restores it when navigating back from the mobile picker', async () => {
+  const user = userEvent.setup();
+  window.history.replaceState(null, '', '/settings?tab=security&source=menu#settings');
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <ShelfSettings initialTab="security" />
+    </NextIntlClientProvider>,
+  );
+  expect(screen.getByRole('heading', { name: 'Security', exact: true })).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Settings section' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Account', exact: true }));
+  expect(window.location.search).toBe('?tab=account&source=menu');
+  expect(window.location.hash).toBe('#settings');
+  expect(screen.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+  window.history.back();
+  await waitFor(() =>
+    expect(screen.getByRole('heading', { name: 'Security', exact: true })).toBeVisible(),
+  );
+});
+
+it.each(['instance', 'users', 'unknown'])('falls back to Account for unavailable tab %s', (tab) => {
+  state.role = 'user';
+  state.api.mockClear();
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <ShelfSettings initialTab={tab} />
+    </NextIntlClientProvider>,
+  );
+  expect(screen.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+  expect(state.api).not.toHaveBeenCalled();
+});
 
 it('requires modal confirmation to sign out a session and keeps failures retryable', async () => {
   const user = userEvent.setup();
@@ -195,10 +247,18 @@ it('keeps the inherited installation address out of the editable override when s
   const user = userEvent.setup();
   state.api.mockReset();
   state.api.mockImplementation(async (url, options) => {
-    if (options?.method === 'PATCH') return {};
+    if (options?.method === 'PATCH')
+      return {
+        settings: { publicUrl: 'http://nas.local:3010', publicUrlOverride: '', maxUploadSize: 25 },
+      };
     if (url === '/api/v1/instance')
       return {
-        settings: { publicUrl: 'http://nas.local:3010', publicUrlOverride: '', maxUploadSize: 0 },
+        settings: {
+          publicUrl: 'http://nas.local:3010',
+          publicUrlOverride: '',
+          installationUrl: 'http://nas.local:3010',
+          maxUploadSize: 0,
+        },
       };
     return { host: '', port: 587, user: '', from: '', secure: false };
   });
@@ -209,11 +269,38 @@ it('keeps the inherited installation address out of the editable override when s
   );
   await user.click(screen.getByRole('button', { name: 'Settings section' }));
   await user.click(screen.getByRole('menuitemradio', { name: 'Instance', exact: true }));
-  await screen.findByText('Using the installation address.');
-  await user.click(screen.getByText('Advanced', { exact: true }));
-  const address = screen.getByLabelText(/Custom address/);
+  expect(await screen.findByRole('link', { name: 'http://nas.local:3010' })).toHaveAttribute(
+    'href',
+    'http://nas.local:3010',
+  );
+  expect(screen.getByRole('radio', { name: 'Use the default address' })).toBeChecked();
+  const limit = screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' });
+  expect(limit).not.toBeChecked();
+  expect(limit).toHaveAccessibleDescription('Control the maximum size of individual uploaded files.');
+  expect(screen.getByText('No file size limit is configured.')).toBeVisible();
+  expect(screen.queryByRole('textbox', { name: 'Custom link address' })).toBeNull();
+  expect(screen.queryByRole('spinbutton', { name: 'Maximum upload size' })).toBeNull();
+  await user.click(screen.getByRole('radio', { name: 'Use a custom address' }));
+  expect(screen.queryByRole('link', { name: 'http://nas.local:3010' })).toBeNull();
+  const address = screen.getByRole('textbox', { name: 'Custom link address' });
   expect(address).toHaveValue('');
-  const size = screen.getByLabelText(/Maximum upload size/);
+  await user.type(address, 'https://override.example');
+  await user.click(screen.getByRole('radio', { name: 'Use the default address' }));
+  expect(screen.getByText('http://nas.local:3010')).toBeVisible();
+  await user.click(limit);
+  const size = screen.getByRole('spinbutton', { name: 'Maximum upload size' });
+  expect(size).toBeInvalid();
+  fireEvent.click(limit);
+  expect(size).toBeInTheDocument();
+  expect(size).toBeDisabled();
+  expect(screen.queryByRole('spinbutton', { name: 'Maximum upload size' })).toBeNull();
+  expect(limit.closest('form')?.checkValidity()).toBe(true);
+  fireEvent.click(limit);
+  expect(size).toBeEnabled();
+  await user.type(size, '0');
+  expect(size).toBeInvalid();
+  await user.click(screen.getAllByRole('button', { name: 'Save changes' })[0]);
+  expect(state.api.mock.calls.some(([, options]) => options?.method === 'PATCH')).toBe(false);
   await user.clear(size);
   await user.type(size, '25');
   await user.click(screen.getAllByRole('button', { name: 'Save changes' })[0]);
@@ -483,16 +570,25 @@ it('paginates API keys and retries failed sections', async () => {
 it('updates all SMTP fields and custom instance address, then reports a save failure', async () => {
   state.api.mockReset();
   state.api.mockImplementation(async (url, options) => {
+    if (options?.method === 'PATCH')
+      return {
+        settings: {
+          publicUrl: 'https://photos.example.com',
+          publicUrlOverride: 'https://photos.example.com',
+          maxUploadSize: 0,
+        },
+      };
     if (options?.method) return {};
     if (url === '/api/v1/instance')
-      return { settings: { publicUrl: 'http://local', maxUploadSize: 0 } };
+      return { settings: { publicUrl: '', publicUrlOverride: '', installationUrl: '', maxUploadSize: 0 } };
     return { host: '', port: 587, user: '', from: '', secure: false };
   });
   render(settingsTree());
   fireEvent.click(screen.getByRole('button', { name: 'Instance', exact: true }));
-  await screen.findByText('Using the installation address.');
-  fireEvent.click(screen.getByText('Advanced', { exact: true }));
-  fireEvent.change(screen.getByLabelText(/Custom address/), {
+  expect(await screen.findByText('None', { exact: true })).toBeVisible();
+  expect(screen.queryByText(window.location.origin, { exact: true })).toBeNull();
+  fireEvent.click(screen.getByRole('radio', { name: 'Use a custom address' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Custom link address' }), {
     target: { value: 'https://photos.example.com' },
   });
   fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[0]);
@@ -504,6 +600,9 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
       }),
     }),
   );
+  expect(screen.getByRole('textbox', { name: 'Custom link address' })).toHaveValue(
+    'https://photos.example.com',
+  );
   fireEvent.click(screen.getByText('Password recovery email', { exact: true }));
   for (const [label, value] of [
     ['SMTP host', 'smtp.example.com'],
@@ -514,7 +613,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
   ]) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }
-  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Use TLS' }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[1]);
   await waitFor(() =>
     expect(state.api).toHaveBeenCalledWith('/api/v1/settings/smtp', {
@@ -543,7 +642,13 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
     state.api.mockImplementation(async (url) => {
       if (failed && url === failedUrl) throw new Error('offline');
       return url === '/api/v1/instance'
-        ? { settings: { publicUrlOverride: 'https://photos.example.com', maxUploadSize: 25 } }
+        ? {
+            settings: {
+              publicUrlOverride: 'https://photos.example.com',
+              installationUrl: 'http://nas.local:3010',
+              maxUploadSize: 25,
+            },
+          }
         : { host: 'smtp.example.com', port: 587, user: 'mailer', from: '', secure: false };
     });
     render(settingsTree());
@@ -553,9 +658,14 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
     expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);
     failed = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    await screen.findByText(messages.shelf.customAddressActive);
-    fireEvent.click(screen.getByText('Advanced', { exact: true }));
-    expect(screen.getByLabelText(/Custom address/)).toHaveValue('https://photos.example.com');
+    expect(await screen.findByRole('radio', { name: 'Use a custom address' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' })).toBeChecked();
+    expect(screen.getByRole('textbox', { name: 'Custom link address' })).toHaveValue(
+      'https://photos.example.com',
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Use the default address' }));
+    expect(screen.getByText('http://nas.local:3010')).toBeVisible();
+    expect(screen.queryByRole('textbox', { name: 'Custom link address' })).toBeNull();
     for (const save of screen.getAllByRole('button', { name: 'Save changes' })) {
       expect(save).toBeEnabled();
     }

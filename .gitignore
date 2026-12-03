@@ -19,7 +19,9 @@ backups/
 .next-pixb/
 dist/
 deploy/
-.codex/
+
 
 # Local AI-agent instructions, kept private.
 AGENTS.md
+.codex/
+.claude/

@@ -35,6 +35,28 @@ import { getApiErrorMessage } from '@/lib/utils/apiErrorMessages';
 import { AVATAR_MAX_BYTES } from '@/lib/utils/avatar';
 import AvatarCropModal from '@/components/profile/AvatarCropModal';
 
+type AvatarUrls = { small: string; medium: string; large: string };
+
+function useCurrentOriginForAvatar(url: string): string {
+  try {
+    const parsed = new URL(url, window.location.origin);
+    if (parsed.pathname.startsWith('/avatar/')) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    }
+  } catch {
+    // Keep malformed response values for the existing validation/error path.
+  }
+  return url;
+}
+
+function normalizeAvatarUrls(avatar: AvatarUrls): AvatarUrls {
+  return {
+    small: useCurrentOriginForAvatar(avatar.small),
+    medium: useCurrentOriginForAvatar(avatar.medium),
+    large: useCurrentOriginForAvatar(avatar.large),
+  };
+}
+
 // Custom hook for avatar management
 const useAvatarManager = () => {
   const userStore = useContext(userContext);
@@ -42,25 +64,16 @@ const useAvatarManager = () => {
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState(0);
 
-  // Initialize with actual avatar to prevent hydration mismatch
-  const initialAvatar = targetUser?.attributes?.avatar || { small: '', medium: '', large: '' };
-  const [avatarSrc, setAvatarSrc] = useState<string | undefined>(initialAvatar.large || undefined);
-
-  // Update avatar source when user data changes
-  useEffect(() => {
-    const newAvatarSrc = targetUser?.attributes?.avatar || { small: '', medium: '', large: '' };
-    setAvatarSrc(newAvatarSrc.large || undefined);
-  }, [targetUser?.attributes?.avatar]);
+  const avatarSrc = targetUser?.attributes?.avatar?.large || undefined;
 
   const updateAvatar = useCallback(
-    (newAvatar: string) => {
-      setAvatarSrc(newAvatar);
+    (newAvatar: AvatarUrls) => {
       if (userStore.data) {
         userStore.update({
           ...userStore.data,
           attributes: {
             ...userStore.data.attributes,
-            avatar: { small: newAvatar, medium: newAvatar, large: newAvatar },
+            avatar: newAvatar,
           },
         });
       }
@@ -69,7 +82,6 @@ const useAvatarManager = () => {
   );
 
   const clearAvatar = useCallback(() => {
-    setAvatarSrc(undefined);
     if (userStore.data) {
       userStore.update({
         ...userStore.data,
@@ -217,9 +229,9 @@ const UpdateProfilePicture: FC = (): JSX.Element | null => {
         const userData = response.body as {
           attributes?: { avatar?: { small: string; medium: string; large: string } };
         };
-        const newAvatar = userData?.attributes?.avatar?.large;
-        if (newAvatar) {
-          updateAvatar(newAvatar);
+        const newAvatar = userData?.attributes?.avatar;
+        if (newAvatar?.small && newAvatar.medium && newAvatar.large) {
+          updateAvatar(normalizeAvatarUrls(newAvatar));
           showToast(t('avatarUpdated'), 'success');
         } else {
           showToast(t('avatarUpdateFailed'), 'danger');
