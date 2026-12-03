@@ -46,8 +46,9 @@ creates that account.
 PixB is in the TrueNAS Community catalog: open Apps, find PixB and install it, or see
 [its catalog page](https://apps.truenas.com/catalog/pixb_community/). The install form asks for:
 
-- **Public URL** (required): the address people use, for example `https://pixb.example.com`. Scheme
-  and host only, no path.
+- **Public URL** (required): The address you use to open PixB. On your home network, use your NAS's
+  IP address and WebUI port (for example, `http://192.168.1.20:30641`). If you use a domain, enter its
+  HTTPS address (for example, `https://pixb.example.com`). Don't add `/setup` here.
 - **Database Password** and the Postgres image choice: leave the defaults unless you know why you
   need to change them.
 - **WebUI Port**: `30641` by default.

@@ -110,13 +110,15 @@ function mount(
     attributes: { username: 'Alex', avatar: { small: 'old', medium: 'old', large: 'old' } },
   } as UserContextType['data'],
 ) {
-  const update = vi.fn();
+  const update = vi.fn<(next: UserContextType['data']) => void>();
   const store = { data, update, isLogged: () => true, clear: vi.fn(), logout: vi.fn() };
-  const view = render(
-    <userContext.Provider value={store}>
+  const profile = (current: UserContextType['data']) => (
+    <userContext.Provider value={{ ...store, data: current }}>
       <UpdateProfilePicture />
-    </userContext.Provider>,
+    </userContext.Provider>
   );
+  const view = render(profile(data));
+  update.mockImplementation((next) => view.rerender(profile(next)));
   return { ...view, update, store, uppy: mocks.instances.at(-1)! };
 }
 beforeEach(() => {
@@ -196,7 +198,7 @@ it('shows upload progress, accepts successful avatar updates and tracks context 
       },
     }),
   );
-  expect(screen.getByTestId('avatar')).toHaveAttribute('data-src', 'old');
+  expect(screen.getByTestId('avatar')).toHaveAttribute('data-src', '/avatar/token/large');
   expect(update).toHaveBeenCalledWith(
     expect.objectContaining({
       attributes: expect.objectContaining({
@@ -260,7 +262,10 @@ it('removes avatar, updates the user and prevents repeated removal', async () =>
       attributes: expect.objectContaining({ avatar: { small: '', medium: '', large: '' } }),
     }),
   );
+  expect(screen.getByTestId('avatar')).not.toHaveAttribute('data-src');
   expect(screen.getByText('removeAvatar')).toBeDisabled();
+  fireEvent.click(screen.getByText('removeAvatar'));
+  expect(mocks.remove).toHaveBeenCalledOnce();
 });
 it.each(['api', 'exception'])(
   'preserves avatar and restores controls on removal failure: %s',

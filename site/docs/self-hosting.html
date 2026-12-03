@@ -249,8 +249,11 @@ docker compose -f compose.production.yml up -d --wait app</code></pre>
                 </p>
                 <ul>
                   <li>
-                    <strong>Public URL</strong> (required): the address people use, for example
-                    <code>https://pixb.example.com</code>. Scheme and host only, no path.
+                    <strong>Public URL</strong> (required): The address you use to open PixB. On
+                    your home network, use your NAS's IP address and WebUI port (for example,
+                    <code>http://192.168.1.20:30641</code>). If you use a domain, enter its HTTPS
+                    address (for example, <code>https://pixb.example.com</code>). Don't add
+                    <code>/setup</code> here.
                   </li>
                   <li>
                     <strong>Database Password</strong> and the Postgres image choice: leave the
