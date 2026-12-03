@@ -176,8 +176,12 @@
                 <p>
                   Errors have an HTTP status and a JSON body with a <code>message</code> and a
                   stable <code>code</code>, for example
-                  <code>{"message":"Unauthorized","code":"unauthorized"}</code>. Validation errors
-                  add <code>items</code>.
+                  <code>{"message":"Unauthorized","code":"unauthorized"}</code>. Errors about
+                  specific fields add <code>items</code>, keyed by field, for example
+                  <code
+                    >{"message":"Invalid name","code":"invalidName","items":{"name":["is
+                    invalid"]}}</code
+                  >.
                 </p>
                 <p>
                   Match on <code>code</code>, not <code>message</code>. Library routes (files,
@@ -1039,7 +1043,7 @@
                       >0</code
                     >
                     for unlimited) under Settings → Instance → Advanced. A larger file gets HTTP 413
-                    and <code>{"message":"fileTooLarge","code":"fileTooLarge"}</code>.
+                    and <code>{"message":"File too large","code":"fileTooLarge"}</code>.
                   </li>
                   <li>
                     <strong>Quota:</strong> an administrator can give each user a storage quota in
