@@ -70,17 +70,17 @@ beforeEach(() => {
 });
 
 it.each([
-  ['ENOSPC', 507, 'storageFull'],
-  ['EROFS', 503, 'storageUnavailable'],
+  ['ENOSPC', 507, 'storageFull', 'Storage is full'],
+  ['EROFS', 503, 'storageUnavailable', 'Storage is unavailable'],
 ] as const)(
   'returns actionable %s storage errors without leaking paths',
-  async (errno, status, code) => {
+  async (errno, status, code, message) => {
     state.parse.mockRejectedValueOnce(
       Object.assign(new Error('failure at /private/dataset'), { code: errno }),
     );
     const response = await POST(request(), context);
     expect(response.status).toBe(status);
-    expect(await response.json()).toEqual({ message: code, code });
+    expect(await response.json()).toEqual({ message, code });
   },
 );
 describe('multipart API uploader contract', () => {
@@ -119,7 +119,13 @@ describe('multipart API uploader contract', () => {
   });
   it('rejects missing file fields', async () => {
     state.parse.mockResolvedValue({ file: null, fields });
-    expect((await POST(request(), context)).status).toBe(422);
+    const response = await POST(request(), context);
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      message: 'Invalid input',
+      code: 'invalidInput',
+      items: { file: ['is required'] },
+    });
   });
   it('keeps uploads private by default and returns distinct raw/share links', async () => {
     const r = await POST(request(), context);

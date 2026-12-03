@@ -5,7 +5,7 @@ import { GET as getInstance } from '@/app/api/v1/instance/route';
 import { GET as getUser } from '@/app/api/v1/user/route';
 import { POST as setup } from '@/app/api/v1/setup/route';
 import { jsonError } from '@/lib/server/api';
-import { errorCodeForStatus, withErrorCode } from '@/lib/server/errorCodes';
+import { errorCodeForStatus, errorMessageForCode, withErrorCode } from '@/lib/server/errorCodes';
 
 const authMock = vi.hoisted(() => ({ getAuthFromRequest: vi.fn() }));
 const instanceMock = vi.hoisted(() => ({ getSetupStatus: vi.fn() }));
@@ -119,4 +119,10 @@ describe('API error shape', () => {
       code: 'conflict',
     });
   });
+});
+
+it('pairs library codes with plain-text messages and falls back for unknown codes', () => {
+  expect(errorMessageForCode('unauthorized')).toBe('Unauthorized');
+  expect(errorMessageForCode('collectionNotFound')).toBe('Collection not found');
+  expect(errorMessageForCode('somethingNew')).toBe('Request failed');
 });

@@ -18,6 +18,8 @@ export class LibraryError extends Error {
   constructor(
     public code: string,
     public status = 400,
+    // Field errors, in the same shape as other validation responses.
+    public items?: Record<string, string[]>,
   ) {
     super(code);
   }
@@ -150,7 +152,7 @@ export function libraryName(input: unknown, limit = 255): string {
     input.trim().length > limit ||
     Array.from(input).some((char) => char.charCodeAt(0) < 32 || char === '/' || char === '\\')
   )
-    throw new LibraryError('invalidName', 422);
+    throw new LibraryError('invalidName', 422, { name: ['is invalid'] });
   return input.trim();
 }
 export async function updateLibraryFile(
@@ -162,7 +164,8 @@ export async function updateLibraryFile(
   const data: Prisma.MediaUpdateInput = {};
   if (body.name !== undefined) data.filename = libraryName(body.name);
   if (body.favorite !== undefined) {
-    if (typeof body.favorite !== 'boolean') throw new LibraryError('invalidInput', 422);
+    if (typeof body.favorite !== 'boolean')
+      throw new LibraryError('invalidInput', 422, { favorite: ['must be true or false'] });
     data.is_favorite = body.favorite;
   }
   return libraryFile(
@@ -206,7 +209,7 @@ export async function collectionMembership(
     rawIds.length > 200 ||
     rawIds.some((v) => typeof v !== 'string')
   )
-    throw new LibraryError('invalidInput', 422);
+    throw new LibraryError('invalidInput', 422, { ids: ['must list 1 to 200 file IDs'] });
   const ids = [...new Set(rawIds.map((v) => libraryId(v as string)))];
   await prisma.$transaction(async (tx) => {
     // Serialize collection deletion/membership operations and quota/file finalization for this owner.

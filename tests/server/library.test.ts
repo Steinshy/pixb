@@ -162,7 +162,11 @@ describe('collection name limits through the API', () => {
         { params: Promise.resolve({ id: '3' }) },
       );
       expect(response.status).toBe(422);
-      expect(await response.json()).toMatchObject({ code: 'invalidName' });
+      expect(await response.json()).toEqual({
+        message: 'Invalid name',
+        code: 'invalidName',
+        items: { name: ['is invalid'] },
+      });
       expect(db.collection.create).not.toHaveBeenCalled();
       expect(db.collection.update).not.toHaveBeenCalled();
     },
@@ -246,6 +250,7 @@ describe('library access and serialization', () => {
   it('rejects non-boolean favorite updates', async () => {
     await expect(updateLibraryFile(10n, 1n, { favorite: 'true' })).rejects.toMatchObject({
       status: 422,
+      items: { favorite: ['must be true or false'] },
     });
     expect(db.media.update).not.toHaveBeenCalled();
   });
@@ -401,6 +406,16 @@ describe('collection membership and sharing lifecycle', () => {
     expect(db.media.delete).not.toHaveBeenCalled();
     expect(disk).not.toHaveBeenCalled();
   });
+  it.each([[[]], [['1', 2]]])(
+    'names the ids field when membership input is invalid',
+    async (ids) => {
+      await expect(collectionMembership(10n, 3n, ids, true)).rejects.toMatchObject({
+        status: 422,
+        items: { ids: ['must list 1 to 200 file IDs'] },
+      });
+      expect(db.collectionMedia.createMany).not.toHaveBeenCalled();
+    },
+  );
   it('rejects cross-user collections', async () => {
     db.collection.findFirst.mockResolvedValue(null);
     await expect(collectionMembership(20n, 3n, ['1'], true)).rejects.toMatchObject({ status: 404 });
