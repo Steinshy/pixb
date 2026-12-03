@@ -75,7 +75,10 @@ jobs:
       - name: Check schema constraints and library query plans
         run: npm run db:check
 
-      - name: Tests with the 90% coverage gate
+      - name: Tests
+        run: npm test
+
+      - name: Coverage (min 90%)
         run: npm run test:coverage
 
       - name: Lint
