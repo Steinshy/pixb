@@ -130,6 +130,13 @@ async function transfer(args, file, direction) {
     }
   }
 }
+// Creates missing parent folders, but the destination itself must be new (EEXIST otherwise).
+export async function createDestination(directory) {
+  directory = path.resolve(directory);
+  await mkdir(path.dirname(directory), { recursive: true, mode: 0o700 });
+  await mkdir(directory, { mode: 0o700 });
+  return directory;
+}
 export async function verify(directory) {
   directory = path.resolve(directory);
   const root = await lstat(directory);
@@ -209,8 +216,7 @@ async function backup(project, directory) {
     '1'
   )
     throw new Error('Build an image with the backup helper before using this procedure.');
-  directory = path.resolve(directory);
-  await mkdir(directory, { mode: 0o700 }); // Exclusive destination: never overwrite a backup.
+  directory = await createDestination(directory); // Never overwrite a backup.
   await privateWrite(path.join(directory, '.incomplete'), 'Backup is not complete.\n');
   const wasRunning = app.State.Running;
   let stopped;
@@ -314,8 +320,7 @@ async function restore(directory, publicUrl, deploymentDirectory) {
   for (const image of [manifest.appImage, manifest.databaseImage]) inspect('image', image); // Require exact local images; never silently pull a replacement.
   const project = `pixb-restore-${randomBytes(6).toString('hex')}`;
   const claim = randomBytes(16).toString('hex');
-  deploymentDirectory = path.resolve(deploymentDirectory);
-  await mkdir(deploymentDirectory, { mode: 0o700 });
+  deploymentDirectory = await createDestination(deploymentDirectory);
   await privateWrite(path.join(deploymentDirectory, 'RESTORE_INCOMPLETE'), `${project}\n`);
   console.log(`Restoring into fresh project ${project}; source installation is not modified.`);
   if (

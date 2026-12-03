@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
 // @ts-expect-error Operator CLI is native JavaScript, independent of the app's TS build.
-import { verify } from '../../scripts/backup.mjs';
+import { createDestination, verify } from '../../scripts/backup.mjs';
 let directory: string;
 let manifest: Record<string, unknown>;
 beforeEach(() => {
@@ -73,4 +73,10 @@ it.skipIf(process.platform === 'win32')('refuses symlinked artifacts', async () 
   rmSync(path.join(directory, 'database.dump'));
   symlinkSync('persistent.tar.gz', path.join(directory, 'database.dump'));
   await expect(verify(directory)).rejects.toThrow('Backup verification failed');
+});
+it('creates missing parent folders for a new destination but never reuses one', async () => {
+  const target = path.join(directory, 'missing', 'parent', 'pixb');
+  expect(await createDestination(target)).toBe(target);
+  expect(statSync(target).isDirectory()).toBe(true);
+  await expect(createDestination(target)).rejects.toMatchObject({ code: 'EEXIST' });
 });
