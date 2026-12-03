@@ -180,7 +180,7 @@ const SecuritySettings: FC = (): JSX.Element => {
       {passkeyToDelete && (
         <Dialog
           mobilePresentation="sheet"
-          title={t('deletePasskey')}
+          title={t('confirmDeletePasskey')}
           canClose={!deleting}
           onClose={closeDeleteDialog}
           fallbackFocusRef={addPasskeyButton}

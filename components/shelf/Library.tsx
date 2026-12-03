@@ -900,7 +900,7 @@ export function Library({
                 : action === 'renameCollection'
                   ? 'renameCollection'
                   : action === 'deleteCollection'
-                    ? 'deleteCollection'
+                    ? 'confirmDeleteCollection'
                     : 'rename',
             { count: targets.length },
           )}
@@ -1007,7 +1007,9 @@ export function Library({
                 </>
               ) : action === 'deleteCollection' ? (
                 <p>
-                  {t('deleteCollectionHint', { name: activeCollection?.name || t('collections') })}
+                  <strong>{activeCollection?.name || t('collections')}</strong>
+                  <br />
+                  {t('deleteCollectionHint')}
                 </p>
               ) : (
                 <label>

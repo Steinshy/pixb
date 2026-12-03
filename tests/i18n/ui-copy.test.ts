@@ -38,6 +38,8 @@ describe.each([
   it('keeps deletion titles concise and places the count in the selection label', () => {
     expect(t('confirmDelete', { count: 1 })).not.toBe(t('confirmDelete', { count: 2 }));
     expect(t('confirmDelete', { count: 2 })).not.toMatch(/\d/);
+    expect(t('confirmDeleteCollection')).toMatch(/\?$/);
+    expect(t('confirmDeleteUser')).toMatch(/\?$/);
     expect(t('selectionFiles', { count: 1 })).toContain(`1 ${singular}`);
     expect(t('selectionFiles', { count: 2 })).toContain(`2 ${plural}`);
     expect(t('deleteFiles', { count: 1 })).not.toBe(t('deleteFiles', { count: 2 }));
@@ -45,12 +47,7 @@ describe.each([
     expect(t('deleteWarning')).toMatch(/share links|liens de partage/);
   });
   it('names the target of destructive settings actions and uses the real collection action label', () => {
-    for (const key of [
-      'keyWarning',
-      'sessionWarning',
-      'deleteUserWarning',
-      'deleteCollectionHint',
-    ] as const)
+    for (const key of ['keyWarning', 'sessionWarning', 'deleteUserWarning'] as const)
       expect(t(key, { name: 'Desktop' })).toContain('Desktop');
     expect(t('emptyState.collectionHint', { action: t('organize') })).toContain(t('organize'));
   });

@@ -890,8 +890,10 @@ describe('library recovery and editing', () => {
     render(tree({ collectionId: '3' }));
     await screen.findByRole('heading', { name: 'Quiet things' });
     fireEvent.click(screen.getByRole('button', { name: 'Delete collection' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete collection' });
-    expect(dialog).toHaveTextContent('The files will stay in your library.');
+    const dialog = screen.getByRole('dialog', { name: 'Delete this collection?' });
+    const hint = within(dialog).getByText('You can still find the files in your library.');
+    expect(hint).toHaveTextContent('Quiet things');
+    expect(hint.querySelector('br')).toBeInTheDocument();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete', exact: true }));
     await waitFor(() => expect(state.push).toHaveBeenCalledWith('/collections'));
   });
