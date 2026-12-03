@@ -101,6 +101,7 @@ COPY --chown=pixb:pixb docker/db-check.js ./docker/db-check.js
 COPY --chown=pixb:pixb docker/startup.js ./docker/startup.js
 COPY --chown=pixb:pixb docker/config.js ./docker/config.js
 COPY --chown=pixb:pixb docker/backup.js ./docker/backup.js
+COPY --chown=pixb:pixb docker/maintenance.js ./docker/maintenance.js
 LABEL pixb.backup-format="1"
 
 # Directory setup (single layer)

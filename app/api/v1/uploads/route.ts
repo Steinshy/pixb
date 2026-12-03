@@ -30,7 +30,7 @@ export const POST = libraryRoute(async (request) => {
       throw new LibraryError(e.status === 413 ? 'fileTooLarge' : 'invalidInput', e.status);
     throw e;
   }
-  if (!form.file) throw new LibraryError('invalidInput', 422);
+  if (!form.file) throw new LibraryError('invalidInput', 422, { file: ['is required'] });
   const file = form.file;
   try {
     const collectionValue = form.fields.get('collection');

@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { errorMessageForCode } from '@/lib/server/errorCodes';
 import { LibraryError } from '@/lib/server/library';
 import { logger } from '@/lib/server/logger';
 import { storageFailure } from '@/lib/server/storageStatus';
@@ -17,7 +18,7 @@ export function libraryRoute(
       const storage = storageFailure(error);
       if (storage)
         return NextResponse.json(
-          { message: storage.code, code: storage.code },
+          { message: errorMessageForCode(storage.code), code: storage.code },
           {
             status: storage.status,
             headers: { 'Cache-Control': 'private, no-store' },
@@ -25,7 +26,11 @@ export function libraryRoute(
         );
       if (error instanceof LibraryError)
         return NextResponse.json(
-          { message: error.code, code: error.code },
+          {
+            message: errorMessageForCode(error.code),
+            code: error.code,
+            ...(error.items && { items: error.items }),
+          },
           { status: error.status, headers: { 'Cache-Control': 'private, no-store' } },
         );
       logger.error({ error }, 'Library request failed');
