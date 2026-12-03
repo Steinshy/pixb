@@ -1060,6 +1060,7 @@ describe('collection creation and recovery', () => {
   it('cancels collection creation without submitting the form', async () => {
     state.api.mockResolvedValue({ collections: [] });
     render(collectionsTree());
+    expect(screen.queryByRole('button', { name: messages.shelf.drop })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: messages.shelf.newCollection })[0]);
     fireEvent.change(screen.getByRole('textbox', { name: /^Collection name/ }), {
       target: { value: 'Unsubmitted collection' },
