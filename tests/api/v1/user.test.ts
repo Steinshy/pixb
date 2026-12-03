@@ -12,8 +12,17 @@ const authMock = vi.hoisted(() => ({
   getAuthFromRequest: vi.fn(),
 }));
 
+const avatarStorageMock = vi.hoisted(() => ({
+  deleteAllUserAvatars: vi.fn(),
+}));
+
 vi.mock('@/lib/db/prisma', () => ({
   prisma: prismaMock,
+}));
+
+vi.mock('@/lib/server/avatars/storage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/server/avatars/storage')>()),
+  ...avatarStorageMock,
 }));
 
 vi.mock('@/lib/server/auth', async () => {
@@ -66,7 +75,7 @@ describe('/api/v1/user', () => {
     expect(body.attributes.email).toBe('admin@example.com');
   });
 
-  it('updates profile picture', async () => {
+  it('removes the profile picture through the avatar storage service', async () => {
     const now = new Date('2024-01-01T00:00:00Z');
     authMock.getAuthFromRequest.mockResolvedValue(buildAuthUser());
     prismaMock.user.update.mockResolvedValue({
@@ -80,19 +89,22 @@ describe('/api/v1/user', () => {
       created_at: now,
       updated_at: now,
       marked_for_deletion: false,
-      avatar_data: 'avatar-data',
+      avatar_data: null,
     });
 
     const response = await updateProfilePicture(
       new Request('http://localhost/api/v1/user/update_profile_picture', {
         method: 'POST',
-        body: JSON.stringify({ user: { avatar: 'avatar-data' } }),
+        body: JSON.stringify({ user: { avatar: null } }),
       }),
     );
 
     expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.attributes.avatar).toBeDefined();
+    expect(avatarStorageMock.deleteAllUserAvatars).toHaveBeenCalledWith(1n);
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: 1n },
+      data: { avatar_data: null },
+    });
   });
 
   it('checks quota (allowed)', async () => {

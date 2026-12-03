@@ -39,16 +39,19 @@ describe('essential instance settings', () => {
     expect(await getInstanceSettings()).toMatchObject({
       publicUrl: 'http://192.168.1.30:3010',
       publicUrlOverride: '',
+      installationUrl: 'http://192.168.1.30:3010',
     });
     expect(
       await updateInstanceSettings({ publicUrl: 'https://photos.example.test' }),
     ).toMatchObject({
       publicUrl: 'https://photos.example.test',
       publicUrlOverride: 'https://photos.example.test',
+      installationUrl: 'http://192.168.1.30:3010',
     });
     expect(await updateInstanceSettings({ publicUrl: '' })).toMatchObject({
       publicUrl: 'http://192.168.1.30:3010',
       publicUrlOverride: '',
+      installationUrl: 'http://192.168.1.30:3010',
     });
   });
   it('does not copy the inherited address into the stored override when other settings are changed', async () => {

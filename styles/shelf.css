@@ -136,7 +136,7 @@
   display: grid;
   place-items: center;
   font-size: var(--text-small);
-  border: 3px solid var(--panel, #eeefe7);
+  border: 0;
 }
 .content {
   max-width: var(--page-max-width);
@@ -372,10 +372,6 @@
   height: 100%;
   object-fit: cover;
   display: block;
-  transition: transform 0.7s cubic-bezier(0.2, 0.65, 0.3, 1);
-}
-.picture:hover img {
-  transform: scale(1.045);
 }
 .image-shade {
   position: absolute;

@@ -414,6 +414,7 @@ export const Checkbox = forwardRef<
     className?: string;
     classNames?: Record<string, string>;
     children?: ReactNode;
+    'aria-describedby'?: string;
   }
 >(
   (
@@ -438,6 +439,7 @@ export const Checkbox = forwardRef<
     >
       <CheckboxPrimitive.Root
         ref={ref}
+        aria-describedby={props['aria-describedby']}
         checked={isSelected}
         defaultChecked={defaultSelected}
         onCheckedChange={(checked) => onValueChange?.(checked === true)}

@@ -56,7 +56,8 @@
   justify-content: center;
   gap: 5px;
   min-height: 44px;
-  padding: 0 7px;
+  padding-block: 0;
+  padding-inline: 15px 7px;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   background: transparent;

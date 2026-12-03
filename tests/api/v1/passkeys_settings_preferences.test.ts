@@ -551,7 +551,7 @@ describe('settings and user preference APIs', () => {
     },
   );
 
-  it('updates locale, and theme preferences', async () => {
+  it.each(['dark', 'system'])('updates locale and the %s theme preference', async (mode) => {
     const locale = await import('@/app/api/v1/user/update_locale/route');
     const theme = await import('@/app/api/v1/user/update_theme/route');
 
@@ -564,12 +564,15 @@ describe('settings and user preference APIs', () => {
     const themeResponse = await theme.PATCH(
       new Request('http://localhost/api/v1/user/update_theme', {
         method: 'PATCH',
-        body: JSON.stringify({ theme: 'dark' }),
+        body: JSON.stringify({ theme: mode }),
       }),
     );
 
     expect(localeResponse.status).toBe(200);
     expect(themeResponse.status).toBe(200);
+    expect(prismaMock.user.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { theme: mode } }),
+    );
   });
 
   it.each(['xx', 'de', 'es', 'it'])(

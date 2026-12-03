@@ -35,12 +35,14 @@ describe.each([
     }
     expect(t('collectionCount', { count: 0 })).not.toMatch(/\d/);
   });
-  it('matches deletion titles, buttons and notifications to one or several files', () => {
+  it('keeps deletion titles concise and places the count in the selection label', () => {
     expect(t('confirmDelete', { count: 1 })).not.toBe(t('confirmDelete', { count: 2 }));
-    expect(t('confirmDelete', { count: 2 })).toContain('2');
+    expect(t('confirmDelete', { count: 2 })).not.toMatch(/\d/);
+    expect(t('selectionFiles', { count: 1 })).toContain(`1 ${singular}`);
+    expect(t('selectionFiles', { count: 2 })).toContain(`2 ${plural}`);
     expect(t('deleteFiles', { count: 1 })).not.toBe(t('deleteFiles', { count: 2 }));
     expect(t('removed', { count: 2 })).toContain(`2 ${plural}`);
-    expect(t('deleteWarning', { count: 1, name: 'Photo.png' })).toContain('Photo.png');
+    expect(t('deleteWarning')).toMatch(/share links|liens de partage/);
   });
   it('names the target of destructive settings actions and uses the real collection action label', () => {
     for (const key of [

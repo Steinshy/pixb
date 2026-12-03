@@ -11,7 +11,6 @@ import { shelfApi, ShelfApiError } from './api';
 import { Dialog } from './Dialog';
 import { Button } from '@/components/ui/primitives';
 import { LibraryEmptyState } from './LibraryEmptyState';
-import { LibraryUploadCard } from './LibraryUploadCard';
 import { MotionGrid } from '@/components/ui/MotionGrid';
 import { useShelfUploads } from './ShelfUploads';
 import type { LibraryCollection } from '@/types/library';
@@ -95,7 +94,6 @@ export function Collections({
           {t('newCollection')}
         </button>
       </div>
-      <LibraryUploadCard />
       {error && !open && (
         <p role="alert">
           {error}{' '}

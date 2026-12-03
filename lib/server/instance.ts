@@ -3,9 +3,10 @@ import { normalizePublicUrl } from '@/lib/server/publicUrl';
 export type InstanceSettings = {
   publicUrl: string;
   publicUrlOverride: string;
+  installationUrl: string;
   maxUploadSize: number;
 };
-type WritableSettings = Omit<InstanceSettings, 'publicUrlOverride'>;
+type WritableSettings = Pick<InstanceSettings, 'publicUrl' | 'maxUploadSize'>;
 const keys: Record<keyof WritableSettings, string> = {
   publicUrl: 'instance.public_url',
   maxUploadSize: 'instance.max_upload_size',
@@ -13,6 +14,7 @@ const keys: Record<keyof WritableSettings, string> = {
 const defaults: InstanceSettings = {
   publicUrl: '',
   publicUrlOverride: '',
+  installationUrl: '',
   maxUploadSize: 0,
 };
 let cache: InstanceSettings | null = null,
@@ -37,9 +39,12 @@ export async function getInstanceSettings(): Promise<InstanceSettings> {
     const v = Number(map.get(keys[key]));
     return Number.isSafeInteger(v) && v >= min ? v : fallback;
   };
+  const publicUrlOverride = normalizePublicUrl(map.get(keys.publicUrl) || '');
+  const installationUrl = normalizePublicUrl(process.env.PUBLIC_URL || '');
   cache = {
-    publicUrl: normalizePublicUrl(map.get(keys.publicUrl) || process.env.PUBLIC_URL || ''),
-    publicUrlOverride: normalizePublicUrl(map.get(keys.publicUrl) || ''),
+    publicUrl: publicUrlOverride || installationUrl,
+    publicUrlOverride,
+    installationUrl,
     maxUploadSize: number('maxUploadSize', 0, 0),
   };
   at = Date.now();

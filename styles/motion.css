@@ -132,7 +132,7 @@
   .recipient,
   .recipient-media,
   .recipient-tools,
-  .settings-group,
+  .settings-security-section,
   .settings-panel,
   .file-placeholder {
     transition:
@@ -185,9 +185,6 @@
   .picture {
     animation: workspace-enter var(--motion-surface) var(--motion-ease) both;
   }
-  .picture img {
-    transition: transform 420ms var(--motion-ease);
-  }
   .favorite {
     transition:
       opacity var(--motion-fast),
@@ -206,9 +203,6 @@
       color var(--motion-fast) var(--motion-ease),
       box-shadow var(--motion-fast) var(--motion-ease);
   }
-  .library-gallery .picture {
-    transition: transform 360ms var(--motion-settle);
-  }
   .picture-caption,
   .file-kind-indicator,
   .file-sharing-indicator {
@@ -224,9 +218,6 @@
   }
   .filters button[aria-pressed='true'] > svg {
     transform: rotate(-6deg);
-  }
-  .picture:has(:focus-visible) .picture-caption {
-    transform: translateY(-2px);
   }
   .picture:has(:focus-visible) .file-sharing-indicator {
     transform: rotate(-8deg);
@@ -268,18 +259,24 @@
     .drop-icon {
       transition: transform 360ms var(--motion-settle);
     }
-    .library-gallery .picture:hover,
-    .library-gallery .picture:has(:focus-visible) {
-      transform: translateY(-2px);
-    }
-    .picture:hover .picture-caption {
-      transform: translateY(-2px);
+    .library-gallery .picture-open > img {
+      position: absolute;
+      inset: -1%;
+      width: 102%;
+      height: 102%;
+      max-width: none;
+      scale: calc(100 / 102);
+      rotate: 0.05deg;
+      transition:
+        opacity var(--motion-surface) var(--motion-ease),
+        scale var(--motion-disclosure) ease-in-out;
     }
     .picture:hover .file-sharing-indicator {
       transform: rotate(-8deg);
     }
-    .picture:hover img {
-      transform: scale(1.025);
+    .library-gallery .picture:hover .picture-open > img {
+      /* Keep the same transform path through the end of the animation. */
+      scale: 0.995;
     }
     .collection-card {
       transition:
@@ -309,7 +306,6 @@
   .pixb-switch-thumb,
   .library-gallery .picture,
   .library-gallery .picture img,
-  .library-gallery .picture:hover img,
   .library-gallery .select-file,
   .library-gallery .favorite,
   .picture-caption,

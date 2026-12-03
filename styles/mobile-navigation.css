@@ -79,8 +79,8 @@
   }
   .shelf > .topbar > .account-trigger {
     margin-left: auto;
-    width: 44px;
-    height: 44px;
+    width: 48px;
+    height: 48px;
   }
   .shelf .toolbar {
     position: fixed;
@@ -195,9 +195,24 @@
     margin-left: auto;
     color: var(--muted);
   }
+  .account-theme-options {
+    padding-left: 27px;
+  }
+  .account-theme-options .library-sort-option {
+    min-height: 44px;
+  }
+  [aria-expanded='true'] > .account-theme-chevron {
+    rotate: 180deg;
+  }
 }
 
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
+  .account-theme-options {
+    animation: workspace-enter var(--motion-surface) var(--motion-ease) both;
+  }
+  .account-theme-chevron {
+    transition: rotate var(--motion-surface) var(--motion-ease);
+  }
   .shelf .toolbar .mobile-nav-indicator {
     transition:
       transform var(--motion-disclosure) var(--motion-ease),

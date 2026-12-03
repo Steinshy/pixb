@@ -4,7 +4,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { MotionPresence } from '@/components/ui/MotionPresence';
 import { MotionGrid } from '@/components/ui/MotionGrid';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
@@ -46,6 +46,27 @@ import { LiquidHeart } from './LiquidHeart';
 import { useShelfUploads } from './ShelfUploads';
 import { COLLECTION_NAME_MAX_LENGTH } from '@/lib/config/library';
 type Action = 'rename' | 'delete' | 'organize' | 'renameCollection' | 'deleteCollection' | null;
+
+function AffectedFiles({ files }: { files: LibraryFile[] }) {
+  const t = useTranslations('shelf');
+  const label = t('selectionFiles', { count: files.length });
+  return (
+    <div className="membership-files">
+      <h3>{label}</h3>
+      <ul tabIndex={0} aria-label={label}>
+        {files.map((file) => (
+          <li key={file.id}>
+            <span className="membership-file-thumbnail" aria-hidden="true">
+              <FileThumbnail file={file} />
+            </span>
+            <span className="membership-file-name">{file.name}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function Library({
   favorites = false,
   collectionId,
@@ -90,8 +111,21 @@ export function Library({
   const initialContext = useRef({ favorites, collectionId });
   const initialCollections = useRef(Boolean(initialData) && serverHydration);
   const sharingFilter = useRef<HTMLButtonElement>(null);
+  const clipboardFocus = useRef<HTMLElement | null>(null);
   const typeFilters = useRef<HTMLDivElement>(null);
   const activeCollection = collections.find((c) => c.id === collectionId);
+  useLayoutEffect(() => {
+    if (busy) return;
+    const target = clipboardFocus.current;
+    clipboardFocus.current = null;
+    if (
+      target?.isConnected &&
+      !target.closest('[inert]') &&
+      document.activeElement === document.body
+    ) {
+      target.focus({ preventScroll: true });
+    }
+  }, [busy]);
   useEffect(() => {
     const strip = typeFilters.current;
     const chosen = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -249,6 +283,7 @@ export function Library({
     }
   }
   async function copy(file: LibraryFile) {
+    const origin = document.activeElement;
     setBusy(true);
     setSharingOperation('copy');
     try {
@@ -265,7 +300,7 @@ export function Library({
         await navigator.clipboard.writeText(shareUrl);
       } catch {
         const input = document.createElement('textarea');
-        const focused = document.activeElement;
+        const focused = document.activeElement === document.body ? origin : document.activeElement;
         input.value = shareUrl;
         input.readOnly = true;
         input.style.position = 'fixed';
@@ -283,7 +318,7 @@ export function Library({
         } finally {
           input.remove();
           if (focused instanceof HTMLElement) {
-            requestAnimationFrame(() => focused.focus({ preventScroll: true }));
+            clipboardFocus.current = focused;
           }
         }
       }
@@ -335,8 +370,12 @@ export function Library({
   function closeAction() {
     if (busy) return;
     setAction(null);
-    if (action === 'organize') {
-      if (collectionId && viewed && !viewed.collections.includes(collectionId)) setViewed(null);
+    if (
+      action === 'organize' &&
+      collectionId &&
+      targetFiles.some((file) => !file.collections.includes(collectionId))
+    ) {
+      if (viewed) setViewed(null);
       uploads.refresh();
     }
   }
@@ -882,19 +921,7 @@ export function Library({
         >
           {action === 'organize' ? (
             <div className="shelf-form">
-              <div className="membership-files">
-                <h3>{t('membershipFiles', { count: targetFiles.length })}</h3>
-                <ul tabIndex={0} aria-label={t('membershipFiles', { count: targetFiles.length })}>
-                  {targetFiles.map((file) => (
-                    <li key={file.id}>
-                      <span className="membership-file-thumbnail" aria-hidden="true">
-                        <FileThumbnail file={file} />
-                      </span>
-                      <span className="membership-file-name">{file.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              <AffectedFiles files={targetFiles} />
               <p>{t('membershipHint')}</p>
               {!collections.length && (
                 <form className="membership-create" onSubmit={createMembershipCollection}>
@@ -987,12 +1014,10 @@ export function Library({
             <form className="shelf-form" onSubmit={perform}>
               {actionError && <FormError message={actionError} />}
               {action === 'delete' ? (
-                <p>
-                  {t('deleteWarning', {
-                    count: targets.length,
-                    name: targetFiles[0]?.name || t('viewerFile'),
-                  })}
-                </p>
+                <>
+                  <AffectedFiles files={targetFiles} />
+                  <p>{t('deleteWarning')}</p>
+                </>
               ) : action === 'deleteCollection' ? (
                 <p>
                   {t('deleteCollectionHint', { name: activeCollection?.name || t('collections') })}
@@ -1034,7 +1059,7 @@ export function Library({
                 >
                   {busy && <LoadingMark size={18} />}
                   {action === 'delete'
-                    ? t('deleteFiles', { count: targets.length })
+                    ? tc('delete')
                     : t(action === 'deleteCollection' ? 'deleteCollection' : 'save')}
                 </button>
               </div>

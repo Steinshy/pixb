@@ -4,7 +4,17 @@ import { LoadingMark } from '@/components/ui/LoadingMark';
 import { useContext, useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Plus, Trash2, Pencil, ChevronDown, Check, Monitor, KeyRound, Users } from 'lucide-react';
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  ChevronDown,
+  Check,
+  Monitor,
+  KeyRound,
+  Users,
+  ArrowUpRight,
+} from 'lucide-react';
 import { sessionDevice } from '@/lib/utils/sessionDevice';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import UserContext from '@/lib/contexts/UserContext';
@@ -19,11 +29,15 @@ import { ApiKeySecret } from './ApiKeySecret';
 import { PasswordField, PasswordFields } from '@/components/ui/PasswordField';
 import { FormError } from '@/components/ui/FormError';
 import { MotionDetails } from '@/components/ui/MotionDetails';
-import { Button } from '@/components/ui/primitives';
+import { MotionPresence } from '@/components/ui/MotionPresence';
+import { Button, Checkbox } from '@/components/ui/primitives';
 import { getApiErrorMessage, getApiFieldErrors } from '@/lib/utils/apiErrorMessages';
 import { validateAccountForm } from '@/lib/utils/accountValidation';
 import { USERNAME_MIN, USERNAME_MAX } from '@/lib/utils/validationPatterns';
+import type { InstanceSettings } from '@/lib/server/instance';
 type Section = 'account' | 'security' | 'sessions' | 'api' | 'instance' | 'users';
+const ACCOUNT_SECTIONS: readonly Section[] = ['account', 'security', 'sessions', 'api'];
+const ADMIN_SECTIONS: readonly Section[] = [...ACCOUNT_SECTIONS, 'instance', 'users'];
 type Item<T> = { id: string; attributes: T };
 type KeyAttributes = { name: string; scopes: string[]; expiresAt: string; neverExpires?: boolean };
 type SessionAttributes = {
@@ -34,10 +48,7 @@ type SessionAttributes = {
   lastActivityAt?: string;
 };
 type UserAttributes = { username: string; email: string; role: string; quotaLimit: number };
-type Instance = {
-  publicUrl: string;
-  maxUploadSize: number;
-};
+type InstanceResponse = { settings: InstanceSettings };
 type Mail = {
   host: string;
   port: number;
@@ -46,7 +57,7 @@ type Mail = {
   secure: boolean;
   pass?: string;
 };
-export function ShelfSettings() {
+export function ShelfSettings({ initialTab }: { initialTab?: string }) {
   const format = useFormatter();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const t = useTranslations('shelf'),
@@ -56,8 +67,10 @@ export function ShelfSettings() {
     router = useRouter(),
     uploads = useShelfUploads();
   const admin = user?.data?.attributes.role === 'admin';
-  const [section, setSection] = useState<Section>('account'),
-    [busy, setBusy] = useState(false),
+  const sections = admin ? ADMIN_SECTIONS : ACCOUNT_SECTIONS;
+  const [requestedTab, setRequestedTab] = useState(initialTab);
+  const section = sections.find((item) => item === requestedTab) ?? 'account';
+  const [busy, setBusy] = useState(false),
     [removing, setRemoving] = useState<string | null>(null),
     [confirmation, setConfirmation] = useState<{
       url: string;
@@ -68,7 +81,7 @@ export function ShelfSettings() {
     [error, setError] = useState(''),
     [fieldErrors, setFieldErrors] = useState<Record<string, string>>({}),
     [attempt, setAttempt] = useState(0),
-    [loading, setLoading] = useState(false),
+    [loading, setLoading] = useState(section !== 'account' && section !== 'security'),
     [loadFailed, setLoadFailed] = useState(false),
     [page, setPage] = useState(1),
     [pages, setPages] = useState(1),
@@ -76,10 +89,11 @@ export function ShelfSettings() {
     [keys, setKeys] = useState<Item<KeyAttributes>[]>([]),
     [sessions, setSessions] = useState<Item<SessionAttributes>[]>([]),
     [users, setUsers] = useState<Item<UserAttributes>[]>([]),
-    [instance, setInstance] = useState<Instance>({
-      publicUrl: '',
-      maxUploadSize: 0,
-    }),
+    [installationAddress, setInstallationAddress] = useState(''),
+    [customAddress, setCustomAddress] = useState(''),
+    [useCustomAddress, setUseCustomAddress] = useState(false),
+    [uploadLimit, setUploadLimit] = useState(''),
+    [hasUploadLimit, setHasUploadLimit] = useState(false),
     [mail, setMail] = useState<Mail>({ host: '', port: 587, user: '', from: '', secure: false }),
     [dialog, setDialog] = useState<'key' | 'user' | 'secret' | null>(null),
     [secret, setSecret] = useState(''),
@@ -148,11 +162,15 @@ export function ShelfSettings() {
       }
       if (section === 'instance') {
         const [r, m] = await Promise.all([
-          shelfApi<{ settings: Instance & { publicUrlOverride?: string } }>('/api/v1/instance'),
+          shelfApi<InstanceResponse>('/api/v1/instance'),
           shelfApi<Mail>('/api/v1/settings/smtp'),
         ]);
         if (live) {
-          setInstance({ ...r.settings, publicUrl: r.settings.publicUrlOverride ?? '' });
+          setInstallationAddress(r.settings.installationUrl);
+          setCustomAddress(r.settings.publicUrlOverride ?? '');
+          setUseCustomAddress(Boolean(r.settings.publicUrlOverride));
+          setUploadLimit(r.settings.maxUploadSize > 0 ? String(r.settings.maxUploadSize) : '');
+          setHasUploadLimit(r.settings.maxUploadSize > 0);
           setMail(m);
         }
       }
@@ -217,10 +235,16 @@ export function ShelfSettings() {
         router.refresh();
       }
       if (operation === 'instance') {
-        await shelfApi('/api/v1/instance', {
+        const { settings } = await shelfApi<InstanceResponse>('/api/v1/instance', {
           method: 'PATCH',
-          body: JSON.stringify({ settings: instance }),
+          body: JSON.stringify({
+            settings: {
+              publicUrl: useCustomAddress ? customAddress.trim() : '',
+              maxUploadSize: hasUploadLimit ? Number(uploadLimit) : 0,
+            },
+          }),
         });
+        if (settings.publicUrlOverride) setCustomAddress(settings.publicUrlOverride);
         uploads.notify(t('profileSaved'));
         router.refresh();
       }
@@ -268,13 +292,32 @@ export function ShelfSettings() {
       setRemoving(null);
     }
   }
-  const sections: Section[] = admin
-    ? ['account', 'security', 'sessions', 'api', 'instance', 'users']
-    : ['account', 'security', 'sessions', 'api'];
-  const changeSection = (value: Section) => {
-    setSection(value);
-    setPage(1);
-    setError('');
+  const selectSection = useCallback(
+    (value: Section) => {
+      if (value === section) return;
+      setRequestedTab(value);
+      setPage(1);
+      setError('');
+      setLoadFailed(false);
+      setLoading(value !== 'account' && value !== 'security');
+    },
+    [section],
+  );
+  useEffect(() => {
+    const restoreSection = () => {
+      const tab = new URLSearchParams(window.location.search).get('tab');
+      selectSection(sections.find((item) => item === tab) ?? 'account');
+    };
+    window.addEventListener('popstate', restoreSection);
+    return () => window.removeEventListener('popstate', restoreSection);
+  }, [sections, selectSection]);
+  const changeSection = (value: string) => {
+    const next = sections.find((item) => item === value);
+    if (!next || next === section) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', next);
+    window.history.pushState(null, '', url.href);
+    selectSection(next);
   };
   return (
     <>
@@ -305,7 +348,7 @@ export function ShelfSettings() {
                 <DropdownMenu.RadioGroup
                   value={section}
                   aria-label={t('settingsSection')}
-                  onValueChange={(value) => changeSection(value as Section)}
+                  onValueChange={changeSection}
                 >
                   {sections.map((value) => (
                     <DropdownMenu.RadioItem
@@ -353,7 +396,7 @@ export function ShelfSettings() {
               )}
               {section === 'security' && (
                 <div className="settings-list">
-                  <section className="settings-group">
+                  <section className="settings-security-section">
                     <div className="settings-group-heading">
                       <h3>{t('password')}</h3>
                       <p>{t('passwordHint')}</p>
@@ -656,53 +699,119 @@ export function ShelfSettings() {
                     className="shelf-form settings-instance-form"
                     onSubmit={(e) => void submit(e, 'instance')}
                   >
-                    <MotionDetails className="settings-disclosure">
-                      <summary>
-                        <span>
-                          {t('advancedOptions')}
-                          <small>
-                            {instance.publicUrl
-                              ? t('customAddressActive')
-                              : t('installationAddress')}
-                          </small>
-                          <small>
-                            {instance.maxUploadSize > 0
-                              ? t('uploadLimitSummary', { size: instance.maxUploadSize })
-                              : t('noUploadLimit')}
-                          </small>
-                        </span>
-                        <ChevronDown size={16} aria-hidden="true" />
-                      </summary>
-                      <div className="settings-disclosure-body">
-                        <label className="settings-field settings-field-publicUrl">
-                          {t('publicUrl')}
-                          <input
-                            type="text"
-                            maxLength={2000}
-                            value={instance.publicUrl}
-                            onChange={(e) =>
-                              setInstance((prev) => ({ ...prev, publicUrl: e.target.value }))
-                            }
-                          />
-                          <small>{t('publicUrlHint')}</small>
-                        </label>
-                        <label className="settings-field settings-field-maxUploadSize">
-                          {t('maxUploadSize')}
-                          <input
-                            type="number"
-                            min={0}
-                            step={1}
-                            value={instance.maxUploadSize}
-                            onChange={(e) =>
-                              setInstance((prev) => ({
-                                ...prev,
-                                maxUploadSize: Number(e.target.value),
-                              }))
-                            }
-                          />
-                        </label>
+                    <fieldset className="settings-instance-row" disabled={busy}>
+                      <legend className="sr-only">{t('generatedLinkAddress')}</legend>
+                      <div className="settings-instance-copy">
+                        <h3 aria-hidden="true">{t('generatedLinkAddress')}</h3>
+                        <p id="instance-address-hint">{t('generatedLinkAddressHint')}</p>
                       </div>
-                    </MotionDetails>
+                      <div className="settings-instance-controls">
+                        <label className="settings-instance-option">
+                          <input
+                            className="sr-only"
+                            type="radio"
+                            name="addressMode"
+                            checked={!useCustomAddress}
+                            onChange={() => setUseCustomAddress(false)}
+                            aria-describedby="instance-address-hint"
+                          />
+                          <span className="settings-instance-radio-mark" aria-hidden="true">
+                            <span />
+                          </span>
+                          {t('useInstallationAddress')}
+                        </label>
+                        <MotionPresence present={!useCustomAddress}>
+                          <div className="settings-instance-detail">
+                            {installationAddress ? (
+                              <a
+                                href={installationAddress}
+                                target="_blank"
+                                rel="noreferrer"
+                                title={tc('openInNewTab')}
+                              >
+                                {installationAddress}
+                                <ArrowUpRight size={14} aria-hidden="true" />
+                              </a>
+                            ) : (
+                              t('noInstallationAddress')
+                            )}
+                          </div>
+                        </MotionPresence>
+                        <label className="settings-instance-option">
+                          <input
+                            className="sr-only"
+                            type="radio"
+                            name="addressMode"
+                            checked={useCustomAddress}
+                            onChange={() => setUseCustomAddress(true)}
+                            aria-describedby="instance-address-hint"
+                          />
+                          <span className="settings-instance-radio-mark" aria-hidden="true">
+                            <span />
+                          </span>
+                          {t('useCustomAddress')}
+                        </label>
+                        <fieldset className="settings-instance-reveal" disabled={!useCustomAddress}>
+                          <MotionPresence present={useCustomAddress}>
+                            <input
+                              className="settings-instance-address-input"
+                              type="text"
+                              aria-label={t('publicUrl')}
+                              inputMode="url"
+                              autoComplete="url"
+                              maxLength={2000}
+                              required
+                              pattern={'.*\\S.*'}
+                              value={customAddress}
+                              onChange={(e) => setCustomAddress(e.target.value)}
+                            />
+                          </MotionPresence>
+                        </fieldset>
+                      </div>
+                    </fieldset>
+                    <fieldset className="settings-instance-row" disabled={busy}>
+                      <legend className="sr-only">{t('perFileUploadLimit')}</legend>
+                      <div className="settings-instance-copy">
+                        <h3 aria-hidden="true">{t('perFileUploadLimit')}</h3>
+                        <p id="instance-upload-hint">{t('perFileUploadLimitHint')}</p>
+                      </div>
+                      <div className="settings-instance-controls">
+                        <Checkbox
+                          className="settings-instance-option"
+                          classNames={{ wrapper: 'shrink-0' }}
+                          isSelected={hasUploadLimit}
+                          onValueChange={setHasUploadLimit}
+                          isDisabled={busy}
+                          aria-describedby="instance-upload-hint"
+                        >
+                          {t('setUploadLimit')}
+                        </Checkbox>
+                        <fieldset className="settings-instance-reveal" disabled={!hasUploadLimit}>
+                          <MotionPresence present={hasUploadLimit}>
+                            <label className="settings-instance-detail">
+                              <span id="instance-upload-size-label">{t('maxUploadSize')}</span>
+                              <span className="settings-instance-size">
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={Number.MAX_SAFE_INTEGER}
+                                  step={1}
+                                  required
+                                  value={uploadLimit}
+                                  aria-labelledby="instance-upload-size-label"
+                                  aria-describedby="instance-upload-unit"
+                                  onChange={(e) => setUploadLimit(e.target.value)}
+                                />
+                                <span id="instance-upload-unit">{t('uploadSizeUnit')}</span>
+                              </span>
+                            </label>
+                          </MotionPresence>
+                        </fieldset>
+                        <MotionPresence present={!hasUploadLimit}>
+                          <p className="settings-instance-detail">{t('unlimitedUploadSize')}</p>
+                        </MotionPresence>
+                      </div>
+                    </fieldset>
                     <button
                       disabled={busy}
                       aria-busy={busy || undefined}

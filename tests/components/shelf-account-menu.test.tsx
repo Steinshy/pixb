@@ -7,7 +7,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import messages from '@/messages/en.json';
 
 vi.mock('@/lib/contexts/ThemeContext', () => ({
-  useTheme: () => ({ themeId: 'light', setTheme: vi.fn() }),
+  useTheme: () => ({ themeMode: 'light', setTheme: vi.fn() }),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
 vi.mock('next/link', () => ({

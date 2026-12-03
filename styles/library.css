@@ -632,7 +632,7 @@ img[data-priority] {
   font-size: var(--text-small);
   font-variant-numeric: tabular-nums;
 }
-.shelf-form input:not([type='checkbox']),
+.shelf-form input:not([type='checkbox'], [type='radio']),
 .shelf-form select,
 .shelf-form textarea {
   border: 1px solid var(--border);
@@ -1082,24 +1082,29 @@ img[data-priority] {
 .settings-list > .settings-hint {
   margin: 0;
 }
-.settings-group {
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
+.settings-security-section {
   min-width: 0;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--border);
 }
 .settings-group-heading {
   margin-bottom: 20px;
 }
 .settings-group-heading h3,
-.settings-feature-title h3 {
-  font-size: 14px;
+.settings-feature-title h3,
+.settings-instance-copy h3,
+.settings-disclosure > summary {
+  font-size: var(--text-body);
   font-weight: 600;
-  margin: 0;
   color: var(--heading);
+}
+.settings-panel h3 {
+  margin: 0;
 }
 .settings-group-heading p,
 .settings-feature-description,
+.settings-instance-copy p,
+.settings-disclosure > summary small,
 .settings-hint,
 .settings-inline-empty {
   font-size: var(--text-small);
@@ -1143,11 +1148,23 @@ img[data-priority] {
   justify-content: flex-end;
   margin-top: 12px;
 }
-.settings-input-label {
+.settings-panel :is(.settings-input-label, .shelf-form label, .password-field .auth-label-row label) {
   font-size: var(--text-small);
-  font-weight: 400;
-  color: var(--muted);
-  margin-bottom: -5px;
+  font-weight: 500;
+  color: var(--text);
+}
+.settings-panel .button,
+.settings-panel
+  :is(.settings-form-actions, .profile-avatar-actions, .settings-feature-actions, .settings-feature-heading)
+  > button {
+  min-height: 44px;
+  height: auto;
+  padding: 8px 14px;
+  border-radius: 9px;
+  font-size: var(--text-ui);
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: normal;
 }
 .settings-section-heading {
   margin-bottom: 24px;
@@ -1277,8 +1294,6 @@ img[data-priority] {
   cursor: pointer;
   list-style: none;
   padding: 20px;
-  font-size: 14px;
-  font-weight: 500;
   border-radius: 14px;
 }
 .settings-disclosure > summary::-webkit-details-marker {
@@ -1286,11 +1301,7 @@ img[data-priority] {
 }
 .settings-disclosure > summary small {
   display: block;
-  font-size: var(--text-small);
-  font-weight: 400;
-  color: var(--muted);
   margin-top: 6px;
-  line-height: 1.6;
 }
 .settings-disclosure > summary > svg {
   flex-shrink: 0;
@@ -1386,36 +1397,140 @@ img[data-priority] {
   }
 }
 .settings-panel .settings-instance-form {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+  gap: 0;
+  padding: 0;
   max-width: none;
 }
-.settings-instance-form .settings-group-heading,
-.settings-instance-form > .settings-disclosure,
-.settings-instance-form > button {
-  grid-column: 1 / -1;
+.settings-instance-row {
+  --instance-indent: 30px;
+  min-width: 0;
+  margin: 0;
+  padding: 20px 0;
+  border: 0;
+  border-bottom: 1px solid var(--border);
 }
-.settings-instance-form > .settings-disclosure {
-  margin-top: 0;
+.settings-instance-copy p {
+  margin: 4px 0 0;
 }
-.settings-instance-form .settings-group-heading {
-  margin-bottom: 0;
+.settings-instance-controls {
+  display: grid;
+  margin-top: 8px;
 }
-.settings-instance-form .settings-upload-heading {
-  border-top: 1px solid var(--border);
-  padding-top: 24px;
-  margin-top: 4px;
+.settings-instance-reveal {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
-.settings-instance-form > button {
-  justify-self: end;
-  margin-top: 4px;
+.settings-instance-controls .motion-presence > .motion-presence-body {
+  overflow: clip;
+  overflow-clip-margin: 3px;
 }
-.settings-panel .shelf-form label {
-  font-weight: 400;
+.settings-instance-detail {
+  margin: 0 0 4px var(--instance-indent);
+  color: var(--muted);
   font-size: var(--text-small);
+  overflow-wrap: anywhere;
 }
-.settings-panel .shelf-form input {
+.settings-instance-detail a {
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+.settings-instance-detail a svg {
+  display: inline-block;
+  margin-inline-start: 4px;
+  vertical-align: middle;
+}
+.settings-instance-address-input {
+  margin: 4px 0 0 var(--instance-indent);
+  max-width: min(28rem, calc(100% - var(--instance-indent)));
+}
+.settings-panel .shelf-form .settings-instance-option {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  justify-self: start;
+  min-height: 36px;
+  color: var(--heading);
+  font-size: var(--text-ui);
+  cursor: pointer;
+}
+.settings-instance-radio-mark {
+  --radio-border: var(--muted);
+  --radio-selected: var(--accent);
+  --radio-dot: var(--on-accent);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--radio-border);
+  border-radius: 50%;
+}
+.settings-instance-radio-mark > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--radio-dot);
+  scale: 0;
+}
+.settings-instance-option input:checked + .settings-instance-radio-mark {
+  border-color: var(--radio-selected);
+  background: var(--radio-selected);
+}
+.settings-instance-option input:checked + .settings-instance-radio-mark > span {
+  scale: 1;
+}
+.settings-instance-option input:focus-visible + .settings-instance-radio-mark {
+  outline: 2px solid var(--radio-selected);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settings-instance-radio-mark {
+    transition:
+      background-color var(--motion-fast) var(--motion-ease),
+      border-color var(--motion-fast) var(--motion-ease);
+  }
+  .settings-instance-radio-mark > span {
+    transition: scale var(--motion-fast) var(--motion-settle);
+  }
+}
+@media (forced-colors: active) {
+  .settings-instance-radio-mark {
+    --radio-border: CanvasText;
+    --radio-selected: Highlight;
+    --radio-dot: HighlightText;
+    forced-color-adjust: none;
+  }
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .settings-panel .shelf-form .settings-instance-option {
+    min-height: 44px;
+  }
+}
+.settings-instance-row:disabled .settings-instance-option {
+  cursor: default;
+}
+.settings-instance-size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 11rem;
+}
+.settings-instance-size > input {
+  min-width: 0;
+}
+.settings-instance-size > span {
+  white-space: nowrap;
+}
+.settings-panel :is(.settings-instance-form, .settings-mail-form) > .button {
+  align-self: flex-end;
+}
+.settings-panel .settings-instance-form > .button {
+  margin-top: 18px;
+}
+.settings-panel .shelf-form input:not([type='radio']) {
   min-height: 44px;
   border-radius: 9px;
   font-weight: 400;
@@ -1430,6 +1545,9 @@ img[data-priority] {
   }
 }
 @media (hover: hover) and (pointer: fine) {
+  .settings-instance-detail a:hover {
+    color: var(--accent);
+  }
   .settings-disclosure > summary:hover {
     background: var(--panel);
   }
@@ -1438,9 +1556,6 @@ img[data-priority] {
   }
 }
 @media (max-width: 700px) {
-  .settings-group {
-    padding: 18px;
-  }
   .settings-feature-heading {
     align-items: flex-start;
     flex-wrap: wrap;
@@ -1450,9 +1565,6 @@ img[data-priority] {
   }
   .settings-feature-description {
     margin-top: 10px;
-  }
-  .settings-panel .settings-instance-form {
-    grid-template-columns: minmax(0, 1fr);
   }
   .settings-panel .settings-row {
     padding: 15px;
@@ -1476,9 +1588,6 @@ img[data-priority] {
   }
   .settings-panel .settings-disclosure-body {
     padding: 16px 18px 18px;
-  }
-  .settings-group button {
-    min-height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2223,6 +2332,17 @@ img[data-priority] {
   display: flex;
   align-items: center;
   gap: 12px;
+  order: -1;
+}
+.site-footer .footer-attribution {
+  display: contents;
+}
+.site-footer .footer-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-left: auto;
 }
 .site-footer p {
   margin: 0;
@@ -2232,8 +2352,35 @@ img[data-priority] {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.site-footer a:hover {
-  color: var(--accent);
+.site-footer .footer-links a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  text-decoration: none;
+  transition:
+    background-color var(--motion-fast),
+    color var(--motion-fast),
+    transform var(--motion-fast) var(--motion-ease);
+}
+.site-footer .footer-links a:focus-visible {
+  outline: 2px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .site-footer a:hover {
+    color: var(--accent);
+  }
+  .site-footer .footer-links a:hover {
+    background: var(--tint-hover);
+  }
+}
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .site-footer .footer-links a:active {
+    transform: scale(0.97);
+  }
 }
 .shelf-footer {
   width: calc(100% - 2 * var(--page-gutter));
@@ -2261,8 +2408,49 @@ img[data-priority] {
     font-size: 30px;
   }
   .site-footer {
-    gap: 10px 24px;
-    font-size: var(--text-small);
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .site-footer .footer-attribution {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 4px 8px;
+    text-align: center;
+  }
+  .site-footer .footer-identity {
+    gap: 7px;
+    order: 0;
+  }
+  .site-footer p::before {
+    content: '·';
+    margin-inline-end: 8px;
+  }
+  .site-footer .footer-links {
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 2px 10px;
+    margin-inline: 0;
+  }
+  .site-footer .footer-links a {
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 10px;
+  }
+  .site-footer .footer-links a:active {
+    background: var(--tint);
+    color: var(--accent);
+  }
+  .site-footer .footer-links svg {
+    flex: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-footer .footer-links a {
+    transition: none;
   }
 }
 
@@ -2431,6 +2619,14 @@ img[data-priority] {
 .library-sort-option svg {
   color: var(--accent);
 }
+.theme-menu {
+  min-width: 132px;
+}
+.theme-menu-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 @media (max-width: 700px) {
   .library-search {
     flex: 1;
@@ -2441,6 +2637,7 @@ img[data-priority] {
   }
   .sort {
     gap: 9px;
+    justify-content: flex-end;
   }
   .toolbar .upload-button,
   .library-sort-trigger,

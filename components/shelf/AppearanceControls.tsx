@@ -1,40 +1,101 @@
 'use client';
 
-import type { ComponentPropsWithRef } from 'react';
+import { useState, type ComponentPropsWithRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
-import { Languages, Moon, Sun } from 'lucide-react';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { Check, ChevronDown, Languages, Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/lib/contexts/ThemeContext';
+import { themeModes } from '@/lib/utils/theme';
 
 type ToggleProps = ComponentPropsWithRef<'button'> & { labelled?: boolean };
 
-export function ThemeToggle({ labelled = false, ...props }: ToggleProps) {
-  const { themeId, setTheme } = useTheme();
+const themeOptions = {
+  light: { label: 'lightMode', icon: Sun },
+  dark: { label: 'darkMode', icon: Moon },
+  system: { label: 'systemMode', icon: Monitor },
+} as const;
+
+function ThemeOptions() {
+  const { themeMode, setTheme } = useTheme();
   const t = useTranslations('shelf');
-  const showMoon = labelled ? themeId === 'dark' : themeId !== 'dark';
-  const Icon = showMoon ? Moon : Sun;
   return (
-    <button
-      {...props}
-      type="button"
-      className="theme-toggle icon-button"
-      title={t(themeId === 'dark' ? 'switchLight' : 'switchDark')}
-      aria-label={t(themeId === 'dark' ? 'switchLight' : 'switchDark')}
-      onClick={(event) => {
-        props.onClick?.(event);
-        if (!event.defaultPrevented) setTheme(themeId === 'dark' ? 'light' : 'dark');
-      }}
-    >
-      <Icon size={17} aria-hidden="true" />
-      {labelled && (
-        <>
+    <DropdownMenu.RadioGroup value={themeMode} onValueChange={setTheme}>
+      {themeModes.map((mode) => {
+        const { label, icon: Icon } = themeOptions[mode];
+        return (
+          <DropdownMenu.RadioItem key={mode} value={mode} className="library-sort-option">
+            <span className="theme-menu-label">
+              <Icon size={15} aria-hidden="true" />
+              {t(label)}
+            </span>
+            <DropdownMenu.ItemIndicator>
+              <Check size={15} aria-hidden="true" />
+            </DropdownMenu.ItemIndicator>
+          </DropdownMenu.RadioItem>
+        );
+      })}
+    </DropdownMenu.RadioGroup>
+  );
+}
+
+export function ThemeToggle() {
+  const { themeMode } = useTheme();
+  const t = useTranslations('shelf');
+  const { icon: Icon } = themeOptions[themeMode];
+  return (
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger asChild>
+        <button
+          type="button"
+          className="theme-toggle icon-button"
+          title={t('appearance')}
+          aria-label={t('appearance')}
+        >
+          <Icon size={17} aria-hidden="true" />
+        </button>
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Portal>
+        <DropdownMenu.Content
+          className="library-sort-menu theme-menu"
+          align="end"
+          sideOffset={10}
+          collisionPadding={12}
+        >
+          <ThemeOptions />
+        </DropdownMenu.Content>
+      </DropdownMenu.Portal>
+    </DropdownMenu.Root>
+  );
+}
+
+export function AccountThemeOptions() {
+  const { themeMode } = useTheme();
+  const t = useTranslations('shelf');
+  const [expanded, setExpanded] = useState(false);
+  const { label, icon: Icon } = themeOptions[themeMode];
+  return (
+    <>
+      <DropdownMenu.Item
+        asChild
+        onSelect={(event) => {
+          event.preventDefault();
+          setExpanded((open) => !open);
+        }}
+      >
+        <button type="button" aria-label={t('appearance')} aria-expanded={expanded}>
+          <Icon size={17} aria-hidden="true" />
           <span>{t('appearance')}</span>
-          <span className="account-preference-value">
-            {t(themeId === 'dark' ? 'darkMode' : 'lightMode')}
-          </span>
-        </>
+          <span className="account-preference-value">{t(label)}</span>
+          <ChevronDown className="account-theme-chevron" size={14} aria-hidden="true" />
+        </button>
+      </DropdownMenu.Item>
+      {expanded && (
+        <div className="account-theme-options">
+          <ThemeOptions />
+        </div>
       )}
-    </button>
+    </>
   );
 }
 

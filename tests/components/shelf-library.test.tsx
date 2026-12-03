@@ -115,8 +115,9 @@ describe('new library interactions', () => {
     await screen.findByRole('button', { name: 'Open File 41.png' });
     fireEvent.click(screen.getByRole('button', { name: `Open ${files[index].name}` }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
+    const organizer = screen.getByRole('dialog', { name: 'Add to collection' });
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(state.refresh).toHaveBeenCalled());
+    await waitFor(() => expect(organizer).not.toBeInTheDocument());
     state.revision++;
     rerender(tree({ initialData }));
     expect(screen.getByRole('dialog', { name: files[index].name })).toBeInTheDocument();
@@ -148,7 +149,7 @@ describe('new library interactions', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Delete files', exact: true }));
       fireEvent.click(
         within(screen.getByRole('dialog')).getByRole('button', {
-          name: 'Delete files',
+          name: 'Delete',
           exact: true,
         }),
       );
@@ -158,14 +159,22 @@ describe('new library interactions', () => {
       rerender(tree());
       await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
       const dialog = screen.getByRole('dialog');
-      expect(dialog).toHaveAccessibleName(partial ? 'Delete this file?' : 'Delete 2 files?');
+      expect(dialog).toHaveAccessibleName(partial ? 'Delete this file?' : 'Delete these files?');
+      const affectedFiles = within(dialog).getByRole('list', {
+        name: partial ? '1 file in this selection' : '2 files in this selection',
+      });
+      expect(
+        within(affectedFiles)
+          .getAllByRole('listitem')
+          .map((item) => item.textContent),
+      ).toEqual(partial ? ['Second.png'] : ['Quiet afternoon.png', 'Second.png']);
       const previousDeletes = state.api.mock.calls.filter(
         ([, options]) => options?.method === 'DELETE',
       ).length;
       fail = false;
       fireEvent.click(
         within(dialog).getByRole('button', {
-          name: partial ? 'Delete file' : 'Delete files',
+          name: 'Delete',
           exact: true,
         }),
       );
@@ -365,9 +374,9 @@ describe('new library interactions', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select Second.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete files', exact: true }));
-    const dialog = await screen.findByRole('dialog', { name: 'Delete 2 files?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Delete these files?' });
     expect(state.api.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete files', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete', exact: true }));
     await waitFor(() => expect(state.notify).toHaveBeenCalledWith('2 files deleted'));
   });
   it.each(['favorites', 'shared'] as const)(
@@ -661,12 +670,20 @@ describe('new library interactions', () => {
   it.each(['unavailable', 'denied', 'failed', 'throws'])(
     'copies without an extra dialog when clipboard access is %s',
     async (mode) => {
+      let rejectClipboard!: (error: Error) => void;
       vi.stubGlobal(
         'navigator',
         mode === 'unavailable'
           ? {}
           : {
-              clipboard: { writeText: vi.fn().mockRejectedValue(new Error('Denied')) },
+              clipboard: {
+                writeText: vi.fn(
+                  () =>
+                    new Promise<never>((_, reject) => {
+                      rejectClipboard = reject;
+                    }),
+                ),
+              },
             },
       );
       const copy = vi.fn(() => {
@@ -681,6 +698,11 @@ describe('new library interactions', () => {
         const trigger = screen.getByRole('button', { name: 'Copy share link' });
         trigger.focus();
         fireEvent.click(trigger);
+        if (mode !== 'unavailable') {
+          await waitFor(() => expect(navigator.clipboard.writeText).toHaveBeenCalled());
+          trigger.blur();
+          await act(async () => rejectClipboard(new Error('Denied')));
+        }
         await waitFor(() =>
           expect(state.notify).toHaveBeenCalledWith(
             ...(['failed', 'throws'].includes(mode)
@@ -749,13 +771,38 @@ describe('new library interactions', () => {
     );
     expect(state.api.mock.calls.some(([url]) => url === '/api/v1/medias/1')).toBe(false);
   });
+  it('keeps both files selected when closing bulk organization', async () => {
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation((url, options) =>
+      url.startsWith('/api/v1/medias?')
+        ? Promise.resolve({
+            files: [file, { ...file, id: '2', name: 'Second.png' }],
+            page: 1,
+            hasMore: false,
+            total: 2,
+          })
+        : base(url, options),
+    );
+    render(tree());
+    const first = await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' });
+    const second = screen.getByRole('checkbox', { name: 'Select Second.png' });
+    fireEvent.click(first);
+    fireEvent.click(second);
+    fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(state.refresh).not.toHaveBeenCalled();
+    expect(first).toBeChecked();
+    expect(second).toBeChecked();
+  });
   it('requires confirmation before file deletion', async () => {
     render(tree());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
-    expect(screen.getByRole('dialog', { name: 'Delete this file?' })).toBeTruthy();
+    const dialog = screen.getByRole('dialog', { name: 'Delete this file?' });
     expect(state.api.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete', exact: true }));
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith('/api/v1/medias/1', { method: 'DELETE' }),
     );
@@ -808,7 +855,7 @@ describe('library recovery and editing', () => {
       expect(screen.queryByRole('dialog', { name: 'Rename file' })).not.toBeInTheDocument(),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
     expect(state.refresh).toHaveBeenCalledOnce();
   });
@@ -848,10 +895,13 @@ describe('library recovery and editing', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete collection' }));
     await waitFor(() => expect(state.push).toHaveBeenCalledWith('/collections'));
   });
-  it('adds and removes viewed file memberships and refreshes when closing organization', async () => {
+  it('updates viewed file memberships without reloading the library when closing organization', async () => {
     render(tree());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
+    expect(screen.getByRole('list', { name: '1 file in this selection' })).toHaveTextContent(
+      'Quiet afternoon.png',
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
     expect(await screen.findByRole('button', { name: 'Remove from collection' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Add', exact: true })).not.toBeInTheDocument();
@@ -870,7 +920,10 @@ describe('library recovery and editing', () => {
         name: 'Close',
       }),
     );
-    await waitFor(() => expect(state.refresh).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Add to collection' })).not.toBeInTheDocument(),
+    );
+    expect(state.refresh).not.toHaveBeenCalled();
     expect(screen.getByRole('dialog', { name: /Quiet afternoon/ })).toBeInTheDocument();
   });
   it('reports membership failure and permits another attempt', async () => {
@@ -1007,6 +1060,7 @@ describe('collection creation and recovery', () => {
   it('cancels collection creation without submitting the form', async () => {
     state.api.mockResolvedValue({ collections: [] });
     render(collectionsTree());
+    expect(screen.queryByRole('button', { name: messages.shelf.drop })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: messages.shelf.newCollection })[0]);
     fireEvent.change(screen.getByRole('textbox', { name: /^Collection name/ }), {
       target: { value: 'Unsubmitted collection' },
