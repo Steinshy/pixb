@@ -12,7 +12,7 @@ Everything lives under `/api/v1` on your `PUBLIC_URL`.
 
 ### Errors
 
-Errors have an HTTP status and a JSON body with a `message` and a stable `code`, for example `{"message":"Unauthorized","code":"unauthorized"}`. Validation errors add `items`.
+Errors have an HTTP status and a JSON body with a `message` and a stable `code`, for example `{"message":"Unauthorized","code":"unauthorized"}`. Errors about specific fields add `items`, keyed by field, for example `{"message":"Invalid name","code":"invalidName","items":{"name":["is invalid"]}}`.
 
 Match on `code`, not `message`. Library routes (files, uploads, sharing, collections) can return a more specific code such as `fileTooLarge`; otherwise the code follows the status:
 
@@ -181,7 +181,7 @@ Send multipart form data. Uploads are private by default. Example: see [Upload a
 ### Limits
 
 - **File type:** there is no allowlist. Content validation still applies.
-- **Upload size:** an administrator can set a maximum in MB (`0` for unlimited) under Settings → Instance → Advanced. A larger file gets HTTP 413 and `{"message":"fileTooLarge","code":"fileTooLarge"}`.
+- **Upload size:** an administrator can set a maximum in MB (`0` for unlimited) under Settings → Instance → Advanced. A larger file gets HTTP 413 and `{"message":"File too large","code":"fileTooLarge"}`.
 - **Quota:** an administrator can give each user a storage quota in GB; `0` means unlimited, the default.
 
 ### Resumable uploads

@@ -390,7 +390,7 @@ To remove PixB completely after a backup, run `down -v`, remove the images (`doc
 
 PixB cleans up expired sessions and abandoned uploads every hour and recounts storage every day; no cron job needed. It logs orphaned files but never deletes them on its own.
 
-To list or remove orphaned files, run `npm run maintenance` from a checkout of your release (with its dependencies installed and access to the database); add `-- --delete-orphan PATH` to remove one, or `-- --apply` to run the cleanup now.
+To list orphaned files, run `docker compose -f compose.production.yml exec app node docker/maintenance.js`. Add `--delete-orphan PATH` (a `relativePath` from that list) to remove one, or `--apply` to run the cleanup now.
 
 ## Security checklist
 
