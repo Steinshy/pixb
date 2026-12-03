@@ -41,10 +41,16 @@ Clone the release you want and build with the build override, which names the im
 ```sh
 git clone --branch v1.1.1 https://github.com/Vulptik/pixb.git
 cd pixb
+cp .env.example .env
+```
+
+The build needs `PUBLIC_URL`, so set it in `.env` first, along with `PIXB_IMAGE=pixb:local` and `PIXB_DATABASE_IMAGE=pixb-postgres:local`. Then build:
+
+```sh
 docker compose -f compose.production.yml -f compose.build.yml build
 ```
 
-Set `PIXB_IMAGE=pixb:local` and `PIXB_DATABASE_IMAGE=pixb-postgres:local` in `.env`, then run `init-config` and start the app as above, without the `pull`.
+Run `init-config` and start the app as above, without the `pull`.
 
 To generate your `.env` in the browser, use the config builder on the [website version of this page](https://vulptik.github.io/pixb/docs/self-hosting.html#config-builder).
 
@@ -112,6 +118,8 @@ PUBLIC_URL=http://192.168.1.20:3010
 
 Recreate the app with `docker compose -f compose.production.yml up -d --wait app`.
 
+The app then listens only on that address: `http://127.0.0.1:3010` and SSH tunnels to it stop working, so use the LAN address for checks too.
+
 > This serves plain HTTP. Do not expose it to the internet. Browsers only allow passkeys on HTTPS (or on `localhost`).
 
 ## Reverse proxy and HTTPS
@@ -120,7 +128,7 @@ Keep the default `127.0.0.1` binding and run the proxy on the same host.
 
 Set `PUBLIC_URL` to the HTTPS address, for example `https://files.example.com`.
 
-PixB builds its links from `X-Forwarded-Host` and `X-Forwarded-Proto` and reads the visitor address from `X-Forwarded-For`, so the proxy must **overwrite** them, and nothing else should reach the app directly.
+Links always use `PUBLIC_URL`. PixB reads `X-Forwarded-Host` and `X-Forwarded-Proto` for sign-in cookies and passkeys, and the visitor address from `X-Forwarded-For` for rate limits, so the proxy must **overwrite** them, and nothing else should reach the app directly.
 
 Use HTTPS. Browsers only allow passkeys on secure origins, and passkeys are tied to the domain.
 
@@ -264,6 +272,8 @@ Everything lives in four volumes. Back them up together:
    docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
    ```
 
+If you [built from source](#build-from-source), `pull` fails on the local images: check out the new tag in your clone (`git fetch --tags && git checkout vX.Y.Z`), rebuild, then run only the `up` command.
+
 The new version applies its database migrations on start. Check existing files, a new upload and your share links before letting people back in. PixB never downgrades a database, so going back means [restoring](#restore) the backup you took. If a migration fails or the schema isn’t recognized, PixB stops without changing anything: keep your data as it is, read the logs, and go back to the previous image or restore your backup.
 
 ## Backup
@@ -312,7 +322,7 @@ The restored app listens on a free local port, which the tool prints, and is man
 This resets the first administrator’s password; their authenticator app and passkeys stay.
 
 1. Make sure only you can reach PixB.
-2. In the app container, run `node docker/db-check.js arm-recovery`.
+2. Arm recovery: `docker compose -f compose.production.yml exec app node docker/db-check.js arm-recovery`.
 3. Add `RECOVERY_MODE=true` to `.env` and recreate the app: `docker compose -f compose.production.yml up -d --no-deps --pull never --wait app`.
 4. Open `/recover` and set the new password. It works once.
 5. Remove the `RECOVERY_MODE` line and recreate the app the same way.
@@ -358,6 +368,11 @@ Stop PixB and keep everything:
 
 ```sh
 docker compose -f compose.production.yml stop
+```
+
+Start it again:
+
+```sh
 docker compose -f compose.production.yml up -d --wait app
 ```
 

@@ -140,7 +140,7 @@ Every file is returned in the same shape (IDs and sizes are strings):
 }
 ```
 
-In list, get and update responses `links` are paths on your server (add your address in front); in upload and share responses they are full URLs. `links.share` is filled in even for a private file, but it only works once sharing is enabled: use `shareUrl` to tell whether a file is shared.
+In upload responses `links` are full URLs; everywhere else, including share responses, they are paths on your server (add your address in front). Upload and share responses also return `shareUrl` and `rawUrl` as full URLs. `links.share` is filled in even for a private file, but it only works once sharing is enabled: use `shareUrl` to tell whether a file is shared.
 
 ### Paginate
 
@@ -245,7 +245,7 @@ These need a signed-in session, not a scoped key.
 
 `GET /instance` · scope: admin
 
-Returns `{"settings":{"publicUrl","publicUrlOverride","maxUploadSize"}}`. `publicUrl` is the effective address and `publicUrlOverride` the explicitly saved one (empty when inherited). The override is read-only here.
+Returns `{"settings":{"publicUrl","publicUrlOverride","installationUrl","maxUploadSize"}}`. `publicUrl` is the effective address, `publicUrlOverride` the explicitly saved one (empty when inherited) and `installationUrl` the `PUBLIC_URL` from `.env`. The override is read-only here.
 
 `PATCH /instance` · scope: admin
 
