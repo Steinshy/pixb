@@ -918,11 +918,12 @@
                   }
                 </code></pre>
                 <p>
-                  In list, get and update responses <code>links</code> are paths on your server (add
-                  your address in front); in upload and share responses they are full URLs.
-                  <code>links.share</code> is filled in even for a private file, but it only works
-                  once sharing is enabled: use <code>shareUrl</code> to tell whether a file is
-                  shared.
+                  In upload responses <code>links</code> are full URLs; everywhere else, including
+                  share responses, they are paths on your server (add your address in front). Upload
+                  and share responses also return <code>shareUrl</code> and <code>rawUrl</code> as
+                  full URLs. <code>links.share</code> is filled in even for a private file, but it
+                  only works once sharing is enabled: use <code>shareUrl</code> to tell whether a
+                  file is shared.
                 </p>
                 <h3 id="paginate">Paginate</h3>
                 <p>
@@ -1199,9 +1200,12 @@
                 </p>
                 <p>
                   Returns
-                  <code>{"settings":{"publicUrl","publicUrlOverride","maxUploadSize"}}</code>.
-                  <code>publicUrl</code> is the effective address and <code>publicUrlOverride</code>
-                  the explicitly saved one (empty when inherited). The override is read-only here.
+                  <code
+                    >{"settings":{"publicUrl","publicUrlOverride","installationUrl","maxUploadSize"}}</code
+                  >. <code>publicUrl</code> is the effective address,
+                  <code>publicUrlOverride</code> the explicitly saved one (empty when inherited) and
+                  <code>installationUrl</code> the <code>PUBLIC_URL</code> from <code>.env</code>.
+                  The override is read-only here.
                 </p>
                 <p class="endpoint-line">
                   <span class="method" data-method="PATCH">PATCH</span> <code>/instance</code>

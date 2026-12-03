@@ -234,12 +234,18 @@
                 <pre data-lang="sh"><code>
                   git clone --branch v1.1.1 https://github.com/Vulptik/pixb.git
                   cd pixb
+                  cp .env.example .env
+                </code></pre>
+                <p>
+                  The build needs <code>PUBLIC_URL</code>, so set it in <code>.env</code> first,
+                  along with <code>PIXB_IMAGE=pixb:local</code> and
+                  <code>PIXB_DATABASE_IMAGE=pixb-postgres:local</code>. Then build:
+                </p>
+                <pre data-lang="sh"><code>
                   docker compose -f compose.production.yml -f compose.build.yml build
                 </code></pre>
                 <p>
-                  Set <code>PIXB_IMAGE=pixb:local</code> and
-                  <code>PIXB_DATABASE_IMAGE=pixb-postgres:local</code> in <code>.env</code>, then
-                  run <code>init-config</code> and start the app as above, without the
+                  Run <code>init-config</code> and start the app as above, without the
                   <code>pull</code>.
                 </p>
                 <div class="tool" data-config-builder hidden>
@@ -434,6 +440,10 @@
                   Recreate the app with
                   <code>docker compose -f compose.production.yml up -d --wait app</code>.
                 </p>
+                <p>
+                  The app then listens only on that address: <code>http://127.0.0.1:3010</code> and
+                  SSH tunnels to it stop working, so use the LAN address for checks too.
+                </p>
                 <p class="callout">
                   This serves plain HTTP. Do not expose it to the internet. Browsers only allow
                   passkeys on HTTPS (or on <code>localhost</code>).
@@ -451,10 +461,11 @@
                   <code>https://files.example.com</code>.
                 </p>
                 <p>
-                  PixB builds its links from <code>X-Forwarded-Host</code> and
-                  <code>X-Forwarded-Proto</code> and reads the visitor address from
-                  <code>X-Forwarded-For</code>, so the proxy must <strong>overwrite</strong> them,
-                  and nothing else should reach the app directly.
+                  Links always use <code>PUBLIC_URL</code>. PixB reads
+                  <code>X-Forwarded-Host</code> and <code>X-Forwarded-Proto</code> for sign-in
+                  cookies and passkeys, and the visitor address from
+                  <code>X-Forwarded-For</code> for rate limits, so the proxy must
+                  <strong>overwrite</strong> them, and nothing else should reach the app directly.
                 </p>
                 <p>
                   Use HTTPS. Browsers only allow passkeys on secure origins, and passkeys are tied
@@ -706,6 +717,12 @@
                   </li>
                 </ol>
                 <p>
+                  If you <a href="#build-from-source">built from source</a>, <code>pull</code> fails
+                  on the local images: check out the new tag in your clone (<code
+                    >git fetch --tags &amp;&amp; git checkout vX.Y.Z</code
+                  >), rebuild, then run only the <code>up</code> command.
+                </p>
+                <p>
                   The new version applies its database migrations on start. Check existing files, a
                   new upload and your share links before letting people back in. PixB never
                   downgrades a database, so going back means <a href="#restore">restoring</a> the
@@ -788,7 +805,11 @@
                 <ol>
                   <li>Make sure only you can reach PixB.</li>
                   <li>
-                    In the app container, run <code>node docker/db-check.js arm-recovery</code>.
+                    Arm recovery:
+                    <code
+                      >docker compose -f compose.production.yml exec app node docker/db-check.js
+                      arm-recovery</code
+                    >.
                   </li>
                   <li>
                     Add <code>RECOVERY_MODE=true</code> to <code>.env</code> and recreate the app:
@@ -871,6 +892,9 @@
                 <p>Stop PixB and keep everything:</p>
                 <pre data-lang="sh"><code>
                   docker compose -f compose.production.yml stop
+                </code></pre>
+                <p>Start it again:</p>
+                <pre data-lang="sh"><code>
                   docker compose -f compose.production.yml up -d --wait app
                 </code></pre>
                 <p>
