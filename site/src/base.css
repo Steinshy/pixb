@@ -25,8 +25,18 @@ body {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--muted);
 }
+/* Code blocks are always dark: a clearly visible thumb on a faint track shows they scroll. */
 pre {
-  scrollbar-color: #ffffff38 transparent;
+  scrollbar-color: #ffffff66 #ffffff14;
+}
+/* docs.js/site.js set data-more while there is more code to the right: fade the edge (a plain
+   mask, no blur). */
+pre[data-more] {
+  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+}
+/* Same hint for the vertical docs menu list. */
+.docs-menu-body[data-more] {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
 }
 
 ::selection {

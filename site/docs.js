@@ -1,4 +1,4 @@
-// Documentation pages: code copy, tabs, checklists, scroll-spy, config builder, API explorer,
+// Documentation pages: code copy, tabs, scroll-spy, config builder, API explorer,
 // curl builder and search. Everything is local; nothing is sent anywhere. Pages stay readable
 // without this script.
 (() => {
@@ -50,13 +50,14 @@
     const bar = el(
       'div',
       { className: 'code-bar' },
-      el('span', { textContent: LABELS[pre.dataset.lang] ?? 'Code' }),
+      el('span', { textContent: pre.dataset.title ?? LABELS[pre.dataset.lang] ?? 'Code' }),
       button,
       status,
     );
     const wrapper = el('div', { className: 'code-block' });
     pre.replaceWith(wrapper);
     wrapper.append(bar, pre);
+    window.pixbWatchCode?.(pre);
   };
 
   if (prose) {
@@ -182,24 +183,10 @@
     window.addEventListener('load', settleHash, { once: true });
     document.fonts?.ready.then(settleHash);
   }
-  document.fonts?.ready.then(() =>
-    tabSets.forEach((tabs) => selectTab(tabs, tabs.find(({ tab }) => tab.tabIndex === 0).tab)),
-  );
-  window.addEventListener('resize', () =>
-    tabSets.forEach((tabs) => selectTab(tabs, tabs.find(({ tab }) => tab.tabIndex === 0).tab)),
-  );
-
-  // ---------- Checklists (in-memory only) ----------
-  document.querySelectorAll('[data-steps] > li').forEach((item, number) => {
-    const body = el('span');
-    body.append(...item.childNodes);
-    const box = el('input', {
-      type: 'checkbox',
-      className: 'step-check',
-      ariaLabel: `Mark step ${number + 1} done`,
-    });
-    item.append(box, body);
-  });
+  const reselectTabs = () =>
+    tabSets.forEach((tabs) => selectTab(tabs, tabs.find(({ tab }) => tab.tabIndex === 0).tab));
+  document.fonts?.ready.then(reselectTabs);
+  window.addEventListener('resize', reselectTabs);
 
   // ---------- Mobile menu ----------
   const menu = document.querySelector('.docs-menu');
@@ -209,12 +196,34 @@
     menu.querySelector('summary').focus();
   });
 
+  // The page sections also go into the mobile menu and, where the right column is missing, the
+  // sidebar, so every width has a way to jump around a long page.
+  const tocNav = document.querySelector('.docs-toc nav');
+  const sectionList = () => {
+    const nav = tocNav.cloneNode(true);
+    nav.setAttribute('aria-label', 'On this page sections');
+    return [el('p', { className: 'docs-label mb-3', textContent: 'On this page' }), nav];
+  };
+  if (tocNav) {
+    const body = menu?.querySelector('.docs-menu-body');
+    if (body) {
+      body.append(...sectionList());
+      window.pixbWatchCode?.(body);
+      // Close before the browser follows the link, so it scrolls to the final layout.
+      body.addEventListener('click', (event) => {
+        if (event.target.closest('a')) menu.open = false;
+      });
+    }
+    const side = document.querySelector('.docs-side-desktop');
+    if (side) side.append(el('div', { className: 'docs-toc-inline' }, ...sectionList()));
+  }
+
   // ---------- Scroll-spy ----------
-  const tocLinks = [...document.querySelectorAll('.docs-toc a[href^="#"]')];
+  const tocLinks = [...document.querySelectorAll('nav[aria-label^="On this page"] a[href^="#"]')];
   if (tocLinks.length && 'IntersectionObserver' in window) {
-    const headings = tocLinks
-      .map((link) => document.getElementById(link.hash.slice(1)))
-      .filter(Boolean);
+    const headings = [
+      ...new Set(tocLinks.map((link) => document.getElementById(link.hash.slice(1)))),
+    ].filter(Boolean);
     let current = null;
     // The current section is the last visible heading above the upper quarter of the viewport.
     const mark = () => {
@@ -317,6 +326,7 @@
       const version = inputs.PIXB_VERSION.value.trim().replace(/^v/, '');
       const pinned = version && /^[\w.+-]+$/.test(version);
       downloadCompose.href = `https://github.com/Vulptik/pixb/releases/${pinned ? `download/v${version}` : 'latest/download'}/compose.production.yml`;
+      pre.classList.toggle('is-empty', !ready);
       output.textContent = ready
         ? `# Add to .env\n${lines.join('\n')}\n\n# Then run\n${COMMANDS}`
         : valid
@@ -351,24 +361,42 @@
     const empty = explorer.querySelector('[data-endpoint-empty]');
     const textFilter = explorer.querySelector('[data-endpoint-filter]');
     const select = explorer.querySelector('[data-curl-endpoint]');
+    const methodBadge = (method) => {
+      const badge = el('span', { className: 'method', textContent: method });
+      badge.dataset.method = method;
+      return badge;
+    };
     const buildable = endpoints.filter((endpoint) => endpoint.method !== 'ANY');
+    // What a `:id` path parameter refers to, by the endpoint's path prefix.
+    const RESOURCES = {
+      '/collections': { thing: 'collection', label: 'Collection', placeholder: 'COLLECTION_ID' },
+      '/api_keys': { thing: 'API key', label: 'API key', placeholder: 'KEY_ID' },
+    };
+    const FILE = { thing: 'file', label: 'File', placeholder: 'FILE_ID' };
+    const resourceOf = (endpoint) =>
+      Object.entries(RESOURCES).find(([prefix]) => endpoint.path.startsWith(prefix))?.[1] ?? FILE;
+    const pathParamsOf = (path) => [...path.matchAll(/:(\w+)/g)].map((match) => match[1]);
 
     const fieldTable = (title, rows) => {
       if (!rows.length) return null;
       const head = el(
         'tr',
         {},
-        ...['Field', 'Details'].map((text) => el('th', { textContent: text })),
+        ...['Field', 'Details', 'Description'].map((text) => el('th', { textContent: text })),
       );
       const body = rows.map((row) => {
-        const meta = [row.values, row.type, row.required ? 'required' : '']
-          .filter(Boolean)
-          .join(' · ');
+        const meta = [row.values, row.type].filter(Boolean).join(' · ');
         return el(
           'tr',
           {},
-          el('td', {}, el('code', { textContent: row.name })),
-          el('td', { textContent: [meta, row.note].filter(Boolean).join(' — ') }),
+          el(
+            'td',
+            {},
+            el('code', { textContent: row.name }),
+            ...(row.required ? [el('span', { className: 'req', textContent: 'required' })] : []),
+          ),
+          el('td', { textContent: meta }),
+          el('td', { textContent: row.note || '' }),
         );
       });
       return el(
@@ -393,45 +421,39 @@
       const head = el(
         'button',
         { type: 'button', className: 'endpoint-head' },
-        el('span', { className: 'method', textContent: endpoint.method }),
-        el('span', { className: 'endpoint-path', textContent: endpoint.path }),
+        methodBadge(endpoint.method),
+        el(
+          'span',
+          { className: 'endpoint-path' },
+          ...endpoint.path
+            .split(/(?<=\/)/)
+            .flatMap((part, i) => (i ? [document.createElement('wbr'), part] : [part])),
+        ),
         el('span', { className: 'endpoint-scope', textContent: endpoint.scope }),
         el('span', { className: 'endpoint-summary', textContent: endpoint.summary }),
       );
-      head.firstChild.dataset.method = endpoint.method;
       const detail = el('div', { className: 'endpoint-detail' });
+      const pathRows = pathParamsOf(endpoint.path).map((name) => ({
+        name,
+        type: 'string',
+        required: true,
+        note: `ID of the ${resourceOf(endpoint).thing}`,
+      }));
       [
+        fieldTable('Path', pathRows),
         fieldTable('Query', endpoint.query),
         fieldTable('JSON body', endpoint.body),
         fieldTable('Multipart', endpoint.multipart),
       ]
         .filter(Boolean)
         .forEach((table) => detail.append(table));
+      if (!detail.children.length)
+        detail.append(el('p', { className: 'tool-hint', textContent: 'No parameters.' }));
       if (endpoint.example) {
         const code = el('pre', {}, el('code', { textContent: endpoint.example }));
         code.dataset.lang = 'sh';
         detail.append(code);
       }
-      const actions = el(
-        'p',
-        {},
-        el('a', { href: `#${endpoint.anchor}`, textContent: 'Read the section' }),
-      );
-      if (endpoint.method !== 'ANY') {
-        const open = el('button', {
-          type: 'button',
-          className: 'text-link text-heading',
-          textContent: 'Build a curl command',
-        });
-        open.addEventListener('click', () => {
-          select.value = endpoint.id;
-          select.dispatchEvent(new Event('change'));
-          explorer.querySelector('[data-curl-builder]').scrollIntoView({ block: 'nearest' });
-          select.focus();
-        });
-        actions.append(' · ', open);
-      }
-      detail.append(actions);
       const item = el(
         'li',
         { className: 'endpoint' },
@@ -482,6 +504,7 @@
         .forEach((value) => {
           const chip = el('button', { type: 'button', className: 'chip', textContent: value });
           chip.setAttribute('aria-pressed', 'false');
+          if (key === 'method') chip.dataset.method = value;
           chip.addEventListener('click', () => {
             const on = chip.getAttribute('aria-pressed') !== 'true';
             chip.setAttribute('aria-pressed', String(on));
@@ -499,12 +522,23 @@
     const keyInput = explorer.querySelector('[data-curl-key]');
     const baseError = explorer.querySelector('[data-curl-error]');
     const curlOutput = explorer.querySelector('[data-curl-output]');
+    const metaBox = explorer.querySelector('[data-curl-meta]');
+    const badgeBox = explorer.querySelector('[data-curl-badge]');
     enhancePre(curlOutput.parentElement);
-    buildable.forEach((endpoint) =>
-      select.append(
-        el('option', { value: endpoint.id, textContent: `${endpoint.method} ${endpoint.path}` }),
-      ),
-    );
+    // One group per method; the method badge beside the picker shows the current one.
+    ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'].forEach((method) => {
+      const group = el('optgroup', { label: method });
+      // Customizable selects style this legend; other browsers ignore it and use `label`.
+      const legend = el('legend', { className: 'method' }, method);
+      legend.dataset.method = method;
+      group.append(legend);
+      buildable
+        .filter((endpoint) => endpoint.method === method)
+        .forEach((endpoint) =>
+          group.append(el('option', { value: endpoint.id, textContent: endpoint.path })),
+        );
+      if (group.children.length) select.append(group);
+    });
 
     const specFor = (row, source) => {
       const options =
@@ -516,6 +550,27 @@
       if (options) return { ...row, source, kind: 'select', options };
       return { ...row, source, kind: 'text' };
     };
+    const specsFor = (endpoint) =>
+      [
+        ...endpoint.query.map((row) => specFor(row, 'query')),
+        ...endpoint.body.map((row) => specFor(row, 'body')),
+        ...endpoint.multipart.map((row) => specFor(row, 'multipart')),
+      ].sort((a, b) => Boolean(b.required) - Boolean(a.required));
+    // "q" -> "Query", "publicUrl" -> "Public url", "settings.maxUploadSize" -> "Max upload size".
+    const friendly = (name) => {
+      if (name === 'q') return 'Query';
+      const words = name
+        .split('.')
+        .at(-1)
+        .replace(/([a-z])([A-Z])/g, '$1 $2')
+        .replace(/_/g, ' ')
+        .toLowerCase();
+      return (words.charAt(0).toUpperCase() + words.slice(1))
+        .replace(/\bids\b/gi, 'IDs')
+        .replace(/\bid\b/gi, 'ID')
+        .replace(/\burl\b/gi, 'URL')
+        .replace(/^Pass$/, 'Password');
+    };
     let fields = [];
     let pathParams = [];
     const current = () =>
@@ -524,13 +579,21 @@
     const buildFields = () => {
       const endpoint = current();
       fieldsBox.replaceChildren();
-      pathParams = [...endpoint.path.matchAll(/:(\w+)/g)].map((match) => match[1]);
-      fields = [
-        ...endpoint.query.map((row) => specFor(row, 'query')),
-        ...endpoint.body.map((row) => specFor(row, 'body')),
-        ...endpoint.multipart.map((row) => specFor(row, 'multipart')),
-      ];
-      const placeholder = endpoint.path.startsWith('/collections') ? 'COLLECTION_ID' : 'FILE_ID';
+      pathParams = pathParamsOf(endpoint.path);
+      fields = specsFor(endpoint);
+      // Checkboxes share one row instead of leaving gaps in the field grid.
+      const checks = el('div', { className: 'checks field-wide' });
+      const auth = ['read', 'write', 'delete'].includes(endpoint.scope)
+        ? `API key with ${endpoint.scope} scope`
+        : endpoint.scope === 'none'
+          ? 'No sign-in needed'
+          : 'Signed-in session (cookie)';
+      badgeBox.replaceChildren(methodBadge(endpoint.method));
+      metaBox.replaceChildren(
+        el('span', { textContent: `${endpoint.summary}.` }),
+        el('span', { className: 'auth', textContent: auth }),
+      );
+      const placeholder = resourceOf(endpoint).placeholder;
       let fieldCount = 0;
       const make = (label, control, hint) => {
         fieldCount += 1;
@@ -539,7 +602,9 @@
           'div',
           { className: 'field' },
           el('label', { htmlFor: control.id, textContent: label }),
-          control,
+          control.tagName === 'SELECT'
+            ? el('span', { className: 'select-wrap' }, control)
+            : control,
         );
         if (hint) {
           const note = el('small', { id: `curl-hint-${fieldCount}`, textContent: hint });
@@ -556,14 +621,19 @@
           spellcheck: false,
         });
         input.dataset.param = name;
-        make(`:${name}`, input);
+        make(`${resourceOf(endpoint).label} ID`, input);
       });
       fields.forEach((field) => {
         let control;
         if (field.kind === 'check') {
           control = el('input', { type: 'checkbox' });
-          const wrap = el('label', { className: 'check' }, control, `${field.name}=true`);
-          fieldsBox.append(wrap);
+          const wrap = el(
+            'label',
+            { className: 'check', title: `${field.name}=true` },
+            control,
+            field.note || friendly(field.name),
+          );
+          checks.append(wrap);
         } else if (field.kind === 'tri' || field.kind === 'select') {
           const values = field.kind === 'tri' ? ['true', 'false'] : field.options;
           control = el(
@@ -572,7 +642,7 @@
             el('option', { value: '', textContent: 'Not set' }),
             ...values.map((value) => el('option', { value, textContent: value })),
           );
-          make(field.name, control, field.note || undefined);
+          make(friendly(field.name), control, field.note || undefined);
         } else {
           const placeholderText =
             field.type === 'string[]'
@@ -587,7 +657,11 @@
             placeholder: placeholderText,
           });
           if (field.source === 'multipart' && field.name === 'file') control.value = 'picture.png';
-          make(field.name + (field.required ? ' *' : ''), control, field.note || undefined);
+          make(
+            friendly(field.name) + (field.required ? ' *' : ''),
+            control,
+            field.note || undefined,
+          );
         }
         field.control = control;
         control.addEventListener(field.kind === 'check' ? 'change' : 'input', renderCurl);
@@ -595,7 +669,8 @@
       fieldsBox
         .querySelectorAll('[data-param]')
         .forEach((input) => input.addEventListener('input', renderCurl));
-      fieldsBox.hidden = !fieldsBox.children.length;
+      if (checks.children.length) fieldsBox.append(checks);
+      fieldsBox.parentElement.hidden = !fieldsBox.children.length;
     };
 
     const setPath = (target, dotted, value) => {
@@ -604,37 +679,15 @@
       target[keys.at(-1)] = value;
     };
 
-    function renderCurl() {
-      const endpoint = current();
-      let base;
-      try {
-        base = new URL(baseInput.value.trim());
-        if (!/^https?:$/.test(base.protocol)) throw new Error('scheme');
-        baseError.textContent = '';
-        baseInput.setAttribute('aria-invalid', 'false');
-      } catch {
-        baseError.textContent = 'Enter an http or https address such as http://localhost:3001.';
-        baseInput.setAttribute('aria-invalid', 'true');
-        curlOutput.textContent = 'Enter a valid base URL to generate the command.';
-        return;
-      }
-      let path = endpoint.path;
-      fieldsBox.querySelectorAll('[data-param]').forEach((input) => {
-        path = path.replace(
-          `:${input.dataset.param}`,
-          encodeURIComponent(input.value.trim() || input.dataset.param),
-        );
-      });
+    // The command for an endpoint. `param`, `value`, `origin` and `key` come from the builder
+    // form, or from placeholders for the examples shown in the endpoint list.
+    const commandFor = (endpoint, specs, { origin, key, param, value }) => {
+      const path = endpoint.path.replace(/:(\w+)/g, (_, name) => encodeURIComponent(param(name)));
       const query = new URLSearchParams();
       const json = {};
       const forms = [];
-      fields.forEach((field) => {
-        const raw =
-          field.kind === 'check'
-            ? field.control.checked
-              ? 'true'
-              : ''
-            : field.control.value.trim();
+      specs.forEach((field) => {
+        const raw = value(field);
         if (field.source === 'query' && raw) query.set(field.name, raw);
         if (field.source === 'multipart') {
           if (field.name === 'file')
@@ -660,7 +713,6 @@
           } else if (raw || field.required) setPath(json, field.name, raw || 'VALUE');
         }
       });
-      const key = keyInput.value.trim() || 'YOUR_KEY';
       const suffix = query.size ? `?${query}` : '';
       const parts = ['curl'];
       const sendsData = endpoint.body.length > 0 || forms.length > 0;
@@ -680,8 +732,35 @@
           `-d ${quote(JSON.stringify(json))}`,
         );
       forms.forEach((form) => parts.push(`${form.flag} ${quote(form.value)}`));
-      parts.push(quote(`${base.origin}/api/v1${path}${suffix}`));
-      curlOutput.textContent = parts.join(' \\\n  ');
+      parts.push(quote(`${origin}/api/v1${path}${suffix}`));
+      return parts.join(' \\\n  ');
+    };
+    function renderCurl() {
+      const endpoint = current();
+      let base;
+      try {
+        base = new URL(baseInput.value.trim());
+        if (!/^https?:$/.test(base.protocol)) throw new Error('scheme');
+        baseError.textContent = '';
+        baseInput.setAttribute('aria-invalid', 'false');
+      } catch {
+        baseError.textContent = 'Enter an http or https address such as http://localhost:3010.';
+        baseInput.setAttribute('aria-invalid', 'true');
+        curlOutput.textContent = 'Enter a valid base URL to generate the command.';
+        return;
+      }
+      const key = keyInput.value.trim() || 'YOUR_KEY';
+      curlOutput.textContent = commandFor(endpoint, fields, {
+        origin: base.origin,
+        key,
+        param: (name) => fieldsBox.querySelector(`[data-param="${name}"]`)?.value.trim() || name,
+        value: (field) =>
+          field.kind === 'check'
+            ? field.control.checked
+              ? 'true'
+              : ''
+            : field.control.value.trim(),
+      });
     }
     select.addEventListener('change', () => {
       buildFields();
@@ -690,7 +769,50 @@
     [baseInput, keyInput].forEach((input) => input.addEventListener('input', renderCurl));
     buildFields();
     renderCurl();
+
+    // Endpoints without a hand-written example get a generated one built from placeholders.
+    rows.forEach(({ endpoint, item }) => {
+      if (endpoint.example || endpoint.method === 'ANY') return;
+      const code = el(
+        'pre',
+        {},
+        el('code', {
+          textContent: commandFor(endpoint, specsFor(endpoint), {
+            origin: 'https://files.example.com',
+            key: 'YOUR_KEY',
+            param: () => resourceOf(endpoint).placeholder,
+            value: () => '',
+          }),
+        }),
+      );
+      code.dataset.lang = 'sh';
+      const detail = item.querySelector('.endpoint-detail');
+      detail.append(code);
+      enhancePre(code);
+    });
   }
+
+  // ---------- Inline code ----------
+  // Short space-free tokens never wrap; long ones break only after , : / . { } (via <wbr>).
+  document.querySelectorAll('[data-prose] :not(pre) > code, .tool-hint code').forEach((code) => {
+    if (code.children.length || code.closest('pre')) return;
+    const text = code.textContent;
+    if (!/\s/.test(text) && text.length <= 40) {
+      code.classList.add('nw');
+      return;
+    }
+    const nodes = text.split(/(\s+)/).flatMap((part) => {
+      if (!part || /^\s/.test(part)) return [part];
+      if (part.length <= 40) return [el('span', { className: 'nw', textContent: part })];
+      const long = el('span', { className: 'code-long' });
+      part.split(/(?<=[,:/.{}])/).forEach((piece, i) => {
+        if (i) long.append(document.createElement('wbr'));
+        long.append(piece);
+      });
+      return [long];
+    });
+    code.replaceChildren(...nodes);
+  });
 
   // ---------- Search ----------
   const dialog = document.querySelector('[data-search-dialog]');
@@ -710,6 +832,14 @@
     let latest = 0;
     const status = dialog.querySelector('[data-search-status]');
 
+    // Section text without UI added by this script (code headers, copy buttons, tabs, anchors).
+    const plainText = (node) => {
+      const copy = node.cloneNode(true);
+      copy
+        .querySelectorAll('script, .code-bar, .heading-anchor, .tablist, .sr-only')
+        .forEach((chrome) => chrome.remove());
+      return copy.textContent;
+    };
     const entriesFrom = (doc, file, pageTitle) => {
       const found = [];
       doc.querySelectorAll('[data-prose] h2[id], [data-prose] h3[id]').forEach((heading) => {
@@ -719,7 +849,7 @@
           node && !/^H[23]$/.test(node.tagName);
           node = node.nextElementSibling
         )
-          if (node.tagName !== 'SCRIPT') text += ` ${node.textContent}`;
+          text += ` ${plainText(node)}`;
         const title = [...heading.childNodes]
           .filter((node) => node.nodeType === Node.TEXT_NODE)
           .map((node) => node.textContent)
@@ -766,8 +896,15 @@
 
     const snippet = (text, token) => {
       const at = Math.max(0, text.toLowerCase().indexOf(token));
-      const slice = text.slice(Math.max(0, at - 40), at + 90).trim();
-      return `${at > 40 ? '…' : ''}${slice}${text.length > at + 90 ? '…' : ''}`;
+      const head = at > 40;
+      const tail = text.length > at + 90;
+      const start = Math.max(0, at - 40);
+      let slice = text.slice(start, at + 90).trim();
+      // Start on a whole word: drop the cut-off word before the match.
+      if (head && /\S/.test(text[start - 1])) slice = slice.replace(/^\S*\s*/, '');
+      if (head) slice = slice.replace(/^[\s.,;:!?)\]]+/, '');
+      if (tail) slice = slice.replace(/[\s,;:]+$/, '');
+      return `${head ? '…' : ''}${slice}${tail ? '…' : ''}`;
     };
     const choose = (position) => {
       const links = [...results.querySelectorAll('a')];
@@ -824,13 +961,19 @@
       choose(0);
     };
 
-    const open = () => {
+    let opener = null;
+    const open = (event) => {
       if (dialog.open) return;
+      opener = event?.currentTarget?.matches?.('[data-search-open]') ? event.currentTarget : null;
       dialog.showModal();
       input.select();
       load();
     };
     triggers.forEach((trigger) => trigger.addEventListener('click', open));
+    // Focus goes back to the Search button, also when opened with the / or Ctrl+K shortcut.
+    dialog.addEventListener('close', () => {
+      (opener ?? triggers.find((trigger) => trigger.offsetParent))?.focus({ preventScroll: true });
+    });
     document.addEventListener('keydown', (event) => {
       const typing =
         /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? '') ||
@@ -842,6 +985,12 @@
         event.preventDefault();
         open();
       }
+    });
+    // Hovering moves the one highlight (pointermove, so scrolling under a still pointer doesn't).
+    results.addEventListener('pointermove', (event) => {
+      const link = event.target.closest?.('a');
+      const links = [...results.querySelectorAll('a')];
+      if (link && links.indexOf(link) !== selected) choose(links.indexOf(link));
     });
     input.addEventListener('input', search);
     input.addEventListener('keydown', (event) => {
