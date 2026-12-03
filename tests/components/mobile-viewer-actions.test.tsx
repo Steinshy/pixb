@@ -149,7 +149,7 @@ it('routes navigation, favorite and close and shows dimensions only for their fi
 it.each([
   ['rename', 'rename'],
   ['organize', 'organize'],
-  ['remove', 'delete'],
+  ['delete', 'delete'],
 ] as const)('closes actions and forwards %s', (label, action) => {
   const { props } = setup();
   fireEvent.click(screen.getByLabelText('viewerMore'));

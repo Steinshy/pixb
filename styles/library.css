@@ -377,6 +377,7 @@
   font-weight: 400;
   margin: 0 0 5px;
   line-height: 1.4;
+  min-block-size: 2lh;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -2484,7 +2485,7 @@ img[data-priority] {
   width: 100%;
   min-width: 0;
   min-height: 38px;
-  padding: 0;
+  padding: 3px 0 0;
   font-size: var(--text-small);
   line-height: 1.4;
 }
@@ -2645,8 +2646,22 @@ img[data-priority] {
     min-height: 44px;
   }
 }
+.collections-intro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+}
+.collections-intro > button {
+  margin-inline-start: auto;
+}
+.new-collection-button > span {
+  position: relative;
+  inset-block-start: 1px;
+}
 @media (max-width: 440px) {
-  .library > .library-heading:first-child {
+  .library > .library-heading:first-child,
+  .collection-controls {
     flex-wrap: wrap;
   }
   .library-search {

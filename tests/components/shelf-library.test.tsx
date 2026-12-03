@@ -234,11 +234,11 @@ describe('new library interactions', () => {
     });
     await waitFor(() => expect(state.api).toHaveBeenCalledWith(expect.stringContaining('q=Quiet')));
     fireEvent.click(screen.getByRole('button', { name: 'Open Quiet afternoon.png' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rename file' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
     fireEvent.change(screen.getByRole('textbox', { name: 'File name' }), {
       target: { value: 'Invoice.png' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Open Invoice.png' })).not.toBeInTheDocument();
     expect(state.refresh).toHaveBeenCalled();
@@ -799,7 +799,7 @@ describe('new library interactions', () => {
   it('requires confirmation before file deletion', async () => {
     render(tree());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }));
     const dialog = screen.getByRole('dialog', { name: 'Delete this file?' });
     expect(state.api.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete', exact: true }));
@@ -810,12 +810,12 @@ describe('new library interactions', () => {
 });
 
 describe('library recovery and editing', () => {
-  it.each(['Rename file', 'Delete file'])(
+  it.each(['Rename', 'Delete'])(
     'cancels %s without submitting or closing the viewer',
     async (action) => {
       render(tree());
       fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
-      fireEvent.click(screen.getByRole('button', { name: action }));
+      fireEvent.click(screen.getByRole('button', { name: action, exact: true }));
       const dialog = screen.getByRole('dialog');
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
       expect(screen.getByRole('heading', { name: file.name })).toBeInTheDocument();
@@ -825,11 +825,11 @@ describe('library recovery and editing', () => {
   it('renames a viewed file and preserves its viewer', async () => {
     render(tree());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rename file' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
     fireEvent.change(screen.getByRole('textbox', { name: 'File name' }), {
       target: { value: 'Renamed.png' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
     await screen.findByRole('heading', { name: 'Renamed.png' });
     expect(state.api).toHaveBeenCalledWith('/api/v1/medias/1', {
       method: 'PATCH',
@@ -843,8 +843,8 @@ describe('library recovery and editing', () => {
     );
     render(tree());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rename file' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
     fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Rename file' })).getByRole('button', {
@@ -854,7 +854,7 @@ describe('library recovery and editing', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Rename file' })).not.toBeInTheDocument(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Delete file' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
     expect(state.refresh).toHaveBeenCalledOnce();
@@ -875,11 +875,11 @@ describe('library recovery and editing', () => {
     const field = screen.getByRole('textbox', { name: /^Collection name/ });
     expect(field).toHaveValue('Quiet things');
     fireEvent.change(field, { target: { value: 'New collection' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /without slashes or control characters/,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
     await waitFor(() => expect(state.refresh).toHaveBeenCalled());
     expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3', {
       method: 'PATCH',
@@ -892,7 +892,7 @@ describe('library recovery and editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete collection' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete collection' });
     expect(dialog).toHaveTextContent('The files will stay in your library.');
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete collection' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete', exact: true }));
     await waitFor(() => expect(state.push).toHaveBeenCalledWith('/collections'));
   });
   it('updates viewed file memberships without reloading the library when closing organization', async () => {
@@ -1057,6 +1057,41 @@ describe('collection creation and recovery', () => {
       <Collections />
     </NextIntlClientProvider>
   );
+  it('searches collection names and sorts results by creation order', async () => {
+    const collections = Array.from({ length: 48 }, (_, index) => ({
+      id: String(48 - index),
+      name: index === 0 ? 'Été 2026' : index === 47 ? 'Été 2025' : `Collection ${48 - index}`,
+      count: 0,
+      cover: null,
+      previews: [],
+    }));
+    state.api.mockResolvedValue({ collections });
+    render(collectionsTree());
+    await screen.findByText('48 collections');
+    const search = screen.getByRole('textbox', { name: 'Search collections' });
+    fireEvent.change(search, { target: { value: '  ETE  ' } });
+    expect(screen.getByText('2 collections')).toBeVisible();
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/collections/48',
+      '/collections/1',
+    ]);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Sort collections: Newest first' }), {
+      key: 'Enter',
+    });
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'Oldest first' }));
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '/collections/1',
+      '/collections/48',
+    ]);
+
+    fireEvent.change(search, { target: { value: 'no matches here' } });
+    const empty = screen.getByRole('heading', { name: 'No matching collections' });
+    expect(empty).toBeVisible();
+    fireEvent.click(within(empty.parentElement!).getByRole('button', { name: 'Clear search' }));
+    expect(screen.getByText('48 collections')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Sort collections: Oldest first' })).toBeVisible();
+  });
   it('cancels collection creation without submitting the form', async () => {
     state.api.mockResolvedValue({ collections: [] });
     render(collectionsTree());
