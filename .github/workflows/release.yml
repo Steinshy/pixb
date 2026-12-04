@@ -2,7 +2,7 @@ name: Release
 
 # Push a tag such as v1.0.0 to release. The tag must match package.json. CI runs again on the tag,
 # then the app and database images are published to GitHub Container Registry as 1.0.0 and latest,
-# the app image also to Docker Hub as vulptik/pixb:1.0.0 and latest, with build provenance
+# both also to Docker Hub as vulptik/pixb and vulptik/pixb-postgres, with build provenance
 # attached, and a draft GitHub release waits for its notes.
 on:
   push:
@@ -74,6 +74,7 @@ jobs:
           echo "DATABASE_IMAGE_NAME=ghcr.io/${OWNER,,}/pixb-postgres" >> "$GITHUB_ENV"
           echo "CACHE_IMAGE=ghcr.io/${OWNER,,}/pixb-buildcache" >> "$GITHUB_ENV"
           echo "DOCKERHUB_IMAGE_NAME=docker.io/vulptik/pixb" >> "$GITHUB_ENV"
+          echo "DOCKERHUB_DATABASE_IMAGE_NAME=docker.io/vulptik/pixb-postgres" >> "$GITHUB_ENV"
 
       - name: Log in to GitHub Container Registry
         uses: docker/login-action@v4.8.0
@@ -99,6 +100,8 @@ jobs:
             --label "org.opencontainers.image.version=${VERSION}" \
             --tag "${DATABASE_IMAGE_NAME}:${VERSION}" \
             --tag "${DATABASE_IMAGE_NAME}:latest" \
+            --tag "${DOCKERHUB_DATABASE_IMAGE_NAME}:${VERSION}" \
+            --tag "${DOCKERHUB_DATABASE_IMAGE_NAME}:latest" \
             --cache-from type=registry,ref="${CACHE_IMAGE}:postgres" \
             --cache-to type=registry,ref="${CACHE_IMAGE}:postgres",mode=max \
             --metadata-file database-metadata.json \
@@ -147,6 +150,13 @@ jobs:
           subject-digest: ${{ env.APP_DIGEST }}
           push-to-registry: true
 
+      - name: Attest where the Docker Hub database image was built
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.DOCKERHUB_DATABASE_IMAGE_NAME }}
+          subject-digest: ${{ env.DATABASE_DIGEST }}
+          push-to-registry: true
+
       # A draft stays hidden until the maintainer writes the notes and publishes it. The install
       # files are attached so a server needs no checkout (GitHub renames files that start with a dot,
       # so the environment template ships as env.example).
@@ -164,5 +174,6 @@ jobs:
           - \`${IMAGE_NAME}:${VERSION}\` (\`${APP_DIGEST}\`)
           - \`vulptik/pixb:${VERSION}\` on Docker Hub (\`${APP_DIGEST}\`)
           - \`${DATABASE_IMAGE_NAME}:${VERSION}\` (\`${DATABASE_DIGEST}\`)
+          - \`vulptik/pixb-postgres:${VERSION}\` on Docker Hub (\`${DATABASE_DIGEST}\`)
           EOF
           )"
