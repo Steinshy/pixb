@@ -4,7 +4,7 @@
 # instead, see compose.build.yml.
 name: pixb-production
 x-pixb-image: &pixb-image
-  image: ${PIXB_IMAGE:-ghcr.io/vulptik/pixb:${PIXB_VERSION:-1.1.1}}
+  image: ${PIXB_IMAGE:-ghcr.io/vulptik/pixb:${PIXB_VERSION:-1.1.2}}
 
 services:
   # Explicit first-install step only. Normal restarts never run this service.
@@ -40,7 +40,7 @@ services:
         condition: service_healthy
 
   db:
-    image: ${PIXB_DATABASE_IMAGE:-ghcr.io/vulptik/pixb-postgres:${PIXB_DATABASE_VERSION:-1.1.1}}
+    image: ${PIXB_DATABASE_IMAGE:-ghcr.io/vulptik/pixb-postgres:${PIXB_DATABASE_VERSION:-1.1.2}}
     restart: unless-stopped
     environment:
       POSTGRES_USER: pixb
