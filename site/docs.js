@@ -259,8 +259,7 @@
     );
     const COMMANDS = [
       'docker compose -f compose.production.yml pull',
-      'docker compose -f compose.production.yml run --rm --no-deps init-config',
-      'docker compose -f compose.production.yml up -d --wait app',
+      'docker compose -f compose.production.yml up -d --wait',
     ].join('\n');
 
     const isAddress = (value) => {

@@ -200,13 +200,12 @@
                   curl -fL -o .env \
                     https://github.com/Vulptik/pixb/releases/latest/download/env.example
                   docker compose -f compose.production.yml pull
-                  docker compose -f compose.production.yml run --rm --no-deps init-config
-                  docker compose -f compose.production.yml up -d --wait app
+                  docker compose -f compose.production.yml up -d --wait
                 </code></pre>
                 <p>
-                  <code>init-config</code> creates the instance keys once and never overwrites them.
-                  <code>up --wait</code> returns when the app reports healthy (about 20 seconds on a
-                  fresh install).
+                  The first start creates the database password and the instance keys, and later
+                  starts keep them. <code>up --wait</code> returns when the app reports healthy
+                  (about 20 seconds on a fresh install).
                 </p>
                 <p>
                   <code>PUBLIC_URL</code> defaults to <code>http://localhost:3010</code>, fine for a
@@ -244,10 +243,7 @@
                 <pre data-lang="sh"><code>
                   docker compose -f compose.production.yml -f compose.build.yml build
                 </code></pre>
-                <p>
-                  Run <code>init-config</code> and start the app as above, without the
-                  <code>pull</code>.
-                </p>
+                <p>Start it as above, without the <code>pull</code>.</p>
                 <div class="tool" data-config-builder hidden>
                   <h3 class="tool-title" id="config-builder">Config builder</h3>
                   <p class="tool-hint">
@@ -608,6 +604,24 @@
                         <td><code>PIXB_IMAGE</code>, <code>PIXB_DATABASE_IMAGE</code></td>
                         <td>Replace the image names entirely, for example with your own builds.</td>
                       </tr>
+                      <tr>
+                        <td><code>TZ</code></td>
+                        <td>
+                          Time zone of both containers, for example
+                          <code>Europe/Paris</code> (default <code>UTC</code>).
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><code>PIXB_CPUS</code>, <code>PIXB_MEMORY</code></td>
+                        <td>
+                          Optional CPU and memory limits for the app, for example <code>2</code> and
+                          <code>2g</code>. No limit by default.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><code>PIXB_DATABASE_CPUS</code>, <code>PIXB_DATABASE_MEMORY</code></td>
+                        <td>The same limits for the database.</td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -716,6 +730,12 @@
                     </code></pre>
                   </li>
                 </ol>
+                <p>
+                  When the release notes say the Compose file changed, download the new
+                  <code>compose.production.yml</code> first and start everything with
+                  <code>docker compose -f compose.production.yml up -d --wait</code> instead, so the
+                  database is recreated with it.
+                </p>
                 <p>
                   If you <a href="#build-from-source">built from source</a>, <code>pull</code> fails
                   on the local images: check out the new tag in your clone (<code
