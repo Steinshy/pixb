@@ -377,10 +377,10 @@ docker compose -f compose.production.yml stop
 Start it again:
 
 ```sh
-docker compose -f compose.production.yml up -d --wait app
+docker compose -f compose.production.yml up -d --wait
 ```
 
-`down` removes the containers and network but keeps the four volumes, so `up` brings the same installation back:
+`down` removes the containers and networks but keeps the four volumes, so `up` brings the same installation back:
 
 ```sh
 docker compose -f compose.production.yml down
