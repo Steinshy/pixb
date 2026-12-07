@@ -2,22 +2,12 @@
 # It runs the published images. To upgrade the app, set PIXB_VERSION in .env. The database image
 # only changes when a release's notes say so (PIXB_DATABASE_VERSION). To run your own build
 # instead, see compose.build.yml.
+# The first start creates the installation secrets; neither service replaces them for existing data.
 name: pixb-production
-x-pixb-image: &pixb-image
-  image: ${PIXB_IMAGE:-ghcr.io/vulptik/pixb:${PIXB_VERSION:-1.1.2}}
 
 services:
-  # Explicit first-install step only. Normal restarts never run this service.
-  init-config:
-    <<: *pixb-image
-    profiles: [bootstrap]
-    entrypoint: [node, docker/config.js, initialize]
-    volumes:
-      - config:/app/config
-      - database-secret:/app/database-secret
-
   app:
-    <<: *pixb-image
+    image: ${PIXB_IMAGE:-ghcr.io/vulptik/pixb:${PIXB_VERSION:-1.1.2}}
     restart: unless-stopped
     ports:
       - '${PIXB_BIND_ADDRESS:-127.0.0.1}:${PIXB_PORT:-3010}:3000'
@@ -32,7 +22,7 @@ services:
       # Set RECOVERY_MODE=true in .env only while completing /recover; empty keeps it off.
       RECOVERY_MODE: ${RECOVERY_MODE:-}
     volumes:
-      - config:/app/config:ro
+      - config:/app/config
       - database-secret:/run/pixb-database:ro
       - files:/app/storage
     depends_on:
@@ -47,7 +37,7 @@ services:
       POSTGRES_DB: pixb
       POSTGRES_PASSWORD_FILE: /run/pixb-database/postgres-password
     volumes:
-      - database-secret:/run/pixb-database:ro
+      - database-secret:/run/pixb-database
       - database:/var/lib/postgresql
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -U pixb -d pixb']

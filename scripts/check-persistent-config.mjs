@@ -29,13 +29,14 @@ function compose(args, options) {
   return docker([...base, ...args], options);
 }
 function inspectConfig(code) {
-  return compose(['run', '--rm', '--no-deps', '--entrypoint', 'node', 'init-config', '-e', code]);
+  return compose(['run', '--rm', '--no-deps', '--entrypoint', 'node', 'app', '-e', code]);
 }
 const file = '/app/config/secrets.json';
 const backup = '/app/config/secrets.fixture-backup';
-function digest() {
+const passwordFile = '/run/pixb-database/postgres-password';
+function digest(target = file) {
   return inspectConfig(
-    `const fs=require('node:fs'),c=require('node:crypto');console.log(c.createHash('sha256').update(fs.readFileSync('${file}')).digest('hex'))`,
+    `const fs=require('node:fs'),c=require('node:crypto');console.log(c.createHash('sha256').update(fs.readFileSync('${target}')).digest('hex'))`,
   );
 }
 function restore() {
@@ -79,27 +80,22 @@ async function post(origin, endpoint, body, cookie) {
 
 function cleanup() {
   if (!/^pixb-config-test-[0-9a-f]{12}$/.test(project)) throw new Error('Unsafe cleanup project');
-  compose(['--profile', 'bootstrap', 'down', '--volumes', '--remove-orphans']);
+  compose(['down', '--volumes', '--remove-orphans']);
 }
 
 try {
   // Each volume and network belongs to this random project. No legacy/local
   // development resources or host directories are mounted or modified.
-  compose(['run', '--rm', '--no-deps', 'init-config']);
-  const originalDigest = digest();
-  const passwordDigest = inspectConfig(
-    "const fs=require('node:fs'),c=require('node:crypto');console.log(c.createHash('sha256').update(fs.readFileSync('/app/database-secret/postgres-password')).digest('hex'))",
-  );
-  compose(['run', '--rm', '--no-deps', 'init-config']);
-  assert.equal(digest(), originalDigest);
-  assert.equal(
-    inspectConfig(
-      "const fs=require('node:fs'),c=require('node:crypto');console.log(c.createHash('sha256').update(fs.readFileSync('/app/database-secret/postgres-password')).digest('hex'))",
-    ),
-    passwordDigest,
-  );
   compose(['up', '-d', '--no-build', '--wait', 'app']);
   let origin = await healthy();
+  const originalDigest = digest();
+  const passwordDigest = digest(passwordFile);
+  assert.equal(
+    inspectConfig(
+      `const fs=require('node:fs');for(const f of ['${file}','${passwordFile}'])console.log((fs.statSync(f).mode&0o777).toString(8))`,
+    ),
+    '600\n600',
+  );
   assert.equal(sql('SELECT COUNT(*) FROM users;'), '0');
   const setup = await post(origin, '/api/v1/setup', {
     admin: {
@@ -118,13 +114,14 @@ try {
   assert.notEqual(encrypted, secret);
   assert.equal(sql("SELECT COUNT(*) FROM settings WHERE key='instance.secrets_fingerprint';"), '1');
   console.log(
-    'PASS explicit fresh initialization is repeatable; secrets are separate; app uses read-only config and file-based DB password',
+    'PASS first start creates private, separate app keys and DB password without a setup step',
   );
 
   compose(['up', '-d', '--no-build', '--force-recreate', '--wait', 'db']);
   compose(['up', '-d', '--no-build', '--force-recreate', '--no-deps', '--wait', 'app']);
   origin = await healthy();
   assert.equal(digest(), originalDigest);
+  assert.equal(digest(passwordFile), passwordDigest);
   assert.equal((await fetch(`${origin}/api/v1/user`, { headers: { Cookie: cookie } })).status, 200);
   const token = new TOTP({
     secret: Secret.fromBase32(secret),
@@ -157,13 +154,20 @@ try {
   inspectConfig(`require('node:fs').unlinkSync('${file}')`);
   rejected(/Persistent secrets are missing/);
   assert.equal(inspectConfig(`console.log(require('node:fs').existsSync('${file}'))`), 'false');
-  assert.match(
-    compose(['run', '--rm', '--no-deps', 'init-config'], { failure: true }),
-    /Incomplete installation secrets/,
-  );
   restore();
+  const missingPassword = '/run/pixb-database/missing-password';
+  assert.match(
+    compose(['run', '--rm', '--no-deps', '-e', `POSTGRES_PASSWORD_FILE=${missingPassword}`, 'db'], {
+      failure: true,
+    }),
+    /already holds data/,
+  );
+  assert.equal(
+    inspectConfig(`console.log(require('node:fs').existsSync('${missingPassword}'))`),
+    'false',
+  );
   console.log(
-    'PASS corrupt/missing config and incomplete bootstrap refuse to invent replacement keys',
+    'PASS corrupt/missing config and a missing DB password for existing data refuse to invent replacements',
   );
 
   inspectConfig(
