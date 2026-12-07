@@ -4,7 +4,7 @@ Everything you need to install, configure, upgrade and back up PixB with Docker 
 
 ## Requirements
 
-- Docker with the Compose plugin (`docker compose`, not `docker-compose`).
+- Docker with the Compose plugin 2.17 or later (`docker compose`, not `docker-compose`).
 - An x86-64 (`linux/amd64`) machine: the published images are built for that platform only.
 - A free host port: PixB uses `3010` unless you set `PIXB_PORT`.
 - Network access to `ghcr.io` to pull the images.
@@ -38,7 +38,7 @@ Then [check that it works](#check-that-it-works) and open `http://127.0.0.1:3010
 Clone the release you want and build with the build override, which names the images `pixb:local` and `pixb-postgres:local`:
 
 ```sh
-git clone --branch v1.1.2 https://github.com/Vulptik/pixb.git
+git clone --branch v1.2.0 https://github.com/Vulptik/pixb.git
 cd pixb
 cp .env.example .env
 ```
@@ -304,7 +304,7 @@ The tool never overwrites an existing folder. A folder marked `.incomplete` is a
 Clone the release you run (the same tag as `PIXB_VERSION`); it needs only Node built-ins, so no `npm install`. Each backup needs a new folder, so name it with the date. An example weekly `cron` entry for a user who can run Docker, to adapt:
 
 ```sh
-git clone --depth 1 --branch v1.1.2 https://github.com/Vulptik/pixb.git /opt/pixb-release
+git clone --depth 1 --branch v1.2.0 https://github.com/Vulptik/pixb.git /opt/pixb-release
 0 3 * * 0  cd /opt/pixb-release && node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)
 ```
 
