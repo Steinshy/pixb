@@ -182,7 +182,7 @@ function cleanup() {
   for (const project of projects) {
     if (!/^pixb-(backup-test|restore)-[a-f0-9]{12}$/.test(project))
       throw new Error('Unsafe drill cleanup project');
-    compose(project, ['--profile', 'bootstrap', 'down', '--volumes', '--remove-orphans']);
+    compose(project, ['down', '--volumes', '--remove-orphans']);
     // A deliberately failed restore may have volumes that Compose never mounted.
     for (const name of projectResources(project, 'volume')) {
       if (!name.startsWith(project + '_')) throw new Error('Unsafe drill volume');
@@ -210,7 +210,6 @@ try {
     assert.notEqual(nextImage, env.PIXB_IMAGE, 'Old and new app images must have distinct IDs');
   }
   const noPull = upgrade ? ['--pull', 'never'] : [];
-  compose(source, ['run', '--rm', '--no-deps', ...noPull, 'init-config']);
   compose(source, ['up', '-d', '--no-build', ...noPull, '--wait', 'app']);
   let url = await origin(source);
   const setup = await json(url, '/api/v1/setup', {

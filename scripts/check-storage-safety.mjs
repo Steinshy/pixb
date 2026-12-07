@@ -79,7 +79,7 @@ async function upload(origin, text = 'keep this existing file') {
 function cleanup() {
   if (!/^pixb-storage-test-[a-f0-9]{12}$/.test(project) || !override.startsWith(root + path.sep))
     throw new Error('Unsafe cleanup target');
-  compose(['--profile', 'bootstrap', 'down', '--volumes', '--remove-orphans']);
+  compose(['down', '--volumes', '--remove-orphans']);
   try {
     unlinkSync(override);
   } catch (error) {
@@ -88,7 +88,6 @@ function cleanup() {
 }
 
 try {
-  compose(['run', '--rm', '--no-deps', 'init-config']);
   compose(['up', '-d', '--no-build', '--wait', 'app']);
   let origin = await healthy();
   const setup = await fetch(`${origin}/api/v1/setup`, {

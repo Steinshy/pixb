@@ -9,10 +9,13 @@ const upstream =
   'postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873';
 const prefix = `pixb-pg-check-${randomBytes(6).toString('hex')}`;
 const volume = `${prefix}-data`;
+const freshVolume = `${prefix}-fresh`;
+const secretVolume = `${prefix}-secret`;
 const container = `${prefix}-db`;
 const claim = randomBytes(24).toString('hex');
 const password = randomBytes(24).toString('hex');
-let claimed = false;
+const passwordFile = '/run/pixb-database/postgres-password';
+const claimed = [];
 let running = false;
 
 function docker(args, input) {
@@ -43,7 +46,31 @@ function sql(query, database = 'probe') {
     query,
   );
 }
-async function start(databaseImage) {
+function claimVolume(name) {
+  docker(['volume', 'create', '--label', `pixb.check.claim=${claim}`, name]);
+  assert.equal(
+    JSON.parse(docker(['volume', 'inspect', name]))[0].Labels['pixb.check.claim'],
+    claim,
+  );
+  claimed.push(name);
+}
+const passwordMounts = (data) => [
+  '--mount',
+  `type=volume,src=${data},dst=/var/lib/postgresql`,
+  '--mount',
+  `type=volume,src=${secretVolume},dst=/run/pixb-database`,
+  '-e',
+  `POSTGRES_PASSWORD_FILE=${passwordFile}`,
+];
+async function start(
+  databaseImage,
+  options = [
+    '--mount',
+    `type=volume,src=${volume},dst=/var/lib/postgresql`,
+    '-e',
+    `POSTGRES_PASSWORD=${password}`,
+  ],
+) {
   docker([
     'run',
     '-d',
@@ -53,14 +80,11 @@ async function start(databaseImage) {
     `pixb.check.claim=${claim}`,
     '--network',
     'none',
-    '--mount',
-    `type=volume,src=${volume},dst=/var/lib/postgresql`,
+    ...options,
     '-e',
     'POSTGRES_USER=probe',
     '-e',
     'POSTGRES_DB=probe',
-    '-e',
-    `POSTGRES_PASSWORD=${password}`,
     databaseImage,
   ]);
   running = true;
@@ -97,12 +121,7 @@ const snapshotQuery = `
 `;
 
 try {
-  docker(['volume', 'create', '--label', `pixb.check.claim=${claim}`, volume]);
-  assert.equal(
-    JSON.parse(docker(['volume', 'inspect', volume]))[0].Labels['pixb.check.claim'],
-    claim,
-  );
-  claimed = true;
+  claimVolume(volume);
   const hashes = (databaseImage) =>
     docker([
       'run',
@@ -208,17 +227,60 @@ try {
   assert.equal(sql(snapshotQuery), after);
   assert.equal(sql(snapshotQuery, 'restored'), after);
   console.log('PASS returning to the exact upstream version preserves writes and restored data');
+  stop();
+
+  claimVolume(freshVolume);
+  claimVolume(secretVolume);
+  const inspectPassword = () =>
+    docker([
+      'run',
+      '--rm',
+      '--network',
+      'none',
+      '--mount',
+      `type=volume,src=${secretVolume},dst=/run/pixb-database`,
+      '--entrypoint',
+      'sh',
+      image,
+      '-c',
+      `stat -c '%u:%g %a' /run/pixb-database ${passwordFile} && sha256sum < ${passwordFile}`,
+    ]);
+  assert.throws(
+    () => docker(['run', '--rm', '--network', 'none', ...passwordMounts(volume), image]),
+    /already holds data/,
+  );
+  assert.throws(inspectPassword, /No such file/);
+  await start(image, passwordMounts(freshVolume));
+  const [directoryOwner, fileOwner, created] = inspectPassword().split('\n');
+  assert.equal(directoryOwner, '1001:1001 700');
+  assert.equal(fileOwner, '1001:1001 600');
+  assert.equal(
+    docker([
+      'exec',
+      container,
+      'sh',
+      '-c',
+      `PGPASSWORD="$(cat ${passwordFile})" psql -h 127.0.0.1 -U probe -d probe -Atc 'SELECT 1;'`,
+    ]),
+    '1',
+  );
+  stop();
+  await start(image, passwordMounts(freshVolume));
+  assert.equal(inspectPassword().split('\n')[2], created);
+  console.log(
+    'PASS a new database creates its own private password, keeps it on restart, and refuses to replace a lost one',
+  );
 } finally {
   if (running) {
     const info = JSON.parse(docker(['inspect', container]))[0];
     assert.equal(info.Config.Labels['pixb.check.claim'], claim);
     stop();
   }
-  if (claimed) {
+  for (const name of claimed) {
     assert.equal(
-      JSON.parse(docker(['volume', 'inspect', volume]))[0].Labels['pixb.check.claim'],
+      JSON.parse(docker(['volume', 'inspect', name]))[0].Labels['pixb.check.claim'],
       claim,
     );
-    docker(['volume', 'rm', volume]);
+    docker(['volume', 'rm', name]);
   }
 }

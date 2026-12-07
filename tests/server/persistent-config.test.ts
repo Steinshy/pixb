@@ -90,6 +90,16 @@ it('does not overwrite corrupted or truncated config even when original environm
   await expect(prepareSecrets(database(), env)).rejects.toThrow('will not be replaced');
   expect(readFileSync(configFile(env), 'utf8')).toBe('{"version":');
 });
+it('refuses to generate keys for a new database next to an existing library', async () => {
+  env.STORAGE_PATH = path.join(directory, 'files');
+  mkdirSync(path.join(env.STORAGE_PATH, 'tus-uploads'), { recursive: true });
+  await prepareSecrets(database(), env);
+  rmSync(configFile(env));
+  mkdirSync(path.join(env.STORAGE_PATH, 'uploads'));
+  writeFileSync(path.join(env.STORAGE_PATH, 'uploads', 'original'), 'existing file');
+  await expect(prepareSecrets(database(), env)).rejects.toThrow('library already holds files');
+  expect(existsSync(configFile(env))).toBe(false);
+});
 it('rejects partial environment key imports', async () => {
   await expect(
     prepareSecrets(database(), { ...env, JWT_SECRET: 'one-key-'.repeat(8) }),

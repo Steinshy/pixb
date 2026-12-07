@@ -157,6 +157,10 @@ async function prepareSecrets(client, env = process.env) {
       throw new Error(
         'Persistent secrets are missing for an existing database. Restore the config backup; replacement keys will not be generated.',
       );
+    if (!suppliedPair(env) && libraryHasFiles(env.STORAGE_PATH))
+      throw new Error(
+        'Persistent secrets are missing but the library already holds files. Restore the config backup; replacement keys will not be generated.',
+      );
     config = suppliedPair(env)
       ? validate({
           version: 1,
@@ -212,6 +216,10 @@ function libraryIsEmpty(directory) {
   return catalogDataEntries(directory).every(
     (entry) => entry.isDirectory() && libraryIsEmpty(path.join(directory, entry.name)),
   );
+}
+function libraryHasFiles(directory) {
+  if (!directory || !fs.existsSync(directory)) return false;
+  return !libraryIsEmpty(path.resolve(directory));
 }
 function initialize(env = process.env, { automatic = false } = {}) {
   const databaseDirectory = env.PIXB_DATABASE_SECRET_PATH || '/app/database-secret';

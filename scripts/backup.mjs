@@ -444,8 +444,7 @@ async function restore(directory, publicUrl, deploymentDirectory) {
     compose(['up', '-d', '--no-build', '--no-deps', '--wait', 'app']);
     const port = compose(['port', 'app', '3000']);
     const config = JSON.parse(compose(['config', '--format', 'json']));
-    delete config.services['init-config'];
-    delete config['x-pixb-image'];
+    delete config['x-defaults'];
     for (const item of Object.values(config.services)) delete item.build;
     config.services.app.ports[0].published = port.split(':').at(-1);
     const deploymentFile = path.join(deploymentDirectory, 'compose.restore.yml');

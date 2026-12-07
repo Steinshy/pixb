@@ -6,10 +6,12 @@ COPY docker/trim-postgres.sh /tmp/trim-postgres.sh
 RUN sh /tmp/trim-postgres.sh && rm /tmp/trim-postgres.sh
 
 # Copy the resulting filesystem so deleted LLVM files do not survive in layers.
-# Preserve the upstream entrypoint, ownership, volume layout, and stop behavior.
+# Preserve the upstream ownership, volume layout, and stop behavior. The PixB entrypoint only
+# adds first-install password creation in front of the upstream one.
 FROM scratch
 # hadolint ignore=DL3067 # This stage deliberately preserves the trimmed upstream filesystem.
 COPY --from=trimmed / /
+COPY --chmod=755 docker/postgres-entrypoint.sh /usr/local/bin/pixb-entrypoint.sh
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     LANG=en_US.utf8 \
     PG_MAJOR=18 \
@@ -20,5 +22,5 @@ LABEL org.opencontainers.image.title="PixB PostgreSQL (without optional LLVM JIT
 VOLUME /var/lib/postgresql
 STOPSIGNAL SIGINT
 EXPOSE 5432
-ENTRYPOINT ["docker-entrypoint.sh"]
+ENTRYPOINT ["pixb-entrypoint.sh"]
 CMD ["postgres", "-c", "jit=off"]
