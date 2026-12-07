@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Standard database image. Rebase deliberately and rerun the container checks in CONTRIBUTING.md.
-ARG POSTGRES_BASE=postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873
+ARG POSTGRES_BASE=postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
 FROM ${POSTGRES_BASE} AS trimmed
 COPY docker/trim-postgres.sh /tmp/trim-postgres.sh
 RUN sh /tmp/trim-postgres.sh && rm /tmp/trim-postgres.sh
@@ -15,10 +15,10 @@ COPY --chmod=755 docker/postgres-entrypoint.sh /usr/local/bin/pixb-entrypoint.sh
 ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     LANG=en_US.utf8 \
     PG_MAJOR=18 \
-    PG_VERSION=18.6 \
+    PG_VERSION=18.7 \
     PGDATA=/var/lib/postgresql/18/docker
 LABEL org.opencontainers.image.title="PixB PostgreSQL (without optional LLVM JIT)" \
-    org.opencontainers.image.base.name="postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873"
+    org.opencontainers.image.base.name="postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71"
 VOLUME /var/lib/postgresql
 STOPSIGNAL SIGINT
 EXPOSE 5432
