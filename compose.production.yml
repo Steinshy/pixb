@@ -1,52 +1,110 @@
-# Production Compose template. Keep the existing volumes on compatible app upgrades.
-# It runs the published images. To upgrade the app, set PIXB_VERSION in .env. The database image
-# only changes when a release's notes say so (PIXB_DATABASE_VERSION). To run your own build
-# instead, see compose.build.yml.
-# The first start creates the installation secrets; neither service replaces them for existing data.
+# PixB production Compose file
+#
+# Quick start
+#   1. Put your settings in a .env file next to this one (at least PUBLIC_URL).
+#   2. docker compose -f compose.production.yml up -d --wait
+#   3. Open http://127.0.0.1:3010/setup and create the first administrator.
+#
+# Settings (.env)
+#   PUBLIC_URL             Required. The address people use, e.g. https://pixb.example.com
+#   PIXB_PORT              Host port for the app. Default: 3010
+#   PIXB_BIND_ADDRESS      Host address to listen on. Default: 127.0.0.1 (this machine only)
+#   PIXB_VERSION           App version. Change it to upgrade.
+#   PIXB_DATABASE_VERSION  Database image version. Change it only when the release notes say so.
+#   TZ                     Time zone, e.g. Europe/Paris. Default: UTC
+#   PIXB_CPUS, PIXB_MEMORY                    Optional app limits, e.g. 2 and 2g. Default: none
+#   PIXB_DATABASE_CPUS, PIXB_DATABASE_MEMORY  Optional database limits, e.g. 1 and 1g. Default: none
+#
+# Your data
+#   Four volumes hold everything: config, database-secret, files and database. The first start
+#   creates the secrets, later starts keep them. Back up all four together, keep them on
+#   upgrades, and never delete them to fix an error.
+#
+# To run your own build instead of the published images, see compose.build.yml.
 name: pixb-production
 
+# Shared by every service: rotated logs, no privilege escalation, restart after reboots.
+x-defaults: &defaults
+  restart: unless-stopped
+  security_opt: ['no-new-privileges:true']
+  logging:
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '3'
+
 services:
+  ###################################################
+  # PixB
+  ###################################################
   app:
+    <<: *defaults
     image: ${PIXB_IMAGE:-ghcr.io/vulptik/pixb:${PIXB_VERSION:-1.1.2}}
-    restart: unless-stopped
     ports:
       - '${PIXB_BIND_ADDRESS:-127.0.0.1}:${PIXB_PORT:-3010}:3000'
     environment:
+      PUBLIC_URL: ${PUBLIC_URL:?Set the client-facing PixB address}
+      TZ: ${TZ:-UTC}
+      STORAGE_PATH: /app/storage
       # The trailing dot stops a stopped db service from resolving through the host's search domain.
       DATABASE_HOST: db.
       POSTGRES_USER: pixb
       POSTGRES_DB: pixb
       POSTGRES_PASSWORD_FILE: /run/pixb-database/postgres-password
-      PUBLIC_URL: ${PUBLIC_URL:?Set the client-facing PixB address}
-      STORAGE_PATH: /app/storage
       # Set RECOVERY_MODE=true in .env only while completing /recover; empty keeps it off.
       RECOVERY_MODE: ${RECOVERY_MODE:-}
     volumes:
       - config:/app/config
-      - database-secret:/run/pixb-database:ro
       - files:/app/storage
+      - database-secret:/run/pixb-database:ro
+    networks: [default, backend]
     depends_on:
       db:
         condition: service_healthy
+        restart: true
+    deploy:
+      resources:
+        limits:
+          cpus: '${PIXB_CPUS:-0}'
+          memory: ${PIXB_MEMORY:-0}
 
+  ###################################################
+  # PostgreSQL
+  ###################################################
   db:
+    <<: *defaults
     image: ${PIXB_DATABASE_IMAGE:-ghcr.io/vulptik/pixb-postgres:${PIXB_DATABASE_VERSION:-1.1.2}}
-    restart: unless-stopped
+    stop_grace_period: 30s
     environment:
+      TZ: ${TZ:-UTC}
       POSTGRES_USER: pixb
       POSTGRES_DB: pixb
       POSTGRES_PASSWORD_FILE: /run/pixb-database/postgres-password
     volumes:
-      - database-secret:/run/pixb-database
       - database:/var/lib/postgresql
+      - database-secret:/run/pixb-database
+    networks: [backend]
     healthcheck:
       test: [CMD-SHELL, 'pg_isready -U pixb -d pixb']
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 30s
+    deploy:
+      resources:
+        limits:
+          cpus: '${PIXB_DATABASE_CPUS:-0}'
+          memory: ${PIXB_DATABASE_MEMORY:-0}
+
+networks:
+  # The app's network: the published port and outgoing mail.
+  default:
+  # Internal only, with no route out of the host: just the app and its database.
+  backend:
+    internal: true
 
 volumes:
-  config:
-  database-secret:
-  files:
-  database:
+  config: # Signing and encryption keys
+  files: # Originals, avatars, previews and resumable uploads
+  database-secret: # The database password
+  database: # PostgreSQL data
