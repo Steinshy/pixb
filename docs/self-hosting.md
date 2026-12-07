@@ -22,11 +22,10 @@ curl -fLO \
 curl -fL -o .env \
   https://github.com/Vulptik/pixb/releases/latest/download/env.example
 docker compose -f compose.production.yml pull
-docker compose -f compose.production.yml run --rm --no-deps init-config
-docker compose -f compose.production.yml up -d --wait app
+docker compose -f compose.production.yml up -d --wait
 ```
 
-`init-config` creates the instance keys once and never overwrites them. `up --wait` returns when the app reports healthy (about 20 seconds on a fresh install).
+The first start creates the database password and the instance keys, and later starts keep them. `up --wait` returns when the app reports healthy (about 20 seconds on a fresh install).
 
 `PUBLIC_URL` defaults to `http://localhost:3010`, fine for a local trial. Otherwise set it to the address people will use (with the port, if you changed `PIXB_PORT`) before running `up`.
 
@@ -50,7 +49,7 @@ The build needs `PUBLIC_URL`, so set it in `.env` first, along with `PIXB_IMAGE=
 docker compose -f compose.production.yml -f compose.build.yml build
 ```
 
-Run `init-config` and start the app as above, without the `pull`.
+Start it as above, without the `pull`.
 
 To generate your `.env` in the browser, use the config builder on the [website version of this page](https://vulptik.github.io/pixb/docs/self-hosting.html#config-builder).
 
@@ -222,14 +221,17 @@ Traefik has no request body limit, so large API uploads pass. It replaces the `X
 
 ## Configuration
 
-| Setting                             | What it does                                                                                                    |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_URL`                        | The address people use. A plain origin: no path, query or credentials; hosting under a subpath isn’t supported. |
-| `PIXB_BIND_ADDRESS`                 | Host address the app listens on (default `127.0.0.1`).                                                          |
-| `PIXB_PORT`                         | Host port (default `3010`).                                                                                     |
-| `PIXB_VERSION`                      | App image version. Defaults to the release the Compose file came from.                                          |
-| `PIXB_DATABASE_VERSION`             | Database image version. Change it only when release notes say so.                                               |
-| `PIXB_IMAGE`, `PIXB_DATABASE_IMAGE` | Replace the image names entirely, for example with your own builds.                                             |
+| Setting                                      | What it does                                                                                                    |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`                                 | The address people use. A plain origin: no path, query or credentials; hosting under a subpath isn’t supported. |
+| `PIXB_BIND_ADDRESS`                          | Host address the app listens on (default `127.0.0.1`).                                                          |
+| `PIXB_PORT`                                  | Host port (default `3010`).                                                                                     |
+| `PIXB_VERSION`                               | App image version. Defaults to the release the Compose file came from.                                          |
+| `PIXB_DATABASE_VERSION`                      | Database image version. Change it only when release notes say so.                                               |
+| `PIXB_IMAGE`, `PIXB_DATABASE_IMAGE`          | Replace the image names entirely, for example with your own builds.                                             |
+| `TZ`                                         | Time zone of both containers, for example `Europe/Paris` (default `UTC`).                                       |
+| `PIXB_CPUS`, `PIXB_MEMORY`                   | Optional CPU and memory limits for the app, for example `2` and `2g`. No limit by default.                      |
+| `PIXB_DATABASE_CPUS`, `PIXB_DATABASE_MEMORY` | The same limits for the database.                                                                               |
 
 Administrators can override the public address under Settings → Instance → Advanced.
 
@@ -271,6 +273,8 @@ Everything lives in four volumes. Back them up together:
    docker compose -f compose.production.yml pull app
    docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
    ```
+
+When the release notes say the Compose file changed, download the new `compose.production.yml` first and start everything with `docker compose -f compose.production.yml up -d --wait` instead, so the database is recreated with it.
 
 If you [built from source](#build-from-source), `pull` fails on the local images: check out the new tag in your clone (`git fetch --tags && git checkout vX.Y.Z`), rebuild, then run only the `up` command.
 
@@ -373,10 +377,10 @@ docker compose -f compose.production.yml stop
 Start it again:
 
 ```sh
-docker compose -f compose.production.yml up -d --wait app
+docker compose -f compose.production.yml up -d --wait
 ```
 
-`down` removes the containers and network but keeps the four volumes, so `up` brings the same installation back:
+`down` removes the containers and networks but keeps the four volumes, so `up` brings the same installation back:
 
 ```sh
 docker compose -f compose.production.yml down
