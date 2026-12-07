@@ -31,10 +31,11 @@ curl -fsSLO https://github.com/Vulptik/pixb/releases/latest/download/compose.pro
 curl -fsSL -o .env https://github.com/Vulptik/pixb/releases/latest/download/env.example
 
 docker compose -f compose.production.yml pull
-docker compose -f compose.production.yml up -d --wait
+docker compose -f compose.production.yml run --rm --no-deps init-config
+docker compose -f compose.production.yml up -d --wait app
 ```
 
-Open [localhost:3010/setup](http://localhost:3010/setup) to create the first administrator, then drop a file into the library. The app listens on localhost by default. The first start creates the instance keys and database password.
+Open [localhost:3010/setup](http://localhost:3010/setup) to create the first administrator, then drop a file into the library. The app listens on localhost by default. The one-time initialization step creates the instance keys and database password.
 
 Prefer to build the images yourself? Clone the repository and follow [build from source](docs/self-hosting.md#build-from-source).
 
