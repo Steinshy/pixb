@@ -4,7 +4,7 @@ Everything you need to install, configure, upgrade and back up PixB with Docker 
 
 ## Requirements
 
-- Docker with the Compose plugin (`docker compose`, not `docker-compose`).
+- Docker with the Compose plugin 2.17 or later (`docker compose`, not `docker-compose`).
 - An x86-64 (`linux/amd64`) machine: the published images are built for that platform only.
 - A free host port: PixB uses `3010` unless you set `PIXB_PORT`.
 - Network access to `ghcr.io` to pull the images.
@@ -22,11 +22,10 @@ curl -fLO \
 curl -fL -o .env \
   https://github.com/Vulptik/pixb/releases/latest/download/env.example
 docker compose -f compose.production.yml pull
-docker compose -f compose.production.yml run --rm --no-deps init-config
-docker compose -f compose.production.yml up -d --wait app
+docker compose -f compose.production.yml up -d --wait
 ```
 
-`init-config` creates the instance keys once and never overwrites them. `up --wait` returns when the app reports healthy (about 20 seconds on a fresh install).
+The first start creates the database password and the instance keys, and later starts keep them. `up --wait` returns when the app reports healthy (about 20 seconds on a fresh install).
 
 `PUBLIC_URL` defaults to `http://localhost:3010`, fine for a local trial. Otherwise set it to the address people will use (with the port, if you changed `PIXB_PORT`) before running `up`.
 
@@ -39,7 +38,7 @@ Then [check that it works](#check-that-it-works) and open `http://127.0.0.1:3010
 Clone the release you want and build with the build override, which names the images `pixb:local` and `pixb-postgres:local`:
 
 ```sh
-git clone --branch v1.1.2 https://github.com/Vulptik/pixb.git
+git clone --branch v1.2.0 https://github.com/Vulptik/pixb.git
 cd pixb
 cp .env.example .env
 ```
@@ -50,7 +49,7 @@ The build needs `PUBLIC_URL`, so set it in `.env` first, along with `PIXB_IMAGE=
 docker compose -f compose.production.yml -f compose.build.yml build
 ```
 
-Run `init-config` and start the app as above, without the `pull`.
+Start it as above, without the `pull`.
 
 To generate your `.env` in the browser, use the config builder on the [website version of this page](https://vulptik.github.io/pixb/docs/self-hosting.html#config-builder).
 
@@ -222,14 +221,17 @@ Traefik has no request body limit, so large API uploads pass. It replaces the `X
 
 ## Configuration
 
-| Setting                             | What it does                                                                                                    |
-| ----------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_URL`                        | The address people use. A plain origin: no path, query or credentials; hosting under a subpath isn’t supported. |
-| `PIXB_BIND_ADDRESS`                 | Host address the app listens on (default `127.0.0.1`).                                                          |
-| `PIXB_PORT`                         | Host port (default `3010`).                                                                                     |
-| `PIXB_VERSION`                      | App image version. Defaults to the release the Compose file came from.                                          |
-| `PIXB_DATABASE_VERSION`             | Database image version. Change it only when release notes say so.                                               |
-| `PIXB_IMAGE`, `PIXB_DATABASE_IMAGE` | Replace the image names entirely, for example with your own builds.                                             |
+| Setting                                      | What it does                                                                                                    |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`                                 | The address people use. A plain origin: no path, query or credentials; hosting under a subpath isn’t supported. |
+| `PIXB_BIND_ADDRESS`                          | Host address the app listens on (default `127.0.0.1`).                                                          |
+| `PIXB_PORT`                                  | Host port (default `3010`).                                                                                     |
+| `PIXB_VERSION`                               | App image version. Defaults to the release the Compose file came from.                                          |
+| `PIXB_DATABASE_VERSION`                      | Database image version. Change it only when release notes say so.                                               |
+| `PIXB_IMAGE`, `PIXB_DATABASE_IMAGE`          | Replace the image names entirely, for example with your own builds.                                             |
+| `TZ`                                         | Time zone of both containers, for example `Europe/Paris` (default `UTC`).                                       |
+| `PIXB_CPUS`, `PIXB_MEMORY`                   | Optional CPU and memory limits for the app, for example `2` and `2g`. No limit by default.                      |
+| `PIXB_DATABASE_CPUS`, `PIXB_DATABASE_MEMORY` | The same limits for the database.                                                                               |
 
 Administrators can override the public address under Settings → Instance → Advanced.
 
@@ -272,6 +274,8 @@ Everything lives in four volumes. Back them up together:
    docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
    ```
 
+When the release notes say the Compose file changed, download the new `compose.production.yml` first and start everything with `docker compose -f compose.production.yml up -d --wait` instead, so the database is recreated with it.
+
 If you [built from source](#build-from-source), `pull` fails on the local images: check out the new tag in your clone (`git fetch --tags && git checkout vX.Y.Z`), rebuild, then run only the `up` command.
 
 The new version applies its database migrations on start. Check existing files, a new upload and your share links before letting people back in. PixB never downgrades a database, so going back means [restoring](#restore) the backup you took. If a migration fails or the schema isn’t recognized, PixB stops without changing anything: keep your data as it is, read the logs, and go back to the previous image or restore your backup.
@@ -300,7 +304,7 @@ The tool never overwrites an existing folder. A folder marked `.incomplete` is a
 Clone the release you run (the same tag as `PIXB_VERSION`); it needs only Node built-ins, so no `npm install`. Each backup needs a new folder, so name it with the date. An example weekly `cron` entry for a user who can run Docker, to adapt:
 
 ```sh
-git clone --depth 1 --branch v1.1.2 https://github.com/Vulptik/pixb.git /opt/pixb-release
+git clone --depth 1 --branch v1.2.0 https://github.com/Vulptik/pixb.git /opt/pixb-release
 0 3 * * 0  cd /opt/pixb-release && node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)
 ```
 
@@ -373,10 +377,10 @@ docker compose -f compose.production.yml stop
 Start it again:
 
 ```sh
-docker compose -f compose.production.yml up -d --wait app
+docker compose -f compose.production.yml up -d --wait
 ```
 
-`down` removes the containers and network but keeps the four volumes, so `up` brings the same installation back:
+`down` removes the containers and networks but keeps the four volumes, so `up` brings the same installation back:
 
 ```sh
 docker compose -f compose.production.yml down

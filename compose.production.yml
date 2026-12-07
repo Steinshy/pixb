@@ -39,7 +39,7 @@ services:
   ###################################################
   app:
     <<: *defaults
-    image: ${PIXB_IMAGE:-ghcr.io/vulptik/pixb:${PIXB_VERSION:-1.1.2}}
+    image: ${PIXB_IMAGE:-ghcr.io/vulptik/pixb:${PIXB_VERSION:-1.2.0}}
     ports:
       - '${PIXB_BIND_ADDRESS:-127.0.0.1}:${PIXB_PORT:-3010}:3000'
     environment:
@@ -73,7 +73,7 @@ services:
   ###################################################
   db:
     <<: *defaults
-    image: ${PIXB_DATABASE_IMAGE:-ghcr.io/vulptik/pixb-postgres:${PIXB_DATABASE_VERSION:-1.1.2}}
+    image: ${PIXB_DATABASE_IMAGE:-ghcr.io/vulptik/pixb-postgres:${PIXB_DATABASE_VERSION:-1.2.0}}
     stop_grace_period: 30s
     environment:
       TZ: ${TZ:-UTC}

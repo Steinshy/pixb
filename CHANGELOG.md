@@ -2,6 +2,31 @@
 
 All notable changes to PixB are listed here. Upgrade steps and image digests are in each [GitHub release](https://github.com/Vulptik/pixb/releases).
 
+## [1.2.0](https://github.com/Vulptik/pixb/releases/tag/v1.2.0) - 2026-12-07
+
+PixB 1.2.0 installs with a single `up` command: the separate `init-config` step is gone, and the Compose file is friendlier and safer by default.
+
+### Added
+
+- The database image creates its password on the first start of an empty database.
+- The app refuses to create new keys when the library already holds files, so a lost config volume can't silently replace them.
+- `TZ` setting and optional CPU and memory limits for the app and the database.
+
+### Fixed
+
+- The appearance menu keeps a fixed width.
+
+### Changed
+
+- New installs no longer run `init-config`; `docker compose up -d --wait` creates the secrets on the first start.
+- The Compose file is commented setting by setting, keeps the database on an internal network, turns on `no-new-privileges`, rotates container logs and restarts the app when the database restarts. It needs Docker Compose 2.17 or later.
+- The database image is based on PostgreSQL 18.7.
+
+### Docs
+
+- Install and upgrade steps use a single `up` command; Compose 2.17 or later is listed in the requirements.
+- Changelog for every release.
+
 ## [1.1.2](https://github.com/Vulptik/pixb/releases/tag/v1.1.2) - 2026-12-04
 
 PixB 1.1.2 adds collection search and sorting, a system appearance option and stable API error codes, along with interface polish and fixes.

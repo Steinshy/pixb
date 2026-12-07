@@ -257,11 +257,17 @@
     const inputs = Object.fromEntries(
       [...builder.querySelectorAll('[data-field]')].map((input) => [input.dataset.field, input]),
     );
-    const COMMANDS = [
-      'docker compose -f compose.production.yml pull',
-      'docker compose -f compose.production.yml run --rm --no-deps init-config',
-      'docker compose -f compose.production.yml up -d --wait app',
-    ].join('\n');
+    const COMPOSE = 'docker compose -f compose.production.yml';
+    // Compose files from releases before 1.2.0 still need their separate init-config step.
+    const commands = (version) => {
+      const [major, minor] = version.split('.').map(Number);
+      const legacy = /^\d/.test(version) && (major < 1 || (major === 1 && minor < 2));
+      return [
+        `${COMPOSE} pull`,
+        ...(legacy ? [`${COMPOSE} run --rm --no-deps init-config`] : []),
+        `${COMPOSE} up -d --wait${legacy ? ' app' : ''}`,
+      ].join('\n');
+    };
 
     const isAddress = (value) => {
       const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
@@ -328,7 +334,7 @@
       downloadCompose.href = `https://github.com/Vulptik/pixb/releases/${pinned ? `download/v${version}` : 'latest/download'}/compose.production.yml`;
       pre.classList.toggle('is-empty', !ready);
       output.textContent = ready
-        ? `# Add to .env\n${lines.join('\n')}\n\n# Then run\n${COMMANDS}`
+        ? `# Add to .env\n${lines.join('\n')}\n\n# Then run\n${commands(pinned ? version : '')}`
         : valid
           ? 'Enter a valid PUBLIC_URL to generate your config.'
           : 'Fix the highlighted fields to generate your config.';
