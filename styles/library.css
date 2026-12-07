@@ -2626,7 +2626,7 @@ img[data-priority] {
   color: var(--accent);
 }
 .theme-menu {
-  min-width: 132px;
+  width: 190px;
 }
 .menu-option-label {
   display: flex;
