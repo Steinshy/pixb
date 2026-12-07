@@ -76,7 +76,8 @@ jobs:
         run: npm run db:check
 
       - name: Tests with the 90% coverage gate
-        run: npm run test:coverage
+        # Threads reduce worker startup time while keeping test files isolated.
+        run: npm run test:coverage -- --pool=threads
 
       - name: Lint
         run: npm run lint
