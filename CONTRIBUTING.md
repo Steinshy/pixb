@@ -90,8 +90,9 @@ upgrade between two app builds. It pulls any image that is not present locally.
 
 Bump `version` in `package.json` and the `PIXB_VERSION` default in `compose.production.yml` (and
 `PIXB_DATABASE_VERSION` when the database image changed), then push a matching tag such as `v1.0.0`.
-The release workflow checks the versions, runs CI, publishes both images to GitHub Container
-Registry with build provenance, and opens a draft release with the install files attached.
+Only the maintainer can push release tags. The release workflow checks the versions, runs CI, waits
+for the maintainer's approval, publishes both images to GitHub Container Registry and Docker Hub
+with build provenance, and opens a draft release with the install files attached.
 
 ## License
 
