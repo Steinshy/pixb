@@ -6,7 +6,7 @@ import { randomBytes } from 'node:crypto';
 const image = process.argv[2] || process.env.PIXB_DATABASE_IMAGE || 'pixb-postgres:local';
 const upstream =
   process.argv[3] ||
-  'postgres:18-alpine@sha256:77f585114c32fbca283dc835b0596f4e52b51b4c6662d7810b2f4084f60a1873';
+  'postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71';
 const prefix = `pixb-pg-check-${randomBytes(6).toString('hex')}`;
 const volume = `${prefix}-data`;
 const freshVolume = `${prefix}-fresh`;

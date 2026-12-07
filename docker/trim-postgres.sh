@@ -3,7 +3,7 @@ set -eu
 
 # Fail rather than silently repackaging an unreviewed PostgreSQL major/version.
 test "$PG_MAJOR" = 18
-test "$PG_VERSION" = 18.6
+test "$PG_VERSION" = 18.7
 test -f /usr/local/lib/postgresql/llvmjit.so
 rm /usr/local/lib/postgresql/llvmjit.so /usr/local/lib/postgresql/llvmjit_types.bc
 rm -r /usr/local/lib/postgresql/bitcode
