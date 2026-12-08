@@ -156,3 +156,41 @@ it('dismisses from the backdrop but not from a press inside the panel', () => {
   fireEvent.mouseDown(document.querySelector('.modal-backdrop')!);
   expect(close).toHaveBeenCalledOnce();
 });
+
+it('reopens instead of closing when an action blocks dismissal mid-animation', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({ matches: false })),
+  );
+  const close = vi.fn();
+  const tree = (allowed: boolean) => (
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Dialog title="Pending" onClose={close} canClose={allowed}>
+        Content
+      </Dialog>
+    </NextIntlClientProvider>
+  );
+  const view = render(tree(true));
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(screen.getByRole('dialog').parentElement).toHaveAttribute('data-state', 'closed');
+  view.rerender(tree(false));
+  act(() => vi.advanceTimersByTime(160));
+  expect(close).not.toHaveBeenCalled();
+  expect(screen.getByRole('dialog').parentElement).toHaveAttribute('data-state', 'open');
+});
+
+it('does not take focus when it opens behind another dialog', () => {
+  const outside = document.createElement('button');
+  document.body.append(outside);
+  outside.focus();
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Dialog title="Behind" onClose={vi.fn()} inactive>
+        <button>Inside</button>
+      </Dialog>
+    </NextIntlClientProvider>,
+  );
+  expect(document.activeElement).toBe(outside);
+  outside.remove();
+});

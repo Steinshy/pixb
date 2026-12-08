@@ -163,6 +163,11 @@ it('uses a fullscreen mobile editor and rescales a panned crop when its viewport
   fireEvent.click(screen.getByText('applyAvatar'));
   await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
   const initialExport = [...mocks.draw.mock.calls[0]];
+  act(() => resize([], {} as ResizeObserver));
+  expect(image.style.width).toBe('1126.4px');
+  Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 0 });
+  act(() => resize([], {} as ResizeObserver));
+  expect(image.style.width).toBe('1126.4px');
   Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 160 });
   act(() => resize([], {} as ResizeObserver));
   expect(image.style.width).toBe('563.2px');

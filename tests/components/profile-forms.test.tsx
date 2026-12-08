@@ -35,6 +35,7 @@ type BasicProps = {
   isOpen?: boolean;
   isDisabled?: boolean;
   onConfirm?: () => void;
+  errorMessage?: string;
 };
 
 vi.mock('next-intl', () => ({ useTranslations: () => translationMock }));
@@ -51,8 +52,10 @@ vi.mock('@/components/ui/EnhancedInput', () => ({
     type = 'text',
     onChange,
     onGenerate,
+    errorMessage,
   }: BasicProps) => (
     <label>
+      {errorMessage && <span>{errorMessage}</span>}
       {placeholder ?? field?.name ?? name}
       <input
         name={field?.name ?? name}
@@ -238,5 +241,56 @@ describe('profile management components', () => {
     await waitFor(() => expect(helperMock.showToast).toHaveBeenCalledWith(message, 'danger'));
     expect(update).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'updateProfile' })).toBeEnabled();
+  });
+  it.each([
+    [
+      'an API error without field details',
+      { error: { message: 'Forbidden' } },
+      'apiErrorForbidden',
+    ],
+    ['an empty response', {}, 'unknownError'],
+  ])('reports %s without clearing the new password', async (_label, result, message) => {
+    const { default: UpdatePassword } = await import('@/components/profile/UpdatePassword');
+    profileActionsMock.updatePassword.mockResolvedValueOnce(result);
+    const { container } = render(<UpdatePassword />, { wrapper: wrapperWithUser() });
+    fireEvent.click(screen.getByRole('button', { name: 'generate', exact: true }));
+    submitForm(container);
+    await waitFor(() => expect(helperMock.showToast).toHaveBeenCalledWith(message, 'danger'));
+    expect(screen.getByLabelText('newPassword')).toHaveValue('Valid123!');
+  });
+
+  it.each(['profile', 'password'] as const)(
+    'shows server field errors on the %s form',
+    async (kind) => {
+      const { default: UpdateProfile } = await import('@/components/profile/UpdateProfile');
+      const { default: UpdatePassword } = await import('@/components/profile/UpdatePassword');
+      const field = kind === 'profile' ? 'username' : 'password';
+      (kind === 'profile'
+        ? profileActionsMock.updateProfile
+        : profileActionsMock.updatePassword
+      ).mockResolvedValueOnce({
+        error: { message: 'Validation failed', status: 422, items: { [field]: ['is too long'] } },
+      });
+      const { container } = render(kind === 'profile' ? <UpdateProfile /> : <UpdatePassword />, {
+        wrapper: wrapperWithUser(),
+      });
+      if (kind === 'password')
+        fireEvent.click(screen.getByRole('button', { name: 'generate', exact: true }));
+      submitForm(container);
+      expect(
+        await screen.findByText((text) => text.startsWith(`fieldValidation.${field}.tooLong`)),
+      ).toBeInTheDocument();
+      expect(helperMock.showToast).not.toHaveBeenCalled();
+    },
+  );
+
+  it('renders no profile form without a signed-in user', async () => {
+    const { default: UpdateProfile } = await import('@/components/profile/UpdateProfile');
+    const { container } = render(
+      <userContext.Provider value={{ data: null } as never}>
+        <UpdateProfile />
+      </userContext.Provider>,
+    );
+    expect(container).toBeEmptyDOMElement();
   });
 });

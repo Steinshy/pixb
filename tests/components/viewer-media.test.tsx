@@ -248,3 +248,9 @@ it('recognizes cached audio and thumbnail success and failure', () => {
   expect(container.querySelector('img')).not.toBeInTheDocument();
   expect(container.querySelector('.file-placeholder')).toHaveTextContent('PNG');
 });
+
+it('shows the file type placeholder when no thumbnail exists', () => {
+  const { container } = render(<FileThumbnail file={file} />);
+  expect(container.querySelector('img')).not.toBeInTheDocument();
+  expect(container.querySelector('.file-placeholder')).toHaveTextContent('PNG');
+});

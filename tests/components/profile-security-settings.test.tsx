@@ -27,7 +27,15 @@ vi.mock('next-intl', () => ({
   useFormatter: () => ({ dateTime: () => 'date' }),
 }));
 vi.mock('@/components/profile/SecuritySettingsModals', () => ({
-  SecuritySettingsModals: () => null,
+  SecuritySettingsModals: ({
+    onRecoveryCloseAutoFocus,
+  }: {
+    onRecoveryCloseAutoFocus: (event: Event) => void;
+  }) => (
+    <button type="button" onClick={(event) => onRecoveryCloseAutoFocus(event.nativeEvent)}>
+      recovery dialog closed
+    </button>
+  ),
 }));
 vi.mock('@simplewebauthn/browser', () => ({ startRegistration: mocks.register }));
 vi.mock('@/components/ui/primitives', async (importOriginal) => ({
@@ -427,5 +435,43 @@ describe('security settings requests and feedback', () => {
     expect(content).toContain('Générés le :');
     expect(content).not.toContain('Each code can only be used once.');
     click.mockRestore();
+  });
+  it('ignores repeated confirm and cancel presses made before the dialog re-renders', async () => {
+    const passkeys = [
+      {
+        id: 'a',
+        name: 'Laptop',
+        created_at: '2026-11-10T00:00:00Z',
+        last_used_at: '2026-11-11T00:00:00Z',
+      },
+    ];
+    mocks.fetch.mockImplementation(async (url: string) =>
+      ok(url.endsWith('status') ? { enabled: true } : { passkeys }),
+    );
+    render(<SecuritySettings />);
+    expect(await screen.findByText(/lastUsed/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'deletePasskeyFor' }));
+    const dialog = screen.getByRole('dialog', { name: 'confirmDeletePasskey' });
+    const submit = within(dialog).getByRole('button', { name: 'deletePasskey' });
+    const cancel = within(dialog).getByRole('button', { name: 'cancel' });
+    let finish!: (response: { ok: boolean }) => void;
+    mocks.fetch.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+    act(() => {
+      submit.click();
+      submit.click();
+      cancel.click();
+    });
+    expect(
+      mocks.fetch.mock.calls.filter(([, options]) => options?.method === 'DELETE'),
+    ).toHaveLength(1);
+    expect(screen.getByRole('dialog', { name: 'confirmDeletePasskey' })).toBeInTheDocument();
+    await act(async () => finish({ ok: true }));
+  });
+
+  it('returns focus to the regenerate button after the recovery dialog closes', async () => {
+    render(<SecuritySettings />);
+    const closed = await screen.findByRole('button', { name: 'recovery dialog closed' });
+    fireEvent.click(closed);
+    expect(screen.getByRole('button', { name: 'regenerateCodes' })).toHaveFocus();
   });
 });

@@ -293,3 +293,29 @@ it('supports absent avatar metadata and uploader instances without close', () =>
   unmount();
   expect(uppy.cancelAll).toHaveBeenCalled();
 });
+it('keeps avatar URLs from another host unchanged', () => {
+  const { update, uppy } = mount();
+  const avatar = {
+    small: 'https://cdn.example/a-small.webp',
+    medium: 'https://cdn.example/a-medium.webp',
+    large: 'https://cdn.example/a-large.webp',
+  };
+  act(() => uppy.handlers['upload-success'](undefined, { body: { attributes: { avatar } } }));
+  expect(update).toHaveBeenCalledWith(
+    expect.objectContaining({ attributes: expect.objectContaining({ avatar }) }),
+  );
+});
+it('ignores a finished upload once the signed-in user has gone', () => {
+  const { update, uppy, rerender, store } = mount();
+  rerender(
+    <userContext.Provider value={{ ...store, data: null }}>
+      <UpdateProfilePicture />
+    </userContext.Provider>,
+  );
+  act(() =>
+    uppy.handlers['upload-success'](undefined, {
+      body: { attributes: { avatar: { small: '/a', medium: '/a', large: '/a' } } },
+    }),
+  );
+  expect(update).not.toHaveBeenCalled();
+});

@@ -212,3 +212,21 @@ it('ignores secondary-button presses on the image', () => {
   expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1)' });
   expect(stage).not.toHaveAttribute('data-interacting');
 });
+
+it('reports a refused fullscreen request for non-image files', async () => {
+  vi.spyOn(document, 'fullscreenEnabled', 'get').mockReturnValue(true);
+  Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+    configurable: true,
+    value: vi.fn().mockRejectedValue(new Error('denied')),
+  });
+  const { container } = setup({ ...file, kind: 'video', mime: 'video/mp4' });
+  expect(container.querySelector('.recipient-tools-end')).toBeInTheDocument();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Enter fullscreen' })));
+  expect(screen.getByText(messages.shelf.viewerFullscreenFailed)).toHaveAttribute('role', 'status');
+});
+
+it('describes files of an unknown type and ignores readiness without dimensions', () => {
+  const { container } = setup({ ...file, kind: 'audio', mime: 'audio' });
+  fireEvent.loadedMetadata(container.querySelector('audio')!);
+  expect(screen.getByText(`${messages.shelf.viewerFile} · 2 MB`)).toBeInTheDocument();
+});
