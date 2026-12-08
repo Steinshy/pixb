@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { POST as requestReset } from '@/app/api/v1/password-resets/route';
 import { POST as confirmReset } from '@/app/api/v1/password-resets/confirm/route';
+import { checkRateLimit } from '@/lib/server/rateLimit';
 
 const prismaMock = vi.hoisted(() => ({
   $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
@@ -203,6 +204,42 @@ describe('password-resets API', () => {
       const res = await confirmReset(makeRequest({ token: 'validtoken', password: 'newpass123' }));
       expect(res.status).toBe(200);
       expect(prismaMock.$transaction).toHaveBeenCalled();
+    });
+  });
+
+  describe('abuse and malformed input', () => {
+    const malformed = (url: string) =>
+      new Request(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: '{',
+      });
+
+    it.each([
+      ['request', requestReset],
+      ['confirm', confirmReset],
+    ])('rate limits repeated %s attempts before touching the database', async (_name, handler) => {
+      vi.mocked(checkRateLimit).mockReturnValueOnce(false);
+      const res = await handler(
+        makeRequest({ email: 'a@b.c', token: 't', password: 'newpass123' }),
+      );
+      expect(res.status).toBe(429);
+      expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+      expect(prismaMock.passwordReset.findUnique).not.toHaveBeenCalled();
+    });
+
+    it('answers a malformed reset request like any other without sending email', async () => {
+      emailMock.isEmailConfigured.mockResolvedValue(true);
+      const res = await requestReset(malformed('http://localhost/api/v1/password-resets'));
+      expect(res.status).toBe(200);
+      expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+      expect(emailMock.sendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
+    it('rejects a malformed confirmation as an invalid token', async () => {
+      const res = await confirmReset(malformed('http://localhost/api/v1/password-resets/confirm'));
+      expect(res.status).toBe(400);
+      expect(prismaMock.passwordReset.findUnique).not.toHaveBeenCalled();
     });
   });
 });

@@ -425,4 +425,130 @@ describe('/api/v1/users', () => {
     const body = await response.json();
     expect(body.message).toBe('Cannot delete the last admin.');
   });
+
+  describe('edge cases', () => {
+    const now = new Date('2024-01-01T00:00:00Z');
+    const stored = {
+      id: BigInt(3),
+      username: 'newuser',
+      email: 'new@example.com',
+      role: 0,
+      quota: 0,
+      cached_quota_used: BigInt(0),
+      cached_media_count: 0,
+      created_at: now,
+      updated_at: now,
+      marked_for_deletion: false,
+      avatar_data: null,
+    };
+
+    beforeEach(() => {
+      authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
+    });
+
+    it('lists the first page when no page is requested', async () => {
+      prismaMock.user.count.mockResolvedValue(0);
+      prismaMock.user.findMany.mockResolvedValue([]);
+      const response = await GET(new Request('http://localhost/api/v1/users'));
+      expect(response.status).toBe(200);
+      expect(prismaMock.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0 }));
+    });
+
+    it('validates a create body without a user object', async () => {
+      const response = await POST(
+        new Request('http://localhost/api/v1/users', { method: 'POST', body: '{}' }),
+      );
+      expect(response.status).toBe(422);
+      expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('creates a regular user when no role is given', async () => {
+      prismaMock.user.create.mockResolvedValue(stored);
+      const response = await POST(
+        new Request('http://localhost/api/v1/users', {
+          method: 'POST',
+          body: JSON.stringify({
+            user: {
+              username: 'newuser',
+              email: 'new@example.com',
+              password: 'StrongPassword!2345',
+              password_confirmation: 'StrongPassword!2345',
+            },
+          }),
+        }),
+      );
+      expect(response.status).toBe(201);
+      expect(prismaMock.user.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ role: 0 }),
+      });
+    });
+
+    it('does not look up email ownership when the email is missing', async () => {
+      const response = await POST(
+        new Request('http://localhost/api/v1/users', {
+          method: 'POST',
+          body: JSON.stringify({ user: { username: 'newuser' } }),
+        }),
+      );
+      expect(response.status).toBe(422);
+      expect(prismaMock.user.findFirst).toHaveBeenCalledTimes(1);
+    });
+
+    it('rejects an update without route parameters', async () => {
+      const response = await PATCH(
+        new Request('http://localhost/api/v1/users/3', { method: 'PATCH', body: '{}' }),
+        undefined as never,
+      );
+      expect(response.status).toBe(400);
+      expect(prismaMock.user.update).not.toHaveBeenCalled();
+    });
+
+    it('applies nothing for an update body without a user object', async () => {
+      prismaMock.user.update.mockResolvedValue(stored);
+      const response = await PATCH(
+        new Request('http://localhost/api/v1/users/3', { method: 'PATCH', body: '{}' }),
+        { params: Promise.resolve({ id: '3' }) },
+      );
+      expect(response.status).toBe(200);
+      expect(prismaMock.user.update).toHaveBeenCalledWith({ where: { id: 3n }, data: {} });
+    });
+
+    it('rejects an unknown role without updating', async () => {
+      const response = await PATCH(
+        new Request('http://localhost/api/v1/users/3', {
+          method: 'PATCH',
+          body: JSON.stringify({ user: { role: 'superhero' } }),
+        }),
+        { params: Promise.resolve({ id: '3' }) },
+      );
+      expect(response.status).toBe(422);
+      expect(prismaMock.user.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['an unauthenticated visitor', null, { params: Promise.resolve({ id: '3' }) }, 401],
+      ['a missing route parameter', buildAuth(1), undefined, 400],
+      ['a non-admin', buildAuth(0), { params: Promise.resolve({ id: '3' }) }, 403],
+    ])('refuses user deletion by %s', async (_label, session, context, status) => {
+      authMock.getAuthFromRequest.mockResolvedValue(session);
+      const response = await deleteUser(
+        new Request('http://localhost/api/v1/users/3/delete', { method: 'DELETE' }),
+        context as never,
+      );
+      expect(response.status).toBe(status);
+      expect(prismaMock.user.delete).not.toHaveBeenCalled();
+    });
+
+    it('deletes an admin while another admin remains', async () => {
+      prismaMock.user.count.mockResolvedValueOnce(3).mockResolvedValueOnce(2);
+      prismaMock.user.findUnique.mockResolvedValue({ role: 1 });
+      prismaMock.user.delete.mockResolvedValue({ id: BigInt(2) });
+      const response = await deleteUser(
+        new Request('http://localhost/api/v1/users/2/delete', { method: 'DELETE' }),
+        { params: Promise.resolve({ id: '2' }) },
+      );
+      expect(response.status).toBe(200);
+      expect(prismaMock.user.delete).toHaveBeenCalledWith({ where: { id: 2n } });
+    });
+  });
 });

@@ -205,6 +205,41 @@ describe('fresh setup API', () => {
     );
   });
 
+  it('validates a malformed setup body without creating an admin', async () => {
+    instanceMock.getSetupStatus.mockResolvedValue({ required: true });
+    const { POST } = await import('@/app/api/v1/setup/route');
+
+    const response = await POST(
+      new Request('http://localhost/api/v1/setup', { method: 'POST', body: '{' }),
+    );
+
+    expect(response.status).toBe(422);
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
+  });
+
+  it('surfaces unexpected failures while creating the admin', async () => {
+    instanceMock.getSetupStatus.mockResolvedValue({ required: true });
+    prismaMock.$transaction.mockRejectedValueOnce(new Error('database offline'));
+    const { POST } = await import('@/app/api/v1/setup/route');
+
+    await expect(
+      POST(
+        new Request('http://localhost/api/v1/setup', {
+          method: 'POST',
+          body: JSON.stringify({
+            admin: {
+              username: 'alice',
+              email: 'alice@example.com',
+              password: 'Password1!',
+              password_confirmation: 'Password1!',
+            },
+          }),
+        }),
+      ),
+    ).rejects.toThrow('database offline');
+    expect(prismaMock.session.create).not.toHaveBeenCalled();
+  });
+
   it('rejects setup when already completed', async () => {
     instanceMock.getSetupStatus.mockResolvedValue({ required: false });
     const { POST } = await import('@/app/api/v1/setup/route');

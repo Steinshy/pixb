@@ -49,6 +49,17 @@ describe('file and auth app routes', () => {
     expect(bad.status).toBe(400);
   });
 
+  it.each([
+    [['avatar-token', 'medium'], 'medium'],
+    [['avatar-token', 'large'], 'large'],
+    [['avatar-token', 'huge'], undefined],
+    [['avatar-token'], undefined],
+  ])('serves avatar path %j as variant %j', async (id, variant) => {
+    const route = await import('@/app/avatar/[...id]/route');
+    await route.GET(new Request('https://pixb.test/avatar/x'), { params: Promise.resolve({ id }) });
+    expect(serveAvatarFileMock).toHaveBeenCalledWith('avatar-token', variant);
+  });
+
   it('forwards each asset variant through the shared authorization service', async () => {
     const routes = [
       [await import('@/app/raw/[id]/route'), 'original', false],
