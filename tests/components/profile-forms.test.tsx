@@ -222,4 +222,21 @@ describe('profile management components', () => {
       );
     },
   );
+  it.each([
+    [
+      'an API error without field details',
+      { error: { message: 'Forbidden' } },
+      'apiErrorForbidden',
+    ],
+    ['an empty response', {}, 'unknownError'],
+  ])('reports %s without updating the profile', async (_label, result, message) => {
+    const { default: UpdateProfile } = await import('@/components/profile/UpdateProfile');
+    profileActionsMock.updateProfile.mockResolvedValueOnce(result);
+    const update = vi.fn();
+    const { container } = render(<UpdateProfile />, { wrapper: wrapperWithUser(update) });
+    submitForm(container);
+    await waitFor(() => expect(helperMock.showToast).toHaveBeenCalledWith(message, 'danger'));
+    expect(update).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'updateProfile' })).toBeEnabled();
+  });
 });

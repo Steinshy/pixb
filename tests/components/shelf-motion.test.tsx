@@ -122,3 +122,37 @@ it.each([false, true])(
     rects.mockRestore();
   },
 );
+
+it('wraps Tab focus between the first and last dialog controls', () => {
+  const rects = vi
+    .spyOn(HTMLElement.prototype, 'getClientRects')
+    .mockReturnValue([{}] as unknown as DOMRectList);
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Dialog title="Viewer" onClose={() => {}}>
+        <button>Middle control</button>
+        <button>Last control</button>
+      </Dialog>
+    </NextIntlClientProvider>,
+  );
+  const close = screen.getByRole('button', { name: 'Close' });
+  const middle = screen.getByRole('button', { name: 'Middle control' });
+  const last = screen.getByRole('button', { name: 'Last control' });
+  act(() => last.focus());
+  fireEvent.keyDown(document, { key: 'Tab' });
+  expect(close).toHaveFocus();
+  fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+  expect(last).toHaveFocus();
+  act(() => middle.focus());
+  expect(fireEvent.keyDown(document, { key: 'Tab' })).toBe(true);
+  expect(middle).toHaveFocus();
+  rects.mockRestore();
+});
+
+it('dismisses from the backdrop but not from a press inside the panel', () => {
+  const close = setup(true);
+  fireEvent.mouseDown(screen.getByText('File preview'));
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.mouseDown(document.querySelector('.modal-backdrop')!);
+  expect(close).toHaveBeenCalledOnce();
+});

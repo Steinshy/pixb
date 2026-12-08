@@ -127,6 +127,55 @@ describe('orphan file maintenance', () => {
     await expect(scanOrphanFiles()).rejects.toBe(failure);
   });
 
+  it('skips a file deleted between listing and reading its metadata', async () => {
+    const { scanOrphanFiles } = await import('@/lib/server/orphanFiles');
+    readStat.mockRejectedValueOnce(Object.assign(new Error('Gone'), { code: 'ENOENT' }));
+
+    const result = await scanOrphanFiles();
+
+    expect(result.items).toHaveLength(2);
+  });
+
+  it('ignores empty and out-of-storage references when classifying orphans', async () => {
+    const outside = path.join(tmpdir(), 'elsewhere', 'orphan.png');
+    prismaMock.media.findMany.mockResolvedValue([{ file_data: null }, { file_data: outside }]);
+    prismaMock.user.findMany.mockResolvedValue([{ avatar_data: null }, { avatar_data: outside }]);
+    const { scanOrphanFiles } = await import('@/lib/server/orphanFiles');
+
+    const result = await scanOrphanFiles();
+
+    expect(result.items.map((item) => item.relativePath).sort()).toEqual([
+      '1/media/live.jpg',
+      '1/media/orphan.png',
+      '1/media/thumbnails/live.webp',
+      '1/media/thumbnails/old.webp',
+      'loose.bin',
+    ]);
+    expect(result.items.find((item) => item.relativePath === 'loose.bin')).toMatchObject({
+      kind: 'unknown',
+      canReattach: false,
+      userId: null,
+      reasonKey: 'unexpectedLayout',
+    });
+  });
+
+  it('keeps variants of a profile picture stored without a size suffix', async () => {
+    const avatarDir = path.join(storageDir, '1', 'profile_picture');
+    await mkdir(avatarDir, { recursive: true });
+    const avatarPath = path.join(avatarDir, 'avatar.webp');
+    await Promise.all([
+      writeFile(avatarPath, 'original'),
+      writeFile(path.join(avatarDir, 'avatar_medium.webp'), 'medium'),
+      writeFile(path.join(avatarDir, 'avatar_small.webp'), 'small'),
+    ]);
+    prismaMock.user.findMany.mockResolvedValue([{ avatar_data: avatarPath }]);
+    const { scanOrphanFiles } = await import('@/lib/server/orphanFiles');
+
+    const result = await scanOrphanFiles();
+
+    expect(result.items.some((item) => item.relativePath.includes('profile_picture'))).toBe(false);
+  });
+
   it('does not list stored profile picture variants as orphaned', async () => {
     const avatarDir = path.join(storageDir, '1', 'profile_picture');
     await mkdir(avatarDir, { recursive: true });

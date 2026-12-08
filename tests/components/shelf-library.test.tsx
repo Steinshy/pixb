@@ -1044,6 +1044,66 @@ describe('library recovery and editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(state.refresh).toHaveBeenCalled();
   });
+  it('ignores stale list and pagination responses after the search changes', async () => {
+    const pending: Array<{
+      url: string;
+      resolve: (value: unknown) => void;
+      reject: (error: unknown) => void;
+    }> = [];
+    state.api.mockImplementation((url: string) => {
+      if (url === '/api/v1/collections') return Promise.resolve({ collections: [] });
+      return new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
+    });
+    const page = (files: LibraryFile[], hasMore = false) => ({
+      files,
+      page: 1,
+      total: files.length,
+      hasMore,
+    });
+    render(tree());
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await act(async () => pending[0].resolve(page([file], true)));
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(pending).toHaveLength(2));
+
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search files' }), {
+      target: { value: 'summer' },
+    });
+    await waitFor(() => expect(pending.some(({ url }) => url.includes('q=summer'))).toBe(true));
+    const latest = pending.find(({ url }) => url.includes('q=summer'))!;
+    await act(async () => latest.resolve(page([{ ...file, id: '8', name: 'Summer.png' }])));
+    await act(async () => pending[1].resolve(page([{ ...file, id: '7', name: 'Stale page.png' }])));
+
+    expect(await screen.findByRole('button', { name: 'Open Summer.png' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open Stale page.png' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+  it('ignores a stale failure that settles after a newer search succeeds', async () => {
+    const pending: Array<{
+      url: string;
+      reject: (error: unknown) => void;
+      resolve: (value: unknown) => void;
+    }> = [];
+    state.api.mockImplementation((url: string) => {
+      if (url === '/api/v1/collections') return Promise.resolve({ collections: [] });
+      return new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
+    });
+    render(tree());
+    await waitFor(() => expect(pending).toHaveLength(1));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search files' }), {
+      target: { value: 'summer' },
+    });
+    await waitFor(() => expect(pending.some(({ url }) => url.includes('q=summer'))).toBe(true));
+    const latest = pending.find(({ url }) => url.includes('q=summer'))!;
+    await act(async () => {
+      latest.resolve({ files: [file], page: 1, total: 1, hasMore: false });
+      pending[0].reject(new Error('offline'));
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
   it('reports an initial request failure and retries through the shared refresh', async () => {
     state.api.mockRejectedValue(new Error('offline'));
     render(tree());

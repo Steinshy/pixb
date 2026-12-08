@@ -141,6 +141,47 @@ describe('/api/v1/users', () => {
     expect(body.users.data.length).toBe(1);
   });
 
+  it('searches users by name or email on the requested page', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
+    prismaMock.user.count.mockResolvedValue(30);
+    prismaMock.user.findMany.mockResolvedValue([]);
+
+    const response = await GET(new Request('http://localhost/api/v1/users?page=2&query=ann'));
+
+    expect(response.status).toBe(200);
+    const where = {
+      OR: [
+        { username: { contains: 'ann', mode: 'insensitive' } },
+        { email: { contains: 'ann', mode: 'insensitive' } },
+      ],
+    };
+    expect(prismaMock.user.count).toHaveBeenCalledWith({ where });
+    const [{ skip, take }] = prismaMock.user.findMany.mock.calls[0];
+    expect(skip).toBe(take);
+  });
+
+  it('rejects creating a user whose username or email is already taken', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
+    prismaMock.user.findFirst.mockResolvedValue({ id: BigInt(4) });
+    const response = await POST(
+      new Request('http://localhost/api/v1/users', {
+        method: 'POST',
+        body: JSON.stringify({
+          user: {
+            username: 'existing',
+            email: 'existing@example.com',
+            password: 'StrongPassword!2345',
+            password_confirmation: 'StrongPassword!2345',
+          },
+        }),
+      }),
+    );
+    expect(response.status).toBe(422);
+    const body = JSON.stringify(await response.json());
+    expect(body.match(/has already been taken/g)).toHaveLength(2);
+    expect(prismaMock.user.create).not.toHaveBeenCalled();
+  });
+
   it('rejects create for non-admin', async () => {
     authMock.getAuthFromRequest.mockResolvedValue(buildAuth(0));
     const response = await POST(
@@ -256,6 +297,79 @@ describe('/api/v1/users', () => {
     const body = await response.json();
     expect(body.message).toBe('Cannot demote the last admin.');
     expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid user id without updating', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
+    const response = await PATCH(
+      new Request('http://localhost/api/v1/users/abc', {
+        method: 'PATCH',
+        body: JSON.stringify({ user: { quota: 2 } }),
+      }),
+      { params: Promise.resolve({ id: 'abc' }) },
+    );
+    expect(response.status).toBe(400);
+    expect((await response.json()).message).toBe('Invalid user id');
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects a username or email already taken by another user', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
+    prismaMock.user.findFirst.mockResolvedValue({ id: BigInt(9) });
+    const response = await PATCH(
+      new Request('http://localhost/api/v1/users/3', {
+        method: 'PATCH',
+        body: JSON.stringify({ user: { username: 'taken', email: 'taken@example.com' } }),
+      }),
+      { params: Promise.resolve({ id: '3' }) },
+    );
+    expect(response.status).toBe(422);
+    const body = await response.json();
+    expect(JSON.stringify(body)).toContain('has already been taken');
+    expect(prismaMock.user.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: { not: BigInt(3) } }),
+      }),
+    );
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it('applies role, quota and a hashed password', async () => {
+    const now = new Date('2024-01-01T00:00:00Z');
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
+    prismaMock.user.findUnique.mockResolvedValue({ role: 0 });
+    prismaMock.user.update.mockResolvedValue({
+      id: BigInt(3),
+      username: 'member',
+      email: 'member@example.com',
+      role: 1,
+      quota: 5,
+      cached_quota_used: BigInt(0),
+      cached_media_count: 0,
+      created_at: now,
+      updated_at: now,
+      marked_for_deletion: false,
+      avatar_data: null,
+    });
+    const response = await PATCH(
+      new Request('http://localhost/api/v1/users/3', {
+        method: 'PATCH',
+        body: JSON.stringify({
+          user: {
+            role: 1,
+            quota: 5,
+            password: 'Str0ng!Pass',
+            password_confirmation: 'Str0ng!Pass',
+          },
+        }),
+      }),
+      { params: Promise.resolve({ id: '3' }) },
+    );
+    expect(response.status).toBe(200);
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: BigInt(3) },
+      data: { role: 1, quota: 5, password_digest: 'hashed-password' },
+    });
   });
 
   it('rejects update for non-admin', async () => {

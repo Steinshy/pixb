@@ -247,6 +247,45 @@ describe('library access and serialization', () => {
       expect.objectContaining({ data: { filename: 'Été.jpg', is_favorite: true } }),
     );
   });
+  it('falls back to a scoped key when there is no session', async () => {
+    auth.getAuthFromRequest.mockResolvedValue(null);
+    auth.getApiKeyFromRequest.mockResolvedValue({ user: { id: 20n }, apiKey: { id: 1n } });
+    expect(await libraryAuth(new Request('http://local?api_key=key'))).toEqual({ id: 20n });
+    auth.apiKeyHasScope.mockReturnValue(false);
+    await expect(libraryAuth(new Request('http://local'), 'delete')).rejects.toMatchObject({
+      status: 403,
+    });
+  });
+  it.each([
+    ['image', { mime_type: { startsWith: 'image/' }, NOT: { mime_type: 'image/svg+xml' } }],
+    ['document', { OR: expect.arrayContaining([{ mime_type: 'application/pdf' }]) }],
+    [
+      'other',
+      {
+        NOT: {
+          OR: expect.arrayContaining([
+            { mime_type: { startsWith: 'video/' } },
+            { mime_type: { startsWith: 'audio/' } },
+          ]),
+        },
+      },
+    ],
+  ])('filters the %s file type on the server', async (type, filter) => {
+    await listLibrary(10n, new URLSearchParams({ type }));
+    expect(db.media.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { user_id: 10n, ...filter } }),
+    );
+  });
+  it('saves a favorite change together with a rename', async () => {
+    const result = await updateLibraryFile(10n, 1n, { name: 'Summer.jpg', favorite: true });
+    expect(db.media.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 1n },
+        data: { filename: 'Summer.jpg', is_favorite: true },
+      }),
+    );
+    expect(result).toMatchObject({ name: 'Summer.jpg', favorite: true });
+  });
   it('rejects non-boolean favorite updates', async () => {
     await expect(updateLibraryFile(10n, 1n, { favorite: 'true' })).rejects.toMatchObject({
       status: 422,

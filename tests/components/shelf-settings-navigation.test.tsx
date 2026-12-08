@@ -17,7 +17,14 @@ vi.mock('@/lib/contexts/UserContext', async () => {
   const { createContext } = await import('react');
   return {
     default: createContext({
-      data: { id: '1', attributes: { get role() { return state.role; } } },
+      data: {
+        id: '1',
+        attributes: {
+          get role() {
+            return state.role;
+          },
+        },
+      },
     }),
   };
 });
@@ -276,7 +283,9 @@ it('keeps the inherited installation address out of the editable override when s
   expect(screen.getByRole('radio', { name: 'Use the default address' })).toBeChecked();
   const limit = screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' });
   expect(limit).not.toBeChecked();
-  expect(limit).toHaveAccessibleDescription('Control the maximum size of individual uploaded files.');
+  expect(limit).toHaveAccessibleDescription(
+    'Control the maximum size of individual uploaded files.',
+  );
   expect(screen.getByText('No file size limit is configured.')).toBeVisible();
   expect(screen.queryByRole('textbox', { name: 'Custom link address' })).toBeNull();
   expect(screen.queryByRole('spinbutton', { name: 'Maximum upload size' })).toBeNull();
@@ -580,7 +589,9 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
       };
     if (options?.method) return {};
     if (url === '/api/v1/instance')
-      return { settings: { publicUrl: '', publicUrlOverride: '', installationUrl: '', maxUploadSize: 0 } };
+      return {
+        settings: { publicUrl: '', publicUrlOverride: '', installationUrl: '', maxUploadSize: 0 },
+      };
     return { host: '', port: 587, user: '', from: '', secure: false };
   });
   render(settingsTree());
@@ -659,7 +670,9 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
     failed = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('radio', { name: 'Use a custom address' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' })).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' }),
+    ).toBeChecked();
     expect(screen.getByRole('textbox', { name: 'Custom link address' })).toHaveValue(
       'https://photos.example.com',
     );
@@ -708,4 +721,46 @@ it('returns to an existing page after revoking the final key on page two', async
   await screen.findByText('First key');
   expect(screen.queryByText('Last key')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Previous page' })).not.toBeInTheDocument();
+});
+
+it('shows the current session without a sign-out action and the stored activity label', async () => {
+  const user = userEvent.setup();
+  state.api.mockReset();
+  state.api.mockResolvedValue({
+    sessions: {
+      data: [
+        {
+          id: 'this-session',
+          attributes: {
+            userAgent: 'Firefox',
+            ipAddress: '10.0.0.2',
+            isCurrent: true,
+            readableLastActivityAt: '5 minutes ago',
+            lastActivityAt: null,
+          },
+        },
+      ],
+    },
+    pagy: { pages: 1 },
+  });
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <ShelfSettings initialTab="sessions" />
+    </NextIntlClientProvider>,
+  );
+  expect(await screen.findByText(messages.shelf.sessionCurrent)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Sign out this session' })).toBeNull();
+  await user.click(screen.getByText('Device details'));
+  expect(screen.getByText('5 minutes ago')).toBeInTheDocument();
+});
+
+it('explains when there are no sessions to list', async () => {
+  state.api.mockReset();
+  state.api.mockResolvedValue({ sessions: { data: [] }, pagy: { pages: 1 } });
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <ShelfSettings initialTab="sessions" />
+    </NextIntlClientProvider>,
+  );
+  expect(await screen.findByText(messages.shelf.emptySessions)).toBeInTheDocument();
 });

@@ -175,3 +175,40 @@ it('handles fullscreen entry and exit', async () => {
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Exit fullscreen' })));
   expect(exit).toHaveBeenCalledOnce();
 });
+
+it('zooms and pans from the keyboard only once the image is ready', () => {
+  const { container } = render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Recipient file={file} />
+    </NextIntlClientProvider>,
+  );
+  const stage = container.querySelector('.recipient-image-stage')!;
+  const image = container.querySelector('.recipient-image-stage img')!;
+  fireEvent.keyDown(stage, { key: 'Enter' });
+  expect(stage).toHaveAttribute('aria-disabled', 'true');
+  expect(image).not.toHaveStyle({ transform: 'translate(0px, 0px) scale(3)' });
+
+  act(() => resize());
+  Object.defineProperties(image, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1200 } });
+  fireEvent.load(image);
+  fireEvent.keyDown(stage, { key: 'ArrowLeft' });
+  expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1)' });
+
+  fireEvent.keyDown(stage, { key: 'Enter' });
+  expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(3)' });
+  fireEvent.keyDown(stage, { key: 'ArrowLeft' });
+  fireEvent.keyDown(stage, { key: 'ArrowUp' });
+  expect(image).toHaveStyle({ transform: 'translate(60px, 60px) scale(3)' });
+  fireEvent.keyDown(stage, { key: ' ' });
+  expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1)' });
+});
+
+it('ignores secondary-button presses on the image', () => {
+  const { container } = setup();
+  const stage = container.querySelector('.recipient-image-stage')!;
+  const image = screen.getByRole('img', { name: file.name });
+  fireEvent.pointerDown(stage, { pointerId: 1, button: 2, clientX: 0, clientY: 0 });
+  fireEvent.pointerUp(stage, { pointerId: 1, button: 2 });
+  expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1)' });
+  expect(stage).not.toHaveAttribute('data-interacting');
+});

@@ -134,4 +134,35 @@ describe('instrumentation register', () => {
     expect(exit).toHaveBeenCalledWith(1);
     expect(maintenance.startMaintenanceSchedule).not.toHaveBeenCalled();
   });
+
+  it('reports a generic message when production storage fails without an Error', async () => {
+    process.env.NEXT_RUNTIME = 'nodejs';
+    process.env.JWT_SECRET = 'test-secret-with-at-least-32-characters';
+    process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/pixb';
+    Object.assign(process.env, { NODE_ENV: 'production' });
+    const { ensureStorageReady } = await import('@/lib/server/storageStatus');
+    vi.mocked(ensureStorageReady).mockRejectedValueOnce('EACCES');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('startup aborted');
+    });
+    const { register } = await import('@/instrumentation');
+    await expect(register()).rejects.toThrow('startup aborted');
+    expect(log).toHaveBeenCalledWith('File storage is unavailable.');
+  });
+
+  it('rethrows a storage failure outside production without exiting', async () => {
+    process.env.NEXT_RUNTIME = 'nodejs';
+    process.env.JWT_SECRET = 'test-secret-with-at-least-32-characters';
+    process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/pixb';
+    Object.assign(process.env, { NODE_ENV: 'development' });
+    const failure = new Error('storage missing');
+    const { ensureStorageReady } = await import('@/lib/server/storageStatus');
+    vi.mocked(ensureStorageReady).mockRejectedValueOnce(failure);
+    const exit = vi.spyOn(process, 'exit');
+    const { register } = await import('@/instrumentation');
+    await expect(register()).rejects.toBe(failure);
+    expect(exit).not.toHaveBeenCalled();
+    expect(maintenance.startMaintenanceSchedule).not.toHaveBeenCalled();
+  });
 });

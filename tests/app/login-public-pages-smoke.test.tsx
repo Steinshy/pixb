@@ -29,7 +29,8 @@ vi.mock('@/lib/server/instance', () => ({
 }));
 vi.mock('@/lib/server/email', () => ({ isEmailConfigured: isEmailConfiguredMock }));
 vi.mock('@/lib/db/prisma', () => ({ prisma: prismaMock }));
-vi.mock('@/lib/server/auth', () => ({ getAuthFromRequest: vi.fn().mockResolvedValue(null) }));
+const getAuthMock = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/server/auth', () => ({ getAuthFromRequest: getAuthMock }));
 vi.mock('@/components/shelf/AuthForm', () => ({
   AuthForm: ({ setup, emailConfigured }: { setup?: boolean; emailConfigured?: boolean }) => (
     <div data-testid={setup ? 'setup' : 'login'}>{String(emailConfigured)}</div>
@@ -37,6 +38,9 @@ vi.mock('@/components/shelf/AuthForm', () => ({
 }));
 vi.mock('@/components/public/ForgotPasswordForm', () => ({
   default: () => <div>forgot form</div>,
+}));
+vi.mock('@/components/shelf/AuthShell', () => ({
+  AuthShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,
 }));
 vi.mock('@/components/public/RecoverForm', () => ({ default: () => <div>recover form</div> }));
 vi.mock('@/components/public/ResetPasswordForm', () => ({ default: () => <div>reset form</div> }));
@@ -49,6 +53,7 @@ describe('login/public app pages', () => {
       settings: { allowSignup: true, inviteOnly: true },
     });
     isEmailConfiguredMock.mockResolvedValue(true);
+    getAuthMock.mockResolvedValue(null);
     prismaMock.setting.findUnique.mockResolvedValue({ value: 'false' });
     process.env.RECOVERY_MODE = 'true';
   });
@@ -94,5 +99,48 @@ describe('login/public app pages', () => {
 
     getSetupStatusMock.mockResolvedValueOnce({ required: false, settings: {} });
     await expect(setup.default()).rejects.toThrow('redirect:/login');
+  });
+
+  it('sends signed-in visitors home, closes used recovery, and requires email for resets', async () => {
+    const login = await import('@/app/(login)/login/page');
+    const recover = await import('@/app/(login)/recover/page');
+    const reset = await import('@/app/(login)/reset-password/page');
+
+    getAuthMock.mockResolvedValueOnce({ user: { id: 1n }, session: { id: 2n } });
+    await expect(login.default()).rejects.toThrow('redirect:/');
+
+    prismaMock.setting.findUnique.mockResolvedValueOnce({ value: 'true' });
+    await expect(recover.default()).rejects.toThrow('redirect:/login');
+    expect(prismaMock.setting.findUnique).toHaveBeenCalledWith({
+      where: { key: 'recovery.used' },
+      select: { value: true },
+    });
+
+    isEmailConfiguredMock.mockResolvedValueOnce(false);
+    await expect(reset.default()).rejects.toThrow('redirect:/login');
+  });
+
+  it.each([
+    ['login', 'loginTitle'],
+    ['setup', 'setupTitle'],
+    ['forgot-password', 'forgotPasswordTitle'],
+    ['recover', 'recoverTitle'],
+    ['reset-password', 'resetPasswordTitle'],
+  ])('titles the %s page from the meta translations', async (page, title) => {
+    const { generateMetadata } = await import(/* @vite-ignore */ `@/app/(login)/${page}/page`);
+    expect(await generateMetadata()).toEqual({ title });
+    expect(getTranslationsMock).toHaveBeenCalledWith('meta');
+  });
+
+  it.each([
+    ['@/app/not-found', 'pageNotFound', 'pageNotFoundHint'],
+    ['@/app/(recipient)/s/[id]/not-found', 'unavailable', 'sharedFileUnavailableHint'],
+  ])('renders %s with a way back to the library', async (path, heading, hint) => {
+    const { default: NotFound } = await import(/* @vite-ignore */ path);
+    render(await NotFound());
+    expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument();
+    expect(screen.getByText(hint)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'backLibrary' })).toHaveAttribute('href', '/');
+    expect(getTranslationsMock).toHaveBeenCalledWith('shelf');
   });
 });
