@@ -20,13 +20,12 @@ export function ApiKeySecret({ secret, onClose }: { secret: string; onClose?: ()
     } catch {
       setCopied(false);
       setCopyFailed(true);
-      if (code.current) {
-        const range = document.createRange();
-        range.selectNodeContents(code.current);
-        const selection = window.getSelection();
-        selection?.removeAllRanges();
-        selection?.addRange(range);
-      }
+      // The code element is always rendered; select it so the key can be copied by hand.
+      const range = document.createRange();
+      range.selectNodeContents(code.current as HTMLElement);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
     }
   }
 

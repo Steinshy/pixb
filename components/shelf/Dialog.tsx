@@ -78,7 +78,8 @@ export function Dialog({
     const previous = document.activeElement as HTMLElement;
     if (scrollLocks++ === 0) previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    if (!panel.current?.inert) panel.current?.querySelector<HTMLElement>('button,input')?.focus();
+    if (!panel.current?.hasAttribute('inert'))
+      panel.current?.querySelector<HTMLElement>('button,input')?.focus();
     const key = (e: KeyboardEvent) => {
       const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]:not([inert])');
       if (e.defaultPrevented || dialogs[dialogs.length - 1] !== panel.current) return;
@@ -87,10 +88,11 @@ export function Dialog({
         requestClose();
       }
       if (e.key === 'Tab') {
+        // The topmost-dialog check above guarantees this panel is mounted.
         const items = Array.from(
-          panel.current?.querySelectorAll<HTMLElement>(
+          (panel.current as HTMLElement).querySelectorAll<HTMLElement>(
             'button:not(:disabled),a[href],input:not(:disabled),select,textarea,[tabindex="0"]',
-          ) || [],
+          ),
         ).filter((x) => x.getClientRects().length > 0);
         const first = items[0],
           last = items.at(-1);

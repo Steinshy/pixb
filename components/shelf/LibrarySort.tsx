@@ -66,9 +66,8 @@ export function LibrarySort({
           <DropdownMenu.RadioGroup
             value={value}
             aria-label={t(scope === 'collections' ? 'sortCollections' : 'sort')}
-            onValueChange={(order) => {
-              if (order === 'newest' || order === 'oldest') onChange(order);
-            }}
+            // The radio items below only carry the two sort orders.
+            onValueChange={(order) => onChange(order as 'newest' | 'oldest')}
           >
             {(['newest', 'oldest'] as const).map((order) => {
               const Icon = sortIcons[order];

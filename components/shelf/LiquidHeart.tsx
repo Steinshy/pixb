@@ -12,7 +12,8 @@ export function LiquidHeart({ filled, size = 18 }: { filled: boolean; size?: num
   const previous = useRef(filled);
   useLayoutEffect(() => {
     if (previous.current === filled) return;
-    if (icon.current) icon.current.dataset.motion = filled ? 'fill' : 'drain';
+    // The svg ref is attached before layout effects run.
+    (icon.current as SVGSVGElement).dataset.motion = filled ? 'fill' : 'drain';
     previous.current = filled;
   }, [filled]);
   return (

@@ -44,10 +44,7 @@ const UpdatePassword: FC = (): JSX.Element => {
     password: yup
       .string()
       .required(tv('passwordRequired'))
-      .test('password-format', tv('passwordFormat', { min: PASSWORD_MIN }), (value) => {
-        if (!value || value.length === 0) return false;
-        return PASSWORD_REGEX.test(value);
-      }),
+      .matches(PASSWORD_REGEX, tv('passwordFormat', { min: PASSWORD_MIN })),
     password_confirmation: yup
       .string()
       .required(tv('passwordConfirmRequired'))
