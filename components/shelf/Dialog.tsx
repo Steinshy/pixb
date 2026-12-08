@@ -56,7 +56,7 @@ export function Dialog({
       else setClosing(false);
     }, 160);
   }, []);
-  useEffect(() => {
+  useLayoutEffect(() => {
     closeRef.current = onClose;
     allowed.current = canClose;
   }, [onClose, canClose]);
