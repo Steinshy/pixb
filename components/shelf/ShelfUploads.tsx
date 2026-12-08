@@ -49,7 +49,6 @@ export function ShelfUploads({ children }: { children: React.ReactNode }) {
     clearButton = useRef<HTMLButtonElement>(null),
     collection = useRef<string | undefined>(undefined),
     uppy = useRef<Uppy | null>(null),
-    init = useRef<Promise<Uppy> | null>(null),
     mounted = useRef(true),
     dragDepth = useRef(0),
     revisionRef = useRef(0),
@@ -108,80 +107,73 @@ export function ShelfUploads({ children }: { children: React.ReactNode }) {
   );
   const ensure = useCallback(async () => {
     if (uppy.current) return uppy.current;
-    if (init.current) return init.current;
-    init.current = (async () => {
-      const [{ default: UppyClass }, { default: Tus }] = await Promise.all([
-        import('@uppy/core'),
-        import('@uppy/tus'),
-      ]);
-      const instance = new UppyClass({
-        autoProceed: true,
-        allowMultipleUploadBatches: true,
-        onBeforeFileAdded(file, files) {
-          // TUS fingerprints include the account, destination, and copy number
-          // so repeated selections can upload independently.
-          const baseId = `pixb:${userId ?? ''}:${file.meta.collection || ''}:${file.id}`;
-          let id = baseId;
-          for (let copy = 2; files[id]; copy++) id = `${baseId}:${copy}`;
-          return { ...file, id };
-        },
-      });
-      instance.use(Tus, {
-        endpoint: '/files',
-        withCredentials: true,
-        chunkSize: 10 * 1024 * 1024,
-        retryDelays: [0, 1000, 3000, 5000],
-        removeFingerprintOnSuccess: true,
-        allowedMetaFields: ['name', 'type', 'filename', 'filetype', 'collection'],
-      });
-      const sync = () => {
-        if (!mounted.current) return;
-        setQueue(
-          instance.getFiles().map((f) => ({
-            id: f.id,
-            name: f.name || '',
-            progress: f.progress.percentage || 0,
-            error: f.error ? String(f.error) : null,
-            complete: !!f.progress.uploadComplete,
-            size: f.size ?? 0,
-          })),
-        );
-      };
-      instance.on('file-added', sync);
-      instance.on('file-removed', (file) => {
-        if (file) completedFiles.current.delete(file.id);
-        sync();
-      });
-      instance.on('upload-progress', sync);
-      instance.on('upload-error', sync);
-      instance.on('upload-retry', sync);
-      instance.on('upload-success', () => {
-        let savedBytes = 0;
-        for (const file of instance.getFiles()) {
-          if (file.progress.uploadComplete && !file.error && !completedFiles.current.has(file.id)) {
-            completedFiles.current.add(file.id);
-            savedBytes += file.size ?? 0;
-          }
+    // Callers run through the serialized additions chain, so initialization never overlaps.
+    const [{ default: UppyClass }, { default: Tus }] = await Promise.all([
+      import('@uppy/core'),
+      import('@uppy/tus'),
+    ]);
+    const instance = new UppyClass({
+      autoProceed: true,
+      allowMultipleUploadBatches: true,
+      onBeforeFileAdded(file, files) {
+        // TUS fingerprints include the account, destination, and copy number
+        // so repeated selections can upload independently.
+        const baseId = `pixb:${userId ?? ''}:${file.meta.collection || ''}:${file.id}`;
+        let id = baseId;
+        for (let copy = 2; files[id]; copy++) id = `${baseId}:${copy}`;
+        return { ...file, id };
+      },
+    });
+    instance.use(Tus, {
+      endpoint: '/files',
+      withCredentials: true,
+      chunkSize: 10 * 1024 * 1024,
+      retryDelays: [0, 1000, 3000, 5000],
+      removeFingerprintOnSuccess: true,
+      allowedMetaFields: ['name', 'type', 'filename', 'filetype', 'collection'],
+    });
+    const sync = () => {
+      if (!mounted.current) return;
+      setQueue(
+        instance.getFiles().map((f) => ({
+          id: f.id,
+          name: f.name || '',
+          progress: f.progress.percentage || 0,
+          error: f.error ? String(f.error) : null,
+          complete: !!f.progress.uploadComplete,
+          size: f.size ?? 0,
+        })),
+      );
+    };
+    instance.on('file-added', sync);
+    instance.on('file-removed', (file) => {
+      if (file) completedFiles.current.delete(file.id);
+      sync();
+    });
+    instance.on('upload-progress', sync);
+    instance.on('upload-error', sync);
+    instance.on('upload-retry', sync);
+    instance.on('upload-success', () => {
+      let savedBytes = 0;
+      for (const file of instance.getFiles()) {
+        if (file.progress.uploadComplete && !file.error && !completedFiles.current.has(file.id)) {
+          completedFiles.current.add(file.id);
+          savedBytes += file.size ?? 0;
         }
-        // Keep saved bytes in the quota preview even if the queue closes before it refreshes.
-        if (savedBytes) {
-          setStorage((current) => ({ ...current, savedBytes: current.savedBytes + savedBytes }));
-        }
-        sync();
-        refresh();
-      });
-      if (!mounted.current) {
-        instance.destroy();
-        throw new Error('Upload provider closed');
       }
-      uppy.current = instance;
-      return instance;
-    })();
-    try {
-      return await init.current;
-    } finally {
-      init.current = null;
+      // Keep saved bytes in the quota preview even if the queue closes before it refreshes.
+      if (savedBytes) {
+        setStorage((current) => ({ ...current, savedBytes: current.savedBytes + savedBytes }));
+      }
+      sync();
+      refresh();
+    });
+    if (!mounted.current) {
+      instance.destroy();
+      throw new Error('Upload provider closed');
     }
+    uppy.current = instance;
+    return instance;
   }, [refresh, userId]);
   const checkSelection = useCallback(
     async (instance: Uppy, sizes: number[]) => {
