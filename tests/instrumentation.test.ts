@@ -36,7 +36,6 @@ describe('instrumentation register', () => {
     process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/pixb';
     const handlers = vi.spyOn(process, 'on').mockReturnValue(process);
     const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
-    vi.spyOn(console, 'log').mockImplementation(() => {});
     maintenance.stopMaintenanceSchedule.mockRejectedValueOnce(new Error('busy'));
     const { register } = await import('@/instrumentation');
     await register();
@@ -53,6 +52,8 @@ describe('instrumentation register', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     process.env = { ...originalEnv };
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   afterEach(() => {
