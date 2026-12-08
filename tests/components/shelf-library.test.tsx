@@ -1434,3 +1434,205 @@ describe('inline organization collection creation', () => {
     });
   });
 });
+
+describe('library edge cases', () => {
+  const two = [file, { ...file, id: '2', name: 'Second.png' }];
+  function listing(files: LibraryFile[]) {
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation((url: string, options?: RequestInit) =>
+      url.startsWith('/api/v1/medias?')
+        ? Promise.resolve({ files, page: 1, total: files.length, hasMore: false })
+        : base(url, options),
+    );
+  }
+  it('keeps the chosen file type visible in an overflowing strip', async () => {
+    render(tree());
+    const strip = await screen.findByRole('group', { name: messages.shelf.fileTypeFilter });
+    const scrollTo = vi.fn();
+    Object.defineProperties(strip, {
+      scrollWidth: { value: 500 },
+      clientWidth: { value: 200 },
+      scrollLeft: { value: 100 },
+      scrollTo: { value: scrollTo },
+    });
+    const place = (name: string, left: number) =>
+      Object.defineProperties(screen.getByRole('button', { name }), {
+        offsetLeft: { value: left },
+        offsetWidth: { value: 60 },
+      });
+    place(messages.shelf.type_image, 0);
+    place(messages.shelf.type_video, 150);
+    place(messages.shelf.type_other, 400);
+    vi.stubGlobal('matchMedia', undefined);
+    fireEvent.click(screen.getByRole('button', { name: messages.shelf.type_image }));
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 0, behavior: 'smooth' });
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    fireEvent.click(screen.getByRole('button', { name: messages.shelf.type_other }));
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 280, behavior: 'instant' });
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    fireEvent.click(screen.getByRole('button', { name: messages.shelf.type_video }));
+    expect(scrollTo).toHaveBeenLastCalledWith({ left: 100, behavior: 'smooth' });
+  });
+  it('ignores collections that arrive after unmounting', async () => {
+    let finish!: (value: unknown) => void;
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation((url: string, options?: RequestInit) =>
+      url === '/api/v1/collections'
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : base(url, options),
+    );
+    const view = render(tree());
+    await waitFor(() => expect(finish).toBeDefined());
+    view.unmount();
+    await act(async () => finish({ collections: [] }));
+  });
+  it('ignores a stale pagination failure after the search changes', async () => {
+    const pending: Array<{
+      url: string;
+      reject: (error: unknown) => void;
+      resolve: (value: unknown) => void;
+    }> = [];
+    state.api.mockImplementation((url: string) => {
+      if (url === '/api/v1/collections') return Promise.resolve({ collections: [] });
+      return new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
+    });
+    render(tree());
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await act(async () => pending[0].resolve({ files: [file], page: 1, total: 2, hasMore: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(pending).toHaveLength(2));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search files' }), {
+      target: { value: 'summer' },
+    });
+    await waitFor(() => expect(pending).toHaveLength(3));
+    await act(async () => pending[1].reject(new Error('offline')));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+  it('shows a known API error code and copies through the page when nothing is focused', async () => {
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation((url, options) =>
+      options?.method && !url.endsWith('/share')
+        ? Promise.reject(new ShelfApiError('linkCopyFailed', 400))
+        : base(url, options),
+    );
+    vi.stubGlobal('navigator', {});
+    const copy = vi.fn(() => {
+      expect(document.activeElement?.parentElement).toBe(document.body);
+      return true;
+    });
+    Object.defineProperty(document, 'execCommand', { configurable: true, value: copy });
+    try {
+      render(tree());
+      fireEvent.click(await screen.findByRole('button', { name: 'Add to favorites' }));
+      await waitFor(() =>
+        expect(state.notify).toHaveBeenCalledWith(messages.shelf.linkCopyFailed, 'danger'),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Open Quiet afternoon.png' }));
+      (document.activeElement as HTMLElement).blur();
+      fireEvent.click(screen.getByRole('button', { name: 'Copy share link' }));
+      await waitFor(() => expect(state.notify).toHaveBeenLastCalledWith(messages.shelf.copied));
+      expect(copy).toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(document, 'execCommand');
+    }
+  });
+  it('keeps organization open while busy and updates only the targeted files', async () => {
+    listing(two);
+    let finish!: (value: unknown) => void;
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation((url: string, options?: RequestInit) =>
+      url.endsWith('/members')
+        ? new Promise((resolve) => {
+            finish = resolve;
+          })
+        : base(url, options),
+    );
+    render(tree());
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Add', exact: true }));
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Add to collection' })).toBeInTheDocument();
+    await act(async () => finish({}));
+    expect(
+      await within(dialog).findByRole('button', { name: 'Remove from collection' }),
+    ).toBeEnabled();
+  });
+  it('does not create an unnamed collection from the organization form', async () => {
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation((url: string, options?: RequestInit) =>
+      url === '/api/v1/collections' ? Promise.resolve({ collections: [] }) : base(url, options),
+    );
+    render(tree());
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
+    fireEvent.submit(
+      within(dialog)
+        .getByRole('textbox', { name: /^Collection name/ })
+        .closest('form')!,
+    );
+    expect(state.api).not.toHaveBeenCalledWith(
+      '/api/v1/collections',
+      expect.objectContaining({ method: 'POST' }),
+    );
+  });
+  it('refreshes a collection after removing selected files from it', async () => {
+    listing([{ ...file, collections: ['3'] }]);
+    render(tree({ collectionId: '3' }));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from collection' }));
+    expect(await within(dialog).findByRole('button', { name: 'Add', exact: true })).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(state.refresh).toHaveBeenCalled());
+  });
+  it('ignores handled and unrelated keys in the viewer', async () => {
+    listing(two);
+    render(tree());
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
+    const handled = new KeyboardEvent('keydown', {
+      key: 'ArrowRight',
+      bubbles: true,
+      cancelable: true,
+    });
+    handled.preventDefault();
+    act(() => {
+      document.body.dispatchEvent(handled);
+    });
+    fireEvent.keyDown(document.body, { key: 'a' });
+    expect(screen.getByRole('heading', { name: file.name })).toBeInTheDocument();
+  });
+  it('names an unknown collection generically when renaming or deleting it', async () => {
+    render(tree({ collectionId: '9' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Rename collection' }));
+    expect(screen.getByRole('textbox', { name: /^Collection name/ })).toHaveValue('');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete collection' }));
+    expect(
+      within(screen.getByRole('dialog', { name: 'Delete this collection?' })).getByText(
+        messages.shelf.collections,
+      ),
+    ).toBeInTheDocument();
+  });
+  it('drops a selected file renamed out of the active search', async () => {
+    render(tree());
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Search files' }), {
+      target: { value: 'Quiet' },
+    });
+    await waitFor(() => expect(state.api).toHaveBeenCalledWith(expect.stringContaining('q=Quiet')));
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Quiet afternoon.png' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'File name' }), {
+      target: { value: 'Invoice.png' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('checkbox', { name: /Select/ })).toBeNull();
+  });
+});

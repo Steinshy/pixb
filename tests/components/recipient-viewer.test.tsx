@@ -230,3 +230,58 @@ it('describes files of an unknown type and ignores readiness without dimensions'
   fireEvent.loadedMetadata(container.querySelector('audio')!);
   expect(screen.getByText(`${messages.shelf.viewerFile} · 2 MB`)).toBeInTheDocument();
 });
+
+it('steps zoom with the desktop buttons and returns from original size to fit', () => {
+  const { container } = setup();
+  const image = screen.getByRole('img', { name: file.name });
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+  expect(image.style.transform).toContain('scale(1.5)');
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+  expect(image.style.transform).toContain('scale(1)');
+  fireEvent.click(screen.getByRole('button', { name: 'Original size' }));
+  fireEvent.click(container.querySelector('.recipient-fit')!);
+  expect(image.style.transform).toContain('scale(1)');
+});
+
+it('does not zoom on click after a drag, before loading or after a failure', () => {
+  const { container } = render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Recipient file={file} />
+    </NextIntlClientProvider>,
+  );
+  const stage = container.querySelector('.recipient-image-stage')!;
+  const image = container.querySelector('.recipient-image-stage img')!;
+  fireEvent.load(image);
+  fireEvent.click(stage);
+  expect(image.style.transform).toContain('scale(1)');
+  Object.defineProperties(image, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1200 } });
+  fireEvent.load(image);
+  fireEvent.click(stage);
+  expect(image.style.transform).toContain('scale(3)');
+  fireEvent.click(stage);
+  fireEvent.pointerDown(stage, { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  fireEvent.pointerMove(stage, { pointerId: 1, clientX: 50, clientY: 0 });
+  fireEvent.pointerUp(stage, { pointerId: 1 });
+  fireEvent.click(stage);
+  expect(image.style.transform).toContain('scale(1)');
+  fireEvent.pointerDown(stage, { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  fireEvent.pointerUp(stage, { pointerId: 1 });
+  fireEvent.error(image);
+  fireEvent.click(stage);
+  expect(screen.getByText(messages.shelf.previewFallback)).toBeInTheDocument();
+});
+
+it.each([
+  [0, true],
+  [2400, false],
+])('handles an image already complete at hydration with width %i', (width, failed) => {
+  vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+  vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(width);
+  vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(width / 2);
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Recipient file={file} />
+    </NextIntlClientProvider>,
+  );
+  expect(screen.queryByText(messages.shelf.previewFallback) !== null).toBe(failed);
+});
