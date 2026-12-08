@@ -744,3 +744,251 @@ it('uses one shared notification region for shelf feedback and detailed settings
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
   expect(screen.queryByText('After unmount')).not.toBeInTheDocument();
 });
+
+describe('upload edge cases', () => {
+  it('shows nameless and sizeless uploader entries and tolerates bare removal events', async () => {
+    const view = render(<Tree />);
+    fireEvent.change(view.container.querySelector('input[type=file]')!, {
+      target: { files: [new File(['bytes'], '')] },
+    });
+    await waitFor(() => expect(state.files).toHaveLength(1));
+    act(() => {
+      (state.files[0] as { size: number | null }).size = null;
+      state.files[0].progress.uploadComplete = true;
+      state.listeners.get('upload-success')?.();
+      state.listeners.get('file-removed')?.();
+    });
+    expect(screen.getByTestId('pending')).toHaveTextContent('0');
+  });
+
+  it('drops a selection when the provider closes while the uploader loads', async () => {
+    const holder: { view?: ReturnType<typeof render> } = {};
+    state.created.mockImplementationOnce(() => holder.view?.unmount());
+    const view = render(<Tree />);
+    holder.view = view;
+    fireEvent.change(view.container.querySelector('input[type=file]')!, {
+      target: { files: [new File(['bytes'], 'late.txt')] },
+    });
+    await waitFor(() => expect(state.destroy).toHaveBeenCalledOnce());
+    expect(state.add).not.toHaveBeenCalled();
+    expect(screen.queryByText(messages.shelf.uploadFailed)).toBeNull();
+  });
+
+  it('stops after a quota preflight that finishes once the provider has closed', async () => {
+    const check = deferred<Response>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        url === '/api/v1/user/check_quota'
+          ? check.promise
+          : Promise.resolve(response(user(quota(0)))),
+      ),
+    );
+    const view = render(<Tree initialQuota={quota(0)} />);
+    fireEvent.change(view.container.querySelector('input[type=file]')!, {
+      target: { files: [new File(['bytes'], 'late.txt')] },
+    });
+    await waitFor(() =>
+      expect(fetch).toHaveBeenCalledWith('/api/v1/user/check_quota', expect.anything()),
+    );
+    view.unmount();
+    await act(async () => check.resolve(response({ allowed: true })));
+    expect(state.add).not.toHaveBeenCalled();
+  });
+
+  it('counts sizeless queued files as empty during a later preflight', async () => {
+    const fetcher = vi.fn(async (url: string) =>
+      url === '/api/v1/user/check_quota' ? response({ allowed: true }) : response(user(quota(0))),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const view = render(<Tree initialQuota={quota(0)} />);
+    await selectFile(view.container);
+    (state.files[0] as { size: number | null }).size = null;
+    fireEvent.change(view.container.querySelector('input[type=file]')!, {
+      target: { files: [new File(['more'], 'next.txt')] },
+    });
+    await waitFor(() => expect(state.files).toHaveLength(2));
+    const checks = fetcher.mock.calls.filter(([url]) => url === '/api/v1/user/check_quota');
+    expect(JSON.parse(String((checks.at(-1)?.[1] as RequestInit).body)).size).toBe(4);
+  });
+
+  it('does not retry a file whose quota preflight is refused', async () => {
+    const fetcher = vi.fn(async (url: string) =>
+      url === '/api/v1/user/check_quota'
+        ? response(
+            fetcher.mock.calls.length > 2
+              ? { allowed: false, code: 'quota_exceeded' }
+              : { allowed: true },
+          )
+        : response(user(quota(0))),
+    );
+    vi.stubGlobal('fetch', fetcher);
+    const view = render(<Tree initialQuota={quota(0)} />);
+    await selectFile(view.container);
+    act(() => {
+      state.files[0].error = 'network';
+      state.listeners.get('upload-error')?.();
+    });
+    fireEvent.click(screen.getByRole('button', { name: messages.shelf.retry }));
+    await waitFor(() => expect(screen.getByTestId('quota-issue')).toHaveTextContent('true'));
+    expect(state.retry).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss quota' }));
+    expect(screen.getByTestId('quota-issue')).toHaveTextContent('false');
+  });
+
+  it('stays silent about retry failures after the provider closes', async () => {
+    const transfer = deferred<void>();
+    state.retry.mockReturnValueOnce(transfer.promise);
+    const view = render(<Tree />);
+    await selectFile(view.container);
+    act(() => {
+      state.files[0].error = 'network';
+      state.listeners.get('upload-error')?.();
+    });
+    fireEvent.click(screen.getByRole('button', { name: messages.shelf.retry }));
+    await waitFor(() => expect(state.retry).toHaveBeenCalled());
+    view.unmount();
+    await act(async () => transfer.reject(new Error('offline')));
+    expect(screen.queryByText(messages.shelf.uploadFailed)).toBeNull();
+  });
+
+  it('ignores a failed quota refresh that settles after the provider closes', async () => {
+    const pending = deferred<Response>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => pending.promise),
+    );
+    const view = render(<Tree initialQuota={quota(0)} />);
+    view.unmount();
+    await act(async () => pending.reject(new Error('offline')));
+    expect(state.destroy).not.toHaveBeenCalled();
+  });
+
+  it('keeps a page drag that another handler already claimed unmarked and refuses internal drops', () => {
+    render(<Tree />);
+    const data = new Map<string, string>();
+    const dataTransfer = {
+      types: ['Files'],
+      setData: (type: string, value: string) => data.set(type, value),
+      dropEffect: 'copy',
+    };
+    const claimed = new Event('dragstart', { cancelable: true });
+    Object.defineProperty(claimed, 'dataTransfer', { value: dataTransfer });
+    claimed.preventDefault();
+    document.dispatchEvent(claimed);
+    expect(data.size).toBe(0);
+    const over = new Event('dragover', { cancelable: true });
+    Object.defineProperty(over, 'dataTransfer', {
+      value: { ...dataTransfer, types: ['Files', 'application/x-pixb-internal-drag'] },
+    });
+    document.dispatchEvent(over);
+    expect(
+      (over as unknown as { dataTransfer: { dropEffect: string } }).dataTransfer.dropEffect,
+    ).toBe('none');
+  });
+
+  it('keeps the finished queue open when a new upload starts before it closes', async () => {
+    vi.useFakeTimers();
+    try {
+      const view = render(<Tree />);
+      fireEvent.change(view.container.querySelector('input[type=file]')!, {
+        target: { files: [new File(['bytes'], 'done.txt')] },
+      });
+      await act(async () => {
+        await vi.runOnlyPendingTimersAsync();
+      });
+      act(() => {
+        state.files[0].progress.uploadComplete = true;
+        state.listeners.get('upload-success')?.();
+      });
+      state.files.push({
+        id: '2',
+        name: 'new.txt',
+        meta: {},
+        progress: { percentage: 0, uploadComplete: false },
+        size: 1,
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(10_000);
+      });
+      expect(state.files).toHaveLength(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('ignores uploader events after the provider closes', async () => {
+    const view = render(<Tree />);
+    await selectFile(view.container);
+    view.unmount();
+    expect(() => state.listeners.get('upload-progress')?.()).not.toThrow();
+  });
+
+  it.each(['allowed', 'failed'])(
+    'does not resume a retry whose preflight is %s after the provider closes',
+    async (outcome) => {
+      const check = deferred<Response>();
+      let checks = 0;
+      vi.stubGlobal(
+        'fetch',
+        vi.fn((url: string) =>
+          url === '/api/v1/user/check_quota'
+            ? ++checks === 1
+              ? Promise.resolve(response({ allowed: true }))
+              : check.promise
+            : Promise.resolve(response(user(quota(0)))),
+        ),
+      );
+      const view = render(<Tree initialQuota={quota(0)} />);
+      await selectFile(view.container);
+      act(() => {
+        state.files[0].error = 'network';
+        state.listeners.get('upload-error')?.();
+      });
+      fireEvent.click(screen.getByRole('button', { name: messages.shelf.retry }));
+      await waitFor(() => expect(checks).toBe(2));
+      view.unmount();
+      await act(async () =>
+        outcome === 'allowed'
+          ? check.resolve(response({ allowed: true }))
+          : check.reject(new Error('offline')),
+      );
+      expect(state.retry).not.toHaveBeenCalled();
+    },
+  );
+
+  it('retries a sizeless file without a quota preflight and offers to copy external drags', async () => {
+    const view = render(<Tree />);
+    await selectFile(view.container);
+    act(() => {
+      (state.files[0] as { size: number | null }).size = null;
+      state.files[0].error = 'network';
+      state.listeners.get('upload-error')?.();
+    });
+    fireEvent.click(screen.getByRole('button', { name: messages.shelf.retry }));
+    await waitFor(() => expect(state.retry).toHaveBeenCalledWith('1'));
+    const over = new Event('dragover', { cancelable: true });
+    const dataTransfer = { types: ['Files'], dropEffect: 'none' };
+    Object.defineProperty(over, 'dataTransfer', { value: dataTransfer });
+    document.dispatchEvent(over);
+    expect(dataTransfer.dropEffect).toBe('copy');
+  });
+
+  it('fingerprints files by account and destination with copy suffixes', async () => {
+    const view = render(<Tree />);
+    await selectFile(view.container);
+    const { onBeforeFileAdded } = state.created.mock.calls[0][0] as {
+      onBeforeFileAdded: (
+        file: { id: string; meta: Record<string, unknown> },
+        files: Record<string, unknown>,
+      ) => { id: string };
+    };
+    const file = { id: 'f', meta: {} };
+    expect(onBeforeFileAdded(file, {}).id).toMatch(/^pixb:.*::f$/);
+    const base = onBeforeFileAdded({ id: 'f', meta: { collection: 'c' } }, {}).id;
+    expect(base).toMatch(/:c:f$/);
+    expect(onBeforeFileAdded({ id: 'f', meta: { collection: 'c' } }, { [base]: 1 }).id).toBe(
+      `${base}:2`,
+    );
+  });
+});

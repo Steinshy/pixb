@@ -27,10 +27,10 @@ vi.mock('@simplewebauthn/browser', () => ({
   WebAuthnAbortService: { cancelCeremony: state.cancel },
 }));
 import { AuthForm } from '@/components/shelf/AuthForm';
-function tree(setup = false, locale = 'en') {
+function tree(setup = false, locale = 'en', emailConfigured = false) {
   return (
     <NextIntlClientProvider locale={locale} messages={locale === 'fr' ? french : messages}>
-      <AuthForm setup={setup} />
+      <AuthForm setup={setup} emailConfigured={emailConfigured} />
     </NextIntlClientProvider>
   );
 }
@@ -269,5 +269,92 @@ describe('minimal authentication forms', () => {
     expect(body.admin.email).toBe('owner@example.com');
     expect(body.settings).toBeUndefined();
     expect(body.admin).not.toHaveProperty('instanceName');
+  });
+  it('links to password recovery only when email can be sent', () => {
+    render(tree(false, 'en', true));
+    expect(screen.getByRole('link', { name: messages.shelf.recoverPassword })).toHaveAttribute(
+      'href',
+      '/forgot-password',
+    );
+  });
+  it('stays quiet when autofill options are unavailable or arrive after leaving', async () => {
+    state.autofill.mockResolvedValue(true);
+    state.fetch.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const first = render(tree());
+    await waitFor(() => expect(state.fetch).toHaveBeenCalledOnce());
+    expect(state.passkey).not.toHaveBeenCalled();
+    first.unmount();
+
+    let finishOptions!: (response: Response) => void;
+    state.fetch.mockReturnValueOnce(new Promise((resolve) => (finishOptions = resolve)));
+    const second = render(tree());
+    await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(2));
+    second.unmount();
+    finishOptions(Response.json({ challenge: 'late' }));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(state.passkey).not.toHaveBeenCalled();
+  });
+  it('reports a picked autofill passkey that fails verification and re-arms autofill', async () => {
+    state.autofill.mockResolvedValue(true);
+    state.passkey.mockResolvedValue({ id: 'credential' });
+    state.fetch
+      .mockResolvedValueOnce(Response.json({ challenge: 'autofill' }))
+      .mockResolvedValueOnce(new Response(null, { status: 400 }))
+      .mockResolvedValue(new Response(null, { status: 503 }));
+    render(tree());
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.passkeyFailed);
+    await waitFor(() => expect(state.autofill).toHaveBeenCalledTimes(2));
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+  it('ignores an autofill failure that arrives after leaving the page', async () => {
+    state.autofill.mockResolvedValue(true);
+    let fail!: () => void;
+    state.passkey.mockResolvedValue({ id: 'credential' });
+    state.fetch
+      .mockResolvedValueOnce(Response.json({ challenge: 'autofill' }))
+      .mockReturnValueOnce(new Promise((_resolve, reject) => (fail = () => reject(new Error()))));
+    const { unmount } = render(tree());
+    await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(2));
+    unmount();
+    fail();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(state.cancel).not.toHaveBeenCalled();
+  });
+  it.each([
+    ['options', [new Response(null, { status: 503 })]],
+    ['verification', [Response.json({ challenge: 'x' }), new Response(null, { status: 400 })]],
+  ])('reports a failed explicit passkey %s request', async (_step, responses) => {
+    state.passkey.mockResolvedValue({ id: 'credential' });
+    for (const response of responses) state.fetch.mockResolvedValueOnce(response);
+    render(tree());
+    fireEvent.click(screen.getByRole('button', { name: 'Use a passkey' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.passkeyFailed);
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+  it('reports a sign-in request that cannot reach the server', async () => {
+    state.fetch.mockRejectedValue(new Error('offline'));
+    render(tree());
+    fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'owner' } });
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Valid123!' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue', exact: true }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+  });
+  it('keeps the summary while other server field errors remain unresolved', async () => {
+    state.fetch.mockResolvedValue(
+      Response.json(
+        {
+          message: 'Validation failed',
+          items: { username: ['has already been taken'], password: ['is too short'] },
+        },
+        { status: 422 },
+      ),
+    );
+    render(tree(true));
+    fillSetup();
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    await screen.findByRole('alert');
+    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Valid123!x' } });
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByLabelText('Username')).toHaveAttribute('aria-invalid', 'true');
   });
 });
