@@ -84,3 +84,18 @@ describe('host helpers', () => {
     });
   });
 });
+
+it.each([
+  ['169.254.1.1', true],
+  ['169.1.1.1', false],
+  ['0.0.0.0', true],
+  ['8.8.8.8', false],
+  ['a.b.c.d', false],
+])('classifies %s as local: %s', (hostname, local) => {
+  expect(isLocalHostname(hostname)).toBe(local);
+});
+
+it('handles an unterminated IPv6 bracket in the host header', () => {
+  expect(getCookieDomain('[pixb.example.test')).toBe('.[pixb.example.test');
+  expect(getCookieDomain('[::1]:3000')).toBeUndefined();
+});

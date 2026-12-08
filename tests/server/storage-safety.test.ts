@@ -94,3 +94,25 @@ it('maps filesystem and dataset-quota failures without exposing filesystem paths
   expect(failure).toMatchObject({ status: 507, code: 'storageFull' });
   expect(failure?.message).not.toContain('/private');
 });
+it.each([-1, 1.5, Number.MAX_SAFE_INTEGER + 2, -1n])(
+  'refuses the invalid storage size %s before checking free space',
+  async (bytes) => {
+    await expect(assertStorageCapacity('/safe/uploads', bytes)).rejects.toMatchObject({
+      code: 'storageUnavailable',
+    });
+    expect(state.statfs).not.toHaveBeenCalled();
+  },
+);
+it('reports storage unavailable when a move source cannot be inspected', async () => {
+  state.stat.mockRejectedValue(new Error('unexpected failure'));
+  await expect(assertStorageMove('/staging/file', '/safe/uploads', 1)).rejects.toMatchObject({
+    code: 'storageUnavailable',
+  });
+});
+it('still reports an unexpected probe failure when cleanup also fails', async () => {
+  state.sync.mockRejectedValueOnce(new Error('unexpected failure'));
+  state.close.mockRejectedValue(new Error('already closed'));
+  state.rm.mockRejectedValue(new Error('cleanup failed'));
+  await expect(ensureStorageReady()).rejects.toMatchObject({ code: 'storageUnavailable' });
+  expect(state.rm).toHaveBeenCalledTimes(2);
+});

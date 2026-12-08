@@ -150,4 +150,22 @@ describe('stale TUS upload cleanup', () => {
     state.lstat.mockRejectedValueOnce(Object.assign(new Error('I/O'), { code: 'EIO' }));
     await expect(cleanupStaleTusUploads()).rejects.toThrow('could not read storage');
   });
+
+  it('returns no work when the upload directory does not exist yet', async () => {
+    state.lstat.mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
+    expect(await cleanupStaleTusUploads()).toBe(0);
+    expect(state.readdir).not.toHaveBeenCalled();
+  });
+
+  it('skips a file that another process removed during cleanup', async () => {
+    state.readdir.mockResolvedValue(['gone-during-rm']);
+    add('gone-during-rm');
+    state.rm.mockRejectedValue(Object.assign(new Error('missing'), { code: 'ENOENT' }));
+    expect(await cleanupStaleTusUploads()).toBe(0);
+  });
+
+  it('refuses upload ids that could escape the upload directory', async () => {
+    const { getTusUploadPath } = await import('@/lib/server/tusStorage');
+    await expect(getTusUploadPath('../etc/passwd')).rejects.toThrow('Invalid TUS upload ID');
+  });
 });

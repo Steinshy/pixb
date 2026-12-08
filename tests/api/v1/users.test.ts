@@ -513,6 +513,27 @@ describe('/api/v1/users', () => {
       expect(prismaMock.user.update).toHaveBeenCalledWith({ where: { id: 3n }, data: {} });
     });
 
+    it.each([null, { role: 0 }])(
+      'does not count admins when the target %j is not an admin',
+      async (target) => {
+        prismaMock.user.findUnique.mockResolvedValue(target);
+        prismaMock.user.update.mockResolvedValue(stored);
+        const response = await PATCH(
+          new Request('http://localhost/api/v1/users/3', {
+            method: 'PATCH',
+            body: JSON.stringify({ user: { role: 0 } }),
+          }),
+          { params: Promise.resolve({ id: '3' }) },
+        );
+        expect(response.status).toBe(200);
+        expect(prismaMock.user.count).not.toHaveBeenCalled();
+        expect(prismaMock.user.update).toHaveBeenCalledWith({
+          where: { id: 3n },
+          data: { role: 0 },
+        });
+      },
+    );
+
     it('rejects an unknown role without updating', async () => {
       const response = await PATCH(
         new Request('http://localhost/api/v1/users/3', {

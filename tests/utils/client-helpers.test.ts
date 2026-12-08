@@ -56,3 +56,8 @@ describe('client helper utilities', () => {
     expect(PASSWORD_REGEX.test('invalid')).toBe(false);
   });
 });
+
+it('uses the generic invalid message when a field has no specific translation', () => {
+  const t = Object.assign((key: string) => `translated:${key}`, { has: () => false });
+  expect(getApiFieldErrorMessage('name', 'is required', t)).toBe('translated:fieldValueInvalid');
+});

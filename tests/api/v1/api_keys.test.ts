@@ -183,10 +183,10 @@ describe('/api/v1/api_keys', () => {
     },
   );
 
-  it('treats a body without an api_key object as empty input', async () => {
+  it('treats a malformed body as empty input', async () => {
     authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
     const response = await POST(
-      new Request('http://localhost/api/v1/api_keys', { method: 'POST', body: '{}' }),
+      new Request('http://localhost/api/v1/api_keys', { method: 'POST', body: '{' }),
     );
     expect(response.status).toBe(422);
     expect(Object.keys((await response.json()).items).sort()).toEqual([

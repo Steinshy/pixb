@@ -4,10 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import ContextMenu from '@/components/ui/ContextMenu';
-const setOpen = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/contexts/ContextMenuContext', () => ({
-  useContextMenu: () => ({ isContextMenuOpen: false, setIsContextMenuOpen: setOpen }),
-}));
 afterEach(cleanup);
 it('skips disabled items in both keyboard directions and handles escape and scrolling', async () => {
   const close = vi.fn(),

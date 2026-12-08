@@ -80,4 +80,35 @@ describe('profile actions', () => {
       error: { status: 422 },
     });
   });
+
+  it('rejects an email already used by another account', async () => {
+    const { updateProfile } = await import('@/lib/actions/profile');
+    prismaMock.user.findFirst.mockResolvedValueOnce({ id: BigInt(2) });
+    await expect(updateProfile({ email: 'taken@example.com' })).resolves.toMatchObject({
+      error: { status: 422, items: { email: ['has already been taken'] } },
+    });
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
+  it('saves nothing for an empty profile submission', async () => {
+    const { updateProfile } = await import('@/lib/actions/profile');
+    await updateProfile(null as never);
+    expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+    expect(prismaMock.user.update).toHaveBeenCalledWith({ where: { id: BigInt(1) }, data: {} });
+  });
+
+  it('protects unauthenticated password changes and validates an empty submission', async () => {
+    const { updatePassword } = await import('@/lib/actions/profile');
+    authMock.mockResolvedValueOnce(null);
+    await expect(updatePassword({ password: 'x', password_confirmation: 'x' })).resolves.toEqual({
+      error: { message: 'Unauthorized', status: 401 },
+    });
+    validationMock.validateUserUpdate.mockReturnValueOnce({ password: ['is required'] });
+    await expect(updatePassword(null as never)).resolves.toMatchObject({ error: { status: 422 } });
+    expect(validationMock.validateUserUpdate).toHaveBeenLastCalledWith({
+      password: undefined,
+      password_confirmation: undefined,
+    });
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
 });

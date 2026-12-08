@@ -147,3 +147,16 @@ describe('webauthn', () => {
     });
   });
 });
+
+it('offers every credential when no existing or allowed ids are given', async () => {
+  const { generatePasskeyAuthenticationOptions, generatePasskeyRegistrationOptions } =
+    await import('@/lib/server/webauthn');
+  await generatePasskeyRegistrationOptions({ userId: '1', userName: 'alice', rpId: 'pixb.test' });
+  await generatePasskeyAuthenticationOptions({ rpId: 'pixb.test' });
+  expect(webauthnMock.generateRegistrationOptions).toHaveBeenLastCalledWith(
+    expect.objectContaining({ excludeCredentials: [] }),
+  );
+  expect(webauthnMock.generateAuthenticationOptions).toHaveBeenLastCalledWith(
+    expect.objectContaining({ allowCredentials: [] }),
+  );
+});

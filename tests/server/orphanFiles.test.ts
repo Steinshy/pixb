@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, rm, stat, writeFile } from 'fs/promises';
+import { mkdtemp, mkdir, rm, stat, symlink, writeFile } from 'fs/promises';
 import { tmpdir } from 'os';
 import path from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -197,6 +197,36 @@ describe('orphan file maintenance', () => {
         '1/profile_picture/avatar_small.webp',
       ]),
     );
+  });
+
+  it('ignores links and other non-file entries in storage', async () => {
+    await symlink(path.join(storageDir, 'loose.bin'), path.join(storageDir, 'link.bin'));
+    const { scanOrphanFiles } = await import('@/lib/server/orphanFiles');
+
+    const result = await scanOrphanFiles();
+
+    expect(result.items.map((item) => item.relativePath)).not.toContain('link.bin');
+  });
+
+  it('stops at the scan limit inside a nested directory and reports truncation', async () => {
+    const entry = (name: string, directory: boolean) => ({
+      name,
+      isDirectory: () => directory,
+      isFile: () => !directory,
+    });
+    const many = Array.from({ length: 20_001 }, (_, index) => entry(`f${index}.bin`, false));
+    readDirectory
+      .mockResolvedValueOnce([entry('9', true), entry('after.bin', false)])
+      .mockResolvedValueOnce(many);
+    const realStat = readStat.getMockImplementation();
+    readStat.mockRejectedValue(Object.assign(new Error('Gone'), { code: 'ENOENT' }));
+    const { scanOrphanFiles } = await import('@/lib/server/orphanFiles');
+
+    const result = await scanOrphanFiles().finally(() => readStat.mockImplementation(realStat!));
+
+    expect(result.truncated).toBe(true);
+    expect(readDirectory).toHaveBeenCalledTimes(2);
+    expect(readStat).toHaveBeenCalledTimes(20_000);
   });
 
   it('deletes only files that still scan as orphaned', async () => {

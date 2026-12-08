@@ -38,3 +38,12 @@ describe('ApiKey validation', () => {
     },
   );
 });
+
+it.each([
+  [{ name: 'k'.repeat(21), expiration: 1, scopes: ['read'] }, 'name', 'is too long'],
+  [{ name: 'Key', expiration: '  ', scopes: ['read'] }, 'expiration', 'is required'],
+  [{ name: 'Key', expiration: 1.5, scopes: ['read'] }, 'expiration', 'is required'],
+  [{ name: 'Key', expiration: 'soon', scopes: ['read'] }, 'expiration', 'is required'],
+])('reports %j as %s %s', (input, field, message) => {
+  expect(validateApiKeyCreate(input)[field]).toEqual([message]);
+});

@@ -186,3 +186,36 @@ it('removes both a completed file and an incomplete following file after malform
   });
   expect(state.rm).toHaveBeenCalledOnce();
 });
+it('skips a file part without a field name', async () => {
+  const body = part('Content-Disposition: form-data; filename="orphan.bin"', 'data') + end;
+  expect(await parseMultipartUpload(rawRequest(body))).toEqual({ fields: new Map(), file: null });
+  expect(state.create).not.toHaveBeenCalled();
+});
+it('names a file without a usable basename "upload"', async () => {
+  const body = part('Content-Disposition: form-data; name="file"; filename="/"', 'data') + end;
+  const result = await parseMultipartUpload(rawRequest(body));
+  expect(result.file).toMatchObject({ filename: 'upload', size: 4 });
+});
+it('tolerates boundaries that are not followed by a line break', async () => {
+  const body =
+    '--test-boundaryContent-Disposition: form-data; name="a"\r\n\r\none\r\n' +
+    '--test-boundaryContent-Disposition: form-data; name="b"\r\n\r\ntwo\r\n' +
+    end;
+  const result = await parseMultipartUpload(rawRequest(body));
+  expect(Object.fromEntries(result.fields)).toEqual({ a: 'one', b: 'two' });
+});
+it('still reports malformed input when removing the completed file fails', async () => {
+  const body =
+    part('Content-Disposition: form-data; name="file"; filename="test.bin"', 'data') +
+    '--test-boundary\r\nContent-Disposition: form-data; name="field"\r\n\r\nunterminated';
+  state.rm.mockRejectedValue(new Error('cleanup denied'));
+  await expect(parseMultipartUpload(rawRequest(body))).rejects.toMatchObject({ status: 400 });
+});
+it('reports an oversized file even when its partial copy cannot be removed', async () => {
+  const body =
+    part('Content-Disposition: form-data; name="file"; filename="big.bin"', 'too big') + end;
+  state.rm.mockRejectedValue(new Error('cleanup denied'));
+  await expect(parseMultipartUpload(rawRequest(body), { maxFileBytes: 2 })).rejects.toMatchObject({
+    status: 413,
+  });
+});

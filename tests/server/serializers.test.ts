@@ -63,4 +63,49 @@ describe('serializers', () => {
     } as never);
     expect(result.attributes.lastActivityAt).toBe(now.toISOString());
   });
+
+  it('links every avatar size through a signed token', async () => {
+    const { serializeUser } = await import('@/lib/server/serializers/user');
+    const now = new Date();
+    const serialized = serializeUser(
+      {
+        id: 1n,
+        username: 'owner',
+        email: 'owner@test.local',
+        quota: 1,
+        cached_quota_used: null,
+        cached_media_count: 0,
+        role: 0,
+        created_at: now,
+        updated_at: now,
+        avatar_data: '/storage/1/profile_picture/avatar_large.webp',
+        theme: 'system',
+        locale: 'en',
+      } as never,
+      'https://pixb.test',
+    );
+    expect(serialized.attributes.avatar).toMatchObject({
+      small: expect.stringMatching(/^https:\/\/pixb\.test\/avatar\/[\w-]+\/small$/),
+      medium: expect.stringMatching(/\/medium$/),
+    });
+  });
+
+  it('describes when an api key was last used', async () => {
+    const { serializeApiKey } = await import('@/lib/server/serializers/api_key');
+    const now = Date.now();
+    const result = serializeApiKey({
+      id: 12n,
+      user_id: 1n,
+      name: 'Deploy',
+      description: '',
+      token: 'hashed-token',
+      scopes: 'read, write',
+      expires_at: new Date(now + 24 * 60 * 60 * 1000),
+      last_used_at: new Date(now - 5 * 60 * 1000),
+      created_at: new Date(now),
+      updated_at: new Date(now),
+    } as never);
+    expect(result.attributes.readableLastUsedAt).toBe('5 minutes');
+    expect(result.attributes.scopes).toEqual(['read', 'write']);
+  });
 });

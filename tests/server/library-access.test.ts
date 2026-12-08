@@ -74,3 +74,14 @@ describe('private file access', () => {
     ).toMatchObject({ ok: false });
   });
 });
+it('treats failing session and key lookups as anonymous access', async () => {
+  auth.getAuthFromRequest.mockRejectedValue(new Error('session store offline'));
+  auth.getApiKeyFromRequest.mockRejectedValue(new Error('key store offline'));
+  const request = new Request('http://local/raw/x', { headers: { authorization: 'Bearer key' } });
+  expect(
+    await authorizeMediaRequestAccess({ user_id: 1n, is_shared: false }, request),
+  ).toMatchObject({ ok: false, status: 404 });
+  expect(
+    await authorizeMediaRequestAccess({ user_id: 1n, is_shared: true }, request),
+  ).toMatchObject({ ok: true, owns: false });
+});

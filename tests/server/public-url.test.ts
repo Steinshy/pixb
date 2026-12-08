@@ -25,3 +25,11 @@ it('handles proxy lists and refuses an invalid forwarded scheme as a URL scheme'
     requestOrigin(new Headers({ 'x-forwarded-proto': 'javascript' }), 'http://nas.local:3010'),
   ).toBe('http://nas.local:3010');
 });
+it.each(['user:pass@evil.test', 'photos.test/path', 'photos.test?x=1', 'photos.test#frag'])(
+  'refuses a forwarded host that smuggles URL parts: %s',
+  (host) => {
+    expect(() => requestOrigin(new Headers({ 'x-forwarded-host': host }))).toThrow(
+      'Invalid request origin',
+    );
+  },
+);

@@ -21,3 +21,20 @@ describe('sessionDevice', () => {
     expect(sessionDevice('External uploader')).toEqual({ browser: '', system: '' });
   });
 });
+
+it.each([
+  ['Mozilla/5.0 (X11; Linux x86_64; rv:120.0) Gecko/20100101 Firefox/120.0', 'Firefox', 'Linux'],
+  [
+    'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Safari/537.36',
+    'Chrome',
+    'Android',
+  ],
+  [
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605 Version/17 Safari/605',
+    'Safari',
+    'macOS',
+  ],
+  ['curl/8.0', '', ''],
+])('labels %s as %s on %s', (userAgent, browser, system) => {
+  expect(sessionDevice(userAgent)).toEqual({ browser, system });
+});

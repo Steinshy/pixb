@@ -310,6 +310,36 @@ describe('automatic maintenance', () => {
     expect((await maintenance.runMaintenance()).status).toBe('disabled');
   });
 
+  it('stops before the next job when shutdown begins while saving a job', async () => {
+    const maintenance = await import('@/lib/server/maintenance');
+    let stopped!: Promise<void>;
+    state.db.setting.upsert.mockImplementationOnce(async ({ where, update }) => {
+      state.rows.set(where.key, update.value);
+      stopped = maintenance.stopMaintenanceSchedule();
+      return update;
+    });
+
+    expect(await maintenance.runMaintenance()).toEqual({
+      status: 'completed',
+      completed: ['cleanup'],
+      failed: [],
+    });
+    await stopped;
+    expect(state.db.user.findMany).not.toHaveBeenCalled();
+    expect(state.scan).not.toHaveBeenCalled();
+  });
+
+  it('logs a scheduled run that fails instead of leaving the rejection unhandled', async () => {
+    state.connect.mockRejectedValueOnce(new Error('database unavailable'));
+    const { startMaintenanceSchedule } = await import('@/lib/server/maintenance');
+    startMaintenanceSchedule();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state.error).toHaveBeenCalledWith(
+      { error: expect.objectContaining({ message: 'database unavailable' }) },
+      'Automatic maintenance failed',
+    );
+  });
+
   it('tolerates a user deleted between batching and reconciliation', async () => {
     const { runMaintenance } = await import('@/lib/server/maintenance');
     state.db.user.findMany.mockResolvedValueOnce([{ id: 1n }]).mockResolvedValueOnce([]);

@@ -64,9 +64,8 @@ it('logs failed previews with context and releases their slot for the next job',
 });
 
 it('shares preview slots with on-demand work', async () => {
-  const { acquirePreviewSlot, enqueuePreviewJob, releasePreviewSlot } = await import(
-    '@/lib/server/medias/previews'
-  );
+  const { acquirePreviewSlot, enqueuePreviewJob, releasePreviewSlot } =
+    await import('@/lib/server/medias/previews');
   await Promise.all([acquirePreviewSlot(), acquirePreviewSlot()]);
   const background = vi.fn(async () => {});
 

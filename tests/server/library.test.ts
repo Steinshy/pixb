@@ -289,6 +289,12 @@ describe('library access and serialization', () => {
     );
     expect(result).toMatchObject({ name: 'Summer.jpg', favorite: true });
   });
+  it('renames without touching the favorite flag', async () => {
+    await updateLibraryFile(10n, 1n, { name: 'Winter.jpg' });
+    expect(db.media.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { filename: 'Winter.jpg' } }),
+    );
+  });
   it('rejects non-boolean favorite updates', async () => {
     await expect(updateLibraryFile(10n, 1n, { favorite: 'true' })).rejects.toMatchObject({
       status: 422,
@@ -616,6 +622,14 @@ describe('media HTTP handlers', () => {
     );
     expect(r.status).toBe(403);
     expect(db.media.update).not.toHaveBeenCalled();
+  });
+  it('hides unexpected failures behind a generic non-cacheable error', async () => {
+    db.media.findFirst.mockRejectedValue(new Error('connection reset at 10.0.0.5'));
+    const { GET } = await import('@/app/api/v1/medias/[id]/route');
+    const r = await GET(new Request('http://local'), context);
+    expect(r.status).toBe(500);
+    expect(r.headers.get('cache-control')).toBe('private, no-store');
+    expect(await r.json()).toEqual({ message: 'Request failed', code: 'requestFailed' });
   });
   it('returns a valid owner-facing file object through the real handler', async () => {
     const { GET } = await import('@/app/api/v1/medias/[id]/route');
