@@ -1197,6 +1197,7 @@ describe('collection creation and recovery', () => {
   it('cancels collection creation without submitting the form', async () => {
     state.api.mockResolvedValue({ collections: [] });
     render(collectionsTree());
+    await screen.findByText(messages.shelf.noCollections);
     expect(screen.queryByRole('button', { name: messages.shelf.drop })).not.toBeInTheDocument();
     fireEvent.click(screen.getAllByRole('button', { name: messages.shelf.newCollection })[0]);
     fireEvent.change(screen.getByRole('textbox', { name: /^Collection name/ }), {
@@ -1472,6 +1473,7 @@ describe('library edge cases', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     fireEvent.click(screen.getByRole('button', { name: messages.shelf.type_video }));
     expect(scrollTo).toHaveBeenLastCalledWith({ left: 100, behavior: 'smooth' });
+    await act(async () => {});
   });
   it('ignores collections that arrive after unmounting', async () => {
     let finish!: (value: unknown) => void;
