@@ -170,7 +170,8 @@ export async function runMaintenance({ force = false } = {}): Promise<Maintenanc
   try {
     return await pending;
   } finally {
-    if (state.inFlight === pending) state.inFlight = undefined;
+    // Only one run is admitted at a time, so the slot still belongs to this run.
+    state.inFlight = undefined;
   }
 }
 

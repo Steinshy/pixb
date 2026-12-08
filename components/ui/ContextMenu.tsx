@@ -12,7 +12,6 @@ import { createPortal } from 'react-dom';
 
 // Contexts
 import { usePortalContainer } from '@/lib/contexts/PortalContainerContext';
-import { useContextMenu } from '@/lib/contexts/ContextMenuContext';
 
 // Types
 import { ContextMenuProps } from '@/types';
@@ -30,7 +29,6 @@ const ContextMenu: FC<ContextMenuProps> = ({
   const portalContainer = usePortalContainer();
   const [phase, setPhase] = useState<Phase>('closed');
   const [adjustedPosition, setAdjustedPosition] = useState(position);
-  const { setIsContextMenuOpen } = useContextMenu();
   const onCloseRef = useRef(onClose);
 
   const allItems = useMemo(() => sections.flatMap((s) => s.items), [sections]);
@@ -64,13 +62,11 @@ const ContextMenu: FC<ContextMenuProps> = ({
       // Always start from scratch: reset to raw cursor position, invisible, no transition
       setAdjustedPosition(position);
       setFocusedIndex(-1);
-      setIsContextMenuOpen(true);
       setPhase('measuring');
     } else {
       setPhase('closed');
-      setIsContextMenuOpen(false);
     }
-  }, [isOpen, position, setIsContextMenuOpen]);
+  }, [isOpen, position]);
 
   // Once in measuring phase: measure, reposition, then fade in
   useEffect(() => {

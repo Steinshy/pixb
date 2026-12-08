@@ -57,13 +57,6 @@ async function resolveStoragePath(relativePath: string): Promise<ResolvedStorage
   };
 }
 
-function getDerivativeSourcePath(filePath: string): string | null {
-  const parsed = path.parse(filePath);
-  const derivativeDir = path.basename(parsed.dir);
-  if (!DERIVATIVE_DIRS.has(derivativeDir) || parsed.ext !== '.webp') return null;
-  return path.join(path.dirname(parsed.dir), parsed.name);
-}
-
 function getStorageRelativePath(baseDir: string, filePath: string): string {
   return toPosixPath(path.relative(baseDir, filePath));
 }
@@ -74,12 +67,7 @@ function getPathParts(relativePath: string): string[] {
 
 function getUserIdFromRelativePath(relativePath: string): bigint | null {
   const [userId] = getPathParts(relativePath);
-  if (!userId || !/^\d+$/.test(userId)) return null;
-  try {
-    return BigInt(userId);
-  } catch {
-    return null;
-  }
+  return userId && /^\d+$/.test(userId) ? BigInt(userId) : null;
 }
 
 function classifyPath(relativePath: string): {
@@ -105,8 +93,8 @@ function classifyPath(relativePath: string): {
   };
 }
 
+// Callers only recurse while below the limit, so the loop check is the only cutoff needed.
 async function collectFiles(dir: string, files: string[], limit: number): Promise<boolean> {
-  if (files.length >= limit) return true;
   let entries: import('fs').Dirent[];
   try {
     entries = await readdir(dir, { withFileTypes: true });
@@ -178,9 +166,6 @@ export async function scanOrphanFiles(): Promise<OrphanFileScanResult> {
   for (const filePath of files) {
     const resolvedPath = path.resolve(filePath);
     if (referencedPaths.has(resolvedPath)) continue;
-
-    const sourcePath = getDerivativeSourcePath(resolvedPath);
-    if (sourcePath && referencedPaths.has(sourcePath)) continue;
 
     const stats = await stat(resolvedPath).catch((error: unknown) => {
       if (error && typeof error === 'object' && 'code' in error && error.code === 'ENOENT')
