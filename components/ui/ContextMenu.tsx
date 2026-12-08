@@ -71,8 +71,8 @@ const ContextMenu: FC<ContextMenuProps> = ({
   // Once in measuring phase: measure, reposition, then fade in
   useEffect(() => {
     if (phase !== 'measuring') return;
-    const menu = menuRef.current;
-    if (!menu) return;
+    // The measuring phase renders the menu, so its ref is attached here.
+    const menu = menuRef.current as HTMLDivElement;
 
     const { width, height } = menu.getBoundingClientRect();
     const vw = window.innerWidth;
@@ -109,16 +109,8 @@ const ContextMenu: FC<ContextMenuProps> = ({
     if (!isOpen) return;
 
     const handlePointerDownOutside = (event: PointerEvent) => {
-      const menu = menuRef.current;
-      if (!menu) return;
-
-      const target = event.target as Node | null;
-      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
-      const isInsideMenu = target ? menu.contains(target) || path.includes(menu) : false;
-
-      if (!isInsideMenu) {
-        onCloseRef.current();
-      }
+      // The event path covers portals and shadow roots; an unmounted menu contains nothing.
+      if (!event.composedPath().includes(menuRef.current as Node)) onCloseRef.current();
     };
 
     const handleScroll = () => onCloseRef.current();
@@ -238,10 +230,9 @@ const ContextMenu: FC<ContextMenuProps> = ({
                       onFocus={() => setFocusedIndex(globalIndex)}
                       onClick={(e) => {
                         e.stopPropagation();
-                        if (!item.disabled) {
-                          onClose();
-                          requestAnimationFrame(() => item.onClick());
-                        }
+                        // Disabled buttons never dispatch click events.
+                        onClose();
+                        requestAnimationFrame(() => item.onClick());
                       }}
                       onMouseDown={(e) => e.stopPropagation()}
                       onMouseUp={(e) => e.stopPropagation()}
