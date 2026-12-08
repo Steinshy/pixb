@@ -131,6 +131,50 @@ describe('instance settings API', () => {
       expect.objectContaining({ publicUrl: 'https://pixb.test' }),
     );
   });
+
+  it('rejects unauthenticated instance settings updates', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(null);
+    const { PATCH } = await import('@/app/api/v1/instance/route');
+
+    const response = await PATCH(
+      new Request('http://localhost/api/v1/instance', {
+        method: 'PATCH',
+        body: JSON.stringify({ settings: { publicUrl: 'https://pixb.test' } }),
+      }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(instanceMock.updateInstanceSettings).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['malformed JSON', '{'],
+    ['a body without settings', JSON.stringify({ publicUrl: 'https://pixb.test' })],
+  ])('rejects %s without saving', async (_label, body) => {
+    const { PATCH } = await import('@/app/api/v1/instance/route');
+
+    const response = await PATCH(
+      new Request('http://localhost/api/v1/instance', { method: 'PATCH', body }),
+    );
+
+    expect(response.status).toBe(422);
+    expect(instanceMock.updateInstanceSettings).not.toHaveBeenCalled();
+  });
+
+  it('reports invalid input when saving the settings fails', async () => {
+    instanceMock.updateInstanceSettings.mockRejectedValue(new Error('Invalid public URL'));
+    const { PATCH } = await import('@/app/api/v1/instance/route');
+
+    const response = await PATCH(
+      new Request('http://localhost/api/v1/instance', {
+        method: 'PATCH',
+        body: JSON.stringify({ settings: { publicUrl: 'not a url' } }),
+      }),
+    );
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({ message: 'Invalid input' });
+  });
 });
 
 describe('fresh setup API', () => {

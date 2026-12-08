@@ -31,6 +31,9 @@ vi.mock('@/lib/server/auth', () => auth);
 vi.mock('@/lib/server/medias/storage', () => ({ deleteMediaFiles: disk }));
 vi.mock('@/lib/server/medias/uid', () => ({ generateUniqueMediaUid: rotate }));
 vi.mock('@/lib/server/medias/cache', () => ({ rebuildUserCache: cache }));
+vi.mock('@/lib/server/instance', () => ({
+  getInstanceSettings: async () => ({ publicUrl: 'https://pixb.test' }),
+}));
 import {
   libraryAuth,
   libraryId,
@@ -561,6 +564,58 @@ describe('media HTTP handlers', () => {
     );
     expect(r.status).toBe(422);
     expect(await r.json()).toMatchObject({ code: 'invalidName' });
+  });
+  it('rejects a malformed rename body without updating the file', async () => {
+    const { PATCH } = await import('@/app/api/v1/medias/[id]/route');
+    const r = await PATCH(new Request('http://local', { method: 'PATCH', body: '{' }), context);
+    expect(r.status).toBe(422);
+    expect(await r.json()).toMatchObject({ code: 'invalidInput' });
+    expect(db.media.update).not.toHaveBeenCalled();
+  });
+  it('lists the signed-in owner’s library through the real handler', async () => {
+    const { GET } = await import('@/app/api/v1/medias/route');
+    const r = await GET(new Request('http://local/api/v1/medias?type=image'), {
+      params: Promise.resolve({}),
+    });
+    expect(r.status).toBe(200);
+    expect(r.headers.get('cache-control')).toBe('private, no-store');
+    expect((await r.json()).files).toEqual([expect.objectContaining({ id: '1' })]);
+    expect(db.media.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ user_id: 10n }) }),
+    );
+  });
+  it('shares a file and returns its public links', async () => {
+    const { POST } = await import('@/app/api/v1/medias/[id]/share/route');
+    const r = await POST(new Request('http://local', { method: 'POST' }), context);
+    expect(r.status).toBe(200);
+    const body = await r.json();
+    expect(body.file.shared).toBe(true);
+    expect(body.shareUrl).toBe(`https://pixb.test${body.file.links.share}`);
+    expect(body.rawUrl).toBe(`https://pixb.test${body.file.links.original}`);
+    expect(db.media.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { is_shared: true } }),
+    );
+  });
+  it('stops sharing a file and rotates its public address', async () => {
+    db.media.findFirst.mockResolvedValue(file({ is_shared: true }));
+    const { DELETE } = await import('@/app/api/v1/medias/[id]/share/route');
+    const r = await DELETE(new Request('http://local', { method: 'DELETE' }), context);
+    expect(r.status).toBe(200);
+    expect((await r.json()).file.shared).toBe(false);
+    expect(db.media.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { is_shared: false, uid: 'new-public-uid' } }),
+    );
+  });
+  it('requires write scope before an API key can share a file', async () => {
+    auth.getApiKeyFromRequest.mockResolvedValue({ user: { id: 10n }, apiKey: { id: 1n } });
+    auth.apiKeyHasScope.mockReturnValue(false);
+    const { POST } = await import('@/app/api/v1/medias/[id]/share/route');
+    const r = await POST(
+      new Request('http://local', { method: 'POST', headers: { authorization: 'Bearer key' } }),
+      context,
+    );
+    expect(r.status).toBe(403);
+    expect(db.media.update).not.toHaveBeenCalled();
   });
   it('returns a valid owner-facing file object through the real handler', async () => {
     const { GET } = await import('@/app/api/v1/medias/[id]/route');

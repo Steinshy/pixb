@@ -21,7 +21,8 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/server/library', async () => import('@/lib/server/serializers/library'));
 vi.mock('@/components/shelf/Recipient', () => ({ Recipient: () => null }));
 
-import { generateMetadata } from '@/app/(recipient)/s/[id]/page';
+import SharedFilePage, { generateMetadata } from '@/app/(recipient)/s/[id]/page';
+import { Recipient } from '@/components/shelf/Recipient';
 
 const props = { params: Promise.resolve({ id: 'public-file' }) };
 beforeEach(() => {
@@ -117,4 +118,30 @@ it('keeps loading boundaries off the share route so missing links return HTTP 40
     .map((_, i) => path.join(process.cwd(), ...segments.slice(0, i + 1), 'loading.tsx'))
     .filter((file) => existsSync(file));
   expect(boundaries).toEqual([]);
+});
+
+it('renders the shared file without the owner’s favorite or collections', async () => {
+  const page = await SharedFilePage(props);
+  expect(page.type).toBe(Recipient);
+  expect(page.props.file).toMatchObject({ name: 'Holiday.jpg', favorite: false, collections: [] });
+});
+
+it('returns not found for a file that is not shared', async () => {
+  state.findFirst.mockResolvedValue(null);
+  await expect(SharedFilePage({ params: Promise.resolve({ id: 'private-file' }) })).rejects.toThrow(
+    'NEXT_NOT_FOUND',
+  );
+});
+
+it('renders the shared file without the owner’s favorite or collections', async () => {
+  const page = await SharedFilePage(props);
+  expect(page.type).toBe(Recipient);
+  expect(page.props.file).toMatchObject({ name: 'Holiday.jpg', favorite: false, collections: [] });
+});
+
+it('returns not found for a file that is not shared', async () => {
+  state.findFirst.mockResolvedValue(null);
+  await expect(SharedFilePage({ params: Promise.resolve({ id: 'private-file' }) })).rejects.toThrow(
+    'NEXT_NOT_FOUND',
+  );
 });

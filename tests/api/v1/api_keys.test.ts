@@ -183,6 +183,40 @@ describe('/api/v1/api_keys', () => {
     },
   );
 
+  it('treats a body without an api_key object as empty input', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+    const response = await POST(
+      new Request('http://localhost/api/v1/api_keys', { method: 'POST', body: '{}' }),
+    );
+    expect(response.status).toBe(422);
+    expect(Object.keys((await response.json()).items).sort()).toEqual([
+      'expiration',
+      'name',
+      'scopes',
+    ]);
+    expect(prismaMock.apiKey.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects unauthenticated key deletion', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(null);
+    const response = await deleteKey(
+      new Request('http://localhost/api/v1/api_keys/1', { method: 'DELETE' }),
+      { params: Promise.resolve({ id: '1' }) },
+    );
+    expect(response.status).toBe(401);
+    expect(prismaMock.apiKey.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('rejects a deletion without route parameters', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+    const response = await deleteKey(
+      new Request('http://localhost/api/v1/api_keys/1', { method: 'DELETE' }),
+      {} as { params: Promise<{ id: string }> },
+    );
+    expect(response.status).toBe(400);
+    expect(prismaMock.apiKey.delete).not.toHaveBeenCalled();
+  });
+
   it('deletes api key', async () => {
     authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
     prismaMock.apiKey.findFirst.mockResolvedValue({ id: BigInt(1) });
