@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { POST } from '@/app/api/v1/user/totp/regenerate-codes/route';
+import { checkRateLimit } from '@/lib/server/rateLimit';
 
 const prismaMock = vi.hoisted(() => ({
   $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
@@ -154,5 +155,32 @@ describe('regenerate-codes API', () => {
 
     const data = await res.json();
     expect(data.recovery_codes).toHaveLength(8);
+  });
+
+  it('rate limits repeated attempts before checking 2FA', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue({
+      user: { id: BigInt(1), password_digest: 'hash' },
+      session: {},
+    });
+    vi.mocked(checkRateLimit).mockReturnValueOnce(false);
+    const res = await POST(makeRequest({ password: 'test' }));
+    expect(res.status).toBe(429);
+    expect(prismaMock.totpSecret.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('treats a malformed body as missing credentials', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue({
+      user: { id: BigInt(1), password_digest: 'hash' },
+      session: {},
+    });
+    prismaMock.totpSecret.findUnique.mockResolvedValue({ enabled: true, secret: 'enc' });
+    const res = await POST(
+      new Request('http://localhost/api/v1/user/totp/regenerate-codes', {
+        method: 'POST',
+        body: '{',
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect(prismaMock.recoveryCode.deleteMany).not.toHaveBeenCalled();
   });
 });

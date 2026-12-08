@@ -51,9 +51,7 @@ export function assertAvatarDataUrlSize(dataUrl: string): void {
 
 async function getSharpFactory(): Promise<SharpFactory> {
   if (!sharpFactoryPromise) {
-    sharpFactoryPromise = import('sharp').then(
-      (mod) => ('default' in mod ? mod.default : mod) as SharpFactory,
-    );
+    sharpFactoryPromise = import('sharp').then((mod) => mod.default as SharpFactory);
   }
   return sharpFactoryPromise;
 }
@@ -73,12 +71,11 @@ async function buildAvatarPath(
   userId: string | number | bigint,
   filename: string,
   extension: string,
-  variant?: 'small' | 'medium' | 'large',
+  variant: 'small' | 'medium' | 'large',
 ): Promise<string> {
   const baseDir = await getMediaStorageDir();
   const dir = path.join(baseDir, userId.toString(), 'profile_picture');
-  const suffix = variant ? `_${variant}` : '';
-  const fileName = `${filename}${suffix}${extension}`;
+  const fileName = `${filename}_${variant}${extension}`;
   return path.join(dir, fileName);
 }
 

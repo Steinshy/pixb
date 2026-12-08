@@ -31,11 +31,6 @@ const ResetPasswordForm: FC = (): JSX.Element => {
     setFieldErrors({});
     setError('');
 
-    if (!token) {
-      setError(t('invalidToken'));
-      return;
-    }
-
     // Reset/recovery endpoints currently require length, not account-creation complexity.
     const issues = validateNewPassword(password, confirmPassword, tv, false);
     const errors = { password: issues.password, confirm: issues.password_confirmation };

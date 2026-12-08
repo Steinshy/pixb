@@ -226,4 +226,13 @@ describe('/api/v1/user/check_quota', () => {
     const json = await response.json();
     expect(json.allowed).toBe(true);
   });
+
+  it('rejects a malformed body as an invalid size', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+    const response = await checkQuota(
+      new Request('http://localhost/api/v1/user/check_quota', { method: 'POST', body: '{' }),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ allowed: false, code: 'invalid_size' });
+  });
 });

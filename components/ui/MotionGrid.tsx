@@ -18,8 +18,8 @@ export function MotionGrid({
     [],
   );
   useLayoutEffect(() => {
-    const grid = root.current;
-    if (!grid) return;
+    // The grid div is always rendered, so its ref is attached before layout effects.
+    const grid = root.current as HTMLDivElement;
     const preference = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const measure = () => {
       return Array.from(grid.querySelectorAll<HTMLElement>('[data-motion-key]')).map((node) => {

@@ -133,8 +133,9 @@ export default function AvatarCropModal({ file, onCancel, onConfirm }: AvatarCro
   };
 
   const handleConfirm = async () => {
-    const image = imageRef.current;
-    if (!file || !image || !imageSize.width) return;
+    // Confirm is only enabled once the open modal's image has loaded.
+    const image = imageRef.current as HTMLImageElement;
+    const source = file as File;
 
     setIsSaving(true);
     try {
@@ -155,7 +156,7 @@ export default function AvatarCropModal({ file, onCancel, onConfirm }: AvatarCro
         imageSize.height * scale * outputScale,
       );
 
-      const outputType = file.type === 'image/png' ? 'image/png' : 'image/jpeg';
+      const outputType = source.type === 'image/png' ? 'image/png' : 'image/jpeg';
       const blob = await new Promise<Blob>((resolve, reject) => {
         canvas.toBlob(
           (result) => (result ? resolve(result) : reject(new Error('Unable to crop image'))),

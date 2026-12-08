@@ -57,14 +57,14 @@ const UpdateProfile: FC = (): JSX.Element | null => {
   const profileSchema = yup.object().shape({
     username: yup
       .string()
-      .transform((value) => (typeof value === 'string' ? value.trim() : value))
+      .trim()
       .required(tv('usernameRequired'))
       .min(USERNAME_MIN, tv('usernameMin', { min: USERNAME_MIN }))
       .max(USERNAME_MAX, tv('usernameMax', { max: USERNAME_MAX }))
       .matches(USERNAME_REGEX, tv('usernameFormat')),
     email: yup
       .string()
-      .transform((value) => (typeof value === 'string' ? value.trim() : value))
+      .trim()
       .required(tv('emailRequired'))
       .matches(EMAIL_REGEX, tv('invalidEmail')),
   });
@@ -115,7 +115,7 @@ const UpdateProfile: FC = (): JSX.Element | null => {
               as={EnhancedInput}
               isDisabled={isSubmitting}
               isInvalid={errors.username}
-              errorMessage={errors.username && errors.username}
+              errorMessage={errors.username}
             />
           </div>
           <div className="settings-profile-field">
@@ -132,7 +132,7 @@ const UpdateProfile: FC = (): JSX.Element | null => {
               as={EnhancedInput}
               isDisabled={isSubmitting}
               isInvalid={errors.email}
-              errorMessage={errors.email && errors.email}
+              errorMessage={errors.email}
             />
           </div>
 

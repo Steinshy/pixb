@@ -69,9 +69,7 @@ describe('avatar storage', () => {
   });
 
   it('accepts a 5 MiB avatar and rejects larger files before image processing', async () => {
-    const { storeAvatarFile, AvatarTooLargeError } = await import(
-      '@/lib/server/avatars/storage'
-    );
+    const { storeAvatarFile, AvatarTooLargeError } = await import('@/lib/server/avatars/storage');
     const limit = 5 * 1024 * 1024;
     await expect(
       storeAvatarFile(new File([new Uint8Array(limit)], 'avatar.png'), 5n),
@@ -100,14 +98,23 @@ describe('avatar storage', () => {
     await expect(storeAvatarDataUrl('not-a-data-url', 1n)).rejects.toThrow('Invalid data URL');
   });
 
+  it('checks a data URL size without storing anything', async () => {
+    const { assertAvatarDataUrlSize, AvatarTooLargeError } =
+      await import('@/lib/server/avatars/storage');
+    const small = `data:image/png;base64,${Buffer.from('png').toString('base64')}`;
+    const large = `data:image/png;base64,${Buffer.alloc(5 * 1024 * 1024 + 1).toString('base64')}`;
+    expect(() => assertAvatarDataUrlSize(small)).not.toThrow();
+    expect(() => assertAvatarDataUrlSize(large)).toThrow(AvatarTooLargeError);
+    expect(fsMock.writeFile).not.toHaveBeenCalled();
+  });
+
   it('rejects oversized data URLs before decoding or image processing', async () => {
-    const { storeAvatarDataUrl, AvatarTooLargeError } = await import(
-      '@/lib/server/avatars/storage'
-    );
+    const { storeAvatarDataUrl, AvatarTooLargeError } =
+      await import('@/lib/server/avatars/storage');
     const data = Buffer.alloc(5 * 1024 * 1024 + 1).toString('base64');
-    await expect(
-      storeAvatarDataUrl(`data:image/png;base64,${data}`, 1n),
-    ).rejects.toBeInstanceOf(AvatarTooLargeError);
+    await expect(storeAvatarDataUrl(`data:image/png;base64,${data}`, 1n)).rejects.toBeInstanceOf(
+      AvatarTooLargeError,
+    );
     expect(sharpMock.default).not.toHaveBeenCalled();
   });
 

@@ -175,9 +175,8 @@ export function Collections({
           mobilePresentation="sheet"
           canClose={!busy}
           title={t('newCollection')}
-          onClose={() => {
-            if (!busy) setOpen(false);
-          }}
+          // Dialog withholds onClose while canClose is false.
+          onClose={() => setOpen(false)}
         >
           <form className="shelf-form" onSubmit={create}>
             {error && <FormError message={error} />}

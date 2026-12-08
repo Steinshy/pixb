@@ -78,4 +78,28 @@ describe('/api/v1/sessions/[id]', () => {
     expect(response.status).toBe(200);
     expect(prismaMock.session.delete).toHaveBeenCalled();
   });
+
+  it.each([
+    ['without route parameters', undefined, 400],
+    ['with a non-numeric id', { params: Promise.resolve({ id: 'abc' }) }, 400],
+  ])('rejects a deletion %s', async (_label, context, status) => {
+    const { DELETE } = await import('@/app/api/v1/sessions/[id]/route');
+    const response = await DELETE(
+      new Request('http://localhost/api/v1/sessions/x', { method: 'DELETE' }),
+      context as never,
+    );
+    expect(response.status).toBe(status);
+    expect(prismaMock.session.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('reports a server error when the session lookup fails', async () => {
+    prismaMock.session.findFirst.mockRejectedValueOnce(new Error('database offline'));
+    const { DELETE } = await import('@/app/api/v1/sessions/[id]/route');
+    const response = await DELETE(
+      new Request('http://localhost/api/v1/sessions/3', { method: 'DELETE' }),
+      { params: Promise.resolve({ id: '3' }) },
+    );
+    expect(response.status).toBe(500);
+    expect(prismaMock.session.delete).not.toHaveBeenCalled();
+  });
 });

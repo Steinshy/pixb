@@ -92,39 +92,39 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
         if (type === 'password' && showPasswordStrength) {
           setPasswordValue(e.target.value);
         }
-        if (onChange) {
-          onChange(e);
-        }
+        onChange?.(e);
       },
       [onChange, type, showPasswordStrength],
+    );
+
+    // The input is always rendered, so its ref is attached before any handler runs.
+    const getInput = () => inputRef.current as HTMLInputElement;
+
+    // Formik reads changes from a change event on the input itself.
+    const emitChange = useCallback(
+      (input: HTMLInputElement) =>
+        onChange?.({
+          target: input,
+          currentTarget: input,
+          type: 'change',
+          preventDefault: () => {},
+          stopPropagation: () => {},
+        } as React.ChangeEvent<HTMLInputElement>),
+      [onChange],
     );
 
     // Handle password generation
     const handleGeneratePassword = useCallback(() => {
       if (onGenerate) {
         onGenerate();
-      } else {
-        // Default generation if no custom handler provided
-        const newPassword = generatePassword();
-        if (inputRef.current) {
-          inputRef.current.value = newPassword;
-          setPasswordValue(newPassword);
-
-          // Create synthetic event for Formik
-          const syntheticEvent = {
-            target: inputRef.current,
-            currentTarget: inputRef.current,
-            type: 'change',
-            preventDefault: () => {},
-            stopPropagation: () => {},
-          } as React.ChangeEvent<HTMLInputElement>;
-
-          if (onChange) {
-            onChange(syntheticEvent);
-          }
-        }
+        return;
       }
-    }, [onGenerate, onChange]);
+      // Default generation if no custom handler provided
+      const input = getInput();
+      input.value = generatePassword();
+      setPasswordValue(input.value);
+      emitChange(input);
+    }, [onGenerate, emitChange]);
 
     const handleContextMenu = useCallback(
       (e: React.MouseEvent) => {
@@ -143,110 +143,55 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
     );
 
     const handleSelectAll = useCallback(() => {
-      if (inputRef.current) {
-        inputRef.current.focus();
-        inputRef.current.select();
-      }
+      const input = getInput();
+      input.focus();
+      input.select();
     }, []);
 
+    const selection = (input: HTMLInputElement) => {
+      const start = input.selectionStart || 0;
+      const end = input.selectionEnd || 0;
+      return { start, end, text: input.value.substring(start, end) };
+    };
+
     const handleCopy = useCallback(async () => {
-      if (!inputRef.current) return;
-
-      const selectedText = inputRef.current.value.substring(
-        inputRef.current.selectionStart || 0,
-        inputRef.current.selectionEnd || 0,
-      );
-
-      if (selectedText) {
-        try {
-          await navigator.clipboard.writeText(selectedText);
-        } catch (error) {
-          console.warn('Copy failed:', error);
-        }
+      const { text } = selection(getInput());
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch (error) {
+        console.warn('Copy failed:', error);
       }
     }, []);
 
     const handleCut = useCallback(async () => {
-      const input = inputRef.current;
-      if (!input) return;
-
-      const selectedText = input.value.substring(
-        input.selectionStart || 0,
-        input.selectionEnd || 0,
-      );
-
-      if (selectedText) {
-        try {
-          await navigator.clipboard.writeText(selectedText);
-
-          // Remove selected text and trigger onChange
-          const start = input.selectionStart || 0;
-          const end = input.selectionEnd || 0;
-          const newValue = input.value.substring(0, start) + input.value.substring(end);
-
-          // Update the input value
-          input.value = newValue;
-
-          // Create a synthetic event that Formik will recognize
-          const syntheticEvent = {
-            target: input,
-            currentTarget: input,
-            type: 'change',
-            preventDefault: () => {},
-            stopPropagation: () => {},
-          } as React.ChangeEvent<HTMLInputElement>;
-
-          // Call the onChange handler if it exists (from Formik)
-          if (onChange) {
-            onChange(syntheticEvent);
-          }
-
-          // Set cursor position
-          input.setSelectionRange(start, start);
-        } catch (error) {
-          console.warn('Cut failed:', error);
-        }
+      const input = getInput();
+      const { start, end, text } = selection(input);
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        input.value = input.value.substring(0, start) + input.value.substring(end);
+        emitChange(input);
+        input.setSelectionRange(start, start);
+      } catch (error) {
+        console.warn('Cut failed:', error);
       }
-    }, [onChange]);
+    }, [emitChange]);
 
     const handlePaste = useCallback(async () => {
-      const input = inputRef.current;
-      if (!input) return;
-
+      const input = getInput();
       input.focus();
-
       try {
         const text = await navigator.clipboard.readText();
-        if (text) {
-          const start = input.selectionStart || 0;
-          const end = input.selectionEnd || 0;
-          const currentValue = input.value;
-          const newValue = currentValue.substring(0, start) + text + currentValue.substring(end);
-
-          // Update the input value
-          input.value = newValue;
-
-          // Create a synthetic event that Formik will recognize
-          const syntheticEvent = {
-            target: input,
-            currentTarget: input,
-            type: 'change',
-            preventDefault: () => {},
-            stopPropagation: () => {},
-          } as React.ChangeEvent<HTMLInputElement>;
-
-          // Call the onChange handler if it exists (from Formik)
-          if (onChange) {
-            onChange(syntheticEvent);
-          }
-
-          // Set cursor position
-          input.setSelectionRange(start + text.length, start + text.length);
-        }
+        if (!text) return;
+        const { start, end } = selection(input);
+        input.value = input.value.substring(0, start) + text + input.value.substring(end);
+        emitChange(input);
+        input.setSelectionRange(start + text.length, start + text.length);
       } catch (error) {
         console.warn('Paste failed:', error);
       }
-    }, [onChange]);
+    }, [emitChange]);
 
     const handleRevealToggle = useCallback(() => {
       const newRevealed = !isRevealed;
@@ -328,35 +273,14 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
 
     // Handle clear functionality with Formik integration
     const handleClear = useCallback(() => {
-      // Update the DOM immediately
-      if (inputRef.current) {
-        inputRef.current.value = '';
-
-        // Clear password value state if showing strength indicator
-        if (type === 'password' && showPasswordStrength) {
-          setPasswordValue('');
-        }
-
-        // Create a synthetic event for Formik
-        const syntheticEvent = {
-          target: inputRef.current,
-          currentTarget: inputRef.current,
-          type: 'change',
-          preventDefault: () => {},
-          stopPropagation: () => {},
-        } as React.ChangeEvent<HTMLInputElement>;
-
-        // Call Formik's onChange if it exists
-        if (onChange) {
-          onChange(syntheticEvent);
-        }
-      }
-
+      const input = getInput();
+      input.value = '';
+      // Clear password value state if showing strength indicator
+      if (type === 'password' && showPasswordStrength) setPasswordValue('');
+      emitChange(input);
       // Call the original onClear handler (for URL params, etc.)
-      if (onClear) {
-        onClear();
-      }
-    }, [onChange, onClear, type, showPasswordStrength]);
+      onClear?.();
+    }, [emitChange, onClear, type, showPasswordStrength]);
 
     // Destructure isClearable, size, and variant from props to prevent them from being passed to PixB UI
     const { isClearable, size, variant, ...heroInputProps } = props;

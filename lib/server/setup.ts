@@ -32,19 +32,14 @@ async function setSetting(tx: Prisma.TransactionClient, key: string, value: stri
 
 async function persistSetupSettings(
   tx: Prisma.TransactionClient,
-  settings: Partial<InstanceSettings>,
+  settings: Pick<InstanceSettings, 'publicUrl'>,
 ): Promise<void> {
-  const updates: Array<[string, string]> = [];
-  if (settings.publicUrl !== undefined) {
-    updates.push([SETTING_KEYS.publicUrl, normalizePublicUrl(settings.publicUrl)]);
-  }
-
-  await Promise.all(updates.map(([key, value]) => setSetting(tx, key, value)));
+  await setSetting(tx, SETTING_KEYS.publicUrl, normalizePublicUrl(settings.publicUrl));
 }
 
 export async function createInitialAdmin(
   input: InitialAdminInput,
-  settings: Partial<InstanceSettings>,
+  settings: Pick<InstanceSettings, 'publicUrl'>,
 ): Promise<User> {
   const user = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(744205909330015333)`;

@@ -293,3 +293,36 @@ describe('auth helpers', () => {
     await expect(getUserAgent()).resolves.toBe('UA');
   });
 });
+
+it('prunes stale touch records once the debounce table grows large, keeping recent ones', async () => {
+  process.env.JWT_SECRET = 'test-secret';
+  const auth = await import('@/lib/server/auth');
+  const start = Date.now();
+  const now = vi.spyOn(Date, 'now').mockReturnValue(start);
+  const touch = (id: number) =>
+    auth.getApiKeyFromRequest(
+      new Request('http://local', {
+        headers: {
+          authorization: `Bearer ${auth.signApiKeyToken({ user_id: String(id), token: `raw-${id}` })}`,
+        },
+      }),
+    );
+  prismaMock.apiKey.findFirst.mockImplementation(async () => {
+    const id = BigInt(prismaMock.apiKey.findFirst.mock.calls.length + 100_000);
+    return { id, user: { id }, scopes: 'read' };
+  });
+
+  for (let i = 0; i < 10; i += 1) await touch(i);
+  now.mockReturnValue(start + 120_000);
+  for (let i = 10; i < 5_010; i += 1) await touch(i);
+
+  prismaMock.apiKey.update.mockClear();
+  prismaMock.apiKey.findFirst.mockResolvedValueOnce({
+    id: BigInt(5_009 + 100_000),
+    user: { id: BigInt(5_009 + 100_000) },
+    scopes: 'read',
+  });
+  await touch(5_009);
+  expect(prismaMock.apiKey.update).not.toHaveBeenCalled();
+  now.mockRestore();
+}, 30_000);

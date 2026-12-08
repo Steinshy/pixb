@@ -10,22 +10,12 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const getDefaultPasskeyName = async (locale: string | null | undefined): Promise<string> => {
-  const resolvedLocale = locales.includes((locale || '') as (typeof locales)[number])
+  const resolvedLocale = locales.includes(locale as (typeof locales)[number])
     ? (locale as (typeof locales)[number])
     : defaultLocale;
-
-  try {
-    const localizedMessages = (await import(`../../../../../../messages/${resolvedLocale}.json`))
-      .default as { security?: { defaultPasskeyName?: string } };
-    const localizedName = localizedMessages.security?.defaultPasskeyName;
-    if (localizedName) return localizedName;
-  } catch {
-    // Fallback below
-  }
-
-  const fallbackMessages = (await import(`../../../../../../messages/${defaultLocale}.json`))
-    .default as { security?: { defaultPasskeyName?: string } };
-  return fallbackMessages.security?.defaultPasskeyName ?? '';
+  // Every locale ships security.defaultPasskeyName (enforced by the i18n check).
+  const messages = (await import(`../../../../../../messages/${resolvedLocale}.json`)).default;
+  return messages.security.defaultPasskeyName;
 };
 
 export const POST = withAppRouteLogger(async (request: Request) => {

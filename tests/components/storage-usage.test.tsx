@@ -242,3 +242,33 @@ it('animates pointer, focus and quota updates, and cancels motion when reduced m
   fireEvent.pointerLeave(upload);
   expect(animate).not.toHaveBeenCalled();
 });
+
+it('keeps unlimited storage still and ignores reduced motion being turned off', () => {
+  state.quota = quota(0, null);
+  render(tree());
+  const upload = screen.getByRole('button', { name: 'Add files' });
+  fireEvent.pointerLeave(upload);
+  expect(animate).not.toHaveBeenCalled();
+  act(() => changed?.());
+  expect(cancel).not.toHaveBeenCalled();
+});
+
+it('animates keyboard focus and shows an empty level for unused storage', () => {
+  state.quota = quota(0);
+  const { container } = render(tree());
+  const upload = screen.getByRole('button', { name: 'Add files' });
+  expect(container.querySelector('svg g g:nth-child(2)')).toHaveStyle({ opacity: '0' });
+  upload.matches = () => true;
+  fireEvent.focus(upload);
+  expect(animate).toHaveBeenCalledWith(
+    expect.any(Array),
+    expect.objectContaining({ iterations: Infinity }),
+  );
+});
+
+it('tolerates its quota disappearing while the details are open', () => {
+  const view = render(tree());
+  fireEvent.click(screen.getByRole('button', { name: /Your storage: / }));
+  state.quota = null;
+  expect(() => view.rerender(tree())).not.toThrow();
+});

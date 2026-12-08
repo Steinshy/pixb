@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
@@ -17,7 +17,14 @@ vi.mock('@/lib/contexts/UserContext', async () => {
   const { createContext } = await import('react');
   return {
     default: createContext({
-      data: { id: '1', attributes: { get role() { return state.role; } } },
+      data: {
+        id: '1',
+        attributes: {
+          get role() {
+            return state.role;
+          },
+        },
+      },
     }),
   };
 });
@@ -276,7 +283,9 @@ it('keeps the inherited installation address out of the editable override when s
   expect(screen.getByRole('radio', { name: 'Use the default address' })).toBeChecked();
   const limit = screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' });
   expect(limit).not.toBeChecked();
-  expect(limit).toHaveAccessibleDescription('Control the maximum size of individual uploaded files.');
+  expect(limit).toHaveAccessibleDescription(
+    'Control the maximum size of individual uploaded files.',
+  );
   expect(screen.getByText('No file size limit is configured.')).toBeVisible();
   expect(screen.queryByRole('textbox', { name: 'Custom link address' })).toBeNull();
   expect(screen.queryByRole('spinbutton', { name: 'Maximum upload size' })).toBeNull();
@@ -580,7 +589,9 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
       };
     if (options?.method) return {};
     if (url === '/api/v1/instance')
-      return { settings: { publicUrl: '', publicUrlOverride: '', installationUrl: '', maxUploadSize: 0 } };
+      return {
+        settings: { publicUrl: '', publicUrlOverride: '', installationUrl: '', maxUploadSize: 0 },
+      };
     return { host: '', port: 587, user: '', from: '', secure: false };
   });
   render(settingsTree());
@@ -659,7 +670,9 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
     failed = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('radio', { name: 'Use a custom address' })).toBeChecked();
-    expect(screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' })).toBeChecked();
+    expect(
+      screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' }),
+    ).toBeChecked();
     expect(screen.getByRole('textbox', { name: 'Custom link address' })).toHaveValue(
       'https://photos.example.com',
     );
@@ -708,4 +721,164 @@ it('returns to an existing page after revoking the final key on page two', async
   await screen.findByText('First key');
   expect(screen.queryByText('Last key')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Previous page' })).not.toBeInTheDocument();
+});
+
+it('shows the current session without a sign-out action and the stored activity label', async () => {
+  const user = userEvent.setup();
+  state.api.mockReset();
+  state.api.mockResolvedValue({
+    sessions: {
+      data: [
+        {
+          id: 'this-session',
+          attributes: {
+            userAgent: 'Firefox',
+            ipAddress: '10.0.0.2',
+            isCurrent: true,
+            readableLastActivityAt: '5 minutes ago',
+            lastActivityAt: null,
+          },
+        },
+      ],
+    },
+    pagy: { pages: 1 },
+  });
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <ShelfSettings initialTab="sessions" />
+    </NextIntlClientProvider>,
+  );
+  expect(await screen.findByText(messages.shelf.sessionCurrent)).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Sign out this session' })).toBeNull();
+  await user.click(screen.getByText('Device details'));
+  expect(screen.getByText('5 minutes ago')).toBeInTheDocument();
+});
+
+it('explains when there are no sessions to list', async () => {
+  state.api.mockReset();
+  state.api.mockResolvedValue({ sessions: { data: [] }, pagy: { pages: 1 } });
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <ShelfSettings initialTab="sessions" />
+    </NextIntlClientProvider>,
+  );
+  expect(await screen.findByText(messages.shelf.emptySessions)).toBeInTheDocument();
+});
+
+it.each([
+  ['Sessions', '/api/v1/sessions'],
+  ['Instance', '/api/v1/instance'],
+])('ignores a %s load that settles after leaving the section', async (name, path) => {
+  const settle: Array<(fail: boolean) => void> = [];
+  state.api.mockReset();
+  state.api.mockImplementation(
+    (url: string) =>
+      new Promise((resolve, reject) =>
+        settle.push((fail) =>
+          fail
+            ? reject(new Error('offline'))
+            : resolve(
+                url.startsWith(path)
+                  ? {
+                      sessions: { data: [] },
+                      settings: { installationUrl: '', publicUrlOverride: null, maxUploadSize: 0 },
+                      pagy: { pages: 1 },
+                    }
+                  : {},
+              ),
+        ),
+      ),
+  );
+  render(settingsTree());
+  fireEvent.click(screen.getByRole('button', { name, exact: true }));
+  await waitFor(() => expect(settle.length).toBeGreaterThan(0));
+  fireEvent.click(screen.getByRole('button', { name: 'Account', exact: true }));
+  await act(async () => settle.forEach((done) => done(false)));
+  const first = settle.length;
+  fireEvent.click(screen.getByRole('button', { name, exact: true }));
+  await waitFor(() => expect(settle.length).toBeGreaterThan(first));
+  fireEvent.click(screen.getByRole('button', { name: 'Account', exact: true }));
+  await act(async () => settle.slice(first).forEach((done) => done(true)));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('loads an instance without an address override or stored mail fields', async () => {
+  state.api.mockReset();
+  state.api.mockImplementation(async (url: string) =>
+    url === '/api/v1/instance'
+      ? { settings: { installationUrl: 'http://local', publicUrlOverride: null, maxUploadSize: 0 } }
+      : {},
+  );
+  render(settingsTree());
+  fireEvent.click(screen.getByRole('button', { name: 'Instance', exact: true }));
+  const host = await screen.findByRole('textbox', { name: messages.shelf.smtp_host });
+  expect(host).toHaveValue('');
+});
+
+it('restores Account for an unknown tab and ignores choosing the current section', async () => {
+  const user = userEvent.setup();
+  render(settingsTree());
+  await user.click(screen.getByRole('button', { name: 'Settings section' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Account', exact: true }));
+  expect(window.location.search).toBe('');
+  fireEvent.click(screen.getByRole('button', { name: 'Security', exact: true }));
+  window.history.pushState(null, '', '/settings?tab=missing');
+  act(() => {
+    window.dispatchEvent(new PopStateEvent('popstate'));
+  });
+  expect(screen.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+});
+
+it('clears key field errors once corrected and closes the dialog with Escape', async () => {
+  state.api.mockReset();
+  state.api.mockImplementation(async (_url: string, options?: RequestInit) => {
+    if (options?.method === 'POST')
+      throw Object.assign(new Error('Validation failed'), {
+        status: 422,
+        items: { name: ['is invalid'] },
+      });
+    return { apiKeys: { data: [] }, pagy: { pages: 1 } };
+  });
+  render(settingsTree());
+  fireEvent.click(screen.getByRole('button', { name: 'API keys', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Create API key' }));
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Desktop' } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Create API key' }));
+  expect(await dialog.findByRole('alert')).toBeInTheDocument();
+  await userEvent.setup().click(dialog.getByLabelText('Expires after'));
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Laptop' } });
+  expect(dialog.queryByRole('alert')).not.toBeInTheDocument();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('keeps other user errors when changing the role and closes the role menu on Escape', async () => {
+  const user = userEvent.setup();
+  state.api.mockReset();
+  state.api.mockImplementation(async (_url: string, options?: RequestInit) => {
+    if (options?.method === 'POST')
+      throw Object.assign(new Error('Validation failed'), {
+        status: 422,
+        items: { email: ['has already been taken'], role: ['is invalid'] },
+      });
+    return { users: { data: [] }, pagy: { pages: 1 } };
+  });
+  render(settingsTree());
+  fireEvent.click(screen.getByRole('button', { name: 'Users', exact: true }));
+  await user.click(await screen.findByRole('button', { name: 'Create user' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.type(dialog.getByLabelText('Username'), 'member');
+  await user.type(dialog.getByLabelText('Email'), 'member@example.com');
+  await user.click(dialog.getByRole('button', { name: messages.common.generate }));
+  await user.click(dialog.getByRole('button', { name: 'Create user', exact: true }));
+  expect(await dialog.findByRole('alert')).toBeInTheDocument();
+  await user.click(dialog.getByLabelText('Role'));
+  fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  await user.click(dialog.getByLabelText('Role'));
+  await user.click(screen.getByRole('menuitemradio', { name: messages.shelf.role_admin }));
+  expect(dialog.getByRole('alert')).toBeInTheDocument();
 });

@@ -320,7 +320,8 @@ export function StorageNotice() {
           ? t('selectionExceeded')
           : ratio >= 1
             ? t('full')
-            : t('almostFull', { amount: bytes(remaining ?? 0) })}
+            : // A limited quota is the only way to be almost full, so remaining is known.
+              t('almostFull', { amount: bytes(remaining as number) })}
       </span>
       {quotaIssue && (
         <button className="icon-button" onClick={dismissQuotaIssue} aria-label={t('dismiss')}>

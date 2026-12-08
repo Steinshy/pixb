@@ -300,13 +300,15 @@ export function Library({
         await navigator.clipboard.writeText(shareUrl);
       } catch {
         const input = document.createElement('textarea');
-        const focused = document.activeElement === document.body ? origin : document.activeElement;
+        // A rendered page always has an active element.
+        const focused = (
+          document.activeElement === document.body ? origin : document.activeElement
+        ) as HTMLElement;
         input.value = shareUrl;
         input.readOnly = true;
         input.style.position = 'fixed';
         input.style.opacity = '0';
-        const container = focused instanceof Element ? focused.closest('[role="dialog"]') : null;
-        (container || document.body).append(input);
+        (focused.closest('[role="dialog"]') || document.body).append(input);
         try {
           input.focus({ preventScroll: true });
           input.select();
@@ -317,9 +319,7 @@ export function Library({
           return;
         } finally {
           input.remove();
-          if (focused instanceof HTMLElement) {
-            clipboardFocus.current = focused;
-          }
+          clipboardFocus.current = focused;
         }
       }
       uploads.notify(t('copied'));
@@ -368,7 +368,7 @@ export function Library({
     setAction(next);
   }
   function closeAction() {
-    if (busy) return;
+    // The dialog and its close buttons are disabled while busy.
     setAction(null);
     if (
       action === 'organize' &&
@@ -493,9 +493,8 @@ export function Library({
       if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
         e.preventDefault();
         const i = files.findIndex((f) => f.id === viewed.id);
-        setViewed(
-          files[(i + (e.key === 'ArrowRight' ? 1 : -1) + files.length) % files.length] || viewed,
-        );
+        // The viewer closes when its file leaves the loaded results.
+        setViewed(files[(i + (e.key === 'ArrowRight' ? 1 : -1) + files.length) % files.length]);
       }
     };
     window.addEventListener('keydown', handler);

@@ -484,3 +484,97 @@ it('changes pictures immediately without spatial dragging when reduced motion is
   fireEvent.pointerUp(stage, { pointerId: 1, clientX: 80, clientY: 200 });
   expect(onNavigate).toHaveBeenCalledExactlyOnceWith(1);
 });
+
+it('grabs the displayed gallery offset from 2D, 3D and unreadable transforms', () => {
+  const { stage, track } = setup(neighbors);
+  const style = vi.spyOn(window, 'getComputedStyle');
+  for (const [transform, expected] of [
+    ['matrix(1, 0, 0, 1, -40, 0)', '-40px'],
+    ['matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 30, 0, 0, 1)', '30px'],
+    ['matrix(1, 0, 0, 1, wide, 0)', '0px'],
+  ]) {
+    style.mockReturnValueOnce({ transform } as CSSStyleDeclaration);
+    fireEvent.pointerDown(stage, { pointerId: 1, button: 0, clientX: 200, clientY: 200 });
+    expect(track!.style.getPropertyValue('--swipe-offset')).toBe(expected);
+    fireEvent.pointerCancel(stage, { pointerId: 1 });
+  }
+});
+
+it('cancels a pending reset frame when the picture changes again or is grabbed', () => {
+  const { stage, baseElement, update } = setup(neighbors);
+  update({ ...neighbors, file: { ...file, id: '5' } });
+  update({ ...neighbors, file: { ...file, id: '6' } });
+  expect(cancelAnimationFrame).toHaveBeenCalled();
+  const image = baseElement.querySelector('img[data-gallery-current="true"]')!;
+  Object.defineProperties(image, { naturalWidth: { value: 1200 }, naturalHeight: { value: 800 } });
+  fireEvent.load(image);
+  const cancelled = vi.mocked(cancelAnimationFrame).mock.calls.length;
+  fireEvent.pointerDown(stage, { pointerId: 1, button: 0, clientX: 200, clientY: 200 });
+  expect(vi.mocked(cancelAnimationFrame).mock.calls.length).toBeGreaterThan(cancelled);
+});
+
+it('ignores stray moves, coincident pinches, diagonal drags and lost captures', () => {
+  const { stage, image, onNavigate } = setup(neighbors);
+  fireEvent.pointerMove(stage, { pointerId: 9, clientX: 10, clientY: 10 });
+  fireEvent.click(stage);
+  expect(image.style.transform).toContain('scale(1)');
+  fireEvent.pointerDown(stage, { pointerId: 1, button: 0, clientX: 100, clientY: 100 });
+  fireEvent.pointerDown(stage, { pointerId: 2, button: 0, clientX: 100, clientY: 100 });
+  fireEvent.pointerMove(stage, { pointerId: 2, clientX: 100, clientY: 100 });
+  expect(image.style.transform).toContain('scale(1)');
+  fireEvent.lostPointerCapture(stage, { pointerId: 1 });
+  fireEvent.lostPointerCapture(stage, { pointerId: 2 });
+  fireEvent.lostPointerCapture(stage, { pointerId: 2 });
+  expect(stage).not.toHaveAttribute('data-interacting');
+  fireEvent.pointerDown(stage, { pointerId: 3, button: 0, clientX: 100, clientY: 100 });
+  fireEvent.pointerMove(stage, { pointerId: 3, clientX: 120, clientY: 120 });
+  fireEvent.pointerUp(stage, { pointerId: 3, clientX: 120, clientY: 120 });
+  expect(onNavigate).not.toHaveBeenCalled();
+});
+
+it('navigates a slow gallery drag only past a quarter of the width', () => {
+  const { stage, track, onNavigate } = setup(neighbors);
+  const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+  fireEvent.pointerDown(stage, {
+    pointerId: 1,
+    pointerType: 'mouse',
+    button: 0,
+    clientX: 280,
+    clientY: 200,
+  });
+  now.mockReturnValue(5000);
+  fireEvent.pointerUp(stage, { pointerId: 1, clientX: 210, clientY: 200 });
+  finishSlide(track!);
+  expect(onNavigate).not.toHaveBeenCalled();
+  now.mockReturnValue(6000);
+  fireEvent.pointerDown(stage, { pointerId: 1, button: 0, clientX: 280, clientY: 200 });
+  now.mockReturnValue(9000);
+  fireEvent.pointerUp(stage, { pointerId: 1, clientX: 100, clientY: 200 });
+  finishSlide(track!);
+  expect(onNavigate).toHaveBeenCalledExactlyOnceWith(1);
+});
+
+it('clears a settling swipe timer on unmount', () => {
+  const { stage, unmount, onNavigate } = setup(neighbors);
+  vi.useFakeTimers();
+  fireEvent.pointerDown(stage, { pointerId: 1, button: 0, clientX: 280, clientY: 200 });
+  fireEvent.pointerUp(stage, { pointerId: 1, clientX: 80, clientY: 200 });
+  unmount();
+  act(() => vi.advanceTimersByTime(500));
+  expect(onNavigate).not.toHaveBeenCalled();
+});
+
+it('renders one-sided, duplicated and non-image neighbors', () => {
+  const video = (id: string, links: Partial<LibraryFile['links']>) => ({
+    ...file,
+    id,
+    kind: 'video' as const,
+    links: { ...file.links, ...links },
+  });
+  const { baseElement, update } = setup({ nextFile: video('2', { poster: '/poster/2' }) });
+  expect(baseElement.querySelector('[data-direction="-1"]')).toBeNull();
+  expect(baseElement.querySelector('[data-direction="1"] img')).toHaveAttribute('src', '/poster/2');
+  update({ previousFile: video('2', { thumbnail: '/thumb/2' }), nextFile: video('2', {}) });
+  expect(baseElement.querySelector('[data-direction="-1"] img')).toHaveAttribute('src', '/thumb/2');
+  expect(baseElement.querySelector('[data-direction="1"] img')).toBeNull();
+});

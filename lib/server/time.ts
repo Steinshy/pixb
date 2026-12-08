@@ -7,18 +7,17 @@ export function timeDistance(date: Date, now: Date = new Date()): string {
     { amount: 24, name: 'hours' },
     { amount: 30, name: 'days' },
     { amount: 12, name: 'months' },
-    { amount: Number.POSITIVE_INFINITY, name: 'years' },
   ];
+  const format = (value: number, unit: Intl.RelativeTimeFormatUnit) =>
+    new Intl.RelativeTimeFormat('en', { numeric: 'always' })
+      .format(value, unit)
+      .replace(/^in\s+/, '')
+      .replace(/\s+ago$/, '');
 
   let duration = diffSeconds;
   for (const division of divisions) {
-    if (Math.abs(duration) < division.amount) {
-      const formatter = new Intl.RelativeTimeFormat('en', { numeric: 'always' });
-      const formatted = formatter.format(duration, division.name);
-      return formatted.replace(/^in\s+/, '').replace(/\s+ago$/, '');
-    }
+    if (Math.abs(duration) < division.amount) return format(duration, division.name);
     duration = Math.round(duration / division.amount);
   }
-
-  return 'just now';
+  return format(duration, 'years');
 }

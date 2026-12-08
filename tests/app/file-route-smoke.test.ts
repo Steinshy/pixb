@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const serveFileMock = vi.hoisted(() => vi.fn());
 const serveAvatarFileMock = vi.hoisted(() => vi.fn());
 const clearCookieMock = vi.hoisted(() => vi.fn());
-const loggerMock = vi.hoisted(() => ({ error: vi.fn() }));
+const loggerMock = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn() }));
 const authMock = vi.hoisted(() => ({ getAuthFromRequest: vi.fn() }));
 const prismaMock = vi.hoisted(() => ({
   media: {
@@ -47,6 +47,27 @@ describe('file and auth app routes', () => {
       params: Promise.resolve({ id: [] }),
     });
     expect(bad.status).toBe(400);
+  });
+
+  it.each([
+    [['avatar-token', 'medium'], 'medium'],
+    [['avatar-token', 'large'], 'large'],
+    [['avatar-token', 'huge'], undefined],
+    [['avatar-token'], undefined],
+  ])('serves avatar path %j as variant %j', async (id, variant) => {
+    const route = await import('@/app/avatar/[...id]/route');
+    await route.GET(new Request('https://pixb.test/avatar/x'), { params: Promise.resolve({ id }) });
+    expect(serveAvatarFileMock).toHaveBeenCalledWith('avatar-token', variant);
+  });
+
+  it('answers not found when serving a file fails', async () => {
+    serveFileMock.mockRejectedValueOnce(new Error('disk offline'));
+    const route = await import('@/app/raw/[id]/route');
+    const response = await route.GET(new Request('https://pixb.test/raw/token'), {
+      params: Promise.resolve({ id: 'token' }),
+    });
+    expect(response.status).toBe(404);
+    expect(loggerMock.warn).toHaveBeenCalledWith(expect.any(Object), 'File response failed');
   });
 
   it('forwards each asset variant through the shared authorization service', async () => {

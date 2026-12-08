@@ -176,4 +176,20 @@ describe('avatar profile routes', () => {
     expect(avatarStorageMock.assertAvatarFileSize).not.toHaveBeenCalled();
     expect(avatarStorageMock.deleteAllUserAvatars).not.toHaveBeenCalled();
   });
+
+  it('ignores an unreadable content length and clears the picture when no body is sent', async () => {
+    const profilePicture = await import('@/app/api/v1/user/update_profile_picture/route');
+    const response = await profilePicture.POST(
+      new Request('http://localhost/api/v1/user/update_profile_picture', {
+        method: 'POST',
+        headers: { 'content-length': 'unknown' },
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(avatarStorageMock.deleteAllUserAvatars).toHaveBeenCalledWith(1n);
+    expect(prismaMock.user.update).toHaveBeenCalledWith({
+      where: { id: 1n },
+      data: { avatar_data: null },
+    });
+  });
 });

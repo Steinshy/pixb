@@ -605,3 +605,216 @@ describe('settings and user preference APIs', () => {
     },
   );
 });
+
+describe('auth and preference edge cases', () => {
+  const post = (url: string, body?: unknown) =>
+    new Request(`http://localhost${url}`, {
+      method: 'POST',
+      body: typeof body === 'string' ? body : body === undefined ? undefined : JSON.stringify(body),
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authMock.getAuthFromRequest.mockResolvedValue(auth());
+    rateLimitMock.getClientIp.mockReturnValue('127.0.0.1');
+    rateLimitMock.checkRateLimit.mockReturnValue(true);
+    rateLimitMock.rateLimitResponse.mockReturnValue(
+      Response.json({ message: 'Rate limited' }, { status: 429 }),
+    );
+    webauthnMock.getRpId.mockReturnValue('localhost');
+    webauthnMock.getOrigin.mockReturnValue('http://localhost');
+    appUrlMock.getAppUrl.mockResolvedValue('http://localhost');
+    serializerMock.serializeUser.mockReturnValue({ data: { id: '1' } });
+  });
+
+  it('keeps passkey lists and registration options private to signed-in users', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(null);
+    const list = await import('@/app/api/v1/user/passkeys/route');
+    const options = await import('@/app/api/v1/user/passkeys/register-options/route');
+
+    expect((await list.GET(new Request('http://localhost/api/v1/user/passkeys'))).status).toBe(401);
+    expect((await options.POST(post('/api/v1/user/passkeys/register-options'))).status).toBe(401);
+    expect(prismaMock.passkeyCredential.findMany).not.toHaveBeenCalled();
+  });
+
+  it('excludes already registered passkeys from new registration options', async () => {
+    prismaMock.passkeyCredential.findMany.mockResolvedValue([
+      { credential_id: Buffer.from('old') },
+    ]);
+    webauthnMock.generatePasskeyRegistrationOptions.mockResolvedValue({ challenge: 'reg' });
+    const options = await import('@/app/api/v1/user/passkeys/register-options/route');
+
+    expect((await options.POST(post('/api/v1/user/passkeys/register-options'))).status).toBe(200);
+    expect(webauthnMock.generatePasskeyRegistrationOptions).toHaveBeenCalledWith(
+      expect.objectContaining({
+        existingCredentialIds: [Buffer.from('old').toString('base64url')],
+      }),
+    );
+  });
+
+  it.each([
+    ['fr', 'Ma clé d’accès'],
+    ['xx', 'My Passkey'],
+    [null, 'My Passkey'],
+  ])(
+    'names an unnamed passkey in the account language %j without transports',
+    async (locale, name) => {
+      authMock.getAuthFromRequest.mockResolvedValue(auth({ locale }));
+      prismaMock.authChallenge.findMany.mockResolvedValue([{ id: 8n, challenge: 'reg' }]);
+      webauthnMock.verifyPasskeyRegistration.mockResolvedValue({
+        verified: true,
+        registrationInfo: {
+          credential: { id: 'Y3JlZA', publicKey: new Uint8Array([1]), counter: 0 },
+        },
+      });
+      prismaMock.$transaction.mockResolvedValue([]);
+      const register = await import('@/app/api/v1/user/passkeys/register/route');
+
+      const response = await register.POST(
+        post('/api/v1/user/passkeys/register', { response: { id: 'cred' } }),
+      );
+
+      expect(response.status).toBe(200);
+      expect(prismaMock.passkeyCredential.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ name, transports: '[]' }),
+      });
+    },
+  );
+
+  it('tries the next challenge when verifying one throws', async () => {
+    prismaMock.authChallenge.findMany.mockResolvedValue([
+      { id: 7n, challenge: 'stale' },
+      { id: 8n, challenge: 'reg' },
+    ]);
+    webauthnMock.verifyPasskeyRegistration
+      .mockRejectedValueOnce(new Error('challenge mismatch'))
+      .mockResolvedValueOnce({
+        verified: true,
+        registrationInfo: {
+          credential: { id: 'Y3JlZA', publicKey: new Uint8Array([1]), counter: 0, transports: [] },
+        },
+      });
+    prismaMock.$transaction.mockResolvedValue([]);
+    const register = await import('@/app/api/v1/user/passkeys/register/route');
+
+    const response = await register.POST(
+      post('/api/v1/user/passkeys/register', { name: 'Phone', response: { id: 'cred' } }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(prismaMock.authChallenge.delete).toHaveBeenCalledWith({ where: { id: 8n } });
+  });
+
+  it('rejects a malformed passkey registration body', async () => {
+    const register = await import('@/app/api/v1/user/passkeys/register/route');
+    expect((await register.POST(post('/api/v1/user/passkeys/register', '{'))).status).toBe(400);
+    expect(prismaMock.authChallenge.findMany).not.toHaveBeenCalled();
+  });
+
+  it('rate limits passkey and TOTP sign-in attempts', async () => {
+    rateLimitMock.checkRateLimit.mockReturnValue(false);
+    const passkey = await import('@/app/api/v1/sessions/passkey-verify/route');
+    const totp = await import('@/app/api/v1/sessions/verify-totp/route');
+
+    expect((await passkey.POST(post('/api/v1/sessions/passkey-verify', {}))).status).toBe(429);
+    expect((await totp.POST(post('/api/v1/sessions/verify-totp', {}))).status).toBe(429);
+    expect(prismaMock.passkeyCredential.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed passkey and TOTP sign-in bodies', async () => {
+    const passkey = await import('@/app/api/v1/sessions/passkey-verify/route');
+    const totp = await import('@/app/api/v1/sessions/verify-totp/route');
+
+    expect((await passkey.POST(post('/api/v1/sessions/passkey-verify', '{'))).status).toBe(400);
+    expect((await totp.POST(post('/api/v1/sessions/verify-totp', '{'))).status).toBe(400);
+  });
+
+  it('refuses a passkey assertion whose signed challenge is not text', async () => {
+    prismaMock.passkeyCredential.findFirst.mockResolvedValue({ id: 1n, user: { id: 1n } });
+    prismaMock.authChallenge.findUnique = vi.fn();
+    const clientDataJSON = Buffer.from(JSON.stringify({ challenge: 42 })).toString('base64url');
+    const passkey = await import('@/app/api/v1/sessions/passkey-verify/route');
+
+    const response = await passkey.POST(
+      post('/api/v1/sessions/passkey-verify', {
+        response: { rawId: Buffer.from('id').toString('base64url'), response: { clientDataJSON } },
+      }),
+    );
+
+    expect(response.status).toBe(400);
+    expect(prismaMock.authChallenge.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('rejects a TOTP sign-in for an account that no longer exists', async () => {
+    prismaMock.authChallenge.findUnique = vi.fn().mockResolvedValue({
+      id: 1n,
+      type: 'totp',
+      user_id: 1n,
+      expires_at: new Date('2030-01-01T00:00:00.000Z'),
+    });
+    prismaMock.user.findUnique = vi.fn().mockResolvedValue(null);
+    const totp = await import('@/app/api/v1/sessions/verify-totp/route');
+
+    const response = await totp.POST(
+      post('/api/v1/sessions/verify-totp', { challenge: 'challenge', code: '123456' }),
+    );
+
+    expect(response.status).toBe(401);
+    expect(prismaMock.session.create).not.toHaveBeenCalled();
+  });
+
+  it('shows empty SMTP defaults and refuses non-admin changes', async () => {
+    emailMock.getSmtpConfig.mockResolvedValue(null);
+    authMock.getAuthFromRequest.mockResolvedValue(auth({ role: 1 }));
+    const smtp = await import('@/app/api/v1/settings/smtp/route');
+
+    const read = await smtp.GET(new Request('http://localhost/api/v1/settings/smtp'));
+    expect(await read.json()).toEqual({
+      host: '',
+      port: 587,
+      user: '',
+      from: '',
+      secure: false,
+      configured: false,
+    });
+
+    authMock.getAuthFromRequest.mockResolvedValue(auth({ role: 0 }));
+    const write = await smtp.PUT(
+      new Request('http://localhost/api/v1/settings/smtp', { method: 'PUT', body: '{}' }),
+    );
+    expect(write.status).toBe(401);
+    expect(emailMock.saveSmtpSettings).not.toHaveBeenCalled();
+  });
+
+  it('saves SMTP defaults for omitted fields', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(auth({ role: 1 }));
+    const smtp = await import('@/app/api/v1/settings/smtp/route');
+
+    const response = await smtp.PUT(
+      new Request('http://localhost/api/v1/settings/smtp', { method: 'PUT', body: '{}' }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(emailMock.saveSmtpSettings).toHaveBeenCalledWith({
+      host: '',
+      port: 587,
+      user: '',
+      pass: undefined,
+      from: '',
+      secure: false,
+    });
+  });
+
+  it('rejects malformed or unauthenticated preference updates without saving', async () => {
+    const locale = await import('@/app/api/v1/user/update_locale/route');
+    const theme = await import('@/app/api/v1/user/update_theme/route');
+    const patch = (url: string, body?: string) =>
+      new Request(`http://localhost${url}`, { method: 'PATCH', body });
+
+    expect((await locale.PATCH(patch('/api/v1/user/update_locale', '{'))).status).toBe(422);
+    expect((await theme.PATCH(patch('/api/v1/user/update_theme', '{'))).status).toBe(422);
+    authMock.getAuthFromRequest.mockResolvedValue(null);
+    expect((await theme.PATCH(patch('/api/v1/user/update_theme', '{}'))).status).toBe(401);
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+});

@@ -127,3 +127,37 @@ it('does not restart expiry on blur while the pointer still hovers over the mess
   act(() => vi.advanceTimersByTime(4500));
   expect(screen.queryByText('Saved locally')).not.toBeInTheDocument();
 });
+
+it('closes a paused message once and ignores pointer exit while it leaves', () => {
+  setup(false);
+  const toast = screen.getByText('Saved locally').closest('.pixb-toast')!;
+  const close = screen.getByRole('button', { name: en.common.close });
+  fireEvent.mouseEnter(toast);
+  fireEvent.click(close);
+  fireEvent.click(close);
+  fireEvent.mouseLeave(toast);
+  expect(toast).toHaveAttribute('inert');
+  act(() => vi.advanceTimersByTime(240));
+  expect(screen.queryByText('Saved locally')).toBeNull();
+});
+
+it('keeps a message closed before its entrance finishes', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({ matches: false })),
+  );
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  render(
+    <NextIntlClientProvider locale="en" messages={en}>
+      <ToastProvider />
+    </NextIntlClientProvider>,
+  );
+  act(() => addToast({ title: 'Quick note' }));
+  fireEvent.click(screen.getByRole('button', { name: en.common.close }));
+  act(() => frames.splice(0).forEach((frame) => frame(0)));
+  act(() => frames.splice(0).forEach((frame) => frame(0)));
+  expect(screen.getByText('Quick note').closest('.pixb-toast')).toHaveAttribute('inert');
+});

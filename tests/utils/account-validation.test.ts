@@ -67,3 +67,15 @@ it('decodes both array/string field errors and ignores malformed API entries', (
   expect(getApiErrorMessage(payload, t)).toContain('fieldValidation.username.alreadyTaken');
   expect(getApiFieldErrors({ items: ['bad'] }, t)).toEqual({});
 });
+it.each([
+  [{ username: 'ab', email: 'a@b.co' }, 'username', 'usernameMin'],
+  [{ username: 'bad name!', email: 'a@b.co' }, 'username', 'usernameFormat'],
+  [{ username: 'owner', email: 'not-an-email' }, 'email', 'invalidEmail'],
+  [{ username: 42, email: 'a@b.co' }, 'username', 'usernameRequired'],
+])('reports account form %j as %s %s', (values, field, key) => {
+  expect(validateAccountForm(values, t, false)[field]).toBe(key);
+});
+it('falls back for unknown string and non-object API errors', () => {
+  expect(getApiErrorMessage('Something odd happened', t)).toBe('unknownError');
+  expect(getApiErrorMessage(42, t, 'saveFailed')).toBe('saveFailed');
+});

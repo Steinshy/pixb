@@ -13,15 +13,11 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const API_KEYS_LIMIT = 10;
-const EXPIRATION_DAYS = [1, 7, 30, 365];
-const NEVER_EXPIRES_YEARS = 100;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const EXPIRATION_DAYS = [1, 7, 30, 365, 100 * 365] as const;
 
 function expirationToDate(expiration: number) {
-  if (expiration === 4) {
-    return new Date(Date.now() + NEVER_EXPIRES_YEARS * 365 * 24 * 60 * 60 * 1000);
-  }
-  const days = EXPIRATION_DAYS[expiration] ?? 1;
-  return new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+  return new Date(Date.now() + EXPIRATION_DAYS[expiration] * DAY_MS);
 }
 
 export const GET = withAppRouteLogger(async (request: Request) => {

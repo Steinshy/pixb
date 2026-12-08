@@ -136,6 +136,10 @@ describe('shelf navigation', () => {
         '42',
       );
   });
+  it('marks the shell as dragging only while files are dragged over it', () => {
+    render(<ShelfShell username="Ada">content</ShelfShell>);
+    expect(document.querySelector('.shelf')).not.toHaveAttribute('data-dragging');
+  });
   it('shows welcome content without the main shell', () => {
     state.path = '/welcome';
     render(<ShelfShell username="Ada">welcome</ShelfShell>);

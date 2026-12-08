@@ -4,10 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import ContextMenu from '@/components/ui/ContextMenu';
-const setOpen = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/contexts/ContextMenuContext', () => ({
-  useContextMenu: () => ({ isContextMenuOpen: false, setIsContextMenuOpen: setOpen }),
-}));
 afterEach(cleanup);
 it('skips disabled items in both keyboard directions and handles escape and scrolling', async () => {
   const close = vi.fn(),
@@ -147,5 +143,44 @@ it('contains pointer and mouse events and closes only on outside wheel events', 
   expect(parent).not.toHaveBeenCalled();
   expect(close).not.toHaveBeenCalled();
   fireEvent.wheel(document);
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it('keeps the original opener when the open menu moves while focused', async () => {
+  const opener = document.createElement('button');
+  document.body.append(opener);
+  opener.focus();
+  const tree = (open: boolean, x: number) => (
+    <ContextMenu
+      isOpen={open}
+      position={{ x, y: 20 }}
+      onClose={vi.fn()}
+      sections={[{ items: [{ label: 'Copy', onClick: vi.fn() }] }]}
+    />
+  );
+  const view = render(tree(true, 20));
+  await screen.findByRole('menu');
+  fireEvent.keyDown(document, { key: 'ArrowDown' });
+  expect(screen.getByRole('menuitem', { name: 'Copy' })).toHaveFocus();
+  view.rerender(tree(true, 40));
+  fireEvent.keyDown(document, { key: 'Escape' });
+  expect(opener).toHaveFocus();
+  opener.remove();
+});
+
+it('closes on a press outside but not on a press inside the menu', async () => {
+  const close = vi.fn();
+  render(
+    <ContextMenu
+      isOpen
+      position={{ x: 20, y: 20 }}
+      onClose={close}
+      sections={[{ items: [{ label: 'Copy', onClick: vi.fn() }] }]}
+    />,
+  );
+  const item = await screen.findByRole('menuitem', { name: 'Copy' });
+  item.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true }));
+  expect(close).not.toHaveBeenCalled();
+  document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
   expect(close).toHaveBeenCalledOnce();
 });

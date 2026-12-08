@@ -10,20 +10,22 @@ export function ViewerMedia({ file, children }: { file: LibraryFile; children: R
   const content = useRef<HTMLDivElement>(null);
   const errorFrame = useRef<number | null>(null);
   const measure = useCallback(() => {
-    if (!stage.current || !content.current) return;
-    const image = content.current.querySelector('img');
-    const video = content.current.querySelector('video');
+    // Both refs stay attached while measuring: observers and frames are released on unmount.
+    const stageElement = stage.current as HTMLDivElement;
+    const contentElement = content.current as HTMLDivElement;
+    const image = contentElement.querySelector('img');
+    const video = contentElement.querySelector('video');
     // A new file's unloaded placeholder must not collapse the previous stage.
     if (image && !image.complete) return;
     if (video && video.readyState === 0) return;
-    const height = content.current.offsetHeight;
-    if (height > 0) stage.current.style.height = `${height}px`;
+    const height = contentElement.offsetHeight;
+    if (height > 0) stageElement.style.height = `${height}px`;
   }, []);
 
   useLayoutEffect(() => {
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
-    if (content.current) observer?.observe(content.current);
+    observer?.observe(content.current as HTMLDivElement);
     return () => {
       observer?.disconnect();
       if (errorFrame.current !== null) cancelAnimationFrame(errorFrame.current);

@@ -3,7 +3,7 @@ import type { User } from '@prisma/client';
 import { formatBytes } from '@/lib/server/size';
 import { roleToString } from '@/lib/server/roles';
 import { timeDistance } from '@/lib/server/time';
-import { BYTES_IN_GB_NUM } from '@/lib/server/medias/guards';
+import { BYTES_IN_GB_NUM } from '@/lib/server/medias/quota';
 import { createAvatarToken } from '@/lib/server/avatars/token';
 
 type SerializedUser = {

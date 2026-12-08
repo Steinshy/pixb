@@ -91,6 +91,29 @@ describe('/api/v1/sessions', () => {
     authMock.getAuthFromRequest.mockResolvedValue({ user: { id: 1n }, session: { token: '' } });
     expect((await GET(new Request('http://local/api/v1/sessions'))).status).toBe(200);
   });
+  it.each([[['current', 'other']], [['other', 'current']]])(
+    'keeps the current session first for listing order %j',
+    async (tokens) => {
+      authMock.getAuthFromRequest.mockResolvedValue({
+        user: { id: 1n },
+        session: { token: 'current' },
+      });
+      const now = new Date();
+      prismaMock.session.count.mockResolvedValue(tokens.length);
+      prismaMock.session.findMany.mockResolvedValue(
+        tokens.map((token, index) => ({
+          id: BigInt(index + 1),
+          token,
+          user_id: 1n,
+          created_at: now,
+          updated_at: now,
+          expires_at: new Date(Date.now() + 60000),
+        })),
+      );
+      const body = await (await GET(new Request('http://local/api/v1/sessions'))).json();
+      expect(body.sessions.data[0].id).toBe(String(tokens.indexOf('current') + 1));
+    },
+  );
   it.each(['ip', 'account'])(
     'throttles %s login attempts before checking credentials',
     async (kind) => {

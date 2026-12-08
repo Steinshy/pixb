@@ -173,20 +173,6 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 );
 Button.displayName = 'Button';
 
-const Spinner = ({
-  size = 'md',
-  color = 'primary',
-  className,
-}: {
-  size?: Size;
-  color?: Color;
-  variant?: string;
-  className?: string;
-}) => {
-  const px = size === 'sm' ? 16 : size === 'lg' ? 32 : 24;
-  return <LoadingMark size={px} className={clsx(colorClasses[mapColor(color)].text, className)} />;
-};
-
 export const Alert = ({
   children,
   color = 'default',
@@ -255,7 +241,7 @@ const Avatar = ({
       )}
     >
       {isLoading ? (
-        spinner || <Spinner size="sm" />
+        spinner || <LoadingMark size={16} className={colorClasses.primary.text} />
       ) : src && !imageError ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img
@@ -580,9 +566,10 @@ const Modal = ({
 }: ModalProps) => (
   <DialogPrimitive.Root
     open={isOpen}
+    // Without a Radix trigger, the dialog only reports requests to close.
     onOpenChange={(open) => {
       onOpenChange?.(open);
-      if (!open) onClose?.();
+      onClose?.();
     }}
   >
     <ModalContext.Provider
@@ -842,7 +829,7 @@ export const ToastProvider = ({
       frames.current.forEach((frame) => cancelAnimationFrame(frame));
     };
   }, []);
-  const placementClass = toastPlacementClasses[placement] ?? toastPlacementClasses['bottom-center'];
+  const placementClass = toastPlacementClasses[placement];
   const isTopPlacement = placement.startsWith('top');
 
   const dismissToast = useCallback(

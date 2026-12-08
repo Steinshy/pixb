@@ -103,3 +103,16 @@ describe('retained enhanced input', () => {
     expect(onClear).toHaveBeenCalled();
   });
 });
+
+it('exposes the native input through its ref and clears plain text fields', async () => {
+  const ref = React.createRef<HTMLInputElement>();
+  const onChange = vi.fn();
+  render(
+    <EnhancedInput ref={ref} aria-label="Search" value="photos" isClearable onChange={onChange} />,
+  );
+  const input = screen.getByLabelText('Search') as HTMLInputElement;
+  expect(ref.current).toBe(input);
+  await userEvent.click(screen.getByRole('button', { name: 'clear' }));
+  expect(input.value).toBe('');
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ target: input }));
+});

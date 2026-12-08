@@ -248,3 +248,32 @@ it('recognizes cached audio and thumbnail success and failure', () => {
   expect(container.querySelector('img')).not.toBeInTheDocument();
   expect(container.querySelector('.file-placeholder')).toHaveTextContent('PNG');
 });
+
+it('shows the file type placeholder when no thumbnail exists', () => {
+  const { container } = render(<FileThumbnail file={file} />);
+  expect(container.querySelector('img')).not.toBeInTheDocument();
+  expect(container.querySelector('.file-placeholder')).toHaveTextContent('PNG');
+});
+
+it('waits for video data before measuring and coalesces repeated errors into one frame', () => {
+  let readyState = 0;
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(300);
+  vi.spyOn(HTMLMediaElement.prototype, 'readyState', 'get').mockImplementation(() => readyState);
+  const frames: FrameRequestCallback[] = [];
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => frames.push(callback));
+  const cancelFrame = vi.fn();
+  vi.stubGlobal('cancelAnimationFrame', cancelFrame);
+  const { container } = render(tree({ ...file, kind: 'video', mime: 'video/mp4' }));
+  const stage = container.querySelector<HTMLElement>('.viewer-media-stage')!;
+  const video = container.querySelector('video')!;
+  fireEvent.loadedMetadata(video);
+  expect(stage.style.height).toBe('');
+  readyState = 1;
+  fireEvent.loadedMetadata(video);
+  expect(stage.style.height).toBe('300px');
+  const content = container.querySelector('.viewer-media-content')!;
+  fireEvent.error(content);
+  fireEvent.error(content);
+  expect(cancelFrame).toHaveBeenCalledWith(1);
+  expect(frames).toHaveLength(2);
+});

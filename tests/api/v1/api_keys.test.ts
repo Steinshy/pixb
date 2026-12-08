@@ -118,6 +118,55 @@ describe('/api/v1/api_keys', () => {
     expect(stored).not.toHaveProperty('encoded_token');
   });
 
+  it.each([
+    [0, 1],
+    [3, 365],
+    [4, 100 * 365],
+  ])('stores expiration choice %i as %i days without a description', async (expiration, days) => {
+    const now = new Date('2026-01-01T00:00:00Z').getTime();
+    vi.spyOn(Date, 'now').mockReturnValue(now);
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+    prismaMock.apiKey.create.mockResolvedValue({ id: BigInt(1) });
+
+    const response = await POST(
+      new Request('http://localhost/api/v1/api_keys', {
+        method: 'POST',
+        body: JSON.stringify({ api_key: { name: 'Key', expiration, scopes: ['read'] } }),
+      }),
+    );
+
+    expect(response.status).toBe(201);
+    const stored = prismaMock.apiKey.create.mock.calls[0][0].data;
+    expect(stored.description).toBe('');
+    expect(stored.expires_at.getTime()).toBe(now + days * 24 * 60 * 60 * 1000);
+    vi.restoreAllMocks();
+  });
+
+  it('searches the signed-in user’s active keys by name', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+    prismaMock.apiKey.count.mockResolvedValue(0);
+    prismaMock.apiKey.findMany.mockResolvedValue([]);
+
+    const response = await GET(new Request('http://localhost/api/v1/api_keys?query=deploy'));
+
+    expect(response.status).toBe(200);
+    expect(prismaMock.apiKey.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        user_id: BigInt(1),
+        name: { contains: 'deploy', mode: 'insensitive' },
+      }),
+    });
+  });
+
+  it('rejects unauthenticated key creation', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(null);
+    const response = await POST(
+      new Request('http://localhost/api/v1/api_keys', { method: 'POST', body: '{}' }),
+    );
+    expect(response.status).toBe(401);
+    expect(prismaMock.apiKey.create).not.toHaveBeenCalled();
+  });
+
   it.each([undefined, [], ['unknown'], ['read', 'unknown']])(
     'rejects invalid permissions without creating a key: %j',
     async (scopes) => {
@@ -134,6 +183,40 @@ describe('/api/v1/api_keys', () => {
     },
   );
 
+  it('treats a malformed body as empty input', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+    const response = await POST(
+      new Request('http://localhost/api/v1/api_keys', { method: 'POST', body: '{' }),
+    );
+    expect(response.status).toBe(422);
+    expect(Object.keys((await response.json()).items).sort()).toEqual([
+      'expiration',
+      'name',
+      'scopes',
+    ]);
+    expect(prismaMock.apiKey.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects unauthenticated key deletion', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(null);
+    const response = await deleteKey(
+      new Request('http://localhost/api/v1/api_keys/1', { method: 'DELETE' }),
+      { params: Promise.resolve({ id: '1' }) },
+    );
+    expect(response.status).toBe(401);
+    expect(prismaMock.apiKey.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('rejects a deletion without route parameters', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+    const response = await deleteKey(
+      new Request('http://localhost/api/v1/api_keys/1', { method: 'DELETE' }),
+      {} as { params: Promise<{ id: string }> },
+    );
+    expect(response.status).toBe(400);
+    expect(prismaMock.apiKey.delete).not.toHaveBeenCalled();
+  });
+
   it('deletes api key', async () => {
     authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
     prismaMock.apiKey.findFirst.mockResolvedValue({ id: BigInt(1) });
@@ -147,5 +230,28 @@ describe('/api/v1/api_keys', () => {
     );
 
     expect(response.status).toBe(200);
+  });
+  it('rejects an invalid key id without deleting', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+    const response = await deleteKey(
+      new Request('http://localhost/api/v1/api_keys/abc', { method: 'DELETE' }),
+      { params: Promise.resolve({ id: 'abc' }) },
+    );
+    expect(response.status).toBe(400);
+    expect(prismaMock.apiKey.delete).not.toHaveBeenCalled();
+  });
+
+  it('does not delete a key owned by someone else or already expired', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+    prismaMock.apiKey.findFirst.mockResolvedValue(null);
+    const response = await deleteKey(
+      new Request('http://localhost/api/v1/api_keys/5', { method: 'DELETE' }),
+      { params: Promise.resolve({ id: '5' }) },
+    );
+    expect(response.status).toBe(404);
+    expect(prismaMock.apiKey.findFirst).toHaveBeenCalledWith({
+      where: { id: BigInt(5), user_id: BigInt(1), expires_at: { gt: expect.any(Date) } },
+    });
+    expect(prismaMock.apiKey.delete).not.toHaveBeenCalled();
   });
 });

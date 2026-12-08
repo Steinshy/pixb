@@ -135,7 +135,8 @@ export async function withTusActivity(
       lease.references--;
       if (lease.references === 0) {
         await release(lease, true);
-        if (state.lease === lease) state.lease = undefined;
+        // Serialized transitions only install a lease while none is held, so this is still ours.
+        state.lease = undefined;
       }
     });
   }

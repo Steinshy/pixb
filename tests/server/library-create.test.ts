@@ -142,4 +142,23 @@ describe('validated upload finalization', () => {
     expect(state.queue).toHaveBeenCalledWith(expect.any(Function), { mediaId: '2' });
     expect(state.preview).not.toHaveBeenCalled();
   });
+  it('generates the preview from the stored file when the queued job runs', async () => {
+    await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
+    await state.queue.mock.calls[0][0]();
+    expect(state.preview).toHaveBeenCalledWith('/safe/stored.png', 'image/png');
+  });
+  it('reports the database failure even when cleanup also fails', async () => {
+    state.finalize.mockRejectedValue(new Error('Database unavailable'));
+    state.remove.mockRejectedValue(new Error('cleanup failed'));
+    await expect(
+      createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png'),
+    ).rejects.toThrow('Database unavailable');
+  });
+  it('treats an unreadable staged upload as missing', async () => {
+    state.stat.mockRejectedValue(Object.assign(new Error('gone'), { code: 'ENOENT' }));
+    expect(await createMediaFromPath(owner, '/tmp/missing', 'a.png', 'image/png')).toEqual({
+      error: { message: 'Upload not found', status: 404 },
+    });
+    expect(state.store).not.toHaveBeenCalled();
+  });
 });

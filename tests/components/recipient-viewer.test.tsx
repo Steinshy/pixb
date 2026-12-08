@@ -175,3 +175,113 @@ it('handles fullscreen entry and exit', async () => {
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Exit fullscreen' })));
   expect(exit).toHaveBeenCalledOnce();
 });
+
+it('zooms and pans from the keyboard only once the image is ready', () => {
+  const { container } = render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Recipient file={file} />
+    </NextIntlClientProvider>,
+  );
+  const stage = container.querySelector('.recipient-image-stage')!;
+  const image = container.querySelector('.recipient-image-stage img')!;
+  fireEvent.keyDown(stage, { key: 'Enter' });
+  expect(stage).toHaveAttribute('aria-disabled', 'true');
+  expect(image).not.toHaveStyle({ transform: 'translate(0px, 0px) scale(3)' });
+
+  act(() => resize());
+  Object.defineProperties(image, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1200 } });
+  fireEvent.load(image);
+  fireEvent.keyDown(stage, { key: 'ArrowLeft' });
+  expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1)' });
+
+  fireEvent.keyDown(stage, { key: 'Enter' });
+  expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(3)' });
+  fireEvent.keyDown(stage, { key: 'ArrowLeft' });
+  fireEvent.keyDown(stage, { key: 'ArrowUp' });
+  expect(image).toHaveStyle({ transform: 'translate(60px, 60px) scale(3)' });
+  fireEvent.keyDown(stage, { key: ' ' });
+  expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1)' });
+});
+
+it('ignores secondary-button presses on the image', () => {
+  const { container } = setup();
+  const stage = container.querySelector('.recipient-image-stage')!;
+  const image = screen.getByRole('img', { name: file.name });
+  fireEvent.pointerDown(stage, { pointerId: 1, button: 2, clientX: 0, clientY: 0 });
+  fireEvent.pointerUp(stage, { pointerId: 1, button: 2 });
+  expect(image).toHaveStyle({ transform: 'translate(0px, 0px) scale(1)' });
+  expect(stage).not.toHaveAttribute('data-interacting');
+});
+
+it('reports a refused fullscreen request for non-image files', async () => {
+  vi.spyOn(document, 'fullscreenEnabled', 'get').mockReturnValue(true);
+  Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+    configurable: true,
+    value: vi.fn().mockRejectedValue(new Error('denied')),
+  });
+  const { container } = setup({ ...file, kind: 'video', mime: 'video/mp4' });
+  expect(container.querySelector('.recipient-tools-end')).toBeInTheDocument();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Enter fullscreen' })));
+  expect(screen.getByText(messages.shelf.viewerFullscreenFailed)).toHaveAttribute('role', 'status');
+});
+
+it('describes files of an unknown type and ignores readiness without dimensions', () => {
+  const { container } = setup({ ...file, kind: 'audio', mime: 'audio' });
+  fireEvent.loadedMetadata(container.querySelector('audio')!);
+  expect(screen.getByText(`${messages.shelf.viewerFile} · 2 MB`)).toBeInTheDocument();
+});
+
+it('steps zoom with the desktop buttons and returns from original size to fit', () => {
+  const { container } = setup();
+  const image = screen.getByRole('img', { name: file.name });
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+  expect(image.style.transform).toContain('scale(1.5)');
+  fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+  expect(image.style.transform).toContain('scale(1)');
+  fireEvent.click(screen.getByRole('button', { name: 'Original size' }));
+  fireEvent.click(container.querySelector('.recipient-fit')!);
+  expect(image.style.transform).toContain('scale(1)');
+});
+
+it('does not zoom on click after a drag, before loading or after a failure', () => {
+  const { container } = render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Recipient file={file} />
+    </NextIntlClientProvider>,
+  );
+  const stage = container.querySelector('.recipient-image-stage')!;
+  const image = container.querySelector('.recipient-image-stage img')!;
+  fireEvent.load(image);
+  fireEvent.click(stage);
+  expect(image.style.transform).toContain('scale(1)');
+  Object.defineProperties(image, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1200 } });
+  fireEvent.load(image);
+  fireEvent.click(stage);
+  expect(image.style.transform).toContain('scale(3)');
+  fireEvent.click(stage);
+  fireEvent.pointerDown(stage, { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  fireEvent.pointerMove(stage, { pointerId: 1, clientX: 50, clientY: 0 });
+  fireEvent.pointerUp(stage, { pointerId: 1 });
+  fireEvent.click(stage);
+  expect(image.style.transform).toContain('scale(1)');
+  fireEvent.pointerDown(stage, { pointerId: 1, button: 0, clientX: 0, clientY: 0 });
+  fireEvent.pointerUp(stage, { pointerId: 1 });
+  fireEvent.error(image);
+  fireEvent.click(stage);
+  expect(screen.getByText(messages.shelf.previewFallback)).toBeInTheDocument();
+});
+
+it.each([
+  [0, true],
+  [2400, false],
+])('handles an image already complete at hydration with width %i', (width, failed) => {
+  vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+  vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(width);
+  vi.spyOn(HTMLImageElement.prototype, 'naturalHeight', 'get').mockReturnValue(width / 2);
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Recipient file={file} />
+    </NextIntlClientProvider>,
+  );
+  expect(screen.queryByText(messages.shelf.previewFallback) !== null).toBe(failed);
+});

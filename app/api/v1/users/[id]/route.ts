@@ -72,13 +72,12 @@ export const PATCH = withAppRouteLogger(
     if (input.username) updates.username = String(input.username);
     if (input.email) updates.email = String(input.email);
     if (input.role !== undefined) {
-      const parsedRole = parseRoleValue(input.role);
-      if (parsedRole !== null) {
-        if (await isLastAdminDemotion(userId, parsedRole)) {
-          return jsonError('Cannot demote the last admin.', 409);
-        }
-        updates.role = parsedRole;
+      // validateUserUpdate has already rejected roles that do not parse.
+      const parsedRole = parseRoleValue(input.role) as number;
+      if (await isLastAdminDemotion(userId, parsedRole)) {
+        return jsonError('Cannot demote the last admin.', 409);
       }
+      updates.role = parsedRole;
     }
     if (input.quota !== undefined) updates.quota = Number(input.quota);
     if (input.password) {

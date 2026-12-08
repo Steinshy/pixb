@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GET, POST } from '@/app/api/v1/recover/route';
+import { checkRateLimit } from '@/lib/server/rateLimit';
 
 const prismaMock = vi.hoisted(() => ({
   $transaction: vi.fn(),
@@ -126,6 +127,47 @@ describe('recover API', () => {
       const data = await res.json();
       expect(data.message).toBe('Password reset successfully.');
       expect(prismaMock.$transaction).toHaveBeenCalled();
+    });
+  });
+
+  describe('edge cases', () => {
+    beforeEach(() => {
+      process.env.RECOVERY_MODE = 'true';
+      prismaMock.setting.findUnique.mockResolvedValue({ value: 'false' });
+    });
+
+    it('reports recovery unavailable when no admin account exists', async () => {
+      prismaMock.user.findFirst.mockResolvedValue(null);
+      expect(await (await GET(makeRequest())).json()).toEqual({ available: false });
+      const res = await POST(makeRequest({ password: 'longenough' }));
+      expect(res.status).toBe(404);
+      expect(prismaMock.$transaction).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['ab', 'a*'],
+      ['a', 'a'],
+    ])('masks the short admin username %s as %s', async (username, masked) => {
+      prismaMock.user.findFirst.mockResolvedValue({ username });
+      expect(await (await GET(makeRequest())).json()).toEqual({
+        available: true,
+        username: masked,
+      });
+    });
+
+    it('rate limits repeated recovery attempts', async () => {
+      vi.mocked(checkRateLimit).mockReturnValueOnce(false);
+      const res = await POST(makeRequest({ password: 'longenough' }));
+      expect(res.status).toBe(429);
+      expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+    });
+
+    it('rejects a malformed recovery body as a short password', async () => {
+      const res = await POST(
+        new Request('http://localhost/api/v1/recover', { method: 'POST', body: '{' }),
+      );
+      expect(res.status).toBe(400);
+      expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
     });
   });
 });

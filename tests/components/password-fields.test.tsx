@@ -74,3 +74,16 @@ describe('shared password fields', () => {
     expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'text');
   });
 });
+
+it('rates what is typed into an uncontrolled password field', () => {
+  render(
+    <NextIntlClientProvider locale="en" messages={english}>
+      <PasswordField label="Password" showStrength />
+    </NextIntlClientProvider>,
+  );
+  const input = screen.getByLabelText('Password');
+  const strength = document.getElementById(`${input.id}-help`) as HTMLElement;
+  const before = strength.innerHTML;
+  fireEvent.change(input, { target: { value: 'Valid123!Strong' } });
+  expect(strength.innerHTML).not.toBe(before);
+});

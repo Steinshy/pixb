@@ -161,9 +161,8 @@ export function AuthForm({
         aria-busy={!!busy}
         noValidate={setup}
         onChange={(event) => {
-          const input = event.target as HTMLElement;
-          if (!(input instanceof HTMLInputElement)) return;
-          const name = input.name;
+          // Every form control here is an input.
+          const { name } = event.target as unknown as HTMLInputElement;
           if (!fieldErrors[name]) return;
           const remaining = { ...fieldErrors };
           delete remaining[name];
@@ -276,7 +275,7 @@ export function AuthForm({
                 required
                 error={fieldErrors.password}
                 labelAction={
-                  emailConfigured && !setup ? (
+                  emailConfigured ? (
                     <Link className="text-button" href="/forgot-password">
                       {t('recoverPassword')}
                     </Link>

@@ -224,6 +224,122 @@ describe('automatic maintenance', () => {
     );
   });
 
+  it('aborts the run and destroys the connection after the lock connection errors', async () => {
+    const { runMaintenance } = await import('@/lib/server/maintenance');
+    state.staleUploads.mockImplementationOnce(async () => {
+      const onError = state.client.on.mock.calls.find(([event]) => event === 'error')![1];
+      onError(new Error('socket closed'));
+      return 3;
+    });
+
+    await expect(runMaintenance()).rejects.toThrow('Maintenance database lock connection was lost');
+    expect(state.rows.size).toBe(0);
+    expect(state.rebuild).not.toHaveBeenCalled();
+    expect(state.client.query).not.toHaveBeenCalledWith(
+      expect.stringContaining('pg_advisory_unlock'),
+      expect.any(Array),
+    );
+    expect(state.client.removeListener).toHaveBeenCalledWith('error', expect.any(Function));
+    expect(state.client.release).toHaveBeenCalledWith(expect.any(Error));
+  });
+
+  it('destroys a connection when the server reports the lock was not released', async () => {
+    const { runMaintenance } = await import('@/lib/server/maintenance');
+    state.client.query.mockImplementation(async (sql: string) => ({
+      rows: sql.includes('pg_try_advisory_lock')
+        ? [{ locked: true }]
+        : sql.includes('pg_advisory_unlock')
+          ? [{ unlocked: false }]
+          : [],
+    }));
+    expect((await runMaintenance()).status).toBe('completed');
+    expect(state.client.release).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Maintenance database lock could not be released' }),
+    );
+  });
+
+  it.each([
+    ['lock', 'Maintenance coordination failed'],
+    ['unlock', 'Maintenance unlock failed'],
+  ])(
+    'destroys the connection when the %s query rejects with a non-Error',
+    async (step, message) => {
+      const { runMaintenance } = await import('@/lib/server/maintenance');
+      state.client.query.mockImplementation(async (sql: string) => {
+        if (sql.includes(step === 'lock' ? 'pg_try_advisory_lock' : 'pg_advisory_unlock'))
+          throw 'raw failure';
+        return { rows: [{ locked: true }] };
+      });
+      if (step === 'lock') await expect(runMaintenance()).rejects.toBe('raw failure');
+      else await runMaintenance();
+      expect(state.client.release).toHaveBeenCalledWith(expect.objectContaining({ message }));
+    },
+  );
+
+  it('fails usage reconciliation on an unexpected rebuild error and saves no success', async () => {
+    const { runMaintenance } = await import('@/lib/server/maintenance');
+    state.db.user.findMany.mockResolvedValueOnce([{ id: 1n }, { id: 2n }]);
+    state.rebuild.mockRejectedValueOnce(new Error('database timeout'));
+    expect(await runMaintenance()).toEqual({
+      status: 'completed',
+      completed: ['cleanup', 'orphans'],
+      failed: ['usage'],
+    });
+    expect(state.rebuild).toHaveBeenCalledOnce();
+    expect(state.rows.has(keys[1])).toBe(false);
+  });
+
+  it('stops between users during shutdown, records nothing more, and still unlocks', async () => {
+    const maintenance = await import('@/lib/server/maintenance');
+    let stopped!: Promise<void>;
+    state.db.user.findMany.mockResolvedValueOnce([{ id: 1n }, { id: 2n }]);
+    state.rebuild.mockImplementationOnce(async () => {
+      stopped = maintenance.stopMaintenanceSchedule();
+    });
+
+    expect(await maintenance.runMaintenance()).toEqual({
+      status: 'completed',
+      completed: ['cleanup'],
+      failed: [],
+    });
+    await stopped;
+    expect(state.rebuild).toHaveBeenCalledOnce();
+    expect(state.scan).not.toHaveBeenCalled();
+    expect(state.rows.has(keys[1])).toBe(false);
+    expect(state.client.release).toHaveBeenCalledWith(undefined);
+    expect((await maintenance.runMaintenance()).status).toBe('disabled');
+  });
+
+  it('stops before the next job when shutdown begins while saving a job', async () => {
+    const maintenance = await import('@/lib/server/maintenance');
+    let stopped!: Promise<void>;
+    state.db.setting.upsert.mockImplementationOnce(async ({ where, update }) => {
+      state.rows.set(where.key, update.value);
+      stopped = maintenance.stopMaintenanceSchedule();
+      return update;
+    });
+
+    expect(await maintenance.runMaintenance()).toEqual({
+      status: 'completed',
+      completed: ['cleanup'],
+      failed: [],
+    });
+    await stopped;
+    expect(state.db.user.findMany).not.toHaveBeenCalled();
+    expect(state.scan).not.toHaveBeenCalled();
+  });
+
+  it('logs a scheduled run that fails instead of leaving the rejection unhandled', async () => {
+    state.connect.mockRejectedValueOnce(new Error('database unavailable'));
+    const { startMaintenanceSchedule } = await import('@/lib/server/maintenance');
+    startMaintenanceSchedule();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(state.error).toHaveBeenCalledWith(
+      { error: expect.objectContaining({ message: 'database unavailable' }) },
+      'Automatic maintenance failed',
+    );
+  });
+
   it('tolerates a user deleted between batching and reconciliation', async () => {
     const { runMaintenance } = await import('@/lib/server/maintenance');
     state.db.user.findMany.mockResolvedValueOnce([{ id: 1n }]).mockResolvedValueOnce([]);

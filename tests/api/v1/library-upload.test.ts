@@ -197,4 +197,28 @@ describe('multipart API uploader contract', () => {
     const text = await (await POST(request(), context)).text();
     expect(text).not.toMatch(/file_data|\/tmp\/upload|encoded_token|access_token/);
   });
+
+  it('parses without a size cap when uploads are unlimited', async () => {
+    state.settings.mockResolvedValue({ maxUploadSize: 0, allowedFileTypes: '' });
+    await POST(request(), context);
+    expect(state.parse).toHaveBeenCalledWith(expect.any(Request), { maxFileBytes: 0 });
+  });
+  it.each([
+    [413, 'fileTooLarge'],
+    [400, 'invalidInput'],
+  ])('maps a multipart %i failure to %s', async (status, code) => {
+    const { MultipartUploadError } = await import('@/lib/server/uploads/multipart');
+    state.parse.mockRejectedValueOnce(new MultipartUploadError('bad multipart', status));
+    const r = await POST(request(), context);
+    expect(r.status).toBe(status);
+    expect(await r.json()).toMatchObject({ code });
+    expect(state.create).not.toHaveBeenCalled();
+  });
+  it('reports other storage failures as a failed upload and still succeeds cleanup', async () => {
+    state.create.mockResolvedValue({ error: { message: 'Disk error', status: 500 } });
+    state.unlink.mockRejectedValue(new Error('already removed'));
+    const r = await POST(request(), context);
+    expect(r.status).toBe(500);
+    expect(await r.json()).toMatchObject({ code: 'uploadFailed' });
+  });
 });

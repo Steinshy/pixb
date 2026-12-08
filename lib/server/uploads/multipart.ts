@@ -69,7 +69,7 @@ function parseContentDisposition(value: string | undefined): {
 async function writeOrDrain(stream: ReturnType<typeof createWriteStream>, chunk: Buffer) {
   if (stream.errored) throw stream.errored;
   await new Promise<void>((resolve, reject) =>
-    stream.write(chunk, (error) => (error ? reject(stream.errored || error) : resolve())),
+    stream.write(chunk, (error) => (error ? reject(error) : resolve())),
   );
 }
 
@@ -166,9 +166,8 @@ export async function parseMultipartUpload(
           size: currentSize,
           cleanup: () => rm(completedTempPath, { force: true }),
         };
-      } else if (currentTempPath) {
-        await rm(currentTempPath, { force: true }).catch(() => undefined);
       }
+      // Later file parts never open a temporary file (see consumeBodyChunk).
     } else {
       fields.set(currentName, currentField);
     }
@@ -211,30 +210,29 @@ export async function parseMultipartUpload(
         state = 'body';
       }
 
-      if (state === 'body') {
-        const index = buffer.indexOf(partBoundary);
-        if (index >= 0) {
-          await consumeBodyChunk(buffer.subarray(0, index));
-          await finishPart();
-          buffer = buffer.subarray(index + partBoundary.length);
-          if (buffer.subarray(0, 2).toString() === '--') {
-            state = 'done';
-            return;
-          }
-          if (buffer.subarray(0, 2).toString() === '\r\n') buffer = buffer.subarray(2);
-          state = 'headers';
-          continue;
+      // Headers always leave the parser in the body state here.
+      const index = buffer.indexOf(partBoundary);
+      if (index >= 0) {
+        await consumeBodyChunk(buffer.subarray(0, index));
+        await finishPart();
+        buffer = buffer.subarray(index + partBoundary.length);
+        if (buffer.subarray(0, 2).toString() === '--') {
+          state = 'done';
+          return;
         }
-
-        if (buffer.length > tailSize) {
-          const safeLength = buffer.length - tailSize;
-          await consumeBodyChunk(buffer.subarray(0, safeLength));
-          buffer = buffer.subarray(safeLength);
-        }
-        if (!final) return;
-        await cleanupCurrentFile();
-        throw new MultipartUploadError('Malformed multipart request', 400);
+        if (buffer.subarray(0, 2).toString() === '\r\n') buffer = buffer.subarray(2);
+        state = 'headers';
+        continue;
       }
+
+      if (buffer.length > tailSize) {
+        const safeLength = buffer.length - tailSize;
+        await consumeBodyChunk(buffer.subarray(0, safeLength));
+        buffer = buffer.subarray(safeLength);
+      }
+      if (!final) return;
+      await cleanupCurrentFile();
+      throw new MultipartUploadError('Malformed multipart request', 400);
     }
   }
 

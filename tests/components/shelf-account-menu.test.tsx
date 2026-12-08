@@ -9,7 +9,8 @@ import messages from '@/messages/en.json';
 vi.mock('@/lib/contexts/ThemeContext', () => ({
   useTheme: () => ({ themeMode: 'light', setTheme: vi.fn() }),
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refresh: vi.fn() }) }));
+const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('next/link', () => ({
   default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a {...props}>{children}</a>
@@ -24,6 +25,7 @@ vi.mock('@/lib/contexts/UserContext', async () => {
   };
 });
 import { AccountMenu } from '@/components/shelf/AccountMenu';
+import UserContext from '@/lib/contexts/UserContext';
 
 afterEach(cleanup);
 function setup() {
@@ -59,4 +61,30 @@ it('uses the current profile avatar and falls back to an initial if it cannot lo
   fireEvent.error(image!);
   expect(trigger.querySelector('img')).toBeNull();
   expect(trigger.textContent).toBe('A');
+});
+
+it('falls back to the signed-in username without a loaded profile', () => {
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <UserContext.Provider value={{ data: null } as never}>
+        <AccountMenu username="admin" />
+      </UserContext.Provider>
+    </NextIntlClientProvider>,
+  );
+  const trigger = screen.getByRole('button', { name: 'Account menu' });
+  expect(trigger.querySelector('img')).toBeNull();
+  expect(trigger.textContent).toBe('A');
+});
+
+it('signs out on the server before returning to the login page', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(null));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  setup();
+  await user.click(screen.getByRole('button', { name: 'Account menu' }));
+  await user.click(screen.getByRole('menuitem', { name: messages.shelf.logout }));
+  await waitFor(() => expect(router.refresh).toHaveBeenCalled());
+  expect(fetchMock).toHaveBeenCalledWith('/auth/logout', { method: 'POST' });
+  expect(router.replace).toHaveBeenCalledWith('/login');
+  vi.unstubAllGlobals();
 });

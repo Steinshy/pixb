@@ -2,8 +2,6 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-const context = vi.hoisted(() => ({ setIsContextMenuOpen: vi.fn() }));
-vi.mock('@/lib/contexts/ContextMenuContext', () => ({ useContextMenu: () => context }));
 import ContextMenu from '@/components/ui/ContextMenu';
 const close = vi.fn(),
   action = vi.fn();

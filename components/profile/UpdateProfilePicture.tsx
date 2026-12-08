@@ -81,14 +81,10 @@ const useAvatarManager = () => {
     [userStore],
   );
 
-  const clearAvatar = useCallback(() => {
-    if (userStore.data) {
-      userStore.update({
-        ...userStore.data,
-        attributes: { ...userStore.data.attributes, avatar: { small: '', medium: '', large: '' } },
-      });
-    }
-  }, [userStore]);
+  const clearAvatar = useCallback(
+    () => updateAvatar({ small: '', medium: '', large: '' }),
+    [updateAvatar],
+  );
 
   return {
     isUploading,
@@ -138,12 +134,15 @@ const useFileHandler = (onTooLarge: () => void) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
-  const handleFileChange = useCallback((event: ChangeEvent<HTMLInputElement>): void => {
-    const file = event.target.files?.[0];
-    if (file && file.size <= AVATAR_MAX_BYTES) setSelectedFile(file);
-    else if (file) onTooLarge();
-    event.target.value = '';
-  }, [onTooLarge]);
+  const handleFileChange = useCallback(
+    (event: ChangeEvent<HTMLInputElement>): void => {
+      const file = event.target.files?.[0];
+      if (file && file.size <= AVATAR_MAX_BYTES) setSelectedFile(file);
+      else if (file) onTooLarge();
+      event.target.value = '';
+    },
+    [onTooLarge],
+  );
 
   const triggerFileSelect = useCallback(() => {
     fileInputRef.current?.click();
@@ -168,10 +167,7 @@ const UpdateProfilePicture: FC = (): JSX.Element | null => {
   } = useAvatarManager();
 
   const uppy = useUppyUploader();
-  const handleAvatarTooLarge = useCallback(
-    () => showToast(t('avatarTooLarge'), 'danger'),
-    [t],
-  );
+  const handleAvatarTooLarge = useCallback(() => showToast(t('avatarTooLarge'), 'danger'), [t]);
   const { fileInputRef, handleFileChange, triggerFileSelect, selectedFile, setSelectedFile } =
     useFileHandler(handleAvatarTooLarge);
 
@@ -267,13 +263,11 @@ const UpdateProfilePicture: FC = (): JSX.Element | null => {
   // Cleanup Uppy instance on unmount to allow bfcache
   useEffect(() => {
     return () => {
-      if (uppy) {
-        // Cancel all uploads and close connections
-        uppy.cancelAll();
-        // Close method exists but TypeScript types don't include it
-        if ('close' in uppy && typeof uppy.close === 'function') {
-          uppy.close();
-        }
+      // Cancel all uploads and close connections
+      uppy.cancelAll();
+      // Close method exists but TypeScript types don't include it
+      if ('close' in uppy && typeof uppy.close === 'function') {
+        uppy.close();
       }
     };
   }, [uppy]);

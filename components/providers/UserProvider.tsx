@@ -40,9 +40,7 @@ const useUser = (initialUser: UserResponseType | null | undefined) => {
     void (async () => {
       try {
         await serverLogout(); // server-side
-        if (typeof window !== 'undefined') {
-          await window.fetch('/auth/logout', { method: 'POST' }); // client-side
-        }
+        await window.fetch('/auth/logout', { method: 'POST' }); // client-side
         setData(null);
       } catch (error) {
         console.error('Server logout failed:', error);
