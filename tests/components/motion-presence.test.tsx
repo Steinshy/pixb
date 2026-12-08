@@ -112,3 +112,51 @@ it('removes immediately with reduced motion and cancels removal on unmount', () 
   act(() => vi.advanceTimersByTime(PRESENCE_EXIT_MS));
   expect(done).toHaveBeenCalledTimes(1);
 });
+
+it('blurs focused content that has nowhere to return focus while it exits', () => {
+  const view = render(
+    <MotionPresence present>
+      <button>Focused action</button>
+    </MotionPresence>,
+  );
+  const button = screen.getByRole('button', { name: 'Focused action' });
+  button.focus();
+  view.rerender(
+    <MotionPresence present={false}>
+      <button>Focused action</button>
+    </MotionPresence>,
+  );
+  expect(button).not.toHaveFocus();
+});
+
+it('removes exiting content at once when reduced motion is switched on', () => {
+  let reduced = false;
+  let changed = () => {};
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      get matches() {
+        return reduced;
+      },
+      addEventListener: (_event: string, callback: () => void) => (changed = callback),
+      removeEventListener: vi.fn(),
+    })),
+  );
+  const done = vi.fn();
+  const view = render(
+    <MotionPresence present onExitComplete={done}>
+      Leaving
+    </MotionPresence>,
+  );
+  view.rerender(
+    <MotionPresence present={false} onExitComplete={done}>
+      Leaving
+    </MotionPresence>,
+  );
+  act(() => changed());
+  expect(screen.getByText('Leaving')).toBeInTheDocument();
+  reduced = true;
+  act(() => changed());
+  expect(screen.queryByText('Leaving')).toBeNull();
+  expect(done).toHaveBeenCalledOnce();
+});

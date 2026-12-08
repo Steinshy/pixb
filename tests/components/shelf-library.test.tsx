@@ -1119,6 +1119,42 @@ describe('collection creation and recovery', () => {
       <Collections />
     </NextIntlClientProvider>
   );
+  it('keeps server-rendered collections through hydration until uploads change them', async () => {
+    const collection = { id: '3', name: 'Quiet things', count: 0, cover: null, previews: [] };
+    const element = (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Collections initialCollections={[collection]} />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = hydrate(element);
+    expect(screen.getByText('Quiet things')).toBeVisible();
+    expect(state.api).not.toHaveBeenCalled();
+    state.revision++;
+    rerender(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <Collections initialCollections={[collection]} />
+      </NextIntlClientProvider>,
+    );
+    await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/collections'));
+  });
+  it.each(['resolves', 'rejects'])(
+    'ignores a collection request that %s after leaving the page',
+    async (outcome) => {
+      let settle!: () => void;
+      state.api.mockReturnValue(
+        new Promise((resolve, reject) => {
+          settle = () =>
+            outcome === 'resolves' ? resolve({ collections: [] }) : reject(new Error('offline'));
+        }),
+      );
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { unmount } = render(collectionsTree());
+      unmount();
+      await act(async () => settle());
+      expect(error).not.toHaveBeenCalled();
+      error.mockRestore();
+    },
+  );
   it('searches collection names and sorts results by creation order', async () => {
     const collections = Array.from({ length: 48 }, (_, index) => ({
       id: String(48 - index),

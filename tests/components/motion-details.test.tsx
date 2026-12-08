@@ -85,3 +85,55 @@ it('uses immediate native states with reduced motion and cancels pending work on
   next.unmount();
   expect(animations[0].cancel).toHaveBeenCalled();
 });
+
+it('leaves summary-less details and nested summary controls to native behavior', () => {
+  const plain = render(
+    <MotionDetails>
+      <div>No summary</div>
+    </MotionDetails>,
+  );
+  expect(plain.container.querySelector('details')).not.toHaveAttribute('data-expanded');
+  plain.unmount();
+
+  render(
+    <MotionDetails>
+      <summary>
+        Options <button>Help</button>
+      </summary>
+      <div>Body</div>
+    </MotionDetails>,
+  );
+  const details = document.querySelector('details')!;
+  fireEvent.click(screen.getByRole('button', { name: 'Help' }));
+  expect(details.dataset.expanded).toBe('false');
+  const prevented = new MouseEvent('click', { bubbles: true, cancelable: true });
+  prevented.preventDefault();
+  screen.getByText(/Options/).dispatchEvent(prevented);
+  expect(details.dataset.expanded).toBe('false');
+  expect(animations).toHaveLength(0);
+});
+
+it('finishes an animation at once when reduced motion is switched on mid-transition', () => {
+  let reduced = false;
+  let changed = () => {};
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({
+      get matches() {
+        return reduced;
+      },
+      addEventListener: (_event: string, callback: () => void) => (changed = callback),
+      removeEventListener: vi.fn(),
+    })),
+  );
+  setup();
+  const details = document.querySelector('details')!;
+  fireEvent.click(screen.getByText('Advanced options'));
+  changed();
+  expect(animations[0].cancel).not.toHaveBeenCalled();
+  reduced = true;
+  changed();
+  expect(animations[0].cancel).toHaveBeenCalled();
+  expect(details.open).toBe(true);
+  expect(details.style.overflow).toBe('');
+});

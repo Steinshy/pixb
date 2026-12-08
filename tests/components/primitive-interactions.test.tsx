@@ -192,6 +192,8 @@ describe('shared primitive interactions', () => {
     expect(commit).toHaveBeenCalled();
     rerender(<Slider value={[15]} min={0} max={50} isDisabled />);
     expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '15');
+    rerender(<Slider value={25} min={0} max={50} />);
+    expect(screen.getByRole('slider')).toHaveAttribute('aria-valuenow', '25');
   });
   it('disclosure supports explicit and toggle changes and preserves supplied props', () => {
     const { result } = renderHook(() => useDisclosure());
