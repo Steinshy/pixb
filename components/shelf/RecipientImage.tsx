@@ -95,14 +95,14 @@ export function RecipientImage({
     });
   }
   function grabSlide() {
-    const element = track.current;
-    if (!element) return 0;
+    // Only gallery gestures grab, and the gallery always renders its track.
+    const element = track.current as HTMLDivElement;
     // Read the displayed position once when grabbing, rather than the animation's destination.
     const transform = getComputedStyle(element).transform;
     const matrix = /^matrix(3d)?\((.+)\)$/.exec(transform);
     const values = matrix?.[2].split(',').map(Number);
     const visible = values ? values[matrix?.[1] ? 12 : 4] : offset.current;
-    if (settleTimer.current) clearTimeout(settleTimer.current);
+    clearTimeout(settleTimer.current ?? undefined);
     settleTimer.current = null;
     settling.current = null;
     if (resetFrame.current !== null) cancelAnimationFrame(resetFrame.current);
@@ -114,7 +114,7 @@ export function RecipientImage({
   }
   useEffect(
     () => () => {
-      if (settleTimer.current) clearTimeout(settleTimer.current);
+      clearTimeout(settleTimer.current ?? undefined);
       if (frame.current !== null) cancelAnimationFrame(frame.current);
       if (resetFrame.current !== null) cancelAnimationFrame(resetFrame.current);
     },
@@ -124,7 +124,8 @@ export function RecipientImage({
     const direction = settling.current;
     if (direction === null) return;
     settling.current = null;
-    if (settleTimer.current) clearTimeout(settleTimer.current);
+    // A settling swipe always has its fallback timer.
+    clearTimeout(settleTimer.current as ReturnType<typeof setTimeout>);
     settleTimer.current = null;
     onNavigate?.(direction);
   }
@@ -140,7 +141,7 @@ export function RecipientImage({
     grabbedOffset.current = 0;
     swipeAxis.current = null;
     settling.current = null;
-    if (settleTimer.current) clearTimeout(settleTimer.current);
+    clearTimeout(settleTimer.current ?? undefined);
     settleTimer.current = null;
     resetSlide();
     setView({ scale: 1, x: 0, y: 0 });
@@ -156,8 +157,7 @@ export function RecipientImage({
   }, [file.id]);
 
   useLayoutEffect(() => {
-    const element = stage.current;
-    if (!element) return;
+    const element = stage.current as HTMLDivElement;
     setBounds({ width: element.clientWidth, height: element.clientHeight });
     const observer = new ResizeObserver(() => {
       setBounds({ width: element.clientWidth, height: element.clientHeight });
@@ -199,8 +199,9 @@ export function RecipientImage({
     (element: HTMLImageElement) => {
       if (!element.naturalWidth) return;
       const size = { width: element.naturalWidth, height: element.naturalHeight };
-      if (stage.current)
-        setBounds({ width: stage.current.clientWidth, height: stage.current.clientHeight });
+      // Only the mounted stage's image can finish loading.
+      const { clientWidth, clientHeight } = stage.current as HTMLDivElement;
+      setBounds({ width: clientWidth, height: clientHeight });
       setDimensions(size);
       onDimensions(size);
     },
@@ -444,7 +445,7 @@ export function RecipientImage({
                     renderImage(slide, active)
                   ) : slide.links.poster || slide.links.thumbnail ? (
                     <img
-                      src={slide.links.poster || slide.links.thumbnail || undefined}
+                      src={(slide.links.poster || slide.links.thumbnail) as string}
                       alt=""
                       draggable={false}
                       decoding="async"

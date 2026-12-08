@@ -275,9 +275,15 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
       system: device.system || t('unknownDevice'),
     });
   }
+  // The dialog cannot close while busy.
+  function closeDialog() {
+    setDialog(null);
+    setSecret('');
+    setError('');
+  }
   async function confirmRemoval() {
-    if (!confirmation || busy) return;
-    const { url } = confirmation;
+    // Only the open, idle confirmation dialog can submit.
+    const { url } = confirmation as NonNullable<typeof confirmation>;
     setRemovalError('');
     setBusy(true);
     setRemoving(url);
@@ -921,9 +927,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                 : 'confirmDeleteUser',
           )}
           canClose={!busy}
-          onClose={() => {
-            if (!busy) setConfirmation(null);
-          }}
+          onClose={() => setConfirmation(null)}
         >
           <div className="shelf-form">
             <p>{t(confirmation.warning, { name: confirmation.name })}</p>
@@ -965,32 +969,18 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                   ? 'editUser'
                   : 'createUser',
           )}
-          onClose={() => {
-            if (!busy) {
-              setDialog(null);
-              setSecret('');
-              setError('');
-            }
-          }}
+          onClose={closeDialog}
         >
           {dialog === 'secret' ? (
-            <ApiKeySecret
-              secret={secret}
-              onClose={() => {
-                setDialog(null);
-                setSecret('');
-                setError('');
-              }}
-            />
+            <ApiKeySecret secret={secret} onClose={closeDialog} />
           ) : (
             <form
               className="shelf-form"
               onSubmit={(e) => void submit(e, dialog)}
               noValidate={dialog === 'user'}
               onChange={(event) => {
-                const input = event.target as HTMLElement;
-                if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement))
-                  return;
+                // Only inputs in these forms emit change events.
+                const input = event.target as unknown as HTMLInputElement;
                 if (!fieldErrors[input.name]) return;
                 const remaining = { ...fieldErrors };
                 delete remaining[input.name];
