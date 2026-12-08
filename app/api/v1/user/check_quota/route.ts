@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import { getInstanceSettings } from '@/lib/server/instance';
-import { BYTES_IN_GB } from '@/lib/server/medias/guards';
+import { BYTES_IN_GB } from '@/lib/server/medias/quota';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
