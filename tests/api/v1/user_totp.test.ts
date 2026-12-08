@@ -268,7 +268,7 @@ describe('/api/v1/user/totp', () => {
   it.each(['verify', 'disable'] as const)(
     'rejects a malformed %s body as an invalid code',
     async (action) => {
-      const { POST } = await import(`@/app/api/v1/user/totp/${action}/route`);
+      const { POST } = await import(`@/app/api/v1/user/totp/${action}/route.ts`);
       const res = await POST(new Request('http://localhost', { method: 'POST', body: '{' }));
       expect(res.status).toBe(400);
       expect(prismaMock.totpSecret.findUnique).not.toHaveBeenCalled();
