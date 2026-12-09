@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Check, Copy, KeyRound } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Button } from '@/components/ui/primitives';
+import { ActionButton } from '@/components/ui/ShelfButtons';
 
 export function ApiKeySecret({ secret, onClose }: { secret: string; onClose?: () => void }) {
   const t = useTranslations('shelf');
@@ -40,10 +41,10 @@ export function ApiKeySecret({ secret, onClose }: { secret: string; onClose?: ()
       </div>
       <div className="dialog-actions">
         {onClose && <Button onPress={onClose}>{tc('done')}</Button>}
-        <button type="button" className="button primary-button" onClick={() => void copy()}>
+        <ActionButton primary onClick={() => void copy()}>
           {copied ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
           {t('copyKey')}
-        </button>
+        </ActionButton>
       </div>
       <span className="key-secret-feedback" role="status">
         {copied ? tc('copied') : copyFailed ? t('keyCopyFallback') : ''}

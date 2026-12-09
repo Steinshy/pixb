@@ -105,11 +105,9 @@ const UpdatePassword: FC = (): JSX.Element => {
           <div className="settings-form-actions">
             <Button
               isLoading={isSubmitting}
-              size="sm"
               isDisabled={isSubmitting}
               type="submit"
               color="primary"
-              variant="solid"
             >
               {isSubmitting ? tp('updating') : tp('updatePassword')}
             </Button>

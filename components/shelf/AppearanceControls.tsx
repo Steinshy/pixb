@@ -7,6 +7,7 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Check, ChevronDown, Languages, Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/lib/contexts/ThemeContext';
 import { themeModes } from '@/lib/utils/theme';
+import { IconButton } from '@/components/ui/ShelfButtons';
 
 type ToggleProps = ComponentPropsWithRef<'button'> & { labelled?: boolean };
 
@@ -46,16 +47,11 @@ export function ThemeToggle() {
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          className="theme-toggle icon-button"
-          title={t('appearance')}
-          aria-label={t('appearance')}
-        >
+        <IconButton className="theme-toggle" title={t('appearance')} aria-label={t('appearance')}>
           <span className="theme-toggle-face" aria-hidden="true">
             <Icon size={17} />
           </span>
-        </button>
+        </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content

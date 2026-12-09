@@ -15,6 +15,7 @@ export async function serveFile({
   download = false,
   request,
   requestHeaders,
+  authorize,
 }: {
   virtualPath: string;
   variant: FileVariant;
@@ -22,11 +23,20 @@ export async function serveFile({
   request?: Request;
   requestHeaders?: Headers;
   urlParams?: URLSearchParams;
+  authorize?: (media: {
+    id: bigint;
+    user_id: bigint;
+    is_shared: boolean;
+    mime_type: string;
+  }) => Promise<boolean>;
 }) {
   const uid = mediaUidFromPath(virtualPath);
   if (!uid) return new Response(null, { status: 404 });
   const media = await prisma.media.findFirst({ where: { uid } });
-  if (!media || !(await authorizeMediaRequestAccess(media, request)).ok)
+  if (
+    !media ||
+    !(authorize ? await authorize(media) : (await authorizeMediaRequestAccess(media, request)).ok)
+  )
     return new Response(null, { status: 404 });
   let file = media.file_data,
     mime = media.mime_type;

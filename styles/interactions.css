@@ -11,8 +11,7 @@
 .theme-toggle,
 .theme-toggle-face,
 .settings-nav button,
-.settings-panel .pixb-input-wrapper,
-.shelf-form :is(input, select, textarea) {
+.pixb-field-control {
   transition:
     background-color 140ms,
     color 140ms,
@@ -20,18 +19,68 @@
     box-shadow 140ms,
     transform 140ms var(--motion-ease);
 }
-.shelf-form :is(input, select, textarea):focus-visible {
-  border-color: var(--accent-soft);
-  outline: 2px solid var(--accent-soft);
-  outline-offset: 2px;
+.pixb-field-control {
+  min-height: var(--field-height);
+  border-radius: var(--field-radius);
+  background: var(--raised);
+  color: var(--heading);
+  outline: var(--focus-ring-width) solid transparent;
+  outline-offset: 0;
+  transition:
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease),
+    outline-color var(--motion-fast) var(--motion-ease);
 }
-.settings-panel .pixb-input-wrapper:focus-within {
-  border-color: var(--accent-soft);
-  outline: 2px solid var(--accent-soft);
-  outline-offset: 2px;
-}
-.settings-panel .pixb-input-wrapper input:focus-visible {
+.pixb-field-control > :is(input, button[data-field-trigger]):focus,
+textarea.pixb-field-control:focus {
   outline: none;
+  box-shadow: none;
+}
+.pixb-field-control:has(> input):focus-within,
+textarea.pixb-field-control:focus-visible,
+:root:not([data-focus-modality='pointer'])
+  body
+  .pixb-field-control:has(> button[data-field-trigger]:focus-visible) {
+  border-color: transparent;
+  outline: var(--focus-ring-width) solid var(--accent-soft);
+  outline-offset: 0;
+  box-shadow: none;
+}
+.pixb-checkbox:focus-visible,
+.pixb-slider-thumb:focus-visible,
+.pixb-switch:focus-visible {
+  outline: var(--focus-ring-width) solid var(--accent-soft);
+  outline-offset: var(--space-compact);
+}
+.pixb-switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--switch-width);
+  height: var(--switch-height);
+  padding: var(--switch-inset);
+  border: 0;
+  border-radius: var(--switch-height);
+  background: var(--border);
+  transition: background-color var(--motion-fast) var(--motion-ease);
+}
+.pixb-switch[aria-checked='true'] {
+  background: var(--accent);
+}
+.pixb-switch-thumb {
+  display: block;
+  width: calc(var(--switch-height) - 2 * var(--switch-inset));
+  height: calc(var(--switch-height) - 2 * var(--switch-inset));
+  border-radius: 50%;
+  background: var(--raised);
+  transition: transform var(--motion-fast) var(--motion-settle);
+}
+.pixb-switch[aria-checked='true'] .pixb-switch-thumb {
+  transform: translateX(calc(var(--switch-width) - var(--switch-height)));
+}
+.pixb-switch:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 .shelf > .topbar > .theme-toggle {
   width: 36px;
@@ -54,8 +103,33 @@
 }
 .account-trigger,
 .shelf > .topbar > .theme-toggle > .theme-toggle-face {
-  outline: 2px solid var(--header-ring, transparent);
+  outline: var(--focus-ring-width) solid var(--header-ring, transparent);
   outline-offset: 0;
+}
+.pixb-input-wrapper > svg,
+.pixb-input-wrapper > .pixb-number-actions ~ svg {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.pixb-number-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--field-gap);
+}
+.pixb-number-step {
+  width: var(--control-compact);
+  height: var(--control-compact);
+  min-height: 0;
+  padding: 0;
+  border-radius: var(--field-inner-radius);
+}
+.pixb-input-wrapper input[type='number'] {
+  appearance: textfield;
+}
+.pixb-input-wrapper input[type='number']::-webkit-inner-spin-button,
+.pixb-input-wrapper input[type='number']::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
 }
 .account-trigger,
 .shelf > .topbar > .theme-toggle {
@@ -107,18 +181,15 @@
     background: var(--tint);
     color: var(--heading);
   }
-  .library-search:hover:not(:focus-within),
-  .settings-panel
-    .pixb-input-wrapper:not([class~='border-danger/60']):not(:has([aria-invalid='true'])):has(
+  .pixb-field-control:not([class~='border-danger/60']):not(:has([aria-invalid='true'])):has(
       :is(input, textarea):enabled:not([readonly])
     ):hover:not(:focus-within),
-  .shelf-form
-    :is(input, select, textarea):enabled:not([readonly]):not([aria-invalid='true']):hover:not(
-      :focus
-    ) {
+  textarea.pixb-field-control:not([class~='border-danger/60']):not(
+      [aria-invalid='true']
+    ):enabled:not([readonly]):hover:not(:focus-visible) {
     border-color: var(--accent-soft);
   }
-  .library-search:hover > svg {
+  .library-search:hover .library-search-control > svg {
     color: var(--accent);
   }
   .button:not(.primary-button):not(.upload-button):not(:disabled):hover,
@@ -139,7 +210,7 @@
     color: var(--accent);
   }
   .select-file:hover {
-    outline: 2px solid var(--accent-soft);
+    outline: var(--focus-ring-width) solid var(--accent-soft);
     outline-offset: 2px;
   }
 }
@@ -150,8 +221,11 @@
   .theme-toggle,
   .theme-toggle-face,
   .settings-nav button,
-  .settings-panel .pixb-input-wrapper,
-  .shelf-form :is(input, select, textarea) {
+  .pixb-field-control {
+    transition: none;
+  }
+  .pixb-switch,
+  .pixb-switch-thumb {
     transition: none;
   }
 }

@@ -12,7 +12,7 @@ import { deleteMediaFiles } from '@/lib/server/medias/storage';
 import { generateUniqueMediaUid } from '@/lib/server/medias/uid';
 import { rebuildUserCache } from '@/lib/server/medias/cache';
 import { parseBigInt } from '@/lib/utils/parseBigInt';
-import type { LibraryPage, LibraryCollection } from '@/types/library';
+import type { CollectionPage, LibraryPage, LibraryCollection } from '@/types/library';
 
 export class LibraryError extends Error {
   constructor(
@@ -59,10 +59,19 @@ export async function ownedFile(userId: bigint, id: bigint) {
   if (!file) throw new LibraryError('notFound', 404);
   return file;
 }
+export const LIBRARY_PAGE_SIZE = 40;
+// Raster images only: an SVG is never treated as a picture (no previews, covers or embeds).
+export const IMAGE_MEDIA_WHERE = {
+  mime_type: { startsWith: 'image/' },
+  NOT: { mime_type: 'image/svg+xml' },
+} satisfies Prisma.MediaWhereInput;
+function libraryPageNumber(params: URLSearchParams): number {
+  const value = Number(params.get('page') || 1);
+  return Number.isSafeInteger(value) && value > 0 ? Math.min(value, 100000) : 1;
+}
 export async function listLibrary(userId: bigint, params: URLSearchParams): Promise<LibraryPage> {
-  const pageValue = Number(params.get('page') || 1);
-  const page = Number.isSafeInteger(pageValue) && pageValue > 0 ? Math.min(pageValue, 100000) : 1;
-  const size = 40;
+  const page = libraryPageNumber(params);
+  const size = LIBRARY_PAGE_SIZE;
   const where: Prisma.MediaWhereInput = { user_id: userId };
   const q = (params.get('q') || '').trim().slice(0, 255);
   if (q) where.filename = { contains: q, mode: 'insensitive' };
@@ -75,7 +84,7 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
     where.collections = { some: { collection_id: id } };
   }
   const kind = params.get('type');
-  const image = { mime_type: { startsWith: 'image/' }, NOT: { mime_type: 'image/svg+xml' } };
+  const image = IMAGE_MEDIA_WHERE;
   const documents = {
     OR: [
       { mime_type: 'application/pdf' },
@@ -110,39 +119,131 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
   ]);
   return { files: files.map((f) => libraryFile(f)), total, page, hasMore: page * size < total };
 }
-export async function listCollections(userId: bigint): Promise<LibraryCollection[]> {
-  const rows = await prisma.collection.findMany({
-    where: { user_id: userId },
-    orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
-    include: {
-      _count: { select: { medias: true } },
-      medias: {
-        where: { media: { user_id: userId } },
-        take: 3,
-        // A new upload should not replace the collection's familiar face.
-        orderBy: { media_id: 'asc' },
-        include: { media: { select: { id: true, uid: true, mime_type: true } } },
+const collectionInclude = (userId: bigint) =>
+  ({
+    share: {
+      select: {
+        uid: true,
+        allow_download: true,
+        password_digest: true,
+        expires_at: true,
       },
     },
+    _count: { select: { medias: true } },
+    medias: {
+      where: { media: { user_id: userId } },
+      take: 3,
+      // A new upload should not replace the collection's familiar face.
+      orderBy: { media_id: 'asc' },
+      include: { media: { select: { id: true, uid: true, mime_type: true } } },
+    },
+  }) satisfies Prisma.CollectionInclude;
+type CollectionRow = Prisma.CollectionGetPayload<{ include: ReturnType<typeof collectionInclude> }>;
+type PreviewMedia = { id: bigint; uid: string; mime_type: string };
+function collectionPreview(media: PreviewMedia) {
+  const kind = fileKind(media.mime_type);
+  return {
+    id: media.id.toString(),
+    kind,
+    thumbnail:
+      kind === 'image' || kind === 'video' ? `/thumb/${encodeURIComponent(media.uid)}` : null,
+  };
+}
+function libraryCollection(c: CollectionRow, coverMedia?: PreviewMedia): LibraryCollection {
+  // A chosen cover leads the collage; otherwise the collection keeps its familiar first files.
+  const cover = coverMedia ? collectionPreview(coverMedia) : null;
+  const previews = [
+    ...(cover ? [cover] : []),
+    ...c.medias.map(({ media }) => collectionPreview(media)).filter((p) => p.id !== cover?.id),
+  ].slice(0, 3);
+  return {
+    id: c.id.toString(),
+    name: c.name,
+    description: c.description,
+    count: c._count.medias,
+    cover: previews.find((preview) => preview.thumbnail)?.thumbnail ?? null,
+    previews,
+    coverMediaId: c.cover_media_id?.toString() ?? null,
+    shared: Boolean(c.share),
+    shareUrl: c.share ? `/c/${encodeURIComponent(c.share.uid)}` : null,
+    allowDownload: c.share?.allow_download ?? true,
+    passwordProtected: Boolean(c.share?.password_digest),
+    expiresAt: c.share?.expires_at?.toISOString() ?? null,
+  };
+}
+// One query for every chosen cover on a page of collections.
+async function withCovers(userId: bigint, rows: CollectionRow[]): Promise<LibraryCollection[]> {
+  const ids = rows.flatMap((row) => (row.cover_media_id ? [row.cover_media_id] : []));
+  const covers = ids.length
+    ? await prisma.media.findMany({
+        where: { id: { in: ids }, user_id: userId },
+        select: { id: true, uid: true, mime_type: true },
+        take: ids.length,
+      })
+    : [];
+  return rows.map((row) =>
+    libraryCollection(
+      row,
+      covers.find((media) => media.id === row.cover_media_id),
+    ),
+  );
+}
+// A cover is an image or video that belongs to the collection; null returns to the automatic one.
+export async function collectionCoverId(
+  userId: bigint,
+  collectionId: bigint,
+  input: unknown,
+  client: Pick<Prisma.TransactionClient, 'collectionMedia'> = prisma,
+): Promise<bigint | null> {
+  if (input === null) return null;
+  if (typeof input !== 'string') throw new LibraryError('invalidInput', 422);
+  const mediaId = parseBigInt(input);
+  if (!mediaId || mediaId <= 0n) throw new LibraryError('invalidInput', 422);
+  const member = await client.collectionMedia.findFirst({
+    where: { collection_id: collectionId, media_id: mediaId, user_id: userId },
+    select: { media: { select: { mime_type: true } } },
   });
-  return rows.map((c) => {
-    const previews = c.medias.map(({ media }) => {
-      const kind = fileKind(media.mime_type);
-      return {
-        id: media.id.toString(),
-        kind,
-        thumbnail:
-          kind === 'image' || kind === 'video' ? `/thumb/${encodeURIComponent(media.uid)}` : null,
-      };
-    });
-    return {
-      id: c.id.toString(),
-      name: c.name,
-      count: c._count.medias,
-      cover: previews.find((preview) => preview.thumbnail)?.thumbnail ?? null,
-      previews,
-    };
+  const kind = member && fileKind(member.media.mime_type);
+  if (kind !== 'image' && kind !== 'video') throw new LibraryError('invalidInput', 422);
+  return mediaId;
+}
+// Collections page exactly like files: same page size, name search and order parameters.
+export async function listCollections(
+  userId: bigint,
+  params: URLSearchParams = new URLSearchParams(),
+): Promise<CollectionPage> {
+  const page = libraryPageNumber(params);
+  const q = (params.get('q') || '').trim().slice(0, 255);
+  const where: Prisma.CollectionWhereInput = {
+    user_id: userId,
+    ...(q ? { name: { contains: q, mode: 'insensitive' } } : {}),
+  };
+  const direction = params.get('order') === 'oldest' ? 'asc' : 'desc';
+  const [total, rows] = await Promise.all([
+    prisma.collection.count({ where }),
+    prisma.collection.findMany({
+      where,
+      orderBy: [{ created_at: direction }, { id: direction }],
+      skip: (page - 1) * LIBRARY_PAGE_SIZE,
+      take: LIBRARY_PAGE_SIZE,
+      include: collectionInclude(userId),
+    }),
+  ]);
+  return {
+    collections: await withCovers(userId, rows),
+    total,
+    page,
+    hasMore: page * LIBRARY_PAGE_SIZE < total,
+  };
+}
+export async function collectionSummary(userId: bigint, id: bigint): Promise<LibraryCollection> {
+  const row = await prisma.collection.findFirst({
+    where: { id, user_id: userId },
+    include: collectionInclude(userId),
   });
+  if (!row) throw new LibraryError('collectionNotFound', 404);
+  const [collection] = await withCovers(userId, [row]);
+  return collection;
 }
 export function libraryName(input: unknown, limit = 255): string {
   // Reject control bytes and path separators in display/download filenames.
@@ -154,6 +255,12 @@ export function libraryName(input: unknown, limit = 255): string {
   )
     throw new LibraryError('invalidName', 422, { name: ['is invalid'] });
   return input.trim();
+}
+export function libraryDescription(input: unknown, limit = 500): string | null {
+  if (input === null) return null;
+  if (typeof input !== 'string' || input.trim().length > limit)
+    throw new LibraryError('invalidInput', 422, { description: ['is invalid'] });
+  return input.trim() || null;
 }
 export async function updateLibraryFile(
   userId: bigint,

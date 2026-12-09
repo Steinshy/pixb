@@ -153,7 +153,9 @@
   .account-trigger,
   .library-sort-trigger,
   .shelf .button,
-  .shelf .icon-button {
+  .shelf .icon-button,
+  .pixb-modal-content .button,
+  .pixb-modal-content .icon-button {
     transition:
       opacity var(--motion-fast) var(--motion-ease),
       background-color var(--motion-fast),
@@ -164,7 +166,9 @@
   }
 
   .shelf .button:active,
-  .shelf .icon-button:not(.theme-toggle):active {
+  .shelf .icon-button:not(.theme-toggle):active,
+  .pixb-modal-content .button:active,
+  .pixb-modal-content .icon-button:active {
     transform: scale(0.97);
   }
   .theme-toggle:active > .theme-toggle-face {

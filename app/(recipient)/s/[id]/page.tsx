@@ -7,6 +7,7 @@ import { libraryFile } from '@/lib/server/library';
 import { getAppUrlFromHeaders } from '@/lib/server/appUrl';
 import { mediaUidFromPath } from '@/lib/server/medias/urls';
 import { Recipient } from '@/components/shelf/Recipient';
+import { mediaEmbed } from '@/lib/server/mediaEmbed';
 export const dynamic = 'force-dynamic';
 
 type SharedFileProps = { params: Promise<{ id: string }> };
@@ -24,35 +25,17 @@ export async function generateMetadata({ params }: SharedFileProps): Promise<Met
   const media = await sharedMedia((await params).id);
   const base = await getAppUrlFromHeaders(await headers());
   const file = libraryFile(media, base);
-  // Point crawlers at originals (including animated images), not small thumbnails.
-  const images =
-    file.kind === 'image'
-      ? [{ url: file.links.original, type: file.mime, alt: file.name }]
-      : file.kind === 'video' && file.links.poster
-        ? [{ url: file.links.poster, type: 'image/webp', alt: file.name }]
-        : [];
+  const embed = mediaEmbed(file);
   return {
     title: file.name,
     description: file.mime,
     openGraph: {
+      ...embed.openGraph,
       title: file.name,
       description: file.mime,
       url: file.links.share,
-      type: file.kind === 'video' ? 'video.other' : 'website',
-      images,
-      ...(file.kind === 'video' && {
-        videos: [{ url: file.links.original, type: file.mime }],
-      }),
-      ...(file.kind === 'audio' && {
-        audio: [{ url: file.links.original, type: file.mime }],
-      }),
     },
-    twitter: {
-      card: images.length ? 'summary_large_image' : 'summary',
-      title: file.name,
-      description: file.mime,
-      images,
-    },
+    twitter: { ...embed.twitter, title: file.name, description: file.mime },
   };
 }
 

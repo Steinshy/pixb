@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -27,6 +28,72 @@ function setup(reducedMotion: boolean) {
   );
   return close;
 }
+
+it('keeps scrolling inside the shared dialog body', () => {
+  setup(false);
+  const dialog = screen.getByRole('dialog');
+  const header = dialog.querySelector(':scope > header');
+  const body = dialog.querySelector(':scope > .dialog-content');
+  expect(header).not.toBeNull();
+  expect(body).toHaveTextContent('File preview');
+  expect(header?.contains(body)).toBe(false);
+
+  const css = readFileSync('styles/shelf.css', 'utf8');
+  expect(css).toMatch(/\.viewer\s*{[^}]*overflow:\s*hidden/);
+  expect(css).toMatch(/\.dialog-content\s*{[^}]*overflow-y:\s*auto/);
+});
+
+it('keeps the wait cursor for work in progress, not for every disabled button', () => {
+  const css = readFileSync('styles/shelf.css', 'utf8');
+  expect(css).toMatch(/button:disabled\s*{[^}]*cursor:\s*default/);
+  expect(css).not.toMatch(/\n\s*button:disabled\s*{[^}]*cursor:\s*wait/);
+  expect(css).toMatch(
+    /button\[aria-busy='true'\],\s*button\[data-loading='true'\],\s*\[aria-busy='true'\] button:disabled\s*{\s*cursor:\s*wait/,
+  );
+  // Arrows with nowhere to go fade away; an arrow waiting for the next page stays.
+  expect(css).toMatch(
+    /:is\(\.viewer-prev, \.viewer-next\):disabled:not\(\[aria-busy='true'\]\)\s*{[^}]*opacity:\s*0;[^}]*pointer-events:\s*none/,
+  );
+  expect(readFileSync('styles/mobile-viewer.css', 'utf8')).toMatch(
+    /\.mobile-viewer-pagination button:disabled:not\(\[aria-busy='true'\]\)\s*{[^}]*opacity:\s*0;[^}]*pointer-events:\s*none/,
+  );
+});
+
+it('keeps one inner scroll owner with 1,000 dialog items', () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({ matches: false })),
+  );
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Dialog title="Many items" onClose={() => {}}>
+        {Array.from({ length: 1_000 }, (_, index) => (
+          <p key={index}>Item {index + 1}</p>
+        ))}
+      </Dialog>
+    </NextIntlClientProvider>,
+  );
+  const dialog = screen.getByRole('dialog');
+  const bodies = dialog.querySelectorAll(':scope > .dialog-content');
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0].childElementCount).toBe(1_000);
+});
+
+it('focuses the first dialog field instead of the close button', () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({ matches: false })),
+  );
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Dialog title="Edit collection" onClose={() => {}}>
+        <input aria-label="Title" />
+      </Dialog>
+    </NextIntlClientProvider>,
+  );
+
+  expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus();
+});
 
 it('keeps the dialog mounted through its closing motion and handles repeated dismissal once', () => {
   vi.useFakeTimers();
@@ -75,6 +142,36 @@ it('does not start a closing animation while dismissal is blocked by a pending a
   expect(screen.getByRole('dialog').parentElement).toHaveAttribute('data-state', 'open');
   view.rerender(tree(true));
   fireEvent.keyDown(document, { key: 'Escape' });
+  act(() => vi.advanceTimersByTime(160));
+  expect(close).toHaveBeenCalledTimes(1);
+});
+
+it('accepts dismissal as soon as a pending action releases the close guard', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({ matches: false })),
+  );
+  const close = vi.fn();
+  function Harness() {
+    const [allowed, setAllowed] = React.useState(false);
+    React.useLayoutEffect(() => {
+      if (allowed)
+        document
+          .querySelector<HTMLButtonElement>('[role="dialog"] button[aria-label="Close"]')
+          ?.click();
+    }, [allowed]);
+    return (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <button onClick={() => setAllowed(true)}>Finish action</button>
+        <Dialog title="Pending" onClose={close} canClose={allowed}>
+          Content
+        </Dialog>
+      </NextIntlClientProvider>
+    );
+  }
+  render(<Harness />);
+  fireEvent.click(screen.getByRole('button', { name: 'Finish action' }));
   act(() => vi.advanceTimersByTime(160));
   expect(close).toHaveBeenCalledTimes(1);
 });

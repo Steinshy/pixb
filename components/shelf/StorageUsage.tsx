@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { ArrowDownToLine, ChevronDown, Plus, Upload, X } from 'lucide-react';
 import { useShelfUploads } from './ShelfUploads';
 import styles from './StorageUsage.module.css';
+import { ActionButton, IconButton, TextButton } from '@/components/ui/ShelfButtons';
 
 function useStorageUsage() {
   const uploads = useShelfUploads();
@@ -173,8 +174,8 @@ export function StorageUploadControl({
   return (
     <div ref={root} className={`${styles.control}${header ? ` ${styles.header}` : ''}`}>
       {!header && (
-        <button
-          className={`button upload-button ${styles.liquidButton}`}
+        <ActionButton
+          className={`upload-button ${styles.liquidButton}`}
           data-limited={total !== null}
           aria-label={shelf('upload')}
           title={shelf('upload')}
@@ -226,7 +227,7 @@ export function StorageUploadControl({
             <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
           )}
           <span>{shelf('upload')}</span>
-        </button>
+        </ActionButton>
       )}
       {quota && (
         <div
@@ -298,9 +299,7 @@ export function StorageUploadControl({
             {usage.quotaError && (
               <p className={styles.refreshError}>
                 {t('refreshFailed')}{' '}
-                <button className="text-button" onClick={() => void usage.refreshQuota()}>
-                  {t('retry')}
-                </button>
+                <TextButton onClick={() => void usage.refreshQuota()}>{t('retry')}</TextButton>
               </p>
             )}
           </div>
@@ -324,9 +323,9 @@ export function StorageNotice() {
               t('almostFull', { amount: bytes(remaining as number) })}
       </span>
       {quotaIssue && (
-        <button className="icon-button" onClick={dismissQuotaIssue} aria-label={t('dismiss')}>
+        <IconButton onClick={dismissQuotaIssue} aria-label={t('dismiss')}>
           <X size={16} />
-        </button>
+        </IconButton>
       )}
     </div>
   );

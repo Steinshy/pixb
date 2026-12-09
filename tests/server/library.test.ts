@@ -8,13 +8,14 @@ const db = vi.hoisted(() => ({
     delete: vi.fn(),
   },
   collection: {
+    count: vi.fn(),
     findFirst: vi.fn(),
     findMany: vi.fn(),
     deleteMany: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
   },
-  collectionMedia: { createMany: vi.fn(), deleteMany: vi.fn() },
+  collectionMedia: { createMany: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
   $executeRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
@@ -78,6 +79,7 @@ beforeEach(() => {
   db.media.findMany.mockResolvedValue([file()]);
   db.media.update.mockImplementation(async ({ data }) => file(data));
   db.collection.findFirst.mockResolvedValue({ id: 3n, user_id: 10n, name: 'Trips' });
+  db.collection.count.mockResolvedValue(0);
   auth.getAuthFromRequest.mockResolvedValue({ user: { id: 10n }, session: { id: 2n } });
   auth.getApiKeyFromRequest.mockResolvedValue(null);
   auth.apiKeyHasScope.mockReturnValue(true);
@@ -99,10 +101,59 @@ describe('collection name limits through the API', () => {
     db.collection.findMany.mockResolvedValue([]);
     const { GET } = await import('@/app/api/v1/collections/route');
     const response = await GET(new Request('http://local'), { params: Promise.resolve({}) });
-    expect(await response.json()).toEqual({ collections: [] });
+    expect(await response.json()).toEqual({ collections: [], total: 0, page: 1, hasMore: false });
     expect(db.collection.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { user_id: 10n } }),
+      expect.objectContaining({ where: { user_id: 10n }, skip: 0, take: 40 }),
     );
+  });
+  it('pages, searches and orders collections on the server like files', async () => {
+    db.collection.findMany.mockResolvedValue([]);
+    db.collection.count.mockResolvedValue(81);
+    const { GET } = await import('@/app/api/v1/collections/route');
+    const response = await GET(
+      new Request('http://local/api/v1/collections?q=%20Trip%20&order=oldest&page=2'),
+      { params: Promise.resolve({}) },
+    );
+    expect(await response.json()).toEqual({ collections: [], total: 81, page: 2, hasMore: true });
+    const where = { user_id: 10n, name: { contains: 'Trip', mode: 'insensitive' } };
+    expect(db.collection.count).toHaveBeenCalledWith({ where });
+    expect(db.collection.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where,
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        skip: 40,
+        take: 40,
+      }),
+    );
+    for (const page of ['0', '-3', 'abc']) {
+      await GET(new Request(`http://local/api/v1/collections?page=${page}`), {
+        params: Promise.resolve({}),
+      });
+      expect(db.collection.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({ skip: 0, take: 40 }),
+      );
+    }
+  });
+  it('reads one owned collection and hides any other owner collection', async () => {
+    const { GET } = await import('@/app/api/v1/collections/[id]/route');
+    db.collection.findFirst.mockResolvedValueOnce({
+      id: 3n,
+      name: 'Trips',
+      description: null,
+      share: null,
+      _count: { medias: 0 },
+      medias: [],
+    });
+    const found = await GET(new Request('http://local'), { params: Promise.resolve({ id: '3' }) });
+    expect((await found.json()).collection).toMatchObject({ id: '3', name: 'Trips', count: 0 });
+    expect(db.collection.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: { id: 3n, user_id: 10n } }),
+    );
+    db.collection.findFirst.mockResolvedValueOnce(null);
+    const missing = await GET(new Request('http://local'), {
+      params: Promise.resolve({ id: '4' }),
+    });
+    expect(missing.status).toBe(404);
   });
   it.each([0, 1])('deletes only owned collections (matching records: %s)', async (count) => {
     db.collection.deleteMany.mockResolvedValueOnce({ count });
@@ -139,14 +190,26 @@ describe('collection name limits through the API', () => {
     expect(response.status).toBe(422);
     expect(db.collectionMedia.createMany).not.toHaveBeenCalled();
   });
-  it.each(['create', 'rename'] as const)('accepts 50 characters on %s', async (operation) => {
-    const name = 'a'.repeat(50);
-    db.collection.create.mockResolvedValue({ id: 3n, name });
-    db.collection.update.mockResolvedValue({ id: 3n, name });
+  it.each(['create', 'rename'] as const)('accepts 100 characters on %s', async (operation) => {
+    const name = 'a'.repeat(100);
+    db.collection.findFirst.mockResolvedValue({
+      id: 3n,
+      user_id: 10n,
+      name,
+      description: null,
+      share: null,
+      _count: { medias: 0 },
+      medias: [],
+    });
+    db.collection.create.mockResolvedValue({ id: 3n, name, description: null });
+    db.collection.update.mockResolvedValue({ id: 3n, name, description: 'A quiet note' });
     const response = await (operation === 'create' ? createCollection : renameCollection)(
       new Request('http://local/api/v1/collections/3', {
         method: operation === 'create' ? 'POST' : 'PATCH',
-        body: JSON.stringify({ name }),
+        body: JSON.stringify({
+          name,
+          ...(operation === 'rename' ? { description: 'A quiet note' } : {}),
+        }),
       }),
       { params: Promise.resolve({ id: '3' }) },
     );
@@ -155,12 +218,12 @@ describe('collection name limits through the API', () => {
   });
 
   it.each(['create', 'rename'] as const)(
-    'rejects 51 characters on %s without saving',
+    'rejects 101 characters on %s without saving',
     async (operation) => {
       const response = await (operation === 'create' ? createCollection : renameCollection)(
         new Request('http://local/api/v1/collections/3', {
           method: operation === 'create' ? 'POST' : 'PATCH',
-          body: JSON.stringify({ name: 'a'.repeat(51) }),
+          body: JSON.stringify({ name: 'a'.repeat(101) }),
         }),
         { params: Promise.resolve({ id: '3' }) },
       );
@@ -174,6 +237,132 @@ describe('collection name limits through the API', () => {
       expect(db.collection.update).not.toHaveBeenCalled();
     },
   );
+  it('validates and trims an edited collection description', async () => {
+    db.collection.findFirst.mockResolvedValue(summaryRow({ description: 'A quiet note' }));
+    db.collection.update.mockResolvedValue({ id: 3n, name: 'Trips', description: 'A quiet note' });
+    const valid = await renameCollection(
+      new Request('http://local/api/v1/collections/3', {
+        method: 'PATCH',
+        body: JSON.stringify({ name: 'Trips', description: '  A quiet note  ' }),
+      }),
+      { params: Promise.resolve({ id: '3' }) },
+    );
+    expect(valid.status).toBe(200);
+    expect(db.collection.update).toHaveBeenLastCalledWith({
+      where: { id: 3n },
+      data: { name: 'Trips', description: 'A quiet note' },
+    });
+    const invalid = await renameCollection(
+      new Request('http://local/api/v1/collections/3', {
+        method: 'PATCH',
+        body: JSON.stringify({ name: 'Trips', description: 'x'.repeat(501) }),
+      }),
+      { params: Promise.resolve({ id: '3' }) },
+    );
+    expect(invalid.status).toBe(422);
+  });
+});
+function summaryRow(extra: Record<string, unknown> = {}) {
+  return {
+    id: 3n,
+    user_id: 10n,
+    name: 'Trips',
+    description: null,
+    cover_media_id: null,
+    share: null,
+    _count: { medias: 3 },
+    medias: [],
+    ...extra,
+  };
+}
+describe('collection cover', () => {
+  const patch = (body: unknown) =>
+    renameCollection(
+      new Request('http://local/api/v1/collections/3', {
+        method: 'PATCH',
+        body: JSON.stringify(body),
+      }),
+      { params: Promise.resolve({ id: '3' }) },
+    );
+  beforeEach(() => {
+    db.collection.findFirst.mockResolvedValue(summaryRow());
+    db.media.findMany.mockResolvedValue([]);
+  });
+
+  it.each([
+    ['image/png', 'image'],
+    ['video/mp4', 'video'],
+  ])('sets a %s member as the cover on its own, under the collection lock', async (mime) => {
+    db.collectionMedia.findFirst.mockResolvedValue({ media: { mime_type: mime } });
+    db.collection.findFirst
+      .mockResolvedValueOnce(summaryRow())
+      .mockResolvedValue(summaryRow({ cover_media_id: 7n }));
+    const response = await patch({ coverMediaId: '7' });
+    expect(response.status).toBe(200);
+    expect((await response.json()).collection.coverMediaId).toBe('7');
+    expect(db.collectionMedia.findFirst).toHaveBeenCalledWith({
+      where: { collection_id: 3n, media_id: 7n, user_id: 10n },
+      select: { media: { select: { mime_type: true } } },
+    });
+    expect(db.$executeRaw).toHaveBeenCalled();
+    expect(db.collection.update).toHaveBeenCalledWith({
+      where: { id: 3n },
+      data: { cover_media_id: 7n },
+    });
+  });
+
+  it('returns to the automatic cover with null without checking membership', async () => {
+    const response = await patch({ coverMediaId: null });
+    expect(response.status).toBe(200);
+    expect((await response.json()).collection.coverMediaId).toBeNull();
+    expect(db.collectionMedia.findFirst).not.toHaveBeenCalled();
+    expect(db.collection.update).toHaveBeenCalledWith({
+      where: { id: 3n },
+      data: { cover_media_id: null },
+    });
+  });
+
+  it.each([
+    ['a file outside the collection', '7', null],
+    ['a document', '7', { media: { mime_type: 'application/pdf' } }],
+    ['an audio file', '7', { media: { mime_type: 'audio/mpeg' } }],
+    ['a numeric id', 7, null],
+    ['a malformed id', 'abc', null],
+    ['a zero id', '0', null],
+  ])('refuses %s as the cover without saving', async (_label, coverMediaId, member) => {
+    db.collectionMedia.findFirst.mockResolvedValue(member);
+    const response = await patch({ coverMediaId });
+    expect(response.status).toBe(422);
+    expect(db.collection.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses an edit that changes nothing', async () => {
+    const response = await patch({});
+    expect(response.status).toBe(422);
+    expect(db.$transaction).not.toHaveBeenCalled();
+    expect(db.collection.update).not.toHaveBeenCalled();
+  });
+
+  it('leads the collage with the chosen cover and keeps the next files after it', async () => {
+    const member = (id: bigint) => ({ media: { id, uid: `m${id}`, mime_type: 'image/jpeg' } });
+    db.collection.findMany.mockResolvedValue([
+      summaryRow({ cover_media_id: 2n, medias: [member(1n), member(2n), member(3n)] }),
+      summaryRow({ id: 4n, cover_media_id: 9n, medias: [member(1n)] }),
+    ]);
+    db.collection.count.mockResolvedValue(2);
+    db.media.findMany.mockResolvedValue([{ id: 9n, uid: 'clip', mime_type: 'video/mp4' }]);
+    const [chosen, older] = (await listCollections(10n)).collections;
+    expect(db.media.findMany).toHaveBeenCalledTimes(1);
+    expect(db.media.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [2n, 9n] }, user_id: 10n },
+      select: { id: true, uid: true, mime_type: true },
+      take: 2,
+    });
+    // The cover of the first collection was not returned, so its collage stays automatic.
+    expect(chosen.previews.map((preview) => preview.id)).toEqual(['1', '2', '3']);
+    expect(older.previews.map((preview) => preview.id)).toEqual(['9', '1']);
+    expect(older.cover).toBe('/thumb/clip');
+  });
 });
 describe('library access and serialization', () => {
   it('reports an invalid collection as a missing collection, not a missing file', async () => {
@@ -382,17 +571,34 @@ describe('server-side library queries', () => {
       {
         id: 3n,
         name: 'Trips',
+        description: 'A note',
+        share: {
+          uid: 'abcdefghijklmnopqrstuv',
+          allow_download: false,
+          password_digest: 'digest',
+          expires_at: new Date('2027-01-01T00:00:00.000Z'),
+        },
+        cover_media_id: 1n,
         _count: { medias: 2 },
         medias: [{ media: { id: 1n, uid: 'cover', mime_type: 'image/jpeg' } }],
       },
     ]);
-    expect(await listCollections(10n)).toEqual([
+    db.collection.count.mockResolvedValue(1);
+    db.media.findMany.mockResolvedValue([{ id: 1n, uid: 'cover', mime_type: 'image/jpeg' }]);
+    expect((await listCollections(10n)).collections).toEqual([
       {
         id: '3',
         name: 'Trips',
+        description: 'A note',
         count: 2,
         cover: '/thumb/cover',
         previews: [{ id: '1', kind: 'image', thumbnail: '/thumb/cover' }],
+        shared: true,
+        shareUrl: '/c/abcdefghijklmnopqrstuv',
+        allowDownload: false,
+        passwordProtected: true,
+        expiresAt: '2027-01-01T00:00:00.000Z',
+        coverMediaId: '1',
       },
     ]);
     expect(db.collection.findMany).toHaveBeenCalledWith(
@@ -413,6 +619,7 @@ describe('server-side library queries', () => {
       {
         id: 3n,
         name: 'Mixed',
+        description: null,
         _count: { medias: 4 },
         medias: [
           { media: { id: 1n, uid: 'video+id', mime_type: 'video/mp4' } },
@@ -420,12 +627,13 @@ describe('server-side library queries', () => {
           { media: { id: 3n, uid: 'pdf', mime_type: 'application/pdf' } },
         ],
       },
-      { id: 4n, name: 'Empty', _count: { medias: 0 }, medias: [] },
+      { id: 4n, name: 'Empty', description: null, _count: { medias: 0 }, medias: [] },
     ]);
-    const collections = await listCollections(10n);
+    const { collections } = await listCollections(10n);
     expect(collections[0]).toEqual({
       id: '3',
       name: 'Mixed',
+      description: null,
       count: 4,
       cover: '/thumb/video%2Bid',
       previews: [
@@ -433,8 +641,27 @@ describe('server-side library queries', () => {
         { id: '2', kind: 'audio', thumbnail: null },
         { id: '3', kind: 'document', thumbnail: null },
       ],
+      shared: false,
+      shareUrl: null,
+      allowDownload: true,
+      passwordProtected: false,
+      expiresAt: null,
+      coverMediaId: null,
     });
-    expect(collections[1]).toEqual({ id: '4', name: 'Empty', count: 0, cover: null, previews: [] });
+    expect(collections[1]).toEqual({
+      id: '4',
+      name: 'Empty',
+      description: null,
+      count: 0,
+      cover: null,
+      previews: [],
+      shared: false,
+      shareUrl: null,
+      allowDownload: true,
+      passwordProtected: false,
+      expiresAt: null,
+      coverMediaId: null,
+    });
   });
 });
 describe('collection membership and sharing lifecycle', () => {

@@ -1,6 +1,6 @@
 import { cache } from 'react';
 import { getPageAuth } from '@/lib/server/pageAuth';
-import { listCollections, listLibrary } from '@/lib/server/library';
+import { collectionSummary, libraryId, listCollections, listLibrary } from '@/lib/server/library';
 import type { InitialLibraryData } from '@/types/library';
 
 // Resolve each page from its own authenticated request. Never share a cached
@@ -22,11 +22,14 @@ const initialLibrary = cache((favorites: boolean, collectionId: string | undefin
       ...(favorites ? { favorite: 'true' } : {}),
       ...(collectionId ? { collection: collectionId } : {}),
     });
-    const [page, collections] = await Promise.all([
+    // Only a collection's own page needs a collection; the full list is paged on demand.
+    const [page, collection] = await Promise.all([
       listLibrary(userId, params),
-      listCollections(userId),
+      collectionId
+        ? collectionSummary(userId, libraryId(collectionId, 'collectionNotFound'))
+        : undefined,
     ]);
-    return { page, collections };
+    return { page, ...(collection ? { collection } : {}) };
   }),
 );
 
@@ -37,4 +40,6 @@ export function getInitialLibraryData({
   return initialLibrary(favorites, collectionId);
 }
 
-export const getInitialCollections = cache(() => forCurrentUser(listCollections));
+export const getInitialCollections = cache(() =>
+  forCurrentUser((userId) => listCollections(userId)),
+);

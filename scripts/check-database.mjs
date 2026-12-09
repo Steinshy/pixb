@@ -124,8 +124,53 @@ try {
     }),
     { code: 'P2003' },
   );
+  // A collection cover must be one of its files; the database clears it on every way out.
+  const cover = (id) =>
+    prisma.collection.update({ where: { id: collection.id }, data: { cover_media_id: id } });
+  const coverOf = async (id) =>
+    (await prisma.collection.findUnique({ where: { id } }))?.cover_media_id ?? null;
+  await cover(file.id);
+  await assert.rejects(cover(foreign.id));
+  await prisma.collectionMedia.delete({
+    where: { collection_id_media_id: { collection_id: collection.id, media_id: file.id } },
+  });
+  assert.equal(await coverOf(collection.id), null);
+  const doomed = await prisma.media.create({
+    data: {
+      uid: 'cover-doomed',
+      filename: 'doomed.jpg',
+      mime_type: 'image/jpeg',
+      size: 1,
+      file_data: 'fixture',
+      user_id: owner.id,
+      collections: { create: { collection_id: collection.id } },
+    },
+  });
+  await cover(doomed.id);
+  await prisma.media.delete({ where: { id: doomed.id } });
+  assert.equal(await coverOf(collection.id), null);
+  await prisma.collectionMedia.create({
+    data: { collection_id: collection.id, media_id: file.id, user_id: owner.id },
+  });
+  await cover(file.id);
+  await prisma.collectionShare.create({
+    data: { uid: 'cover-check', collection_id: collection.id, user_id: owner.id },
+  });
   await prisma.collection.delete({ where: { id: collection.id } });
   assert.equal(await prisma.collectionMedia.count(), 0);
+  assert.equal(await prisma.collectionShare.count(), 0);
+  // Purging a user removes a collection whose cover is still set.
+  const purged = await prisma.collection.create({
+    data: {
+      name: 'Purged',
+      user_id: other.id,
+      medias: { create: { media_id: foreign.id } },
+    },
+  });
+  await prisma.collection.update({
+    where: { id: purged.id },
+    data: { cover_media_id: foreign.id },
+  });
   assert.ok(await prisma.media.findUnique({ where: { id: file.id } }));
   for (const data of [{ quota: -1 }, { role: 7 }, { cached_quota_used: -1n }, { locale: 'xx' }])
     await assert.rejects(prisma.user.update({ where: { id: owner.id }, data }));
@@ -151,6 +196,7 @@ try {
     },
   });
   await prisma.user.delete({ where: { id: other.id } });
+  assert.equal(await prisma.collection.count({ where: { id: purged.id } }), 0);
   assert.equal(await prisma.authChallenge.count(), 0);
   console.log(
     'PASS case-insensitive uniqueness, constraints, owner-bound memberships, nested writes and cascades',

@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { RotateCcw } from 'lucide-react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { AmbientBackground } from './AmbientBackground';
+import { ActionButton } from '@/components/ui/ShelfButtons';
 
 export type ErrorStateProps = {
   error: Error & { digest?: string };
@@ -35,9 +36,8 @@ export function ErrorState({ error, reset, variant = 'app' }: ErrorStateProps) {
         </h1>
         <p>{t('unexpectedError')}</p>
         <div className="page-error-actions">
-          <button
-            type="button"
-            className="button primary-button"
+          <ActionButton
+            primary
             disabled={pending}
             aria-busy={pending || undefined}
             onClick={() =>
@@ -49,7 +49,7 @@ export function ErrorState({ error, reset, variant = 'app' }: ErrorStateProps) {
           >
             {pending ? <LoadingMark size={18} /> : <RotateCcw size={18} aria-hidden="true" />}
             {pending ? shelf('working') : t('reload')}
-          </button>
+          </ActionButton>
           <a className="text-button" href={variant === 'app' ? '/' : '/login'}>
             {variant === 'app' ? shelf('backLibrary') : t('backToSignIn')}
           </a>

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React, { useContext } from 'react';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { LoginProviders } from '@/components/providers/LoginProviders';
 import { RootThemeProvider } from '@/components/providers/RootThemeProvider';
@@ -46,4 +46,18 @@ it.each(['light', 'dark'])('hydrates root content using its initial %s theme', (
     </RootThemeProvider>,
   );
   expect(screen.getByText(theme)).toBeVisible();
+});
+it('keeps pointer focus quiet until the next keyboard interaction', () => {
+  const view = render(
+    <RootThemeProvider initialTheme="light">
+      <button>Action</button>
+    </RootThemeProvider>,
+  );
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Action' }));
+  expect(document.documentElement).toHaveAttribute('data-focus-modality', 'pointer');
+  fireEvent.keyDown(document, { key: 'Tab' });
+  expect(document.documentElement).not.toHaveAttribute('data-focus-modality');
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Action' }));
+  view.unmount();
+  expect(document.documentElement).not.toHaveAttribute('data-focus-modality');
 });

@@ -37,6 +37,15 @@ type BasicProps = {
   onConfirm?: () => void;
   errorMessage?: string;
 };
+type MockInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+  label?: React.ReactNode;
+  startContent?: React.ReactNode;
+  endContent?: React.ReactNode;
+  isDisabled?: boolean;
+  isReadOnly?: boolean;
+  isInvalid?: boolean;
+  onValueChange?: (value: string) => void;
+};
 
 vi.mock('next-intl', () => ({ useTranslations: () => translationMock }));
 vi.mock('@/lib/actions/profile', () => profileActionsMock);
@@ -73,6 +82,32 @@ vi.mock('@/components/ui/EnhancedInput', () => ({
   ),
 }));
 vi.mock('@/components/ui/primitives', () => ({
+  Input: ({
+    label,
+    startContent,
+    endContent,
+    isDisabled,
+    isReadOnly,
+    isInvalid,
+    onValueChange,
+    ...props
+  }: MockInputProps) => (
+    <label>
+      {label}
+      {startContent}
+      <input
+        {...props}
+        disabled={isDisabled}
+        readOnly={isReadOnly}
+        aria-invalid={isInvalid || props['aria-invalid']}
+        onChange={(event) => {
+          props.onChange?.(event);
+          onValueChange?.(event.target.value);
+        }}
+      />
+      {endContent}
+    </label>
+  ),
   Button: ({
     children,
     onPress,

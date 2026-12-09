@@ -9,6 +9,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   Copy,
+  ImageMinus,
+  ImagePlus,
   Info,
   Layers,
   Link2Off,
@@ -17,28 +19,35 @@ import {
   Share2,
   Trash2,
 } from 'lucide-react';
-import type { LibraryFile } from '@/types/library';
+import type { MediaDisplayFile } from '@/types/library';
 import { Dialog } from './Dialog';
 import { FilePreview } from './FilePreview';
 import { RecipientImage, type MediaDimensions } from './RecipientImage';
 import { LiquidHeart } from './LiquidHeart';
 import { LoadingMark } from '@/components/ui/LoadingMark';
+import { IconButton } from '@/components/ui/ShelfButtons';
 
 type Props = {
   inactive?: boolean;
-  file: LibraryFile;
-  previousFile?: LibraryFile;
-  nextFile?: LibraryFile;
+  file: MediaDisplayFile;
+  previousFile?: MediaDisplayFile;
+  nextFile?: MediaDisplayFile;
   position: number;
   total: number;
-  busy: boolean;
-  sharingOperation: 'copy' | 'revoke' | null;
+  busy?: boolean;
+  sharingOperation?: 'copy' | 'revoke' | null;
+  canNavigatePrevious?: boolean;
+  canNavigateNext?: boolean;
+  /** The next file is still loading: the arrow waits visibly instead of fading out. */
+  loadingNext?: boolean;
   onClose: () => void;
   onNavigate: (direction: -1 | 1) => void;
-  onFavorite: () => void;
-  onCopy: () => void;
-  onRevoke: () => void;
-  onAction: (action: 'rename' | 'organize' | 'delete') => void;
+  onFavorite?: () => void;
+  onCopy?: () => void;
+  onRevoke?: () => void;
+  onAction?: (action: 'rename' | 'organize' | 'delete') => void;
+  // Present only inside a collection, for pictures and videos.
+  cover?: { isCover: boolean; onToggle: () => void };
 };
 
 export function MobileLibraryViewer({
@@ -48,14 +57,18 @@ export function MobileLibraryViewer({
   nextFile,
   position,
   total,
-  busy,
-  sharingOperation,
+  busy = false,
+  sharingOperation = null,
+  canNavigatePrevious = true,
+  canNavigateNext = true,
+  loadingNext = false,
   onClose,
   onNavigate,
   onFavorite,
   onCopy,
   onRevoke,
   onAction,
+  cover,
 }: Props) {
   const t = useTranslations('shelf'),
     tc = useTranslations('common'),
@@ -67,12 +80,23 @@ export function MobileLibraryViewer({
     [file.id],
   );
   const navigate = (direction: -1 | 1) => {
-    if (total > 1) onNavigate(direction);
+    if (
+      total > 1 &&
+      ((direction === -1 && canNavigatePrevious) ||
+        (direction === 1 && canNavigateNext && !loadingNext))
+    )
+      onNavigate(direction);
   };
   const manage = (action: 'rename' | 'organize' | 'delete') => {
+    if (!onAction) return;
     setSheet(null);
     onAction(action);
   };
+  const favorite = 'favorite' in file && file.favorite === true;
+  const shared = 'shared' in file && file.shared === true;
+  const shareUrl =
+    'share' in file.links && typeof file.links.share === 'string' ? file.links.share : null;
+  const publicActions = !onFavorite && !onCopy;
   return (
     <>
       <Dialog
@@ -83,13 +107,11 @@ export function MobileLibraryViewer({
         mobilePresentation="fullscreen"
         inactive={sheet !== null || inactive}
         headerActions={
-          <button
-            className="icon-button"
-            aria-label={t('viewerMore')}
-            onClick={() => setSheet('actions')}
-          >
-            <MoreHorizontal size={22} />
-          </button>
+          onAction ? (
+            <IconButton aria-label={t('viewerMore')} onClick={() => setSheet('actions')}>
+              <MoreHorizontal size={22} />
+            </IconButton>
+          ) : undefined
         }
       >
         <div className="mobile-viewer-media" data-kind={file.kind}>
@@ -110,16 +132,21 @@ export function MobileLibraryViewer({
           </div>
           {total > 1 && (
             <nav className="mobile-viewer-pagination" aria-label={t('viewerNavigation')}>
-              <button
-                className="icon-button"
+              <IconButton
+                disabled={!canNavigatePrevious}
                 aria-label={t('previous')}
                 onClick={() => navigate(-1)}
               >
                 <ArrowLeft size={19} />
-              </button>
-              <button className="icon-button" aria-label={t('next')} onClick={() => navigate(1)}>
+              </IconButton>
+              <IconButton
+                disabled={!canNavigateNext || loadingNext}
+                aria-busy={loadingNext || undefined}
+                aria-label={t('next')}
+                onClick={() => navigate(1)}
+              >
                 <ArrowRight size={19} />
-              </button>
+              </IconButton>
             </nav>
           )}
         </div>
@@ -132,25 +159,35 @@ export function MobileLibraryViewer({
             <span>{file.name}</span>
             <Info size={18} aria-hidden="true" />
           </button>
-          <div className="mobile-viewer-actions">
-            <button
-              className={file.favorite ? 'is-favorite' : ''}
-              aria-label={t(file.favorite ? 'unfavorite' : 'favorite')}
-              aria-pressed={file.favorite}
-              onClick={onFavorite}
+          {(onFavorite || file.links.download || onCopy) && (
+            <div
+              className={`mobile-viewer-actions${publicActions ? ' mobile-viewer-public-actions' : ''}`}
             >
-              <LiquidHeart key={file.id} filled={file.favorite} size={22} />
-              <span>{t('viewerFavorite')}</span>
-            </button>
-            <a href={file.links.download} aria-label={t('download')}>
-              <ArrowDownToLine size={22} />
-              <span>{tc('download')}</span>
-            </a>
-            <button className="mobile-viewer-share" onClick={() => setSheet('share')}>
-              <Share2 size={21} />
-              <span>{tc('share')}</span>
-            </button>
-          </div>
+              {onFavorite && (
+                <button
+                  className={favorite ? 'is-favorite' : ''}
+                  aria-label={t(favorite ? 'unfavorite' : 'favorite')}
+                  aria-pressed={favorite}
+                  onClick={onFavorite}
+                >
+                  <LiquidHeart key={file.id} filled={favorite} size={22} />
+                  <span>{t('viewerFavorite')}</span>
+                </button>
+              )}
+              {file.links.download && (
+                <a href={file.links.download} aria-label={t('download')}>
+                  <ArrowDownToLine size={22} />
+                  <span>{tc('download')}</span>
+                </a>
+              )}
+              {onCopy && (
+                <button className="mobile-viewer-share" onClick={() => setSheet('share')}>
+                  <Share2 size={21} />
+                  <span>{tc('share')}</span>
+                </button>
+              )}
+            </div>
+          )}
         </footer>
       </Dialog>
       {sheet && !inactive && (
@@ -202,6 +239,18 @@ export function MobileLibraryViewer({
                   <Layers size={18} />
                   {t('organize')}
                 </button>
+                {cover && (
+                  <button
+                    disabled={busy}
+                    onClick={() => {
+                      setSheet(null);
+                      cover.onToggle();
+                    }}
+                  >
+                    {cover.isCover ? <ImageMinus size={18} /> : <ImagePlus size={18} />}
+                    {t(cover.isCover ? 'removeCover' : 'setAsCover')}
+                  </button>
+                )}
                 <button className="mobile-viewer-danger" onClick={() => manage('delete')}>
                   <Trash2 size={18} />
                   {tc('delete')}
@@ -217,9 +266,9 @@ export function MobileLibraryViewer({
                   {sharingOperation === 'copy' ? <LoadingMark size={18} /> : <Copy size={18} />}
                   {t('share')}
                 </button>
-                {file.shared && (
+                {shared && shareUrl && onRevoke && (
                   <>
-                    <a href={file.links.share} target="_blank" rel="noreferrer">
+                    <a href={shareUrl} target="_blank" rel="noreferrer">
                       <ArrowUpRight size={18} />
                       {t('preview')}
                     </a>
@@ -248,7 +297,13 @@ export function MobileLibraryViewer({
 }
 
 /** Leave native playback and document gestures to their own controls. */
-function SwipeMedia({ file, onNavigate }: { file: LibraryFile; onNavigate: Props['onNavigate'] }) {
+function SwipeMedia({
+  file,
+  onNavigate,
+}: {
+  file: MediaDisplayFile;
+  onNavigate: Props['onNavigate'];
+}) {
   const start = useRef<{ x: number; y: number; time: number; id: number } | null>(null);
   return (
     <div

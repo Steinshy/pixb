@@ -19,6 +19,7 @@ import React, {
 import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { LoadingMark } from './LoadingMark';
+import { ActionButton, IconButton } from './ShelfButtons';
 
 type Color = 'default' | 'foreground' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger';
 type Size = 'sm' | 'md' | 'lg' | 'xl' | 'full';
@@ -69,108 +70,63 @@ const colorClasses: Record<Color, { solid: string; flat: string; text: string; b
   },
 };
 
-const sizeClasses: Record<Exclude<Size, 'xl' | 'full'>, string> = {
-  sm: 'h-9 min-w-9 px-3 text-sm',
-  md: 'h-10 min-w-10 px-4 text-base',
-  lg: 'h-11 min-w-11 px-5 text-base',
-};
-
-const radiusClasses: Record<string, string> = {
-  none: 'rounded-none',
-  sm: 'rounded-md',
-  md: 'rounded-lg',
-  lg: 'rounded-xl',
-  full: 'rounded-full',
-};
-
-const mapSize = (size?: Size): 'sm' | 'md' | 'lg' => {
-  if (size === 'sm' || size === 'md' || size === 'lg') return size;
-  return 'md';
-};
-
 const mapColor = (color?: Color): Color => color ?? 'default';
 
-export interface ButtonProps extends Omit<
-  React.ButtonHTMLAttributes<HTMLButtonElement>,
-  'color' | 'disabled'
-> {
-  as?: React.ElementType;
-  color?: Color;
-  variant?: Variant;
-  size?: Size;
-  radius?: 'none' | 'sm' | 'md' | 'lg' | 'full';
+type ButtonBaseProps = Omit<React.ComponentProps<'button'>, 'color' | 'disabled'> & {
+  color?: 'default' | 'primary' | 'danger';
   fullWidth?: boolean;
   isDisabled?: boolean;
   isLoading?: boolean;
-  isIconOnly?: boolean;
   startContent?: ReactNode;
   endContent?: ReactNode;
   onPress?: (event: React.MouseEvent<HTMLButtonElement>) => void;
-  href?: string;
-  target?: string;
-}
+};
+// Icon-only buttons have no visible text, so they must always name themselves.
+export type ButtonProps = ButtonBaseProps &
+  ({ isIconOnly: true; 'aria-label': string } | { isIconOnly?: false });
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
-  (
-    {
-      children,
-      className,
-      color,
-      variant = 'solid',
-      size = 'md',
-      radius = 'sm',
-      fullWidth,
-      isDisabled,
-      isLoading,
-      isIconOnly,
-      startContent,
-      endContent,
-      onPress,
-      onClick,
-      as,
-      type = 'button',
-      ...props
-    },
+// The prop-driven API over PixB's shared buttons (ShelfButtons), so every button in the app
+// shares one look and one motion.
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>((buttonProps, ref) => {
+  const {
+    children,
+    className,
+    color = 'default',
+    fullWidth,
+    isDisabled,
+    isLoading,
+    isIconOnly: _isIconOnly,
+    startContent,
+    endContent,
+    onPress,
+    onClick,
+    ...props
+  } = buttonProps;
+  const shared = {
+    ...props,
     ref,
-  ) => {
-    const Component = as ?? 'button';
-    const resolvedColor = mapColor(color);
-    const resolvedSize = mapSize(size);
-    const style =
-      variant === 'bordered' || variant === 'ghost' || variant === 'faded'
-        ? `border ${colorClasses[resolvedColor].border} bg-transparent ${colorClasses[resolvedColor].text} hover:bg-content2`
-        : variant === 'flat' || variant === 'light'
-          ? colorClasses[resolvedColor].flat
-          : colorClasses[resolvedColor].solid;
-
+    disabled: isDisabled || isLoading,
+    'aria-busy': isLoading || undefined,
+    onClick: (event: React.MouseEvent<HTMLButtonElement>) => {
+      onClick?.(event);
+      if (!event.defaultPrevented) onPress?.(event);
+    },
+    className: clsx(color === 'danger' && 'danger-button', fullWidth && 'w-full', className),
+  };
+  if (buttonProps.isIconOnly)
     return (
-      <Component
-        ref={ref}
-        type={type}
-        disabled={isDisabled || isLoading}
-        aria-busy={isLoading || undefined}
-        onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
-          onClick?.(event);
-          if (!event.defaultPrevented) onPress?.(event);
-        }}
-        className={clsx(
-          'inline-flex shrink-0 items-center justify-center gap-2 font-medium outline-none transition-colors duration-150',
-          'enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary disabled:pointer-events-none disabled:opacity-50',
-          radiusClasses[radius],
-          isIconOnly ? 'h-9 w-9 min-w-9 p-0' : sizeClasses[resolvedSize],
-          fullWidth && 'w-full',
-          style,
-          className,
-        )}
-        {...props}
-      >
-        {isLoading ? <LoadingMark size={18} /> : startContent}
-        {!isIconOnly && children}
-        {isIconOnly ? !isLoading && children : endContent}
-      </Component>
+      <IconButton {...shared} aria-label={buttonProps['aria-label']}>
+        {isLoading ? <LoadingMark size={18} /> : children}
+      </IconButton>
     );
-  },
-);
+  return (
+    <ActionButton {...shared} primary={color === 'primary'}>
+      {isLoading ? <LoadingMark size={18} /> : startContent}
+      {children}
+      {endContent}
+    </ActionButton>
+  );
+});
 Button.displayName = 'Button';
 
 export const Alert = ({
@@ -266,6 +222,7 @@ export interface TextInputProps extends Omit<
   'size' | 'color' | 'disabled'
 > {
   label?: ReactNode;
+  labelAction?: ReactNode;
   labelPlacement?: string;
   description?: ReactNode;
   errorMessage?: ReactNode;
@@ -292,6 +249,7 @@ export const Input = forwardRef<HTMLInputElement, TextInputProps>(
   (
     {
       label,
+      labelAction,
       description,
       errorMessage,
       isInvalid,
@@ -324,17 +282,19 @@ export const Input = forwardRef<HTMLInputElement, TextInputProps>(
         data-invalid={isInvalid || color === 'danger' ? 'true' : undefined}
       >
         {label && (
-          <label
-            htmlFor={inputId}
-            className={clsx('text-sm font-medium text-foreground', classNames?.label)}
-          >
-            {label}
-          </label>
+          <div className="pixb-field-label-row">
+            <label
+              htmlFor={inputId}
+              className={clsx('text-sm font-medium text-foreground', classNames?.label)}
+            >
+              {label}
+            </label>
+            {labelAction}
+          </div>
         )}
         <div
           className={clsx(
-            'pixb-input-wrapper flex min-h-9 w-full items-center gap-2 rounded-md border border-divider px-3 py-2 transition-colors',
-            'focus-within:border-primary focus-within:outline-2 focus-within:outline-solid focus-within:outline-offset-2 focus-within:outline-primary',
+            'pixb-field-control pixb-input-wrapper flex min-h-9 w-full items-center gap-2 rounded-md border border-divider px-3 py-2 transition-colors',
             (isInvalid || color === 'danger') && 'border-danger/60 bg-danger/10',
             classNames?.inputWrapper,
           )}
@@ -347,7 +307,7 @@ export const Input = forwardRef<HTMLInputElement, TextInputProps>(
             readOnly={isReadOnly}
             required={isRequired}
             className={clsx(
-              'min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-foreground/60 disabled:opacity-50',
+              'min-w-0 w-full flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-foreground/60 disabled:opacity-50',
               classNames?.input,
             )}
             onChange={(event) => {
@@ -435,7 +395,7 @@ export const Checkbox = forwardRef<
         }}
         disabled={isDisabled}
         className={clsx(
-          'pixb-checkbox flex h-4 w-4 items-center justify-center rounded border border-divider bg-content3 text-primary outline-none data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary',
+          'pixb-checkbox flex h-4 w-4 items-center justify-center rounded border border-divider bg-content3 text-primary outline-none data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
           classNames?.wrapper,
         )}
       >
@@ -522,7 +482,7 @@ const Slider = ({
           <SliderPrimitive.Track className="relative h-1.5 grow overflow-hidden rounded-full bg-content3">
             <SliderPrimitive.Range className="absolute h-full bg-primary" />
           </SliderPrimitive.Track>
-          <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border border-primary bg-content1 outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary" />
+          <SliderPrimitive.Thumb className="pixb-slider-thumb block h-4 w-4 rounded-full border border-primary bg-content1 outline-none" />
         </SliderPrimitive.Root>
         {endContent}
       </div>
@@ -532,6 +492,7 @@ const Slider = ({
 export { Slider };
 
 type ModalContextValue = {
+  isOpen?: boolean;
   size?: string;
   mobilePresentation?: 'sheet' | 'fullscreen';
   classNames?: Record<string, string>;
@@ -574,6 +535,7 @@ const Modal = ({
   >
     <ModalContext.Provider
       value={{
+        isOpen,
         size,
         mobilePresentation,
         classNames,
@@ -611,13 +573,26 @@ export const ModalContent = ({
   onPointerDownOutside,
   onInteractOutside,
   onEscapeKeyDown,
+  onCloseAutoFocus,
   ...props
 }: {
   children: ReactNode;
   className?: string;
 } & React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) => {
-  const { size, mobilePresentation, classNames, isDismissable, onDismiss } =
+  const { isOpen, size, mobilePresentation, classNames, isDismissable, onDismiss } =
     useContext(ModalContext);
+  // These modals open without a Radix Trigger, so Radix has nowhere to return focus on close.
+  // Remember what was focused when the modal opened and return there, like the shelf Dialog.
+  // It is read while rendering the opening, before an autoFocus field inside takes focus.
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
+  const [wasOpen, setWasOpen] = useState(false);
+  if (Boolean(isOpen) !== wasOpen) {
+    setWasOpen(Boolean(isOpen));
+    if (isOpen && typeof document !== 'undefined') {
+      const active = document.activeElement;
+      setOpener(active instanceof HTMLElement && active !== document.body ? active : null);
+    }
+  }
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -670,6 +645,13 @@ export const ModalContent = ({
           onEscapeKeyDown?.(event);
           if (!isDismissable) event.preventDefault();
         }}
+        onCloseAutoFocus={(event) => {
+          onCloseAutoFocus?.(event);
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          if (opener?.isConnected && !opener.closest('[inert]'))
+            opener.focus({ preventScroll: true });
+        }}
         {...props}
       >
         {children}
@@ -700,13 +682,7 @@ export const ModalHeader = ({
       {children}
       {!hideCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button
-            isIconOnly
-            variant="light"
-            size="sm"
-            aria-label={tc('close')}
-            className="-mr-2 ml-auto"
-          >
+          <Button isIconOnly aria-label={tc('close')} className="-mr-2 ml-auto">
             <X size={18} />
           </Button>
         </DialogPrimitive.Close>
@@ -727,9 +703,11 @@ export const ModalBody = ({ children, className }: { children: ReactNode; classN
 export const ModalFooter = ({
   children,
   className,
+  leading,
 }: {
   children: ReactNode;
   className?: string;
+  leading?: ReactNode;
 }) => (
   <div
     className={clsx(
@@ -737,6 +715,7 @@ export const ModalFooter = ({
       className,
     )}
   >
+    {leading}
     <div className="dialog-actions">{children}</div>
   </div>
 );

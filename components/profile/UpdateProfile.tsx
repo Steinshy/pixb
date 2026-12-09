@@ -139,11 +139,9 @@ const UpdateProfile: FC = (): JSX.Element | null => {
           <div className="settings-form-actions">
             <Button
               isLoading={isSubmitting}
-              size="sm"
               isDisabled={isSubmitting}
               type="submit"
               color="primary"
-              variant="solid"
             >
               {isSubmitting ? tp('updating') : tp('updateProfile')}
             </Button>

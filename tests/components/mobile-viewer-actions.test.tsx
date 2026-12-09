@@ -157,6 +157,21 @@ it.each([
   expect(props.onAction).toHaveBeenCalledWith(action);
   expect(screen.queryByRole('dialog', { name: 'viewerMore' })).toBeNull();
 });
+it('offers the cover action only when given, closes the sheet and names the current state', () => {
+  const onToggle = vi.fn();
+  const { rerenderViewer } = setup({ cover: { isCover: false, onToggle } });
+  fireEvent.click(screen.getByLabelText('viewerMore'));
+  fireEvent.click(screen.getByRole('button', { name: 'setAsCover' }));
+  expect(onToggle).toHaveBeenCalledOnce();
+  expect(screen.queryByRole('dialog', { name: 'viewerMore' })).toBeNull();
+
+  rerenderViewer({ cover: { isCover: true, onToggle }, busy: true });
+  fireEvent.click(screen.getByLabelText('viewerMore'));
+  expect(screen.getByRole('button', { name: 'removeCover' })).toBeDisabled();
+
+  rerenderViewer({ cover: undefined, busy: false });
+  expect(screen.queryByRole('button', { name: /Cover/i })).toBeNull();
+});
 it('shares existing links, shows busy state, revokes and suppresses sheets when inactive', () => {
   const { props, rerenderViewer } = setup({ file: { ...file, shared: true } });
   fireEvent.click(screen.getByText('share', { selector: 'span' }));

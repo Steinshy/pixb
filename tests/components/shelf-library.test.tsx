@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '@/messages/en.json';
-import type { LibraryFile } from '@/types/library';
+import type { CollectionPage, LibraryCollection, LibraryFile } from '@/types/library';
 const state = vi.hoisted(() => ({
   api: vi.fn(),
   choose: vi.fn(),
@@ -62,6 +62,28 @@ const file: LibraryFile = {
     share: '/s/id',
   },
 };
+const collection: LibraryCollection = {
+  id: '3',
+  name: 'Quiet things',
+  description: null,
+  count: 0,
+  cover: null,
+  previews: [],
+  shared: false,
+  shareUrl: null,
+  allowDownload: true,
+  passwordProtected: false,
+  expiresAt: null,
+  coverMediaId: null,
+};
+const isCollectionList = (url: string) => url.startsWith('/api/v1/collections?');
+const collectionPage = (collections: unknown[], extra: Partial<CollectionPage> = {}) => ({
+  collections,
+  total: collections.length,
+  page: 1,
+  hasMore: false,
+  ...extra,
+});
 function tree(props: React.ComponentProps<typeof Library> = {}) {
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
@@ -79,8 +101,23 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.revision = 0;
   state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
-    if (url === '/api/v1/collections')
-      return { collections: [{ id: '3', name: 'Quiet things', count: 0, cover: null }] };
+    if (isCollectionList(url)) return collectionPage([collection]);
+    if (url === '/api/v1/collections/3' && !options.method) return { collection };
+    if (url === '/api/v1/collections/3' && options.method === 'PATCH') {
+      const body = JSON.parse(String(options.body));
+      return { collection: { id: '3', name: body.name, description: body.description || null } };
+    }
+    if (url === '/api/v1/collections/3/share') {
+      const shared = options.method !== 'DELETE';
+      return {
+        collection: {
+          ...collection,
+          shared,
+          shareUrl: shared ? '/c/collection-id' : null,
+        },
+        shareUrl: shared ? 'http://local/c/collection-id' : null,
+      };
+    }
     if (options.method === 'PATCH')
       return { file: { ...file, ...JSON.parse(String(options.body)) } };
     if (url.endsWith('/share'))
@@ -100,10 +137,10 @@ describe('new library interactions', () => {
       name: `File ${position + 1}.png`,
     }));
     const firstPage = { files: files.slice(0, 40), total: 41, page: 1, hasMore: true };
-    const initialData = { page: firstPage, collections: [] };
+    const initialData = { page: firstPage };
     let resolveRefresh: (page: typeof firstPage) => void = () => {};
     state.api.mockImplementation(async (url: string) => {
-      if (url === '/api/v1/collections') return { collections: [] };
+      if (isCollectionList(url)) return collectionPage([]);
       if (url.includes('page=2'))
         return { files: files.slice(40), total: 41, page: 2, hasMore: false };
       return new Promise<typeof firstPage>((resolve) => {
@@ -134,7 +171,7 @@ describe('new library interactions', () => {
       let files = [file, { ...file, id: '2', name: 'Second.png' }];
       let fail = true;
       state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
-        if (url === '/api/v1/collections') return { collections: [] };
+        if (isCollectionList(url)) return collectionPage([]);
         if (options.method === 'DELETE') {
           const id = url.split('/').at(-1);
           if (fail && (id === '2' || !partial)) throw new Error('offline');
@@ -197,10 +234,9 @@ describe('new library interactions', () => {
     }));
     const initialData = {
       page: { files: favorites.slice(0, 40), total: 41, page: 1, hasMore: true },
-      collections: [],
     };
     state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
-      if (url === '/api/v1/collections') return { collections: [] };
+      if (isCollectionList(url)) return collectionPage([]);
       if (options.method === 'PATCH') {
         const removed = favorites[0];
         favorites = favorites.slice(1);
@@ -229,7 +265,7 @@ describe('new library interactions', () => {
   it('removes a renamed file that no longer matches the active search and requests a refill', async () => {
     render(tree());
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search files' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search files' }), {
       target: { value: 'Quiet' },
     });
     await waitFor(() => expect(state.api).toHaveBeenCalledWith(expect.stringContaining('q=Quiet')));
@@ -259,7 +295,7 @@ describe('new library interactions', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
     expect(screen.getByText('100B · image/png')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Remove from collection' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Remove from collection' }));
     await screen.findByRole('button', { name: 'Add', exact: true });
     fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Add to collection' })).getByRole('button', {
@@ -271,7 +307,7 @@ describe('new library interactions', () => {
   });
   it('keeps collection cards and their count visible while revalidating a client navigation', async () => {
     const collection = { id: '3', name: 'Quiet things', count: 0, cover: null, previews: [] };
-    let finish!: (value: { collections: (typeof collection)[] }) => void;
+    let finish!: (value: ReturnType<typeof collectionPage>) => void;
     state.api.mockReturnValue(
       new Promise((resolve) => {
         finish = resolve;
@@ -279,21 +315,20 @@ describe('new library interactions', () => {
     );
     render(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <Collections initialCollections={[collection]} />
+        <Collections initialCollections={collectionPage([collection]) as CollectionPage} />
       </NextIntlClientProvider>,
     );
     expect(screen.getByText('Quiet things')).toBeVisible();
     expect(screen.getByText('1 collection')).toBeVisible();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
     await act(async () =>
-      finish({ collections: [{ ...collection, name: 'Fresh collection name' }] }),
+      finish(collectionPage([{ ...collection, name: 'Fresh collection name' }])),
     );
     expect(screen.getByText('Fresh collection name')).toBeVisible();
   });
   it('keeps server-rendered results through hydration and still fetches filters and resets', async () => {
     const initialData = {
       page: { files: [file], total: 1, page: 1, hasMore: false },
-      collections: [],
     };
     hydrate(<React.StrictMode>{tree({ initialData })}</React.StrictMode>);
     expect(
@@ -309,16 +344,18 @@ describe('new library interactions', () => {
       expect(state.api.mock.calls.some(([url]) => url.includes('type=all'))).toBe(true),
     );
   });
-  it('refreshes server-rendered results and collection memberships after an upload revision', async () => {
+  it('refreshes server-rendered results and only the open collection after an upload revision', async () => {
     const initialData = {
       page: { files: [file], total: 1, page: 1, hasMore: false },
-      collections: [],
+      collection,
     };
-    const { rerender } = hydrate(tree({ initialData }));
+    const { rerender } = hydrate(tree({ initialData, collectionId: '3' }));
     expect(state.api).not.toHaveBeenCalled();
     state.revision++;
-    rerender(tree({ initialData }));
-    await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/collections'));
+    rerender(tree({ initialData, collectionId: '3' }));
+    await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3'));
+    // The library never loads the whole collection list; the picker pages it on demand.
+    expect(state.api.mock.calls.some(([url]) => isCollectionList(url))).toBe(false);
     await waitFor(() =>
       expect(state.api.mock.calls.some(([url]) => url.startsWith('/api/v1/medias?'))).toBe(true),
     );
@@ -326,12 +363,9 @@ describe('new library interactions', () => {
   it('revalidates a prefetched client navigation so favorites cannot stay stale after another page changes them', async () => {
     const initialData = {
       page: { files: [file], total: 1, page: 1, hasMore: false },
-      collections: [],
     };
     state.api.mockImplementation(async (url: string) =>
-      url === '/api/v1/collections'
-        ? { collections: [] }
-        : { files: [], total: 0, page: 1, hasMore: false },
+      isCollectionList(url) ? collectionPage([]) : { files: [], total: 0, page: 1, hasMore: false },
     );
     render(tree({ initialData, favorites: true }));
     await screen.findByRole('heading', { name: messages.shelf.emptyState.favoritesTitle });
@@ -341,8 +375,8 @@ describe('new library interactions', () => {
     'uses one empty-state explanation without a redundant zero counter in %j',
     async (props) => {
       state.api.mockImplementation(async (url: string) =>
-        url === '/api/v1/collections'
-          ? { collections: [] }
+        isCollectionList(url)
+          ? collectionPage([])
           : { files: [], page: 1, hasMore: false, total: 0 },
       );
       render(tree(props));
@@ -361,8 +395,8 @@ describe('new library interactions', () => {
   );
   it('uses plural labels and a plural notification when deleting several selected files', async () => {
     state.api.mockImplementation(async (url: string) =>
-      url === '/api/v1/collections'
-        ? { collections: [] }
+      isCollectionList(url)
+        ? collectionPage([])
         : {
             files: [file, { ...file, id: '2', name: 'Second.png' }],
             page: 1,
@@ -383,8 +417,8 @@ describe('new library interactions', () => {
     'keeps drag and drop visible in empty %s results',
     async (view) => {
       state.api.mockImplementation(async (url: string) =>
-        url === '/api/v1/collections'
-          ? { collections: [] }
+        isCollectionList(url)
+          ? collectionPage([])
           : { files: [], page: 1, hasMore: false, total: 0 },
       );
       render(tree({ favorites: view === 'favorites' }));
@@ -407,7 +441,7 @@ describe('new library interactions', () => {
   );
   it('combines shared-only results with file type and keeps both filters when loading more', async () => {
     state.api.mockImplementation(async (url: string) => {
-      if (url === '/api/v1/collections') return { collections: [] };
+      if (isCollectionList(url)) return collectionPage([]);
       const params = new URL(url, 'http://local').searchParams;
       const page = Number(params.get('page') || 1);
       return {
@@ -441,7 +475,7 @@ describe('new library interactions', () => {
   it('removes a revoked file from shared results, closes its viewer, and preserves it in the library', async () => {
     let shared = true;
     state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
-      if (url === '/api/v1/collections') return { collections: [] };
+      if (isCollectionList(url)) return collectionPage([]);
       const updated = { ...file, shared, links: { ...file.links, share: '/s/new-id' } };
       if (options.method === 'DELETE') {
         shared = false;
@@ -477,7 +511,7 @@ describe('new library interactions', () => {
   });
   it('keeps shared files and their viewer available when revocation fails', async () => {
     state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
-      if (url === '/api/v1/collections') return { collections: [] };
+      if (isCollectionList(url)) return collectionPage([]);
       if (options.method === 'DELETE') throw new Error('Offline');
       return { files: [{ ...file, shared: true }], page: 1, hasMore: false, total: 1 };
     });
@@ -498,7 +532,7 @@ describe('new library interactions', () => {
   });
   it('clears the sharing filter together with search and type when there are no matches', async () => {
     state.api.mockImplementation(async (url: string) => {
-      if (url === '/api/v1/collections') return { collections: [] };
+      if (isCollectionList(url)) return collectionPage([]);
       const shared = new URL(url, 'http://local').searchParams.get('shared') === 'true';
       return { files: shared ? [] : [file], page: 1, hasMore: false, total: shared ? 0 : 1 };
     });
@@ -507,12 +541,12 @@ describe('new library interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Shared', exact: true }));
     await screen.findByRole('heading', { name: messages.shelf.emptyState.sharedTitle });
     fireEvent.click(screen.getByRole('button', { name: 'Images', exact: true }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search files' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search files' }), {
       target: { value: 'missing' },
     });
     fireEvent.click(await screen.findByRole('button', { name: messages.shelf.emptyState.reset }));
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    expect(screen.getByRole('textbox', { name: 'Search files' })).toHaveValue('');
+    expect(screen.getByRole('searchbox', { name: 'Search files' })).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Everything', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -524,9 +558,7 @@ describe('new library interactions', () => {
   });
   it('keeps drag and drop discoverable in an empty library', async () => {
     state.api.mockImplementation(async (url: string) =>
-      url === '/api/v1/collections'
-        ? { collections: [] }
-        : { files: [], page: 1, hasMore: false, total: 0 },
+      isCollectionList(url) ? collectionPage([]) : { files: [], page: 1, hasMore: false, total: 0 },
     );
     render(tree());
     await screen.findByRole('heading', { name: messages.shelf.emptyState.libraryTitle });
@@ -543,7 +575,7 @@ describe('new library interactions', () => {
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
     const upload = screen.getByRole('button', { name: messages.shelf.drop, exact: true });
     await user.click(screen.getByRole('button', { name: 'Images', exact: true }));
-    await user.type(screen.getByRole('textbox', { name: 'Search files' }), 'Quiet');
+    await user.type(screen.getByRole('searchbox', { name: 'Search files' }), 'Quiet');
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith(
         expect.stringMatching(/q=Quiet.*type=image.*collection=3/),
@@ -552,7 +584,7 @@ describe('new library interactions', () => {
     expect(screen.getByRole('button', { name: messages.shelf.drop, exact: true })).toBe(upload);
     await user.click(upload);
     expect(state.choose).toHaveBeenCalledWith('3');
-    expect(screen.getByRole('textbox', { name: 'Search files' })).toHaveValue('Quiet');
+    expect(screen.getByRole('searchbox', { name: 'Search files' })).toHaveValue('Quiet');
     expect(screen.getByRole('button', { name: 'Images', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -561,7 +593,7 @@ describe('new library interactions', () => {
   it('clears both search and file type from the no-matches action', async () => {
     const user = userEvent.setup();
     state.api.mockImplementation(async (url: string) => {
-      if (url === '/api/v1/collections') return { collections: [] };
+      if (isCollectionList(url)) return collectionPage([]);
       const params = new URL(url, 'http://local').searchParams;
       const matches = !params.get('q') && params.get('type') === 'all';
       return { files: matches ? [file] : [], page: 1, hasMore: false, total: matches ? 1 : 0 };
@@ -569,7 +601,7 @@ describe('new library interactions', () => {
     render(tree());
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
     await user.click(screen.getByRole('button', { name: 'Audio', exact: true }));
-    await user.type(screen.getByRole('textbox', { name: 'Search files' }), 'missing');
+    await user.type(screen.getByRole('searchbox', { name: 'Search files' }), 'missing');
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith(expect.stringContaining('q=missing')),
     );
@@ -581,7 +613,7 @@ describe('new library interactions', () => {
       screen.queryByRole('heading', { name: messages.shelf.emptyState.libraryTitle }),
     ).toBeNull();
     await user.click(await screen.findByRole('button', { name: messages.shelf.emptyState.reset }));
-    expect(screen.getByRole('textbox', { name: 'Search files' })).toHaveValue('');
+    expect(screen.getByRole('searchbox', { name: 'Search files' })).toHaveValue('');
     expect(screen.getByRole('button', { name: 'Everything', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -593,8 +625,8 @@ describe('new library interactions', () => {
   });
   it('keeps a visible collection-scoped drop zone when the collection is empty', async () => {
     state.api.mockImplementation(async (url: string) =>
-      url === '/api/v1/collections'
-        ? { collections: [{ id: '3', name: 'Quiet things', count: 0, cover: null }] }
+      url === '/api/v1/collections/3'
+        ? { collection }
         : { files: [], page: 1, hasMore: false, total: 0 },
     );
     render(tree({ collectionId: '3' }));
@@ -643,7 +675,7 @@ describe('new library interactions', () => {
   it('searches filenames through the server', async () => {
     render(tree());
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search files' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search files' }), {
       target: { value: 'summer' },
     });
     await waitFor(() =>
@@ -859,7 +891,123 @@ describe('library recovery and editing', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
     expect(state.refresh).toHaveBeenCalledOnce();
   });
-  it('renames a collection and reports invalid names before retrying', async () => {
+  it('creates and copies a collection link without opening a modal, then stops directly', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    render(tree({ collectionId: '3' }));
+    await screen.findByRole('heading', { name: 'Quiet things' });
+    const trigger = screen.getByRole('button', { name: 'Collection sharing' });
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy link' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://local/c/collection-id'));
+    expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3/share', { method: 'POST' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    expect(await screen.findByRole('menuitem', { name: 'Sharing settings' })).toBeVisible();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Stop sharing' }));
+    await waitFor(() =>
+      expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3/share', {
+        method: 'DELETE',
+      }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(trigger).toHaveAttribute('aria-pressed', 'false');
+    expect(state.notify).toHaveBeenLastCalledWith(
+      messages.shelf.collectionShareStopped,
+      'success',
+      messages.shelf.collectionShareStoppedDescription,
+    );
+  });
+  it('sets and removes a collection cover from the viewer and keeps a failed change retryable', async () => {
+    const base = state.api.getMockImplementation()!;
+    let fail = true;
+    state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
+      if (url === '/api/v1/collections/3' && options.method === 'PATCH') {
+        if (fail) throw new Error('offline');
+        const { coverMediaId } = JSON.parse(String(options.body));
+        return { collection: { ...collection, coverMediaId } };
+      }
+      return base(url, options);
+    });
+    render(tree({ collectionId: '3' }));
+    await screen.findByRole('heading', { name: 'Quiet things' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Set as cover' }));
+    await waitFor(() =>
+      expect(state.notify).toHaveBeenLastCalledWith(messages.shelf.requestFailed, 'danger'),
+    );
+    expect(screen.getByRole('button', { name: 'Set as cover' })).toBeEnabled();
+
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Set as cover' }));
+    // Only the saving action waits; the other viewer actions are merely unavailable.
+    expect(screen.getByRole('button', { name: 'Set as cover' })).toHaveAttribute(
+      'aria-busy',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Copy share link' })).not.toHaveAttribute(
+      'aria-busy',
+    );
+    expect(await screen.findByRole('button', { name: 'Remove cover' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Remove cover' })).not.toHaveAttribute('aria-busy');
+    expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3', {
+      method: 'PATCH',
+      body: JSON.stringify({ coverMediaId: '1' }),
+    });
+    expect(state.notify).toHaveBeenLastCalledWith(messages.shelf.coverSet);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove cover' }));
+    expect(await screen.findByRole('button', { name: 'Set as cover' })).toBeEnabled();
+    expect(state.api).toHaveBeenLastCalledWith('/api/v1/collections/3', {
+      method: 'PATCH',
+      body: JSON.stringify({ coverMediaId: null }),
+    });
+    expect(state.notify).toHaveBeenLastCalledWith(messages.shelf.coverRemoved);
+  });
+  it('offers no cover outside a collection or for files that cannot be pictured', async () => {
+    render(tree());
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
+    expect(screen.getByRole('heading', { name: file.name })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Set as cover' })).not.toBeInTheDocument();
+    cleanup();
+
+    const base = state.api.getMockImplementation()!;
+    const doc = { ...file, name: 'Notes.pdf', mime: 'application/pdf', kind: 'document' };
+    state.api.mockImplementation(async (url: string, options: RequestInit = {}) =>
+      url.startsWith('/api/v1/medias?')
+        ? { files: [doc], page: 1, hasMore: false, total: 1 }
+        : base(url, options),
+    );
+    render(tree({ collectionId: '3' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Notes.pdf' }));
+    expect(screen.getByRole('heading', { name: 'Notes.pdf' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Set as cover' })).not.toBeInTheDocument();
+  });
+  it('keeps a newly created collection share active when copying fails', async () => {
+    vi.stubGlobal('navigator', {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+    });
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      value: vi.fn().mockReturnValue(false),
+    });
+    render(tree({ collectionId: '3' }));
+    const trigger = await screen.findByRole('button', { name: 'Collection sharing' });
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Copy link' }));
+    await waitFor(() =>
+      expect(state.notify).toHaveBeenCalledWith(
+        messages.shelf.collectionShareCreatedCopyFailed,
+        'danger',
+      ),
+    );
+    expect(trigger).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('edits a collection title and description and reports invalid titles before retrying', async () => {
     const base = state.api.getMockImplementation()!;
     let rejected = false;
     state.api.mockImplementation((url, options) => {
@@ -871,20 +1019,28 @@ describe('library recovery and editing', () => {
     });
     render(tree({ collectionId: '3' }));
     await screen.findByRole('heading', { name: 'Quiet things' });
-    fireEvent.click(screen.getByRole('button', { name: 'Rename collection' }));
-    const field = screen.getByRole('textbox', { name: /^Collection name/ });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit collection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit collection' });
+    const field = within(dialog).getByRole('textbox', { name: 'Title' });
+    const description = within(dialog).getByRole('textbox', { name: 'Description' });
     expect(field).toHaveValue('Quiet things');
+    expect(field).toHaveAccessibleDescription('12/100 characters');
+    expect(field).toHaveFocus();
+    expect(description).toHaveAttribute('rows', '8');
     fireEvent.change(field, { target: { value: 'New collection' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.change(description, { target: { value: 'A quiet note' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save', exact: true }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /without slashes or control characters/,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save', exact: true }));
     await waitFor(() => expect(state.refresh).toHaveBeenCalled());
     expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3', {
       method: 'PATCH',
-      body: JSON.stringify({ name: 'New collection' }),
+      body: JSON.stringify({ name: 'New collection', description: 'A quiet note' }),
     });
+    expect(screen.getByRole('heading', { name: 'New collection' })).toBeVisible();
+    expect(screen.getByText('A quiet note')).toHaveClass('collection-description');
   });
   it('deletes a collection only after confirmation and navigates back', async () => {
     render(tree({ collectionId: '3' }));
@@ -904,7 +1060,7 @@ describe('library recovery and editing', () => {
     expect(screen.getByRole('list', { name: '1 file in this selection' })).toHaveTextContent(
       'Quiet afternoon.png',
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add', exact: true }));
     expect(await screen.findByRole('button', { name: 'Remove from collection' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Add', exact: true })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove from collection' }));
@@ -938,7 +1094,7 @@ describe('library recovery and editing', () => {
     render(tree());
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add', exact: true }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
     expect(screen.getByRole('button', { name: 'Add', exact: true })).toBeEnabled();
   });
@@ -984,7 +1140,6 @@ describe('library recovery and editing', () => {
     const second = { ...file, id: '2', name: 'Second.png' };
     state.api.mockResolvedValue({
       files: [file, second],
-      collections: [],
       page: 1,
       total: 2,
       hasMore: false,
@@ -1002,7 +1157,6 @@ describe('library recovery and editing', () => {
   it('navigates a viewer using buttons and arrow keys and ignores typing targets', async () => {
     state.api.mockResolvedValue({
       files: [file, { ...file, id: '2', name: 'Second.png' }],
-      collections: [],
       page: 1,
       total: 2,
       hasMore: false,
@@ -1016,7 +1170,9 @@ describe('library recovery and editing', () => {
     expect(screen.getByRole('heading', { name: 'Second.png' })).toBeInTheDocument();
     fireEvent.keyDown(document.body, { key: 'ArrowRight' });
     expect(screen.getByRole('heading', { name: file.name })).toBeInTheDocument();
-    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Search files' }), { key: 'ArrowRight' });
+    fireEvent.keyDown(screen.getByRole('searchbox', { name: 'Search files' }), {
+      key: 'ArrowRight',
+    });
     expect(screen.getByRole('heading', { name: file.name })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -1024,7 +1180,8 @@ describe('library recovery and editing', () => {
   it('deduplicates pagination results and keeps existing files on a pagination failure', async () => {
     let page = 0;
     state.api.mockImplementation(async (url) => {
-      if (url === '/api/v1/collections') return { collections: [] };
+      if (isCollectionList(url)) return collectionPage([]);
+      if (url === '/api/v1/collections/3') return { collection };
       page++;
       if (page === 3) throw new Error('offline');
       return {
@@ -1051,7 +1208,7 @@ describe('library recovery and editing', () => {
       reject: (error: unknown) => void;
     }> = [];
     state.api.mockImplementation((url: string) => {
-      if (url === '/api/v1/collections') return Promise.resolve({ collections: [] });
+      if (isCollectionList(url)) return Promise.resolve(collectionPage([]));
       return new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
     });
     const page = (files: LibraryFile[], hasMore = false) => ({
@@ -1066,7 +1223,7 @@ describe('library recovery and editing', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
     await waitFor(() => expect(pending).toHaveLength(2));
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search files' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search files' }), {
       target: { value: 'summer' },
     });
     await waitFor(() => expect(pending.some(({ url }) => url.includes('q=summer'))).toBe(true));
@@ -1085,12 +1242,12 @@ describe('library recovery and editing', () => {
       resolve: (value: unknown) => void;
     }> = [];
     state.api.mockImplementation((url: string) => {
-      if (url === '/api/v1/collections') return Promise.resolve({ collections: [] });
+      if (isCollectionList(url)) return Promise.resolve(collectionPage([]));
       return new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
     });
     render(tree());
     await waitFor(() => expect(pending).toHaveLength(1));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search files' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search files' }), {
       target: { value: 'summer' },
     });
     await waitFor(() => expect(pending.some(({ url }) => url.includes('q=summer'))).toBe(true));
@@ -1123,7 +1280,7 @@ describe('collection creation and recovery', () => {
     const collection = { id: '3', name: 'Quiet things', count: 0, cover: null, previews: [] };
     const element = (
       <NextIntlClientProvider locale="en" messages={messages}>
-        <Collections initialCollections={[collection]} />
+        <Collections initialCollections={collectionPage([collection]) as CollectionPage} />
       </NextIntlClientProvider>
     );
     const { rerender } = hydrate(element);
@@ -1132,10 +1289,12 @@ describe('collection creation and recovery', () => {
     state.revision++;
     rerender(
       <NextIntlClientProvider locale="en" messages={messages}>
-        <Collections initialCollections={[collection]} />
+        <Collections initialCollections={collectionPage([collection]) as CollectionPage} />
       </NextIntlClientProvider>,
     );
-    await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/collections'));
+    await waitFor(() =>
+      expect(state.api).toHaveBeenCalledWith('/api/v1/collections?order=newest&page=1'),
+    );
   });
   it.each(['resolves', 'rejects'])(
     'ignores a collection request that %s after leaving the page',
@@ -1144,7 +1303,7 @@ describe('collection creation and recovery', () => {
       state.api.mockReturnValue(
         new Promise((resolve, reject) => {
           settle = () =>
-            outcome === 'resolves' ? resolve({ collections: [] }) : reject(new Error('offline'));
+            outcome === 'resolves' ? resolve(collectionPage([])) : reject(new Error('offline'));
         }),
       );
       const error = vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -1155,47 +1314,80 @@ describe('collection creation and recovery', () => {
       error.mockRestore();
     },
   );
-  it('searches collection names and sorts results by creation order', async () => {
-    const collections = Array.from({ length: 48 }, (_, index) => ({
-      id: String(48 - index),
-      name: index === 0 ? 'Été 2026' : index === 47 ? 'Été 2025' : `Collection ${48 - index}`,
-      count: 0,
-      cover: null,
-      previews: [],
-    }));
-    state.api.mockResolvedValue({ collections });
+  // A stand-in for the server: name search, order and 40-item pages, like listCollections.
+  function serveCollections(all: LibraryCollection[]) {
+    state.api.mockImplementation(async (url: string) => {
+      const params = new URL(url, 'http://local').searchParams;
+      const q = (params.get('q') || '').toLowerCase();
+      const page = Number(params.get('page'));
+      const matches = all.filter((item) => item.name.toLowerCase().includes(q));
+      if (params.get('order') === 'oldest') matches.reverse();
+      return collectionPage(matches.slice((page - 1) * 40, page * 40), {
+        total: matches.length,
+        page,
+        hasMore: page * 40 < matches.length,
+      });
+    });
+  }
+  const many = Array.from({ length: 48 }, (_, index) => ({
+    ...collection,
+    id: String(48 - index),
+    name: `Collection ${48 - index}`,
+  }));
+  const hrefs = () => screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+  it('pages, searches and sorts collections on the server', async () => {
+    serveCollections(many);
     render(collectionsTree());
     await screen.findByText('48 collections');
-    const search = screen.getByRole('textbox', { name: 'Search collections' });
-    fireEvent.change(search, { target: { value: '  ETE  ' } });
-    expect(screen.getByText('2 collections')).toBeVisible();
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/collections/48',
-      '/collections/1',
-    ]);
+    expect(hrefs()).toHaveLength(40);
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(hrefs()).toHaveLength(48));
+    expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+
+    const search = screen.getByRole('searchbox', { name: 'Search collections' });
+    fireEvent.change(search, { target: { value: '  COLLECTION 4  ' } });
+    await screen.findByText('10 collections');
+    expect(state.api).toHaveBeenLastCalledWith(
+      '/api/v1/collections?q=COLLECTION+4&order=newest&page=1',
+    );
+    expect(hrefs()[0]).toBe('/collections/48');
 
     fireEvent.keyDown(screen.getByRole('button', { name: 'Sort collections: Newest first' }), {
       key: 'Enter',
     });
     fireEvent.click(screen.getByRole('menuitemradio', { name: 'Oldest first' }), { detail: 1 });
-    const sort = screen.getByRole('button', { name: 'Sort collections: Oldest first' });
-    expect(sort).toHaveAttribute('data-pointer-selection');
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      '/collections/1',
-      '/collections/48',
-    ]);
+    await waitFor(() => expect(hrefs()[0]).toBe('/collections/4'));
 
     fireEvent.change(search, { target: { value: 'no matches here' } });
-    const empty = screen.getByRole('heading', { name: 'No matching collections' });
-    expect(empty).toBeVisible();
+    const empty = await screen.findByRole('heading', { name: 'No matching collections' });
     fireEvent.click(within(empty.parentElement!).getByRole('button', { name: 'Clear search' }));
-    expect(screen.getByText('48 collections')).toBeVisible();
-    expect(sort).toBeVisible();
-    fireEvent.keyDown(sort, { key: 'Enter' });
-    expect(sort).not.toHaveAttribute('data-pointer-selection');
+    await screen.findByText('48 collections');
+  });
+  it('never lets an older search overwrite a newer one', async () => {
+    let finishOld!: (value: ReturnType<typeof collectionPage>) => void;
+    state.api.mockImplementation((url: string) => {
+      if (url.includes('q=old'))
+        return new Promise((resolve) => {
+          finishOld = resolve;
+        });
+      if (url.includes('q=new'))
+        return Promise.resolve(collectionPage([{ ...collection, id: '9', name: 'New result' }]));
+      return Promise.resolve(collectionPage([]));
+    });
+    render(collectionsTree());
+    const search = await screen.findByRole('searchbox', { name: 'Search collections' });
+    fireEvent.change(search, { target: { value: 'old' } });
+    await waitFor(() => expect(finishOld).toBeTypeOf('function'));
+    fireEvent.change(search, { target: { value: 'new' } });
+    await screen.findByText('New result');
+    await act(async () =>
+      finishOld(collectionPage([{ ...collection, id: '8', name: 'Stale result' }])),
+    );
+    expect(screen.getByText('New result')).toBeVisible();
+    expect(screen.queryByText('Stale result')).not.toBeInTheDocument();
   });
   it('cancels collection creation without submitting the form', async () => {
-    state.api.mockResolvedValue({ collections: [] });
+    state.api.mockResolvedValue(collectionPage([]));
     render(collectionsTree());
     await screen.findByText(messages.shelf.noCollections);
     expect(screen.queryByRole('button', { name: messages.shelf.drop })).not.toBeInTheDocument();
@@ -1208,7 +1400,7 @@ describe('collection creation and recovery', () => {
     expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);
   });
   it('creates a collection and clears the form on success', async () => {
-    state.api.mockResolvedValue({ collections: [] });
+    state.api.mockResolvedValue(collectionPage([]));
     render(collectionsTree());
     await screen.findByText(messages.shelf.noCollections);
     fireEvent.click(screen.getAllByRole('button', { name: messages.shelf.newCollection })[1]);
@@ -1232,7 +1424,7 @@ describe('collection creation and recovery', () => {
     state.api.mockImplementation(async (_url, options) => {
       if (options?.method)
         throw invalid ? new ShelfApiError('invalidName', 400) : new Error('offline');
-      return { collections: [] };
+      return collectionPage([]);
     });
     render(collectionsTree());
     fireEvent.click(screen.getAllByRole('button', { name: messages.shelf.newCollection })[0]);
@@ -1247,12 +1439,16 @@ describe('collection creation and recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
-  it('reports a collection fetch failure and exposes refresh', async () => {
-    state.api.mockRejectedValue(new Error('offline'));
+  it('keeps a failed collection load distinct from an empty list and retries it', async () => {
+    state.api.mockRejectedValueOnce(new Error('offline'));
+    state.api.mockResolvedValue(collectionPage([]));
     render(collectionsTree());
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+    expect(screen.queryByText(messages.shelf.noCollections)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
-    expect(state.refresh).toHaveBeenCalled();
+    expect(await screen.findByText(messages.shelf.noCollections)).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(state.refresh).not.toHaveBeenCalled();
   });
 });
 
@@ -1273,7 +1469,7 @@ it('connects mobile viewer navigation, favorite, sharing and management to libra
   const writeText = vi.fn().mockResolvedValue(undefined);
   vi.stubGlobal('navigator', { clipboard: { writeText } });
   state.api.mockImplementation(async (url, options) => {
-    if (url === '/api/v1/collections') return { collections: [] };
+    if (isCollectionList(url)) return collectionPage([]);
     if (url.endsWith('/share')) {
       current = { ...current, shared: options?.method === 'POST' };
       return { file: current, shareUrl: 'http://local/s/id' };
@@ -1316,10 +1512,9 @@ it('connects mobile viewer navigation, favorite, sharing and management to libra
   fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
   const organize = screen.getByRole('dialog', { name: 'Add to collection' });
   expect(within(organize).queryByRole('link', { name: 'Collections' })).not.toBeInTheDocument();
-  expect(within(organize).getByRole('textbox', { name: /^Collection name/ })).toHaveAttribute(
-    'maxlength',
-    '50',
-  );
+  expect(
+    await within(organize).findByRole('textbox', { name: /^Collection name/ }),
+  ).toHaveAttribute('maxlength', '100');
   expect(within(organize).getByRole('button', { name: 'Create and add files' })).toBeDisabled();
 });
 
@@ -1330,16 +1525,22 @@ describe('inline organization collection creation', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
-    fireEvent.change(within(dialog).getByRole('textbox', { name: /^Collection name/ }), {
+    fireEvent.change(await within(dialog).findByRole('textbox', { name: /^Collection name/ }), {
       target: { value: 'New home' },
     });
     return within(dialog);
   }
   function mockEmpty(create: () => Promise<unknown>, members = () => Promise.resolve({})) {
     const base = state.api.getMockImplementation()!;
+    let created = false;
     state.api.mockImplementation((url: string, options?: RequestInit) => {
-      if (url === '/api/v1/collections')
-        return options?.method === 'POST' ? create() : Promise.resolve({ collections: [] });
+      if (url === '/api/v1/collections' && options?.method === 'POST')
+        return create().then((result) => {
+          created = true;
+          return result;
+        });
+      if (isCollectionList(url))
+        return Promise.resolve(collectionPage(created ? [collection] : []));
       if (url.endsWith('/members')) return members();
       return base(url, options);
     });
@@ -1373,7 +1574,7 @@ describe('inline organization collection creation', () => {
       fireEvent.click(dialog.getByRole('button', { name: 'Create and add files' }));
       expect(await dialog.findByRole('alert')).toHaveTextContent(
         invalid
-          ? messages.shelf.invalidCollectionName.replace('{max}', '50')
+          ? messages.shelf.invalidCollectionName.replace('{max}', '100')
           : messages.shelf.requestFailed,
       );
       expect(dialog.getByRole('textbox', { name: /^Collection name/ })).toHaveValue('New home');
@@ -1415,7 +1616,7 @@ describe('inline organization collection creation', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select Other.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
-    const row = screen.getByText('Quiet things').closest('.membership-row')!;
+    const row = (await screen.findByText('Quiet things')).closest('.membership-row')!;
     expect(
       within(row as HTMLElement).getByRole('button', { name: 'Add', exact: true }),
     ).toBeEnabled();
@@ -1434,6 +1635,61 @@ describe('inline organization collection creation', () => {
       body: JSON.stringify({ ids: ['1', '2'] }),
     });
   });
+});
+
+it('loads the new collection when the page moves to another collection', async () => {
+  const initialData = { page: { files: [file], total: 1, page: 1, hasMore: false }, collection };
+  const base = state.api.getMockImplementation()!;
+  state.api.mockImplementation((url: string, options?: RequestInit) =>
+    url === '/api/v1/collections/4'
+      ? Promise.resolve({ collection: { ...collection, id: '4', name: 'Other place' } })
+      : base(url, options),
+  );
+  const { rerender } = hydrate(tree({ initialData, collectionId: '3' }));
+  expect(state.api).not.toHaveBeenCalledWith('/api/v1/collections/3');
+  rerender(tree({ initialData, collectionId: '4' }));
+  await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/collections/4'));
+  expect(await screen.findByRole('heading', { name: 'Other place' })).toBeVisible();
+});
+
+it('focuses the name field when the picker finds no collections at all', async () => {
+  const base = state.api.getMockImplementation()!;
+  state.api.mockImplementation((url: string, options?: RequestInit) =>
+    isCollectionList(url) ? Promise.resolve(collectionPage([])) : base(url, options),
+  );
+  render(tree());
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
+  const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
+  const field = await within(dialog).findByRole('textbox', { name: /^Collection name/ });
+  await waitFor(() => expect(field).toHaveFocus());
+  expect(within(dialog).queryByRole('searchbox')).not.toBeInTheDocument();
+});
+
+it('keeps current collections visible while a new search is loading', async () => {
+  let finish!: (value: ReturnType<typeof collectionPage>) => void;
+  state.api.mockImplementation((url: string) =>
+    url.includes('q=')
+      ? new Promise((resolve) => {
+          finish = resolve;
+        })
+      : Promise.resolve(collectionPage([collection])),
+  );
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <Collections />
+    </NextIntlClientProvider>,
+  );
+  await screen.findByText('Quiet things');
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search collections' }), {
+    target: { value: 'Other' },
+  });
+  await waitFor(() => expect(finish).toBeTypeOf('function'));
+  expect(screen.getByText('Quiet things')).toBeVisible();
+  expect(screen.getByRole('status')).toBeInTheDocument();
+  await act(async () => finish(collectionPage([{ ...collection, id: '5', name: 'Other' }])));
+  expect(await screen.findByText('Other')).toBeVisible();
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
 describe('library edge cases', () => {
@@ -1475,20 +1731,23 @@ describe('library edge cases', () => {
     expect(scrollTo).toHaveBeenLastCalledWith({ left: 100, behavior: 'smooth' });
     await act(async () => {});
   });
-  it('ignores collections that arrive after unmounting', async () => {
+  it('ignores collection details that arrive after unmounting', async () => {
     let finish!: (value: unknown) => void;
     const base = state.api.getMockImplementation()!;
     state.api.mockImplementation((url: string, options?: RequestInit) =>
-      url === '/api/v1/collections'
+      url === '/api/v1/collections/3'
         ? new Promise((resolve) => {
             finish = resolve;
           })
         : base(url, options),
     );
-    const view = render(tree());
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const view = render(tree({ collectionId: '3' }));
     await waitFor(() => expect(finish).toBeDefined());
     view.unmount();
-    await act(async () => finish({ collections: [] }));
+    await act(async () => finish({ collection }));
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
   it('ignores a stale pagination failure after the search changes', async () => {
     const pending: Array<{
@@ -1497,7 +1756,7 @@ describe('library edge cases', () => {
       resolve: (value: unknown) => void;
     }> = [];
     state.api.mockImplementation((url: string) => {
-      if (url === '/api/v1/collections') return Promise.resolve({ collections: [] });
+      if (isCollectionList(url)) return Promise.resolve(collectionPage([]));
       return new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
     });
     render(tree());
@@ -1505,7 +1764,7 @@ describe('library edge cases', () => {
     await act(async () => pending[0].resolve({ files: [file], page: 1, total: 2, hasMore: true }));
     fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
     await waitFor(() => expect(pending).toHaveLength(2));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Search files' }), {
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search files' }), {
       target: { value: 'summer' },
     });
     await waitFor(() => expect(pending).toHaveLength(3));
@@ -1555,7 +1814,7 @@ describe('library edge cases', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Add', exact: true }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Add', exact: true }));
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(screen.getByRole('dialog', { name: 'Add to collection' })).toBeInTheDocument();
     await act(async () => finish({}));
@@ -1566,16 +1825,14 @@ describe('library edge cases', () => {
   it('does not create an unnamed collection from the organization form', async () => {
     const base = state.api.getMockImplementation()!;
     state.api.mockImplementation((url: string, options?: RequestInit) =>
-      url === '/api/v1/collections' ? Promise.resolve({ collections: [] }) : base(url, options),
+      isCollectionList(url) ? Promise.resolve(collectionPage([])) : base(url, options),
     );
     render(tree());
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
     fireEvent.submit(
-      within(dialog)
-        .getByRole('textbox', { name: /^Collection name/ })
-        .closest('form')!,
+      (await within(dialog).findByRole('textbox', { name: /^Collection name/ })).closest('form')!,
     );
     expect(state.api).not.toHaveBeenCalledWith(
       '/api/v1/collections',
@@ -1588,7 +1845,7 @@ describe('library edge cases', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Remove from collection' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Remove from collection' }));
     expect(await within(dialog).findByRole('button', { name: 'Add', exact: true })).toBeEnabled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(state.refresh).toHaveBeenCalled());
@@ -1611,8 +1868,8 @@ describe('library edge cases', () => {
   });
   it('names an unknown collection generically when renaming or deleting it', async () => {
     render(tree({ collectionId: '9' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Rename collection' }));
-    expect(screen.getByRole('textbox', { name: /^Collection name/ })).toHaveValue('');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit collection' }));
+    expect(screen.getByRole('textbox', { name: /^Title/ })).toHaveValue('');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete collection' }));
     expect(
@@ -1623,7 +1880,7 @@ describe('library edge cases', () => {
   });
   it('drops a selected file renamed out of the active search', async () => {
     render(tree());
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Search files' }), {
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search files' }), {
       target: { value: 'Quiet' },
     });
     await waitFor(() => expect(state.api).toHaveBeenCalledWith(expect.stringContaining('q=Quiet')));

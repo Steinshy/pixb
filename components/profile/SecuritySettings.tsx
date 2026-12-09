@@ -10,6 +10,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { Dialog } from '@/components/shelf/Dialog';
 import { SecuritySettingsModals } from '@/components/profile/SecuritySettingsModals';
 import { type PasskeyItem, useSecuritySettings } from '@/components/profile/useSecuritySettings';
+import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
 
 const SecuritySettings: FC = (): JSX.Element => {
   const t = useTranslations('security');
@@ -57,8 +58,6 @@ const SecuritySettings: FC = (): JSX.Element => {
               {security.totpEnabled && (
                 <Button
                   ref={regenerateCodesButton}
-                  size="sm"
-                  variant="flat"
                   startContent={<RefreshCw size={14} />}
                   onPress={security.openRegenerateModal}
                 >
@@ -66,16 +65,11 @@ const SecuritySettings: FC = (): JSX.Element => {
                 </Button>
               )}
               {security.totpEnabled ? (
-                <Button size="sm" color="danger" onPress={security.disableModal.onOpen}>
+                <Button color="danger" onPress={security.disableModal.onOpen}>
                   {tc('disable')}
                 </Button>
               ) : (
-                <Button
-                  size="sm"
-                  variant="flat"
-                  onPress={security.handleEnableTotp}
-                  isLoading={security.totpSubmitting}
-                >
+                <Button onPress={security.handleEnableTotp} isLoading={security.totpSubmitting}>
                   {tc('enable')}
                 </Button>
               )}
@@ -85,9 +79,7 @@ const SecuritySettings: FC = (): JSX.Element => {
         {security.totpStatusError ? (
           <p className="shelf-error" role="alert">
             {t('failedLoadTotp')}{' '}
-            <button className="text-button" onClick={() => void security.fetchTotpStatus()}>
-              {t('retry')}
-            </button>
+            <TextButton onClick={() => void security.fetchTotpStatus()}>{t('retry')}</TextButton>
           </p>
         ) : (
           <p className="settings-feature-description">
@@ -104,9 +96,6 @@ const SecuritySettings: FC = (): JSX.Element => {
           </div>
           <Button
             ref={addPasskeyButton}
-            className="max-[700px]:min-h-11"
-            size="sm"
-            variant="flat"
             startContent={<Plus size={14} />}
             onPress={security.passkeyModal.onOpen}
             isDisabled={security.passkeysError}
@@ -119,9 +108,7 @@ const SecuritySettings: FC = (): JSX.Element => {
         {security.passkeysError && (
           <p className="shelf-error" role="alert">
             {t('failedLoadPasskeys')}{' '}
-            <button className="text-button" onClick={() => void security.fetchPasskeys()}>
-              {t('retry')}
-            </button>
+            <TextButton onClick={() => void security.fetchPasskeys()}>{t('retry')}</TextButton>
           </p>
         )}
         {!security.passkeysError && security.passkeys.length > 0 && (
@@ -150,11 +137,8 @@ const SecuritySettings: FC = (): JSX.Element => {
                   </p>
                 </div>
                 <Button
-                  size="sm"
                   color="danger"
-                  variant="flat"
                   isIconOnly
-                  className="max-[700px]:size-11 motion-safe:transition-[background-color,color,scale] motion-safe:duration-(--motion-fast) motion-safe:ease-(--motion-ease) motion-safe:active:scale-[0.97]"
                   aria-label={t('deletePasskeyFor', { name: passkey.name })}
                   onPress={(event) => {
                     event.currentTarget.focus({ preventScroll: true });
@@ -194,16 +178,15 @@ const SecuritySettings: FC = (): JSX.Element => {
               <Button isDisabled={deleting} onPress={closeDeleteDialog}>
                 {tc('cancel')}
               </Button>
-              <button
-                type="button"
-                className="button primary-button"
+              <ActionButton
+                primary
                 disabled={deleting}
                 aria-busy={deleting || undefined}
                 onClick={() => void confirmDeletePasskey()}
               >
                 {deleting && <LoadingMark size={18} />}
                 {t('deletePasskey')}
-              </button>
+              </ActionButton>
             </div>
           </div>
         </Dialog>

@@ -94,7 +94,6 @@ const ForgotPasswordForm: FC = (): JSX.Element => {
                 <Button
                   color="primary"
                   fullWidth
-                  size="lg"
                   isLoading={submitting}
                   isDisabled={submitting}
                   onPress={handleSubmit}

@@ -15,6 +15,8 @@ import { ArrowRight, Fingerprint, UserRound } from 'lucide-react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { PasswordField, PasswordFields } from '@/components/ui/PasswordField';
 import { FormError } from '@/components/ui/FormError';
+import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
+import { Input } from '@/components/ui/primitives';
 export function AuthForm({
   setup = false,
   emailConfigured = false,
@@ -190,66 +192,56 @@ export function AuthForm({
         )}
         {challenge ? (
           <>
-            <label>
-              {t(recovery ? 'recoveryCode' : 'twoFactor')}
-              <input
-                name="code"
-                required
-                autoComplete="one-time-code"
-                inputMode={recovery ? 'text' : 'numeric'}
-                autoFocus
-              />
-            </label>
-            <button className="text-button" type="button" onClick={() => setRecovery((v) => !v)}>
+            <Input
+              label={t(recovery ? 'recoveryCode' : 'twoFactor')}
+              name="code"
+              required
+              autoComplete="one-time-code"
+              inputMode={recovery ? 'text' : 'numeric'}
+              autoFocus
+            />
+            <TextButton onClick={() => setRecovery((v) => !v)}>
               {t(recovery ? 'useAuthenticator' : 'useRecoveryCode')}
-            </button>
+            </TextButton>
           </>
         ) : (
           <>
             {setup && (
-              <>
-                <div className="auth-field">
-                  <label htmlFor="auth-username">{t('username')}</label>
-                  <input
-                    id="auth-username"
-                    name="username"
-                    autoComplete="username"
-                    required
-                    minLength={USERNAME_MIN}
-                    maxLength={USERNAME_MAX}
-                    aria-invalid={!!fieldErrors.username || undefined}
-                    aria-describedby={fieldErrors.username ? 'auth-username-error' : undefined}
-                  />
-                  {fieldErrors.username && (
-                    <span className="form-field-error" id="auth-username-error">
-                      {fieldErrors.username}
-                    </span>
-                  )}
-                </div>
-              </>
+              <Input
+                className="auth-field"
+                id="auth-username"
+                label={t('username')}
+                name="username"
+                autoComplete="username"
+                required
+                minLength={USERNAME_MIN}
+                maxLength={USERNAME_MAX}
+                isInvalid={!!fieldErrors.username}
+                aria-describedby={fieldErrors.username ? 'auth-username-error' : undefined}
+              />
             )}
-            <div className="auth-field">
-              <label htmlFor={setup ? 'auth-email' : 'auth-login'}>
-                {t(setup ? 'email' : 'loginLabel')}
-              </label>
-              <div className={setup ? undefined : 'auth-login-input'}>
-                {!setup && <UserRound size={16} aria-hidden="true" />}
-                <input
-                  id={setup ? 'auth-email' : 'auth-login'}
-                  name={setup ? 'email' : 'login'}
-                  type={setup ? 'email' : 'text'}
-                  autoComplete={setup ? 'email' : 'username webauthn'}
-                  required
-                  aria-invalid={!!fieldErrors.email || undefined}
-                  aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
-                />
-              </div>
-              {fieldErrors.email && (
-                <span className="form-field-error" id="auth-email-error">
-                  {fieldErrors.email}
-                </span>
-              )}
-            </div>
+            {setup && fieldErrors.username && (
+              <span className="form-field-error" id="auth-username-error">
+                {fieldErrors.username}
+              </span>
+            )}
+            <Input
+              className="auth-field"
+              id={setup ? 'auth-email' : 'auth-login'}
+              label={t(setup ? 'email' : 'loginLabel')}
+              name={setup ? 'email' : 'login'}
+              type={setup ? 'email' : 'text'}
+              autoComplete={setup ? 'email' : 'username webauthn'}
+              required
+              startContent={!setup ? <UserRound size={16} aria-hidden="true" /> : undefined}
+              isInvalid={!!fieldErrors.email}
+              aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
+            />
+            {fieldErrors.email && (
+              <span className="form-field-error" id="auth-email-error">
+                {fieldErrors.email}
+              </span>
+            )}
             {setup ? (
               <PasswordFields
                 idPrefix="auth"
@@ -285,8 +277,10 @@ export function AuthForm({
             )}
           </>
         )}
-        <button
-          className="button primary-button auth-submit"
+        <ActionButton
+          className="auth-submit"
+          primary
+          type="submit"
           disabled={!!busy}
           aria-busy={busy === 'password' || undefined}
         >
@@ -294,22 +288,21 @@ export function AuthForm({
             ? t('working')
             : t(setup ? 'setupSubmit' : challenge ? 'verify' : 'loginSubmit')}
           {busy === 'password' ? <LoadingMark size={20} /> : <ArrowRight size={17} />}
-        </button>
+        </ActionButton>
         {!setup && !challenge && (
           <>
             <div className="auth-divider" aria-hidden="true">
               <span>{tc('or')}</span>
             </div>
-            <button
-              className="button auth-passkey"
-              type="button"
+            <ActionButton
+              className="auth-passkey"
               disabled={!!busy}
               aria-busy={busy === 'passkey' || undefined}
               onClick={() => void passkey()}
             >
               {busy === 'passkey' ? <LoadingMark size={20} /> : <Fingerprint size={19} />}
               {t(busy === 'passkey' ? 'passkeyWaiting' : 'signInPasskey')}
-            </button>
+            </ActionButton>
           </>
         )}
       </form>

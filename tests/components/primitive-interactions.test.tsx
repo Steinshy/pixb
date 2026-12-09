@@ -1,6 +1,15 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs';
 import React from 'react';
-import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   Avatar,
@@ -17,12 +26,41 @@ import {
   ToastProvider,
   addToast,
 } from '@/components/ui/primitives';
-vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
+import { Textarea } from '@/components/ui/Textarea';
+import { NumberInput } from '@/components/ui/NumberInput';
+import { PasswordField } from '@/components/ui/PasswordField';
+import { Switch } from '@/components/ui/Switch';
+vi.mock('next-intl', () => ({
+  useLocale: () => 'en',
+  useTranslations: () => (key: string) => key,
+}));
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
 describe('shared primitive interactions', () => {
+  it('exposes and changes switch state while respecting disabled state', () => {
+    const change = vi.fn();
+    const { rerender } = render(
+      <Switch aria-label="Sharing" isSelected={false} onValueChange={change} />,
+    );
+    const control = screen.getByRole('switch', { name: 'Sharing' });
+    expect(control).not.toBeChecked();
+    fireEvent.click(control);
+    expect(change).toHaveBeenCalledWith(true);
+    rerender(
+      <Switch
+        aria-label="Sharing"
+        isSelected
+        isDisabled
+        onValueChange={change}
+      />,
+    );
+    expect(control).toBeChecked();
+    expect(control).toBeDisabled();
+    fireEvent.click(control);
+    expect(change).toHaveBeenCalledOnce();
+  });
   it('renders icon-only children and alternate loading content', () => {
     const { rerender } = render(
       <Button isIconOnly aria-label="Add">
@@ -73,7 +111,7 @@ describe('shared primitive interactions', () => {
     fireEvent.click(screen.getByRole('button'));
     expect(press).toHaveBeenCalledOnce();
     rerender(
-      <Button isLoading isIconOnly onPress={press}>
+      <Button isLoading isIconOnly aria-label="Save" onPress={press}>
         save
       </Button>,
     );
@@ -88,25 +126,31 @@ describe('shared primitive interactions', () => {
     );
     expect(screen.getByRole('button')).toBeDisabled();
   });
-  it.each(['bordered', 'ghost', 'faded', 'flat', 'light', 'solid'] as const)(
-    'renders accessible %s button variants',
-    (variant) => {
-      render(
-        <Button
-          as="a"
-          href="/settings"
-          variant={variant}
-          size="full"
-          fullWidth
-          isIconOnly
-          aria-label="Settings"
-        >
-          S
-        </Button>,
-      );
-      expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
-    },
-  );
+  it('renders every button through the shared PixB looks', () => {
+    render(
+      <>
+        <Button>Cancel</Button>
+        <Button color="primary" fullWidth>
+          Save
+        </Button>
+        <Button color="danger">Disable</Button>
+        <Button isIconOnly color="danger" aria-label="Remove" className="-mr-2">
+          x
+        </Button>
+      </>,
+    );
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    expect(cancel).toHaveClass('button');
+    expect(cancel).not.toHaveClass('primary-button');
+    expect(cancel).toHaveAttribute('type', 'button');
+    expect(screen.getByRole('button', { name: 'Save' })).toHaveClass(
+      'button primary-button w-full',
+    );
+    expect(screen.getByRole('button', { name: 'Disable' })).toHaveClass('button danger-button');
+    const remove = screen.getByRole('button', { name: 'Remove' });
+    expect(remove).toHaveClass('icon-button danger-button -mr-2');
+    expect(remove).not.toHaveClass('button');
+  });
   it('falls back after image failure, retries changed sources, and handles loading avatars', () => {
     const press = vi.fn();
     const { rerender } = render(<Avatar src="/one.png" name="Ada" onPress={press} />);
@@ -134,6 +178,7 @@ describe('shared primitive interactions', () => {
       />,
     );
     const input = screen.getByLabelText('Name');
+    expect(input.parentElement).toHaveClass('pixb-field-control');
     expect(input).toBeRequired();
     expect(input).toHaveAccessibleDescription('Public name');
     fireEvent.change(input, { target: { value: 'Ada' } });
@@ -144,6 +189,108 @@ describe('shared primitive interactions', () => {
     expect(screen.getByLabelText('Name')).toBeDisabled();
     expect(screen.getByLabelText('Name')).toHaveAttribute('readonly');
     expect(screen.getByLabelText('Name')).toHaveAccessibleDescription('Required');
+  });
+  it('exposes textarea help, validation, and value changes', () => {
+    const change = vi.fn(),
+      value = vi.fn();
+    const { rerender } = render(
+      <Textarea
+        label="Message"
+        description="Optional note"
+        onChange={change}
+        onValueChange={value}
+      />,
+    );
+    const textarea = screen.getByLabelText('Message');
+    expect(textarea).toHaveClass('pixb-field-control');
+    expect(textarea.className).not.toContain('focus:outline');
+    expect(textarea).toHaveAccessibleDescription('Optional note');
+    fireEvent.change(textarea, { target: { value: 'Hello' } });
+    expect(change).toHaveBeenCalledOnce();
+    expect(value).toHaveBeenCalledWith('Hello');
+    rerender(<Textarea label="Message" errorMessage="Too long" isInvalid isDisabled />);
+    expect(screen.getByLabelText('Message')).toBeInvalid();
+    expect(screen.getByLabelText('Message')).toBeDisabled();
+    expect(screen.getByLabelText('Message')).toHaveAccessibleDescription('Too long');
+  });
+  it('keeps editable field focus visible for pointer and keyboard input', () => {
+    const css = readFileSync('styles/interactions.css', 'utf8');
+    expect(css).toMatch(
+      /\.pixb-field-control:has\(> input\):focus-within,\s*textarea\.pixb-field-control:focus-visible,/,
+    );
+    expect(css).toMatch(
+      /:root:not\(\[data-focus-modality='pointer'\]\)\s*body\s*\.pixb-field-control:has\(> button\[data-field-trigger\]:focus-visible\)/,
+    );
+  });
+  it('lets the shared password field fill its form row', () => {
+    render(<PasswordField label="Password" />);
+    expect(screen.getByLabelText('Password').closest('.password-field')).toHaveClass('w-full');
+  });
+  it('uses the shared field surface for number controls and clamps step buttons', () => {
+    function Harness() {
+      const [value, setValue] = React.useState('2');
+      return <NumberInput label="Copies" min={1} max={3} value={value} onValueChange={setValue} />;
+    }
+    render(<Harness />);
+    const input = screen.getByRole('spinbutton', { name: 'Copies' });
+    expect(input.parentElement).toHaveClass('pixb-field-control');
+    fireEvent.click(screen.getByRole('button', { name: 'increase' }));
+    expect(input).toHaveValue(3);
+    fireEvent.click(screen.getByRole('button', { name: 'increase' }));
+    expect(input).toHaveValue(3);
+    fireEvent.click(screen.getByRole('button', { name: 'decrease' }));
+    expect(input).toHaveValue(2);
+  });
+  it('clamps number steppers, supports empty values, and disables their actions', () => {
+    const ref = React.createRef<HTMLInputElement>();
+    const value = vi.fn();
+    const { rerender } = render(
+      <NumberInput
+        ref={ref}
+        aria-label="Amount"
+        min={-1}
+        max={1}
+        step={0.5}
+        defaultValue=""
+        onValueChange={value}
+        endContent={<span>unit</span>}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'increase' }));
+    expect(value).toHaveBeenLastCalledWith('-1');
+    expect(ref.current).toHaveValue(-1);
+    fireEvent.click(screen.getByRole('button', { name: 'decrease' }));
+    expect(value).toHaveBeenLastCalledWith('-1');
+    expect(screen.getByText('unit')).toBeVisible();
+    rerender(<NumberInput aria-label="Amount" step="any" isDisabled />);
+    expect(screen.getByRole('button', { name: 'increase' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'decrease' })).toBeDisabled();
+    rerender(<NumberInput aria-label="Amount" isReadOnly />);
+    expect(screen.getByRole('button', { name: 'increase' })).toBeDisabled();
+  });
+  it('handles unbounded number steppers, invalid bounds, and callback refs', () => {
+    let node: HTMLInputElement | null = null;
+    const value = vi.fn();
+    const { rerender } = render(
+      <NumberInput
+        ref={(current) => {
+          node = current;
+        }}
+        aria-label="Amount"
+        min="invalid"
+        max="invalid"
+        defaultValue=""
+        onValueChange={value}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'increase' }));
+    expect(value).toHaveBeenLastCalledWith('0');
+    expect(node).toHaveValue(0);
+    rerender(<NumberInput aria-label="Amount" defaultValue="" />);
+    const input = screen.getByRole('spinbutton', { name: 'Amount' });
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'decrease' }));
+    expect(input).toHaveValue(0);
   });
   it('updates checkboxes in both directions and forwards click notifications', () => {
     const value = vi.fn(),
@@ -407,4 +554,87 @@ it('automatically dismisses expired notifications and cancels pending frames on 
   unmount();
   expect(cancel).toHaveBeenCalled();
   vi.useRealTimers();
+});
+describe('modal focus restoration', () => {
+  function Harness({
+    onCloseAutoFocus,
+    removeOpener = false,
+  }: {
+    onCloseAutoFocus?: (event: Event) => void;
+    removeOpener?: boolean;
+  }) {
+    const [open, setOpen] = React.useState(false);
+    const [opened, setOpened] = React.useState(false);
+    return (
+      <>
+        {!(removeOpener && opened) && (
+          <button
+            onClick={() => {
+              setOpen(true);
+              setOpened(true);
+            }}
+          >
+            Open
+          </button>
+        )}
+        <button>Elsewhere</button>
+        <Modal isOpen={open} onOpenChange={setOpen}>
+          <ModalContent onCloseAutoFocus={onCloseAutoFocus}>
+            <ModalHeader>Title</ModalHeader>
+            <ModalBody>
+              <input autoFocus aria-label="Name" />
+            </ModalBody>
+            <ModalFooter>
+              <Button onPress={() => setOpen(false)}>Cancel</Button>
+            </ModalFooter>
+          </ModalContent>
+        </Modal>
+      </>
+    );
+  }
+
+  async function openFrom(name = 'Open') {
+    const opener = screen.getByRole('button', { name });
+    opener.focus();
+    fireEvent.click(opener);
+    await screen.findByRole('dialog');
+    return opener;
+  }
+
+  it('returns focus to the element that opened a modal without a trigger', async () => {
+    render(<Harness />);
+    const opener = await openFrom();
+    expect(opener).not.toHaveFocus();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+
+    await openFrom();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+  });
+
+  it('keeps a caller-chosen close target and skips an opener that is gone', async () => {
+    const { unmount } = render(
+      <Harness
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          screen.getByRole('button', { name: 'Elsewhere' }).focus();
+        }}
+      />,
+    );
+    await openFrom();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
+    unmount();
+
+    render(<Harness removeOpener />);
+    await openFrom();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument();
+    expect(document.activeElement).toBe(document.body);
+  });
 });

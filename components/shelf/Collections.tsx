@@ -3,69 +3,36 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { CollectionCover } from './CollectionCover';
 import { FormError } from '@/components/ui/FormError';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { useLocale, useTranslations } from 'next-intl';
-import { Plus } from 'lucide-react';
+import { useTranslations } from 'next-intl';
+import { Link2, Plus } from 'lucide-react';
 import { shelfApi, ShelfApiError } from './api';
 import { Dialog } from './Dialog';
-import { Button } from '@/components/ui/primitives';
+import { Button, Input } from '@/components/ui/primitives';
 import { LibraryEmptyState } from './LibraryEmptyState';
 import { LibrarySearch } from './LibrarySearch';
 import { LibrarySort } from './LibrarySort';
 import { MotionGrid } from '@/components/ui/MotionGrid';
 import { useShelfUploads } from './ShelfUploads';
-import type { LibraryCollection } from '@/types/library';
+import type { CollectionPage } from '@/types/library';
 import { COLLECTION_NAME_MAX_LENGTH } from '@/lib/config/library';
-import { useServerHydration } from '@/lib/hooks/useServerHydration';
+import { useCollectionPages, type CollectionOrder } from '@/lib/hooks/useCollectionPages';
+import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
 
-function normalizeSearch(text: string, locale: string) {
-  return text.toLocaleLowerCase(locale).normalize('NFD').replace(/\p{M}/gu, '');
-}
-
-export function Collections({
-  initialCollections,
-}: { initialCollections?: LibraryCollection[] } = {}) {
+export function Collections({ initialCollections }: { initialCollections?: CollectionPage } = {}) {
   const tc = useTranslations('common');
-  const locale = useLocale();
   const t = useTranslations('shelf'),
     { revision, refresh, notify } = useShelfUploads();
-  const serverHydration = useServerHydration();
-  const initialRequest = useRef(initialCollections !== undefined && serverHydration);
-  const initialRevalidation = useRef(initialCollections !== undefined && !serverHydration);
-  const [items, setItems] = useState<LibraryCollection[]>(initialCollections ?? []),
-    [query, setQuery] = useState(''),
-    [order, setOrder] = useState<'newest' | 'oldest'>('newest'),
+  const [query, setQuery] = useState(''),
+    [order, setOrder] = useState<CollectionOrder>('newest'),
     [open, setOpen] = useState(false),
     [name, setName] = useState(''),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState(''),
-    [loading, setLoading] = useState(initialCollections === undefined);
-  useEffect(() => {
-    if (initialRequest.current && revision === 0) return;
-    initialRequest.current = false;
-    let live = true;
-    if (!initialRevalidation.current) setLoading(true);
-    shelfApi<{ collections: LibraryCollection[] }>('/api/v1/collections')
-      .then((r) => {
-        if (live) {
-          setItems(r.collections);
-          setError('');
-        }
-      })
-      .catch(() => {
-        if (live) setError(t('requestFailed'));
-      })
-      .finally(() => {
-        if (live) {
-          initialRevalidation.current = false;
-          setLoading(false);
-        }
-      });
-    return () => {
-      live = false;
-    };
-  }, [revision, t]);
+    [error, setError] = useState('');
+  const pages = useCollectionPages({ query, order, revision, initial: initialCollections });
+  const results = pages.collections;
+  const loading = pages.loading;
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -89,13 +56,7 @@ export function Collections({
       setBusy(false);
     }
   }
-  const search = normalizeSearch(query.trim(), locale);
-  const matches = search
-    ? items.filter((item) => normalizeSearch(item.name, locale).includes(search))
-    : items;
-  // The Collections endpoint already returns a stable newest-first order.
-  const results = order === 'oldest' ? [...matches].reverse() : matches;
-  const noMatches = items.length > 0 && results.length === 0;
+  const noMatches = pages.searching && !loading && !pages.failed && results.length === 0;
 
   return (
     <>
@@ -115,18 +76,15 @@ export function Collections({
       <div className="library-heading collection-controls">
         <LibrarySearch scope="collections" value={query} onChange={setQuery} />
         <div className="sort">
-          {!loading && !error && results.length > 0 && (
-            <span>{t('collectionCount', { count: results.length })}</span>
+          {!loading && !pages.failed && pages.total > 0 && (
+            <span>{t('collectionCount', { count: pages.total })}</span>
           )}
           <LibrarySort scope="collections" value={order} onChange={setOrder} />
         </div>
       </div>
-      {error && !open && (
+      {pages.failed && !open && (
         <p role="alert">
-          {error}{' '}
-          <button className="text-button" onClick={refresh}>
-            {t('retry')}
-          </button>
+          {t('requestFailed')} <TextButton onClick={pages.retry}>{t('retry')}</TextButton>
         </p>
       )}
       {loading ? (
@@ -146,13 +104,34 @@ export function Collections({
               <CollectionCover previews={c.previews} priority={index < 6} />
               <div className="collection-info">
                 <h2 title={c.name}>{c.name}</h2>
-                <p>{t('collectionFileCount', { count: c.count })}</p>
+                <p>
+                  <span>{t('collectionFileCount', { count: c.count })}</span>
+                  {c.shared && (
+                    <span className="collection-shared-label">
+                      <Link2 size={12} aria-hidden="true" />
+                      {t('sharedCollection')}
+                    </span>
+                  )}
+                </p>
               </div>
             </Link>
           ))}
         </MotionGrid>
       )}
-      {!loading && !error && !results.length && (
+      {pages.refreshing && <LoadingState variant="inline" />}
+      {!loading && pages.hasMore && !pages.failed && (
+        <div className="load-more">
+          <ActionButton
+            disabled={pages.loadingMore}
+            aria-busy={pages.loadingMore || undefined}
+            onClick={() => void pages.loadMore()}
+          >
+            {pages.loadingMore && <LoadingMark size={18} />}
+            {t('loadMore')}
+          </ActionButton>
+        </div>
+      )}
+      {!loading && !pages.failed && !results.length && (
         <LibraryEmptyState
           variant={noMatches ? 'search' : 'collection'}
           title={t(noMatches ? 'noCollectionMatches' : 'noCollections')}
@@ -180,20 +159,18 @@ export function Collections({
         >
           <form className="shelf-form" onSubmit={create}>
             {error && <FormError message={error} />}
-            <label>
-              {t('collectionName')}
-              <input
-                autoComplete="off"
-                required
-                maxLength={COLLECTION_NAME_MAX_LENGTH}
-                aria-describedby="collection-name-length"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-              <small id="collection-name-length" className="collection-name-length">
-                {t('collectionNameLength', { count: name.length, max: COLLECTION_NAME_MAX_LENGTH })}
-              </small>
-            </label>
+            <Input
+              label={t('collectionName')}
+              autoComplete="off"
+              required
+              maxLength={COLLECTION_NAME_MAX_LENGTH}
+              description={t('collectionNameLength', {
+                count: name.length,
+                max: COLLECTION_NAME_MAX_LENGTH,
+              })}
+              value={name}
+              onValueChange={setName}
+            />
             <div className="dialog-actions">
               <Button isDisabled={busy} onPress={() => setOpen(false)}>
                 {tc('cancel')}

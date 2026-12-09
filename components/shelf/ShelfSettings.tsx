@@ -30,11 +30,13 @@ import { PasswordField, PasswordFields } from '@/components/ui/PasswordField';
 import { FormError } from '@/components/ui/FormError';
 import { MotionDetails } from '@/components/ui/MotionDetails';
 import { MotionPresence } from '@/components/ui/MotionPresence';
-import { Button, Checkbox } from '@/components/ui/primitives';
+import { Button, Checkbox, Input } from '@/components/ui/primitives';
+import { NumberInput } from '@/components/ui/NumberInput';
 import { getApiErrorMessage, getApiFieldErrors } from '@/lib/utils/apiErrorMessages';
 import { validateAccountForm } from '@/lib/utils/accountValidation';
 import { USERNAME_MIN, USERNAME_MAX } from '@/lib/utils/validationPatterns';
 import type { InstanceSettings } from '@/lib/server/instance';
+import { ActionButton, IconButton, TextButton } from '@/components/ui/ShelfButtons';
 type Section = 'account' | 'security' | 'sessions' | 'api' | 'instance' | 'users';
 const ACCOUNT_SECTIONS: readonly Section[] = ['account', 'security', 'sessions', 'api'];
 const ADMIN_SECTIONS: readonly Section[] = [...ACCOUNT_SECTIONS, 'instance', 'users'];
@@ -384,10 +386,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
           <h2>{t(`${section}Settings`)}</h2>
           {error && !dialog && (
             <p className="shelf-error" role="alert">
-              {error}{' '}
-              <button onClick={reload} className="text-button">
-                {t('retry')}
-              </button>
+              {error} <TextButton onClick={reload}>{t('retry')}</TextButton>
             </p>
           )}
           {loading ? (
@@ -416,8 +415,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                 <>
                   <div className="settings-section-heading">
                     <p className="settings-hint">{t('apiIntro')}</p>
-                    <button
-                      className="button"
+                    <ActionButton
                       onClick={() => {
                         setError('');
                         setScopes(['read', 'write']);
@@ -427,7 +425,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                     >
                       <Plus size={15} />
                       {t('createKey')}
-                    </button>
+                    </ActionButton>
                   </div>
                   <div className="settings-list">
                     {!keys.length && (
@@ -454,8 +452,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                                 })}
                           </small>
                         </span>
-                        <button
-                          className="icon-button"
+                        <IconButton
                           disabled={busy}
                           aria-label={t('revokeKey')}
                           aria-busy={removing === `/api/v1/api_keys/${key.id}` || undefined}
@@ -472,7 +469,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                           ) : (
                             <Trash2 size={15} />
                           )}
-                        </button>
+                        </IconButton>
                       </div>
                     ))}
                   </div>
@@ -587,8 +584,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                       {session.attributes.isCurrent ? (
                         <span className="settings-badge">{t('sessionCurrent')}</span>
                       ) : (
-                        <button
-                          className="button"
+                        <ActionButton
                           disabled={busy}
                           aria-busy={removing === `/api/v1/sessions/${session.id}` || undefined}
                           onClick={() =>
@@ -603,7 +599,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                             <LoadingMark size={18} />
                           )}
                           {t('revokeSession')}
-                        </button>
+                        </ActionButton>
                       )}
                       <MotionDetails className="settings-device-details">
                         <summary>{t('deviceDetails')}</summary>
@@ -628,8 +624,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                 <>
                   <div className="settings-section-heading">
                     <p className="settings-hint">{t('usersHint')}</p>
-                    <button
-                      className="button"
+                    <ActionButton
                       onClick={() => {
                         setEditing(null);
                         setUserRole('user');
@@ -639,7 +634,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                     >
                       <Plus size={15} />
                       {t('createUser')}
-                    </button>
+                    </ActionButton>
                   </div>
                   <div className="settings-list">
                     {users.map((item) => (
@@ -658,8 +653,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                           </small>
                         </div>
                         <div className="settings-row-actions">
-                          <button
-                            className="icon-button"
+                          <IconButton
                             aria-label={t('editUser')}
                             onClick={() => {
                               setEditing(item);
@@ -669,10 +663,9 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                             }}
                           >
                             <Pencil size={15} />
-                          </button>
+                          </IconButton>
                           {item.id !== user?.data?.id && (
-                            <button
-                              className="icon-button"
+                            <IconButton
                               aria-label={t('deleteUser')}
                               aria-busy={
                                 removing === `/api/v1/users/${item.id}/delete` || undefined
@@ -691,7 +684,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                               ) : (
                                 <Trash2 size={15} />
                               )}
-                            </button>
+                            </IconButton>
                           )}
                         </div>
                       </div>
@@ -759,7 +752,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                         </label>
                         <fieldset className="settings-instance-reveal" disabled={!useCustomAddress}>
                           <MotionPresence present={useCustomAddress}>
-                            <input
+                            <Input
                               className="settings-instance-address-input"
                               type="text"
                               aria-label={t('publicUrl')}
@@ -769,7 +762,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                               required
                               pattern={'.*\\S.*'}
                               value={customAddress}
-                              onChange={(e) => setCustomAddress(e.target.value)}
+                              onValueChange={setCustomAddress}
                             />
                           </MotionPresence>
                         </fieldset>
@@ -794,11 +787,10 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                         </Checkbox>
                         <fieldset className="settings-instance-reveal" disabled={!hasUploadLimit}>
                           <MotionPresence present={hasUploadLimit}>
-                            <label className="settings-instance-detail">
+                            <div className="settings-instance-detail">
                               <span id="instance-upload-size-label">{t('maxUploadSize')}</span>
-                              <span className="settings-instance-size">
-                                <input
-                                  type="number"
+                              <div className="settings-instance-size">
+                                <NumberInput
                                   min={1}
                                   max={Number.MAX_SAFE_INTEGER}
                                   step={1}
@@ -806,11 +798,11 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                                   value={uploadLimit}
                                   aria-labelledby="instance-upload-size-label"
                                   aria-describedby="instance-upload-unit"
-                                  onChange={(e) => setUploadLimit(e.target.value)}
+                                  onValueChange={setUploadLimit}
                                 />
                                 <span id="instance-upload-unit">{t('uploadSizeUnit')}</span>
-                              </span>
-                            </label>
+                              </div>
+                            </div>
                           </MotionPresence>
                         </fieldset>
                         <MotionPresence present={!hasUploadLimit}>
@@ -818,14 +810,15 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                         </MotionPresence>
                       </div>
                     </fieldset>
-                    <button
+                    <ActionButton
                       disabled={busy}
                       aria-busy={busy || undefined}
-                      className="button primary-button"
+                      primary
+                      type="submit"
                     >
                       {busy && <LoadingMark size={18} />}
                       {t('save')}
-                    </button>
+                    </ActionButton>
                   </form>
                   <MotionDetails className="settings-disclosure">
                     <summary>
@@ -852,64 +845,59 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                               setMail((prev) => ({ ...prev, pass: event.target.value }))
                             }
                           />
+                        ) : key === 'port' ? (
+                          <NumberInput
+                            key={key}
+                            label={t(`smtp_${key}`)}
+                            autoComplete="off"
+                            value={mail[key] ?? ''}
+                            onValueChange={(value) =>
+                              setMail((prev) => ({ ...prev, [key]: Number(value) }))
+                            }
+                          />
                         ) : (
-                          <label key={key}>
-                            {t(`smtp_${key}`)}
-                            <input
-                              type={key === 'port' ? 'number' : 'text'}
-                              autoComplete="off"
-                              value={mail[key] ?? ''}
-                              onChange={(e) =>
-                                setMail((prev) => ({
-                                  ...prev,
-                                  [key]: key === 'port' ? Number(e.target.value) : e.target.value,
-                                }))
-                              }
-                            />
-                          </label>
+                          <Input
+                            key={key}
+                            label={t(`smtp_${key}`)}
+                            autoComplete="off"
+                            value={mail[key] ?? ''}
+                            onValueChange={(value) =>
+                              setMail((prev) => ({ ...prev, [key]: value }))
+                            }
+                          />
                         ),
                       )}
-                      <label className="check-row">
-                        <input
-                          type="checkbox"
-                          checked={mail.secure}
-                          onChange={(e) =>
-                            setMail((prev) => ({ ...prev, secure: e.target.checked }))
-                          }
-                        />
+                      <Checkbox
+                        className="check-row"
+                        isSelected={mail.secure}
+                        onValueChange={(secure) => setMail((prev) => ({ ...prev, secure }))}
+                      >
                         {t('smtp_secure')}
-                      </label>
-                      <button
+                      </Checkbox>
+                      <ActionButton
                         disabled={busy}
                         aria-busy={busy || undefined}
-                        className="button primary-button"
+                        primary
+                        type="submit"
                       >
                         {busy && <LoadingMark size={18} />}
                         {t('save')}
-                      </button>
+                      </ActionButton>
                     </form>
                   </MotionDetails>
                 </div>
               )}
               {pages > 1 && (
                 <div className="settings-row">
-                  <button
-                    className="button"
-                    disabled={page <= 1}
-                    onClick={() => setPage((p) => p - 1)}
-                  >
+                  <ActionButton disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
                     {t('previousPage')}
-                  </button>
+                  </ActionButton>
                   <span>
                     {page} / {pages}
                   </span>
-                  <button
-                    className="button"
-                    disabled={page >= pages}
-                    onClick={() => setPage((p) => p + 1)}
-                  >
+                  <ActionButton disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
                     {t('nextPage')}
-                  </button>
+                  </ActionButton>
                 </div>
               )}
             </div>
@@ -936,9 +924,8 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
               <Button isDisabled={busy} onPress={() => setConfirmation(null)}>
                 {tc('cancel')}
               </Button>
-              <button
-                type="button"
-                className="button primary-button"
+              <ActionButton
+                primary
                 disabled={busy}
                 aria-busy={busy || undefined}
                 onClick={() => void confirmRemoval()}
@@ -951,7 +938,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                       ? 'revokeKey'
                       : 'deleteUser',
                 )}
-              </button>
+              </ActionButton>
             </div>
           </div>
         </Dialog>
@@ -1014,10 +1001,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
               )}
               {dialog === 'key' ? (
                 <>
-                  <label>
-                    {t('keyName')}
-                    <input name="name" required maxLength={20} />
-                  </label>
+                  <Input label={t('keyName')} name="name" required maxLength={20} />
                   <div className="auth-field">
                     <label htmlFor="settings-key-expiration">{t('expiration')}</label>
                     <input type="hidden" name="expiration" value={keyExpiration} />
@@ -1026,7 +1010,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                         <button
                           id="settings-key-expiration"
                           type="button"
-                          className="settings-role-trigger"
+                          className="settings-role-trigger pixb-field-control"
                           disabled={busy}
                         >
                           <span>
@@ -1097,8 +1081,8 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
               ) : (
                 <>
                   <div className="auth-field">
-                    <label htmlFor="settings-user-username">{t('username')}</label>
-                    <input
+                    <Input
+                      label={t('username')}
                       name="username"
                       {...fieldProps('username')}
                       required
@@ -1109,8 +1093,8 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                     {fieldHint('username')}
                   </div>
                   <div className="auth-field">
-                    <label htmlFor="settings-user-email">{t('email')}</label>
-                    <input
+                    <Input
+                      label={t('email')}
                       name="email"
                       {...fieldProps('email')}
                       type="email"
@@ -1136,11 +1120,10 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                     }}
                   />
                   <div className="auth-field">
-                    <label htmlFor="settings-user-quota">{t('quota')}</label>
-                    <input
+                    <NumberInput
+                      label={t('quota')}
                       name="quota"
                       {...fieldProps('quota')}
-                      type="number"
                       min={1}
                       step={1}
                       max={2147483647}
@@ -1157,7 +1140,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                       <DropdownMenu.Trigger asChild>
                         <button
                           type="button"
-                          className="settings-role-trigger"
+                          className="settings-role-trigger pixb-field-control"
                           {...fieldProps('role')}
                           disabled={busy}
                         >
@@ -1215,14 +1198,15 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                 >
                   {tc('cancel')}
                 </Button>
-                <button
-                  className="button primary-button"
+                <ActionButton
+                  primary
+                  type="submit"
                   disabled={busy || (dialog === 'key' && scopes.length === 0)}
                   aria-busy={busy || undefined}
                 >
                   {busy && <LoadingMark size={18} />}
                   {t(dialog === 'key' ? 'createKey' : editing ? 'save' : 'createUser')}
-                </button>
+                </ActionButton>
               </div>
             </form>
           )}

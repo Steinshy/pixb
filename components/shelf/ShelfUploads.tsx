@@ -9,6 +9,7 @@ import { addToast, ToastProvider, type ToastColor } from '@/components/ui/primit
 import UserContext from '@/lib/contexts/UserContext';
 import type { QuotaType, UserResponseType } from '@/types';
 import { shelfApi } from './api';
+import { IconButton } from '@/components/ui/ShelfButtons';
 
 const UPLOAD_QUEUE_DISMISS_MS = 2000;
 
@@ -25,7 +26,7 @@ type UploadContext = {
   choose: (collection?: string) => void;
   revision: number;
   refresh: () => void;
-  notify: (message: string, color?: ToastColor) => void;
+  notify: (message: string, color?: ToastColor, description?: string) => void;
   quota: QuotaType | null;
   pendingBytes: number;
   pendingFileCount: number;
@@ -102,7 +103,8 @@ export function ShelfUploads({ children }: { children: React.ReactNode }) {
     };
   }, [refreshQuota]);
   const notify = useCallback(
-    (title: string, color: ToastColor = 'success') => addToast({ title, color }),
+    (title: string, color: ToastColor = 'success', description?: string) =>
+      addToast({ title, color, description }),
     [],
   );
   const ensure = useCallback(async () => {
@@ -400,9 +402,8 @@ export function ShelfUploads({ children }: { children: React.ReactNode }) {
       >
         <header>
           <strong>{t('uploads')}</strong>
-          <button
+          <IconButton
             ref={clearButton}
-            className="icon-button"
             aria-label={t('clearCompleted')}
             onClick={() =>
               uppy.current
@@ -412,7 +413,7 @@ export function ShelfUploads({ children }: { children: React.ReactNode }) {
             }
           >
             <Check size={16} />
-          </button>
+          </IconButton>
         </header>
         <div className="upload-queue-list">
           <MotionList items={queue} getKey={(file) => file.id} getExitFocus={getClearButton}>
@@ -442,21 +443,16 @@ export function ShelfUploads({ children }: { children: React.ReactNode }) {
                   <progress max={100} value={file.progress} aria-label={file.name} />
                 </div>
                 {file.error && (
-                  <button
-                    className="icon-button"
-                    aria-label={t('retry')}
-                    onClick={() => void retry(file.id)}
-                  >
+                  <IconButton aria-label={t('retry')} onClick={() => void retry(file.id)}>
                     <RotateCw size={15} />
-                  </button>
+                  </IconButton>
                 )}
-                <button
-                  className="icon-button"
+                <IconButton
                   aria-label={t(file.complete ? 'dismiss' : 'cancelUpload')}
                   onClick={() => uppy.current?.removeFile(file.id)}
                 >
                   <X size={15} />
-                </button>
+                </IconButton>
               </div>
             )}
           </MotionList>

@@ -1,0 +1,65 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { useTranslations } from 'next-intl';
+import { ArrowUpRight, Link2 } from 'lucide-react';
+import type { MediaDisplayFile } from '@/types/library';
+import { FileIcon, FileThumbnail } from './FilePreview';
+
+export function MediaCard({
+  file,
+  priority = false,
+  shared = false,
+  selected = false,
+  controls,
+  onOpen,
+}: {
+  file: MediaDisplayFile;
+  priority?: boolean;
+  shared?: boolean;
+  selected?: boolean;
+  controls?: ReactNode;
+  onOpen: () => void;
+}) {
+  const t = useTranslations('shelf');
+  const statusId = `file-status-${file.id}`;
+  const visual = file.kind === 'image' || file.kind === 'video';
+  return (
+    <article
+      data-motion-key={file.id}
+      data-shared={shared}
+      className={`picture ${visual ? '' : 'nonvisual-card'} ${selected ? 'selected-card' : ''}`}
+    >
+      <button
+        className="picture-open"
+        aria-label={t('view', { name: file.name })}
+        aria-describedby={statusId}
+        onClick={onOpen}
+      >
+        <FileThumbnail file={file} priority={priority} />
+        <span className="image-shade" />
+        <span className="picture-caption" aria-hidden="true">
+          {file.kind !== 'image' && (
+            <span className="file-kind-indicator" title={t(`type_${file.kind}`)}>
+              <FileIcon kind={file.kind} size={14} />
+            </span>
+          )}
+          <span className="picture-caption-name" title={file.name}>
+            {file.name}
+          </span>
+          <span className="picture-caption-status" title={shared ? t('sharedFile') : undefined}>
+            <span className="file-sharing-indicator" data-shared={shared}>
+              <Link2 size={14} />
+            </span>
+            <ArrowUpRight className="picture-open-arrow" size={16} />
+          </span>
+        </span>
+      </button>
+      {controls}
+      <span className="sr-only" id={statusId}>
+        {t(`type_${file.kind}`)}
+        {shared && <> · {t('sharedFile')}</>}
+      </span>
+    </article>
+  );
+}

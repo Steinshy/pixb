@@ -7,6 +7,7 @@ import { ArrowRight, Plus } from 'lucide-react';
 import UserContext from '@/lib/contexts/UserContext';
 import { LibraryIllustration } from './LibraryIllustration';
 import { useShelfUploads } from './ShelfUploads';
+import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
 
 export function Welcome() {
   const t = useTranslations('shelf');
@@ -29,8 +30,8 @@ export function Welcome() {
       </h1>
       <p className="welcome-intro">{t('welcomeHint')}</p>
       <div className="welcome-actions">
-        <button
-          className="button primary-button"
+        <ActionButton
+          primary
           onClick={() => {
             // Keep the native picker inside the click gesture. The upload provider
             // and its input survive navigation between these authenticated pages.
@@ -40,11 +41,11 @@ export function Welcome() {
         >
           <Plus size={17} />
           {t('welcomeUpload')}
-        </button>
-        <button className="text-button" onClick={() => router.replace('/')}>
+        </ActionButton>
+        <TextButton onClick={() => router.replace('/')}>
           {t('welcomeExplore')}
           <ArrowRight size={16} />
-        </button>
+        </TextButton>
       </div>
     </section>
   );

@@ -3,7 +3,7 @@
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { CalendarArrowDown, CalendarArrowUp, Check, ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 
 const sortIcons = { newest: CalendarArrowDown, oldest: CalendarArrowUp } as const;
 
@@ -17,7 +17,6 @@ export function LibrarySort({
   scope?: 'files' | 'collections';
 }) {
   const t = useTranslations('shelf');
-  const [pickedWithPointer, setPickedWithPointer] = useState(false);
   const face = useRef<HTMLSpanElement>(null);
   const label = (order: 'newest' | 'oldest') => t(order === 'newest' ? 'latest' : 'oldest');
   const SelectedIcon = sortIcons[value];
@@ -27,12 +26,9 @@ export function LibrarySort({
         <button
           type="button"
           className="library-sort-trigger"
-          data-pointer-selection={pickedWithPointer || undefined}
           aria-label={t(scope === 'collections' ? 'sortCollectionsWithValue' : 'sortWithValue', {
             value: label(value),
           })}
-          onBlur={() => setPickedWithPointer(false)}
-          onKeyDown={() => setPickedWithPointer(false)}
           onPointerDown={(event) => {
             if (
               event.button !== 0 ||
@@ -72,12 +68,7 @@ export function LibrarySort({
             {(['newest', 'oldest'] as const).map((order) => {
               const Icon = sortIcons[order];
               return (
-                <DropdownMenu.RadioItem
-                  className="library-sort-option"
-                  key={order}
-                  value={order}
-                  onClick={(event) => setPickedWithPointer(event.detail > 0)}
-                >
+                <DropdownMenu.RadioItem className="library-sort-option" key={order} value={order}>
                   <span className="menu-option-label">
                     <Icon size={15} aria-hidden="true" />
                     <span className="menu-option-text">{label(order)}</span>

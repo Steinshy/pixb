@@ -17,6 +17,18 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('can render initially present content at its full size', () => {
+  render(
+    <MotionPresence present animateInitial={false}>
+      Share settings
+    </MotionPresence>,
+  );
+  expect(screen.getByText('Share settings').closest('.motion-presence')).toHaveAttribute(
+    'data-presence',
+    'open',
+  );
+});
+
 it('keeps closing content visible for its exit while removing its actions from interaction', () => {
   const view = render(
     <MotionPresence present>

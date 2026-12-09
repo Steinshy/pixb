@@ -6,8 +6,6 @@
     place-items: stretch;
   }
   .viewer.mobile-fullscreen {
-    display: flex;
-    flex-direction: column;
     width: 100%;
     height: 100dvh;
     max-height: none;
@@ -29,6 +27,13 @@
   .mobile-fullscreen > header .icon-button {
     width: 44px;
     height: 44px;
+  }
+  .mobile-fullscreen > .dialog-content {
+    display: flex;
+    min-height: 0;
+    flex: 1;
+    flex-direction: column;
+    overflow: hidden;
   }
   .mobile-viewer-media {
     position: relative;
@@ -106,6 +111,10 @@
     height: 44px;
     border-radius: 999px;
   }
+  .mobile-viewer-pagination button:disabled:not([aria-busy='true']) {
+    opacity: 0;
+    pointer-events: none;
+  }
   .mobile-viewer-footer {
     display: block;
     flex-shrink: 0;
@@ -140,6 +149,9 @@
     gap: 8px;
     padding: 0 max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom))
       max(12px, env(safe-area-inset-left));
+  }
+  .mobile-viewer-public-actions {
+    grid-template-columns: minmax(0, 1fr);
   }
   .mobile-viewer-actions :is(button, a) {
     display: flex;
@@ -191,8 +203,7 @@
     padding: 4px max(20px, env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom))
       max(20px, env(safe-area-inset-left));
   }
-  .mobile-sheet > .shelf-form {
-    overflow-y: auto;
+  .mobile-sheet > .dialog-content > .shelf-form {
     padding-bottom: calc(24px + env(safe-area-inset-bottom));
   }
   .mobile-viewer-details {
@@ -262,6 +273,11 @@
   }
   .mobile-viewer-actions :is(button, a):active {
     transform: scale(0.96);
+  }
+  .mobile-viewer-pagination button {
+    transition:
+      opacity var(--motion-fast) var(--motion-ease),
+      background-color var(--motion-fast) var(--motion-ease);
   }
 }
 @media (max-width: 700px) and (prefers-reduced-motion: reduce),

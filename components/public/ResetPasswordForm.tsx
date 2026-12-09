@@ -73,7 +73,7 @@ const ResetPasswordForm: FC = (): JSX.Element => {
                 {t('invalidToken')}
               </Alert>
               <Link href="/login">
-                <Button color="primary" fullWidth size="lg">
+                <Button color="primary" fullWidth>
                   {t('goToLogin')}
                 </Button>
               </Link>
@@ -97,7 +97,7 @@ const ResetPasswordForm: FC = (): JSX.Element => {
                 {t('success')}
               </Alert>
               <Link href="/login">
-                <Button color="primary" fullWidth size="lg">
+                <Button color="primary" fullWidth>
                   {t('goToLogin')}
                 </Button>
               </Link>
@@ -141,7 +141,6 @@ const ResetPasswordForm: FC = (): JSX.Element => {
             <Button
               color="primary"
               fullWidth
-              size="lg"
               isLoading={submitting}
               isDisabled={submitting}
               onPress={handleSubmit}

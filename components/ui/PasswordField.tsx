@@ -3,10 +3,12 @@ import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react
 import { useTranslations } from 'next-intl';
 import { Eye, EyeOff, Lock, Shuffle } from 'lucide-react';
 import PasswordStrengthIndicator from './PasswordStrengthIndicator';
+import { Input } from './primitives';
+import { IconButton } from './ShelfButtons';
 import { generatePassword } from '@/lib/utils/password';
 import { PASSWORD_MIN } from '@/lib/utils/validationPatterns';
 
-type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'color' | 'size'> & {
   label: string;
   labelAction?: ReactNode;
   error?: string;
@@ -33,60 +35,60 @@ export function PasswordField({
   const helpId = `${inputId}-help`,
     errorId = `${inputId}-error`;
   return (
-    <div className="auth-field password-field">
-      <div className="auth-label-row">
-        <label htmlFor={inputId}>{label}</label>
-        {labelAction}
-      </div>
-      <div className="auth-password" data-invalid={error ? 'true' : undefined}>
-        <Lock size={16} className="password-field-lock" aria-hidden="true" />
-        <input
-          {...props}
-          id={inputId}
-          type={visible ? 'text' : 'password'}
-          onChange={(event) => {
-            setTyped(event.currentTarget.value);
-            onChange?.(event);
-          }}
-          aria-invalid={error ? true : props['aria-invalid']}
-          aria-describedby={
-            [props['aria-describedby'], showStrength ? helpId : '', error ? errorId : '']
-              .filter(Boolean)
-              .join(' ') || undefined
-          }
-        />
-        {onGenerate && (
-          <button
-            type="button"
-            className="auth-password-toggle"
-            aria-label={t('generate')}
-            aria-controls={inputId}
-            disabled={props.disabled || props.readOnly}
-            onClick={onGenerate}
-          >
-            <Shuffle size={17} aria-hidden="true" />
-          </button>
-        )}
-        <button
-          type="button"
-          className="auth-password-toggle"
-          aria-controls={inputId}
-          aria-pressed={visible}
-          disabled={props.disabled}
-          aria-label={t(
-            confirmation
-              ? visible
-                ? 'hidePasswordConfirmation'
-                : 'showPasswordConfirmation'
-              : visible
-                ? 'hidePassword'
-                : 'showPassword',
-          )}
-          onClick={() => setVisible((value) => !value)}
-        >
-          {visible ? <EyeOff size={17} /> : <Eye size={17} />}
-        </button>
-      </div>
+    <div className="password-field w-full">
+      <Input
+        {...props}
+        id={inputId}
+        label={label}
+        labelAction={labelAction}
+        type={visible ? 'text' : 'password'}
+        isInvalid={Boolean(error)}
+        isDisabled={props.disabled}
+        isReadOnly={props.readOnly}
+        startContent={<Lock size={16} aria-hidden="true" />}
+        endContent={
+          <div className="auth-password-actions">
+            {onGenerate && (
+              <IconButton
+                className="auth-password-toggle"
+                aria-label={t('generate')}
+                aria-controls={inputId}
+                disabled={props.disabled || props.readOnly}
+                onClick={onGenerate}
+              >
+                <Shuffle size={17} aria-hidden="true" />
+              </IconButton>
+            )}
+            <IconButton
+              className="auth-password-toggle"
+              aria-controls={inputId}
+              aria-pressed={visible}
+              disabled={props.disabled}
+              aria-label={t(
+                confirmation
+                  ? visible
+                    ? 'hidePasswordConfirmation'
+                    : 'showPasswordConfirmation'
+                  : visible
+                    ? 'hidePassword'
+                    : 'showPassword',
+              )}
+              onClick={() => setVisible((value) => !value)}
+            >
+              {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+            </IconButton>
+          </div>
+        }
+        onChange={(event) => {
+          setTyped(event.currentTarget.value);
+          onChange?.(event);
+        }}
+        aria-describedby={
+          [props['aria-describedby'], showStrength ? helpId : '', error ? errorId : '']
+            .filter(Boolean)
+            .join(' ') || undefined
+        }
+      />
       {showStrength && (
         <div id={helpId}>
           <PasswordStrengthIndicator password={String(props.value ?? typed)} showRequirements />

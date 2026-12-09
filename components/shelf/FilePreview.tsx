@@ -4,8 +4,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { useTranslations } from 'next-intl';
 import { File, FileAudio, FileText, Film, Image as ImageIcon } from 'lucide-react';
-import type { LibraryFile } from '@/types/library';
-export function FileIcon({ kind, size = 38 }: { kind: LibraryFile['kind']; size?: number }) {
+import type { MediaDisplayFile } from '@/types/library';
+export function FileIcon({ kind, size = 38 }: { kind: MediaDisplayFile['kind']; size?: number }) {
   const Icon =
     kind === 'audio'
       ? FileAudio
@@ -22,7 +22,7 @@ export function FilePreview({
   file,
   onReady,
 }: {
-  file: LibraryFile;
+  file: MediaDisplayFile;
   onReady?: (dimensions?: { width: number; height: number }) => void;
 }) {
   return (
@@ -37,7 +37,7 @@ function FilePreviewContent({
   file,
   onReady,
 }: {
-  file: LibraryFile;
+  file: MediaDisplayFile;
   onReady?: (dimensions?: { width: number; height: number }) => void;
 }) {
   const t = useTranslations('shelf'),
@@ -162,7 +162,7 @@ export function FileThumbnail({
   file,
   priority = false,
 }: {
-  file: LibraryFile;
+  file: MediaDisplayFile;
   priority?: boolean;
 }) {
   const fallback = (

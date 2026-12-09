@@ -34,9 +34,16 @@
   button {
     cursor: pointer;
   }
+  /* Disabled only means "not now". The wait cursor belongs to work in progress: the busy
+     button itself, or disabled controls inside a busy region. */
   button:disabled {
-    cursor: wait;
+    cursor: default;
     opacity: 0.5;
+  }
+  button[aria-busy='true'],
+  button[data-loading='true'],
+  [aria-busy='true'] button:disabled {
+    cursor: wait;
   }
   button {
     color: inherit;
@@ -51,7 +58,7 @@
   a:focus-visible,
   input:focus-visible,
   select:focus-visible {
-    outline: 2px solid var(--accent-soft, #78905f);
+    outline: var(--focus-ring-width) solid var(--accent-soft, #78905f);
   }
   button {
     border: 0;
@@ -213,7 +220,12 @@
   padding: 12px 18px;
   font-size: var(--text-ui);
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
+}
+.button > svg {
+  display: block;
+  flex-shrink: 0;
 }
 .primary-button {
   background: var(--accent, #48563b);
@@ -221,6 +233,9 @@
 }
 .primary-button:hover {
   background: var(--accent-hover, #35452b);
+}
+.danger-button {
+  color: var(--danger, #a93632);
 }
 .intro {
   position: relative;
@@ -486,12 +501,38 @@ footer > span:first-child {
   place-items: center;
 }
 .viewer {
+  display: flex;
+  flex-direction: column;
   width: min(960px, 100%);
   max-height: calc(100dvh - 70px);
-  overflow: auto;
+  overflow: hidden;
   background: var(--page, #f7f6f2);
   border-radius: 18px;
   animation: arrive 0.25s;
+}
+.viewer > header {
+  flex-shrink: 0;
+}
+.dialog-content {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.dialog-content:has(> .dialog-layout-body),
+.dialog-content:has(> .mobile-viewer-sheet-body) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.dialog-layout-body,
+.dialog-scroll-body {
+  min-height: 0;
+  flex: 1;
+}
+.dialog-scroll-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .viewer header {
   display: flex;
@@ -583,6 +624,13 @@ footer > span:first-child {
     opacity: 1;
     pointer-events: auto;
   }
+}
+/* At either end of a collection there is nowhere to go: the arrow fades away instead of
+   looking unavailable. An arrow waiting for the next page stays visible and busy. */
+.viewer-image > :is(.viewer-prev, .viewer-next):disabled:not([aria-busy='true']) {
+  --arrow-offset: 0px;
+  opacity: 0;
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: no-preference) {
   .viewer-prev,

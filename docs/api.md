@@ -75,9 +75,10 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `POST`   | `/uploads`                 | write   | Multipart upload; private by default; returns 201 {file, shareUrl, rawUrl}            |
 | `POST`   | `/medias/:id/share`        | write   | Enable sharing; returns {file, shareUrl, rawUrl}; repeating returns the existing link |
 | `DELETE` | `/medias/:id/share`        | write   | Disable sharing; old links stop working                                               |
-| `GET`    | `/collections`             | read    | List collections; returns {collections}                                               |
+| `GET`    | `/collections`             | read    | List collections; returns {collections, total, page, hasMore}, up to 40 per page      |
+| `GET`    | `/collections/:id`         | read    | Get a collection                                                                      |
 | `POST`   | `/collections`             | write   | Create a collection                                                                   |
-| `PATCH`  | `/collections/:id`         | write   | Rename a collection                                                                   |
+| `PATCH`  | `/collections/:id`         | write   | Edit a collection's name, description or cover                                        |
 | `DELETE` | `/collections/:id`         | delete  | Remove the collection and memberships, preserving files                               |
 | `POST`   | `/collections/:id/members` | write   | Add files to a collection; idempotent, all-or-nothing                                 |
 | `DELETE` | `/collections/:id/members` | write   | Remove files from a collection; idempotent, all-or-nothing                            |
@@ -217,14 +218,23 @@ Disables sharing and gives the file a new link ID, so old links stop working; sh
 
 Group files without moving them. Deleting a collection never deletes its files.
 
-| Endpoint                            | Scope  | What it does                                                  |
-| ----------------------------------- | ------ | ------------------------------------------------------------- |
-| `GET` `/collections`                | read   | Returns `{collections}`.                                      |
-| `POST` `/collections`               | write  | Creates a collection. Accepts `{name}`.                       |
-| `PATCH` `/collections/:id`          | write  | Renames it with `{name}`.                                     |
-| `DELETE` `/collections/:id`         | delete | Removes the collection and its memberships, preserving files. |
-| `POST` `/collections/:id/members`   | write  | Adds files to the collection.                                 |
-| `DELETE` `/collections/:id/members` | write  | Removes files from the collection.                            |
+| Endpoint                            | Scope  | What it does                                                            |
+| ----------------------------------- | ------ | ----------------------------------------------------------------------- |
+| `GET` `/collections`                | read   | Returns `{collections, total, page, hasMore}`, up to 40 per page.       |
+| `GET` `/collections/:id`            | read   | Returns `{collection}`.                                                 |
+| `POST` `/collections`               | write  | Creates a collection. Accepts `{name}`.                                 |
+| `PATCH` `/collections/:id`          | write  | Accepts `{name?, description?, coverMediaId?}`; returns `{collection}`. |
+| `DELETE` `/collections/:id`         | delete | Removes the collection and its memberships, preserving files.           |
+| `POST` `/collections/:id/members`   | write  | Adds files to the collection.                                           |
+| `DELETE` `/collections/:id/members` | write  | Removes files from the collection.                                      |
+
+`GET /collections` takes the same optional `q` (name contains, case-insensitive), `order` (`newest` or `oldest`) and `page` fields as `GET /medias`. Keep requesting the next page while `hasMore` is `true`; earlier versions returned every collection at once.
+
+### Cover
+
+`coverMediaId` takes the ID of an image or video in the collection, or `null` to return to the automatic cover; anything else returns 422. Removing that file from the collection, or deleting it, clears the cover.
+
+A shared collection link previews its cover when pasted into a chat, or else its newest image, or else its newest video. Password-protected and expired links preview as text only.
 
 ### Change members
 

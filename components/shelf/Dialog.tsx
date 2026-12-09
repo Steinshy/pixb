@@ -11,6 +11,7 @@ import {
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
+import { IconButton } from '@/components/ui/ShelfButtons';
 let scrollLocks = 0;
 let previousOverflow = '';
 export function Dialog({
@@ -24,6 +25,7 @@ export function Dialog({
   headerActions,
   inactive = false,
   fallbackFocusRef,
+  closeRequestRef,
 }: {
   title: string;
   headerTitle?: string;
@@ -35,6 +37,7 @@ export function Dialog({
   headerActions?: ReactNode;
   inactive?: boolean;
   fallbackFocusRef?: RefObject<HTMLElement | null>;
+  closeRequestRef?: RefObject<(() => void) | null>;
 }) {
   const panel = useRef<HTMLElement>(null),
     closeRef = useRef(onClose);
@@ -61,6 +64,13 @@ export function Dialog({
     allowed.current = canClose;
   }, [onClose, canClose]);
   useLayoutEffect(() => {
+    if (!closeRequestRef) return;
+    closeRequestRef.current = requestClose;
+    return () => {
+      closeRequestRef.current = null;
+    };
+  }, [closeRequestRef, requestClose]);
+  useLayoutEffect(() => {
     const reactivated = wasInactive.current && !inactive;
     wasInactive.current = inactive;
     if (reactivated) {
@@ -78,8 +88,12 @@ export function Dialog({
     const previous = document.activeElement as HTMLElement;
     if (scrollLocks++ === 0) previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    if (!panel.current?.hasAttribute('inert'))
-      panel.current?.querySelector<HTMLElement>('button,input')?.focus();
+    if (!panel.current?.hasAttribute('inert')) {
+      const initialFocus = panel.current?.querySelector<HTMLElement>(
+        '.dialog-content input:not(:disabled),.dialog-content textarea:not(:disabled),.dialog-content select:not(:disabled),.dialog-content button:not(:disabled),.dialog-content a[href],.dialog-content [tabindex="0"]',
+      );
+      (initialFocus ?? panel.current?.querySelector<HTMLElement>('button:not(:disabled)'))?.focus();
+    }
     const key = (e: KeyboardEvent) => {
       const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]:not([inert])');
       if (e.defaultPrevented || dialogs[dialogs.length - 1] !== panel.current) return;
@@ -144,16 +158,11 @@ export function Dialog({
         <header>
           <h2 aria-live={headerTitle ? 'polite' : undefined}>{headerTitle ?? title}</h2>
           {headerActions}
-          <button
-            className="icon-button"
-            disabled={!canClose}
-            onClick={requestClose}
-            aria-label={t('close')}
-          >
+          <IconButton disabled={!canClose} onClick={requestClose} aria-label={t('close')}>
             <X size={20} />
-          </button>
+          </IconButton>
         </header>
-        {children}
+        <div className="dialog-content">{children}</div>
       </section>
     </div>,
     document.body,

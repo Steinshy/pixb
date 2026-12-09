@@ -13,7 +13,7 @@ import { useTranslations } from 'next-intl';
 import { ZoomIn, ZoomOut } from 'lucide-react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { FileIcon } from './FilePreview';
-import type { LibraryFile } from '@/types/library';
+import type { MediaDisplayFile } from '@/types/library';
 
 type Point = { x: number; y: number };
 export type MediaDimensions = { width: number; height: number };
@@ -27,13 +27,13 @@ export function RecipientImage({
   previousFile,
   nextFile,
 }: {
-  file: LibraryFile;
+  file: MediaDisplayFile;
   onDimensions: (dimensions: MediaDimensions) => void;
   controls: ReactNode;
   onNavigate?: (direction: -1 | 1) => void;
   compactTools?: boolean;
-  previousFile?: LibraryFile;
-  nextFile?: LibraryFile;
+  previousFile?: MediaDisplayFile;
+  nextFile?: MediaDisplayFile;
 }) {
   const t = useTranslations('shelf');
   const stage = useRef<HTMLDivElement>(null);
@@ -266,7 +266,7 @@ export function RecipientImage({
         setView((v) => constrain(v.scale, v.x + next.x - previous.x, v.y + next.y - previous.y));
     }
   }
-  function renderImage(slide: LibraryFile, active: boolean) {
+  function renderImage(slide: MediaDisplayFile, active: boolean) {
     return active && failed ? (
       <div className="download-preview">
         <FileIcon kind="image" />

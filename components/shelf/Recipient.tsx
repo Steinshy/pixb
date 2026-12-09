@@ -9,6 +9,7 @@ import { FilePreview } from './FilePreview';
 import { RecipientImage, type MediaDimensions } from './RecipientImage';
 import type { LibraryFile } from '@/types/library';
 import { formatFileSize } from '@/lib/utils/fileSize';
+import { IconButton } from '@/components/ui/ShelfButtons';
 export function Recipient({ file }: { file: LibraryFile }) {
   return <RecipientViewer key={file.links.original} file={file} />;
 }
@@ -39,14 +40,13 @@ function RecipientViewer({ file }: { file: LibraryFile }) {
     }
   }
   const fullscreenControl = canFullscreen && (
-    <button
-      className="icon-button"
+    <IconButton
       aria-label={t(fullscreen ? 'viewerExitFullscreen' : 'viewerFullscreen')}
       title={t(fullscreen ? 'viewerExitFullscreen' : 'viewerFullscreen')}
       onClick={() => void toggleFullscreen()}
     >
       {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
-    </button>
+    </IconButton>
   );
   const formattedSize = formatFileSize(file.size, locale);
   const format =

@@ -107,17 +107,40 @@ model Media {
 }
 
 model Collection {
-  id         BigInt            @id @default(autoincrement()) @db.BigInt
-  name       String            @db.VarChar(50)
-  user_id    BigInt            @db.BigInt
-  created_at DateTime          @default(now())
-  updated_at DateTime          @updatedAt
-  user       User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
-  medias     CollectionMedia[]
+  id             BigInt            @id @default(autoincrement()) @db.BigInt
+  name           String            @db.VarChar(100)
+  description    String?           @db.VarChar(500)
+  // SQL-only FK to collection_medias: cleared by the database when the file leaves the collection.
+  cover_media_id BigInt?           @db.BigInt
+  user_id        BigInt            @db.BigInt
+  created_at     DateTime          @default(now())
+  updated_at     DateTime          @updatedAt
+  user           User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  medias         CollectionMedia[]
+  share          CollectionShare?
 
   @@unique([id, user_id])
   @@index([user_id, created_at, id])
   @@map("collections")
+}
+
+model CollectionShare {
+  id              BigInt    @id @default(autoincrement()) @db.BigInt
+  uid             String    @unique @db.VarChar(64)
+  collection_id   BigInt    @unique @db.BigInt
+  user_id         BigInt    @db.BigInt
+  allow_download  Boolean   @default(true)
+  password_digest String?   @db.VarChar(255)
+  expires_at      DateTime?
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  collection Collection @relation(fields: [collection_id, user_id], references: [id, user_id], onDelete: Cascade)
+
+  // Prisma requires this for the one-to-one relation to Collection.
+  @@unique([collection_id, user_id])
+  @@index([user_id, created_at])
+  @@map("collection_shares")
 }
 
 model CollectionMedia {

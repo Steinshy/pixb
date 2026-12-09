@@ -20,6 +20,15 @@ const translationMock = vi.hoisted(() =>
 );
 
 type ChildrenProps = { children?: React.ReactNode };
+type MockInputProps = React.InputHTMLAttributes<HTMLInputElement> & {
+  label?: React.ReactNode;
+  startContent?: React.ReactNode;
+  endContent?: React.ReactNode;
+  isDisabled?: boolean;
+  isReadOnly?: boolean;
+  isInvalid?: boolean;
+  onValueChange?: (value: string) => void;
+};
 type UppyFile = {
   id: string;
   name: string;
@@ -64,6 +73,32 @@ vi.mock('next/link', () => ({
 }));
 vi.mock('@/components/ui/primitives', () => ({
   Alert: ({ children }: ChildrenProps) => <div role="alert">{children}</div>,
+  Input: ({
+    label,
+    startContent,
+    endContent,
+    isDisabled,
+    isReadOnly,
+    isInvalid,
+    onValueChange,
+    ...props
+  }: MockInputProps) => (
+    <label>
+      {label}
+      {startContent}
+      <input
+        {...props}
+        disabled={isDisabled}
+        readOnly={isReadOnly}
+        aria-invalid={isInvalid || props['aria-invalid']}
+        onChange={(event) => {
+          props.onChange?.(event);
+          onValueChange?.(event.target.value);
+        }}
+      />
+      {endContent}
+    </label>
+  ),
   Button: ({
     children,
     onPress,

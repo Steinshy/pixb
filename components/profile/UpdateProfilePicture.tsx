@@ -308,7 +308,6 @@ const UpdateProfilePicture: FC = (): JSX.Element | null => {
           <Button
             startContent={<UploadIcon size={16} />}
             isDisabled={isUploading}
-            size="sm"
             onPress={triggerFileSelect}
           >
             {t('uploadAvatar')}
@@ -318,7 +317,6 @@ const UpdateProfilePicture: FC = (): JSX.Element | null => {
           <Button
             startContent={<Trash2 size={16} />}
             isDisabled={isUploading || !avatarSrc}
-            size="sm"
             onPress={handleRemoveAvatar}
           >
             {t('removeAvatar')}

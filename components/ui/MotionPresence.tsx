@@ -17,15 +17,17 @@ export function MotionPresence({
   children,
   getExitFocus,
   onExitComplete,
+  animateInitial = true,
   className = '',
   ...props
 }: HTMLAttributes<HTMLDivElement> & {
   present: boolean;
   getExitFocus?: () => HTMLElement | null;
   onExitComplete?: () => void;
+  animateInitial?: boolean;
 }) {
   const [retained, setRetained] = useState(present);
-  const [entered, setEntered] = useState(false);
+  const [entered, setEntered] = useState(() => present && !animateInitial);
   const [exiting, setExiting] = useState(false);
   const [lastChildren, setLastChildren] = useState(children);
   const surface = useRef<HTMLDivElement>(null);

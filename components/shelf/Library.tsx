@@ -7,14 +7,15 @@ import { MotionGrid } from '@/components/ui/MotionGrid';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useLocale, useTranslations } from 'next-intl';
-import { formatFileSize } from '@/lib/utils/fileSize';
+import { useTranslations } from 'next-intl';
 import {
   ArrowLeft,
   ArrowRight,
   ArrowUpRight,
   Check,
   Copy,
+  ImageMinus,
+  ImagePlus,
   Layers,
   Trash2,
   X,
@@ -22,7 +23,6 @@ import {
   Pencil,
   Link2,
   Link2Off,
-  Plus,
 } from 'lucide-react';
 import type {
   LibraryFile,
@@ -32,20 +32,29 @@ import type {
 } from '@/types/library';
 import { shelfApi, ShelfApiError } from './api';
 import { Dialog } from './Dialog';
-import { Button } from '@/components/ui/primitives';
+import { Button, Input } from '@/components/ui/primitives';
+import { Textarea } from '@/components/ui/Textarea';
+import { IconButton, TextButton } from '@/components/ui/ShelfButtons';
 import { LibrarySort } from './LibrarySort';
 import { LibrarySearch } from './LibrarySearch';
 import { LibraryEmptyState } from './LibraryEmptyState';
 import { LibraryUploadCard } from './LibraryUploadCard';
-import { FileIcon, FileThumbnail } from './FilePreview';
-import { ViewerMedia } from './ViewerMedia';
+import { FileThumbnail } from './FilePreview';
+import { MediaCard } from './MediaCard';
+import { DesktopMediaViewer } from './ViewerMedia';
 import { MobileLibraryViewer } from './MobileLibraryViewer';
 import { useMobileLayout } from '@/lib/hooks/useMobileLayout';
 import { useServerHydration } from '@/lib/hooks/useServerHydration';
 import { LiquidHeart } from './LiquidHeart';
 import { useShelfUploads } from './ShelfUploads';
-import { COLLECTION_NAME_MAX_LENGTH } from '@/lib/config/library';
-type Action = 'rename' | 'delete' | 'organize' | 'renameCollection' | 'deleteCollection' | null;
+import {
+  COLLECTION_DESCRIPTION_MAX_LENGTH,
+  COLLECTION_NAME_MAX_LENGTH,
+} from '@/lib/config/library';
+import { CollectionShareDialog } from './CollectionShareDialog';
+import { CollectionShareMenu } from './CollectionShareMenu';
+import { CollectionMembershipList } from './CollectionMembershipList';
+type Action = 'rename' | 'delete' | 'organize' | 'editCollection' | 'deleteCollection' | null;
 
 function AffectedFiles({ files }: { files: LibraryFile[] }) {
   const t = useTranslations('shelf');
@@ -78,13 +87,13 @@ export function Library({
 }) {
   const t = useTranslations('shelf'),
     uploads = useShelfUploads();
-  const locale = useLocale();
   const tc = useTranslations('common');
   const router = useRouter();
   const mobile = useMobileLayout();
   const serverHydration = useServerHydration();
   const [files, setFiles] = useState<LibraryFile[]>(initialData?.page.files ?? []),
-    [collections, setCollections] = useState<LibraryCollection[]>(initialData?.collections ?? []),
+    [collection, setCollection] = useState<LibraryCollection | undefined>(initialData?.collection),
+    [membershipRevision, setMembershipRevision] = useState(0),
     [query, setQuery] = useState(''),
     [search, setSearch] = useState(''),
     [type, setType] = useState('all'),
@@ -96,16 +105,23 @@ export function Library({
     [loading, setLoading] = useState(!initialData),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
+    [savingCover, setSavingCover] = useState(false),
     [sharingOperation, setSharingOperation] = useState<'copy' | 'revoke' | null>(null),
+    [collectionSharingOperation, setCollectionSharingOperation] = useState<
+      'copy' | 'revoke' | null
+    >(null),
     [membershipPending, setMembershipPending] = useState<string | null>(null),
     [selected, setSelected] = useState<string[]>([]),
     [viewed, setViewed] = useState<LibraryFile | null>(null),
     [deletionTargets, setDeletionTargets] = useState<LibraryFile[]>([]),
     [action, setAction] = useState<Action>(null),
+    [shareOpen, setShareOpen] = useState(false),
     [name, setName] = useState(''),
+    [collectionDescription, setCollectionDescription] = useState(''),
     [collectionName, setCollectionName] = useState(''),
     [actionError, setActionError] = useState('');
   const request = useRef(0);
+  const shareTrigger = useRef<HTMLButtonElement>(null);
   const initialRequest = useRef(Boolean(initialData) && serverHydration);
   const initialRevalidation = useRef(Boolean(initialData) && !serverHydration);
   const initialContext = useRef({ favorites, collectionId });
@@ -113,9 +129,10 @@ export function Library({
   const sharingFilter = useRef<HTMLButtonElement>(null);
   const clipboardFocus = useRef<HTMLElement | null>(null);
   const typeFilters = useRef<HTMLDivElement>(null);
-  const activeCollection = collections.find((c) => c.id === collectionId);
+  // A client navigation to another collection must never show the previous one's details.
+  const activeCollection = collection?.id === collectionId ? collection : undefined;
   useLayoutEffect(() => {
-    if (busy) return;
+    if (busy || collectionSharingOperation) return;
     const target = clipboardFocus.current;
     clipboardFocus.current = null;
     if (
@@ -125,7 +142,7 @@ export function Library({
     ) {
       target.focus({ preventScroll: true });
     }
-  }, [busy]);
+  }, [busy, collectionSharingOperation]);
   useEffect(() => {
     const strip = typeFilters.current;
     const chosen = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -154,18 +171,24 @@ export function Library({
     [t],
   );
   useEffect(() => {
-    if (initialCollections.current && uploads.revision === 0) return;
+    if (!collectionId) return;
+    if (
+      initialCollections.current &&
+      uploads.revision === 0 &&
+      collectionId === initialContext.current.collectionId
+    )
+      return;
     initialCollections.current = false;
     let live = true;
-    shelfApi<{ collections: LibraryCollection[] }>('/api/v1/collections')
+    shelfApi<{ collection: LibraryCollection }>(`/api/v1/collections/${collectionId}`)
       .then((r) => {
-        if (live) setCollections(r.collections);
+        if (live) setCollection(r.collection);
       })
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, [uploads.revision]);
+  }, [collectionId, uploads.revision]);
   useEffect(() => {
     if (
       initialRequest.current &&
@@ -296,31 +319,9 @@ export function Library({
         replace(r.file);
         shareUrl = r.shareUrl;
       }
-      try {
-        await navigator.clipboard.writeText(shareUrl);
-      } catch {
-        const input = document.createElement('textarea');
-        // A rendered page always has an active element.
-        const focused = (
-          document.activeElement === document.body ? origin : document.activeElement
-        ) as HTMLElement;
-        input.value = shareUrl;
-        input.readOnly = true;
-        input.style.position = 'fixed';
-        input.style.opacity = '0';
-        (focused.closest('[role="dialog"]') || document.body).append(input);
-        try {
-          input.focus({ preventScroll: true });
-          input.select();
-          input.setSelectionRange(0, input.value.length);
-          if (!document.execCommand('copy')) throw new Error('Copy failed');
-        } catch {
-          uploads.notify(t('linkCopyFailed'), 'danger');
-          return;
-        } finally {
-          input.remove();
-          clipboardFocus.current = focused;
-        }
+      if (!(await copyText(shareUrl, origin))) {
+        uploads.notify(t('linkCopyFailed'), 'danger');
+        return;
       }
       uploads.notify(t('copied'));
     } catch (e) {
@@ -328,6 +329,119 @@ export function Library({
     } finally {
       setBusy(false);
       setSharingOperation(null);
+    }
+  }
+  async function copyText(value: string, origin: Element | null): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(value);
+      return true;
+    } catch {
+      const input = document.createElement('textarea');
+      // A rendered page always has an active element.
+      const focused = (
+        document.activeElement === document.body ? origin : document.activeElement
+      ) as HTMLElement;
+      input.value = value;
+      input.readOnly = true;
+      input.style.position = 'fixed';
+      input.style.opacity = '0';
+      (focused.closest('[role="dialog"]') || document.body).append(input);
+      try {
+        input.focus({ preventScroll: true });
+        input.select();
+        input.setSelectionRange(0, input.value.length);
+        return document.execCommand('copy');
+      } catch {
+        return false;
+      } finally {
+        input.remove();
+        clipboardFocus.current = focused;
+      }
+    }
+  }
+  function replaceCollection(next: LibraryCollection) {
+    setCollection((current) => (current?.id === next.id ? next : current));
+  }
+  // Inside a collection, a picture or video can become its cover; choosing it again returns
+  // the collection to its automatic cover.
+  const coverTarget =
+    activeCollection && viewed && (viewed.kind === 'image' || viewed.kind === 'video')
+      ? {
+          collection: activeCollection,
+          file: viewed,
+          isCover: activeCollection.coverMediaId === viewed.id,
+        }
+      : null;
+  async function toggleCover() {
+    if (!coverTarget || busy) return;
+    const { collection: target, file, isCover } = coverTarget;
+    setBusy(true);
+    setSavingCover(true);
+    try {
+      const response = await shelfApi<{ collection: LibraryCollection }>(
+        `/api/v1/collections/${target.id}`,
+        { method: 'PATCH', body: JSON.stringify({ coverMediaId: isCover ? null : file.id }) },
+      );
+      replaceCollection(response.collection);
+      uploads.notify(t(isCover ? 'coverRemoved' : 'coverSet'));
+    } catch (error) {
+      uploads.notify(errorText(error), 'danger');
+    } finally {
+      setBusy(false);
+      setSavingCover(false);
+    }
+  }
+  async function copyCollectionShare() {
+    if (!activeCollection || collectionSharingOperation) return;
+    const origin = document.activeElement;
+    let created = false;
+    setCollectionSharingOperation('copy');
+    try {
+      let shareUrl = activeCollection.shareUrl
+        ? new URL(activeCollection.shareUrl, window.location.href).href
+        : null;
+      if (!activeCollection.shared || !shareUrl) {
+        const response = await shelfApi<{ collection: LibraryCollection; shareUrl: string }>(
+          `/api/v1/collections/${activeCollection.id}/share`,
+          { method: 'POST' },
+        );
+        replaceCollection(response.collection);
+        shareUrl = response.shareUrl;
+        created = true;
+      }
+      if (!shareUrl || !(await copyText(shareUrl, origin))) {
+        uploads.notify(
+          t(created ? 'collectionShareCreatedCopyFailed' : 'linkCopyFailed'),
+          'danger',
+        );
+        return;
+      }
+      uploads.notify(t('collectionShareCopied'));
+    } catch (error) {
+      uploads.notify(errorText(error), 'danger');
+    } finally {
+      setCollectionSharingOperation(null);
+    }
+  }
+  async function stopCollectionSharing() {
+    if (!activeCollection?.shared || collectionSharingOperation) return;
+    setCollectionSharingOperation('revoke');
+    try {
+      const response = await shelfApi<{ collection: LibraryCollection }>(
+        `/api/v1/collections/${activeCollection.id}/share`,
+        { method: 'DELETE' },
+      );
+      replaceCollection(response.collection);
+      setShareOpen(false);
+      uploads.notify(
+        t('collectionShareStopped'),
+        'success',
+        t('collectionShareStoppedDescription'),
+      );
+    } catch (error) {
+      uploads.notify(errorText(error), 'danger');
+    } finally {
+      setCollectionSharingOperation(null);
     }
   }
   async function revoke(file: LibraryFile) {
@@ -364,7 +478,8 @@ export function Library({
     if (next === 'delete') setDeletionTargets(targetFiles);
     setActionError('');
     setCollectionName('');
-    setName(next === 'renameCollection' ? activeCollection?.name || '' : viewed?.name || '');
+    setName(next === 'editCollection' ? activeCollection?.name || '' : viewed?.name || '');
+    setCollectionDescription(next === 'editCollection' ? activeCollection?.description || '' : '');
     setAction(next);
   }
   function closeAction() {
@@ -406,11 +521,16 @@ export function Library({
         uploads.refresh();
         uploads.notify(t('removed', { count: ids.length }));
       }
-      if (action === 'renameCollection' && collectionId) {
-        await shelfApi(`/api/v1/collections/${collectionId}`, {
+      if (action === 'editCollection' && collectionId) {
+        const { collection } = await shelfApi<{
+          collection: Pick<LibraryCollection, 'id' | 'name' | 'description'>;
+        }>(`/api/v1/collections/${collectionId}`, {
           method: 'PATCH',
-          body: JSON.stringify({ name }),
+          body: JSON.stringify({ name, description: collectionDescription }),
         });
+        setCollection((current) =>
+          current?.id === collection.id ? { ...current, ...collection } : current,
+        );
         uploads.refresh();
       }
       if (action === 'deleteCollection' && collectionId) {
@@ -421,9 +541,11 @@ export function Library({
       setAction(null);
     } catch (e) {
       setActionError(
-        action === 'renameCollection' && e instanceof ShelfApiError && e.code === 'invalidName'
+        action === 'editCollection' && e instanceof ShelfApiError && e.code === 'invalidName'
           ? t('invalidCollectionName', { max: COLLECTION_NAME_MAX_LENGTH })
-          : errorText(e),
+          : action === 'editCollection' && e instanceof ShelfApiError && e.code === 'invalidInput'
+            ? t('invalidCollectionDescription', { max: COLLECTION_DESCRIPTION_MAX_LENGTH })
+            : errorText(e),
       );
       if (action === 'delete') uploads.refresh();
     } finally {
@@ -469,7 +591,7 @@ export function Library({
         '/api/v1/collections',
         { method: 'POST', body: JSON.stringify({ name: collectionName }) },
       );
-      setCollections((current) => [...current, collection]);
+      setMembershipRevision((revision) => revision + 1);
       setCollectionName('');
       await membership(collection.id, true);
     } catch (e) {
@@ -531,9 +653,10 @@ export function Library({
         >
           {title}
         </h1>
-        {(collectionId || favorites) && (
-          <p>{t(collectionId ? 'collectionIntro' : 'favoritesIntro')}</p>
+        {collectionId && activeCollection?.description && (
+          <p className="collection-description">{activeCollection.description}</p>
         )}
+        {favorites && <p>{t('favoritesIntro')}</p>}
       </section>
       <section className="library">
         <div className="library-heading">
@@ -575,20 +698,26 @@ export function Library({
           </div>
           {collectionId && (
             <div className="collection-tools">
-              <button
-                className="icon-button"
-                aria-label={t('renameCollection')}
-                onClick={() => openAction('renameCollection')}
+              <CollectionShareMenu
+                shared={Boolean(activeCollection?.shared)}
+                busy={Boolean(collectionSharingOperation)}
+                triggerRef={shareTrigger}
+                onCopy={() => void copyCollectionShare()}
+                onSettings={() => setShareOpen(true)}
+                onStop={() => void stopCollectionSharing()}
+              />
+              <IconButton
+                aria-label={t('editCollection')}
+                onClick={() => openAction('editCollection')}
               >
-                <Pencil size={15} />
-              </button>
-              <button
-                className="icon-button"
+                <Pencil size={15} aria-hidden="true" />
+              </IconButton>
+              <IconButton
                 aria-label={t('deleteCollection')}
                 onClick={() => openAction('deleteCollection')}
               >
-                <Trash2 size={15} />
-              </button>
+                <Trash2 size={15} aria-hidden="true" />
+              </IconButton>
             </div>
           )}
         </div>
@@ -642,68 +771,41 @@ export function Library({
           layoutKey={`${files.map((file) => file.id).join(',')}:${favorites}:${sharedOnly}:${search}:${type}`}
         >
           {files.map((file, index) => (
-            <article
+            <MediaCard
               key={file.id}
-              data-motion-key={file.id}
-              data-shared={file.shared}
-              className={`picture ${file.kind === 'image' || file.kind === 'video' ? '' : 'nonvisual-card'} ${selected.includes(file.id) ? 'selected-card' : ''}`}
-            >
-              <button
-                className="picture-open"
-                aria-label={t('view', { name: file.name })}
-                aria-describedby={`file-status-${file.id}`}
-                onClick={() => {
-                  setViewed(file);
-                }}
-              >
-                <FileThumbnail file={file} priority={index < 12} />
-                <span className="image-shade" />
-                <span className="picture-caption" aria-hidden="true">
-                  {file.kind !== 'image' && (
-                    <span className="file-kind-indicator" title={t(`type_${file.kind}`)}>
-                      <FileIcon kind={file.kind} size={14} />
-                    </span>
-                  )}
-                  <span className="picture-caption-name" title={file.name}>
-                    {file.name}
-                  </span>
-                  <span
-                    className="picture-caption-status"
-                    title={file.shared ? t('sharedFile') : undefined}
+              file={file}
+              priority={index < 12}
+              shared={file.shared}
+              selected={selected.includes(file.id)}
+              onOpen={() => setViewed(file)}
+              controls={
+                <>
+                  <label className="select-file">
+                    <input
+                      type="checkbox"
+                      aria-label={t('selectFile', { name: file.name })}
+                      checked={selected.includes(file.id)}
+                      onChange={(event) =>
+                        setSelected((previous) =>
+                          event.target.checked
+                            ? [...previous, file.id]
+                            : previous.filter((id) => id !== file.id),
+                        )
+                      }
+                    />
+                    <Check size={12} />
+                  </label>
+                  <button
+                    className={`favorite ${file.favorite ? 'is-favorite' : ''}`}
+                    aria-label={t(file.favorite ? 'unfavorite' : 'favorite')}
+                    aria-pressed={file.favorite}
+                    onClick={() => void favorite(file)}
                   >
-                    <span className="file-sharing-indicator" data-shared={file.shared}>
-                      <Link2 size={14} />
-                    </span>
-                    <ArrowUpRight className="picture-open-arrow" size={16} />
-                  </span>
-                </span>
-              </button>
-              <label className="select-file">
-                <input
-                  type="checkbox"
-                  aria-label={t('selectFile', { name: file.name })}
-                  checked={selected.includes(file.id)}
-                  onChange={(e) =>
-                    setSelected((prev) =>
-                      e.target.checked ? [...prev, file.id] : prev.filter((id) => id !== file.id),
-                    )
-                  }
-                />
-                <Check size={12} />
-              </label>
-              <button
-                className={`favorite ${file.favorite ? 'is-favorite' : ''}`}
-                aria-label={t(file.favorite ? 'unfavorite' : 'favorite')}
-                aria-pressed={file.favorite}
-                onClick={() => void favorite(file)}
-              >
-                <LiquidHeart filled={file.favorite} size={16} />
-              </button>
-              <span className="sr-only" id={`file-status-${file.id}`}>
-                {t(`type_${file.kind}`)}
-                {file.shared && <> · {t('sharedFile')}</>}
-              </span>
-            </article>
+                    <LiquidHeart filled={file.favorite} size={16} />
+                  </button>
+                </>
+              }
+            />
           ))}
           {empty && (
             <LibraryEmptyState
@@ -769,60 +871,29 @@ export function Library({
           onCopy={() => void copy(viewed)}
           onRevoke={() => void revoke(viewed)}
           onAction={openAction}
+          cover={
+            coverTarget
+              ? { isCover: coverTarget.isCover, onToggle: () => void toggleCover() }
+              : undefined
+          }
         />
       )}
       {viewed && !action && !mobile && (
-        <Dialog
-          title={viewed.name}
-          headerTitle={t('viewerPosition', {
-            current: files.findIndex((file) => file.id === viewed.id) + 1,
-            total: files.length,
-          })}
+        <DesktopMediaViewer
+          file={viewed}
+          position={files.findIndex((file) => file.id === viewed.id) + 1}
+          total={files.length}
           onClose={closeViewer}
-          wide
-        >
-          <ViewerMedia file={viewed}>
-            {files.length > 1 && (
-              <>
-                <button
-                  className="viewer-prev"
-                  aria-label={t('previous')}
-                  onClick={() =>
-                    setViewed(
-                      files[
-                        (files.findIndex((f) => f.id === viewed.id) - 1 + files.length) %
-                          files.length
-                      ],
-                    )
-                  }
-                >
-                  <ArrowLeft size={18} />
-                </button>
-                <button
-                  className="viewer-next"
-                  aria-label={t('next')}
-                  onClick={() =>
-                    setViewed(
-                      files[(files.findIndex((f) => f.id === viewed.id) + 1) % files.length],
-                    )
-                  }
-                >
-                  <ArrowRight size={18} />
-                </button>
-              </>
-            )}
-          </ViewerMedia>
-          <div className="viewer-info">
-            <div>
-              <h2>{viewed.name}</h2>
-              <small>
-                {t('fileDetails', {
-                  size: formatFileSize(viewed.size, locale),
-                  type: viewed.mime,
-                })}
-              </small>
-            </div>
-            <div className="viewer-actions">
+          onNavigate={(direction) =>
+            setViewed(
+              files[
+                (files.findIndex((file) => file.id === viewed.id) + direction + files.length) %
+                  files.length
+              ],
+            )
+          }
+          actions={
+            <>
               <button
                 className="icon-button"
                 aria-label={t(viewed.favorite ? 'unfavorite' : 'favorite')}
@@ -843,49 +914,61 @@ export function Library({
                 {sharingOperation === 'copy' ? <LoadingMark size={18} /> : <Copy size={15} />}
                 {t('share')}
               </button>
-            </div>
-          </div>
-          <div className="file-secondary-actions">
-            <button className="text-button" onClick={() => openAction('rename')}>
-              <Pencil size={14} />
-              {tc('rename')}
-            </button>
-            <button className="text-button" onClick={() => openAction('organize')}>
-              <Layers size={14} />
-              {t('organize')}
-            </button>
-            {viewed.shared && (
-              <>
-                <a
-                  className="text-button"
-                  target="_blank"
-                  rel="noreferrer"
-                  href={viewed.links.share}
-                >
-                  {t('preview')}
-                  <ArrowUpRight size={14} />
-                </a>
-                <button
-                  className="text-button sharing-revoke"
+            </>
+          }
+          secondaryActions={
+            <>
+              <button className="text-button" onClick={() => openAction('rename')}>
+                <Pencil size={14} />
+                {tc('rename')}
+              </button>
+              <button className="text-button" onClick={() => openAction('organize')}>
+                <Layers size={14} />
+                {t('organize')}
+              </button>
+              {coverTarget && (
+                <TextButton
                   disabled={busy}
-                  aria-busy={sharingOperation === 'revoke' || undefined}
-                  onClick={() => void revoke(viewed)}
+                  aria-busy={savingCover || undefined}
+                  onClick={() => void toggleCover()}
                 >
-                  {sharingOperation === 'revoke' ? (
-                    <LoadingMark size={18} />
-                  ) : (
-                    <Link2Off size={14} />
-                  )}
-                  {t('stopSharing')}
-                </button>
-              </>
-            )}
-            <button className="text-button" onClick={() => openAction('delete')}>
-              <Trash2 size={14} />
-              {tc('delete')}
-            </button>
-          </div>
-        </Dialog>
+                  {coverTarget.isCover ? <ImageMinus size={14} /> : <ImagePlus size={14} />}
+                  {t(coverTarget.isCover ? 'removeCover' : 'setAsCover')}
+                </TextButton>
+              )}
+              {viewed.shared && (
+                <>
+                  <a
+                    className="text-button"
+                    target="_blank"
+                    rel="noreferrer"
+                    href={viewed.links.share}
+                  >
+                    {t('preview')}
+                    <ArrowUpRight size={14} />
+                  </a>
+                  <button
+                    className="text-button sharing-revoke"
+                    disabled={busy}
+                    aria-busy={sharingOperation === 'revoke' || undefined}
+                    onClick={() => void revoke(viewed)}
+                  >
+                    {sharingOperation === 'revoke' ? (
+                      <LoadingMark size={18} />
+                    ) : (
+                      <Link2Off size={14} />
+                    )}
+                    {t('stopSharing')}
+                  </button>
+                </>
+              )}
+              <button className="text-button" onClick={() => openAction('delete')}>
+                <Trash2 size={14} />
+                {tc('delete')}
+              </button>
+            </>
+          }
+        />
       )}
       {action && (
         <Dialog
@@ -896,8 +979,8 @@ export function Library({
               ? 'confirmDelete'
               : action === 'organize'
                 ? 'organize'
-                : action === 'renameCollection'
-                  ? 'renameCollection'
+                : action === 'editCollection'
+                  ? 'editCollection'
                   : action === 'deleteCollection'
                     ? 'confirmDeleteCollection'
                     : 'rename',
@@ -909,91 +992,49 @@ export function Library({
             <div className="shelf-form">
               <AffectedFiles files={targetFiles} />
               <p>{t('membershipHint')}</p>
-              {!collections.length && (
-                <form className="membership-create" onSubmit={createMembershipCollection}>
-                  <p>{t('createCollectionFirst')}</p>
-                  <label>
-                    {t('collectionName')}
-                    <input
+              <CollectionMembershipList
+                files={targetFiles}
+                busy={busy}
+                pending={membershipPending}
+                revision={membershipRevision}
+                onMembership={membership}
+                emptyState={
+                  <form className="membership-create" onSubmit={createMembershipCollection}>
+                    <p>{t('createCollectionFirst')}</p>
+                    <Input
+                      autoFocus
+                      label={t('collectionName')}
                       autoComplete="off"
                       required
-                      disabled={busy}
+                      isDisabled={busy}
                       maxLength={COLLECTION_NAME_MAX_LENGTH}
-                      aria-describedby="membership-collection-name-length"
-                      value={collectionName}
-                      onChange={(event) => setCollectionName(event.target.value)}
-                    />
-                    <small
-                      id="membership-collection-name-length"
-                      className="collection-name-length"
-                    >
-                      {t('collectionNameLength', {
+                      description={t('collectionNameLength', {
                         count: collectionName.length,
                         max: COLLECTION_NAME_MAX_LENGTH,
                       })}
-                    </small>
-                  </label>
-                  <div className="dialog-actions">
-                    <Button isDisabled={busy} onPress={closeAction}>
-                      {tc('cancel')}
-                    </Button>
-                    <button
-                      className="button primary-button"
-                      disabled={
-                        busy ||
-                        !collectionName.trim() ||
-                        collectionName.length > COLLECTION_NAME_MAX_LENGTH
-                      }
-                      aria-busy={busy || undefined}
-                    >
-                      {busy && <LoadingMark size={18} />}
-                      {t('createAndAdd')}
-                    </button>
-                  </div>
-                </form>
-              )}
-              {collections.map((c) => {
-                const allIn =
-                  targetFiles.length > 0 && targetFiles.every((f) => f.collections.includes(c.id));
-                const anyIn = targetFiles.some((f) => f.collections.includes(c.id));
-                return (
-                  <div key={c.id} className="membership-row">
-                    <span title={c.name}>{c.name}</span>
-                    {!allIn && (
+                      value={collectionName}
+                      onValueChange={setCollectionName}
+                    />
+                    <div className="dialog-actions">
+                      <Button isDisabled={busy} onPress={closeAction}>
+                        {tc('cancel')}
+                      </Button>
                       <button
-                        className="button"
-                        disabled={busy}
-                        aria-busy={membershipPending === `${c.id}:true` || undefined}
-                        onClick={() => void membership(c.id, true)}
+                        className="button primary-button"
+                        disabled={
+                          busy ||
+                          !collectionName.trim() ||
+                          collectionName.length > COLLECTION_NAME_MAX_LENGTH
+                        }
+                        aria-busy={busy || undefined}
                       >
-                        {membershipPending === `${c.id}:true` ? (
-                          <LoadingMark size={18} />
-                        ) : (
-                          <Plus size={13} />
-                        )}
-                        {t('add')}
+                        {busy && <LoadingMark size={18} />}
+                        {t('createAndAdd')}
                       </button>
-                    )}
-                    {anyIn && (
-                      <button
-                        className={allIn ? 'button' : 'icon-button'}
-                        disabled={busy}
-                        aria-label={t('removeFromCollection')}
-                        title={t('removeFromCollection')}
-                        aria-busy={membershipPending === `${c.id}:false` || undefined}
-                        onClick={() => void membership(c.id, false)}
-                      >
-                        {membershipPending === `${c.id}:false` ? (
-                          <LoadingMark size={18} />
-                        ) : (
-                          <X size={18} />
-                        )}
-                        {allIn && t('membershipRemove')}
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+                    </div>
+                  </form>
+                }
+              />
               {actionError && <FormError message={actionError} />}
             </div>
           ) : (
@@ -1011,26 +1052,36 @@ export function Library({
                   {t('deleteCollectionHint')}
                 </p>
               ) : (
-                <label>
-                  {t(action === 'renameCollection' ? 'collectionName' : 'fileName')}
-                  <input
+                <>
+                  <Input
+                    label={t(action === 'editCollection' ? 'collectionTitle' : 'fileName')}
                     required
-                    maxLength={action === 'renameCollection' ? COLLECTION_NAME_MAX_LENGTH : 255}
-                    aria-describedby={
-                      action === 'renameCollection' ? 'collection-name-length' : undefined
+                    maxLength={action === 'editCollection' ? COLLECTION_NAME_MAX_LENGTH : 255}
+                    description={
+                      action === 'editCollection'
+                        ? t('collectionNameLength', {
+                            count: name.length,
+                            max: COLLECTION_NAME_MAX_LENGTH,
+                          })
+                        : undefined
                     }
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onValueChange={setName}
                   />
-                  {action === 'renameCollection' && (
-                    <small id="collection-name-length" className="collection-name-length">
-                      {t('collectionNameLength', {
-                        count: name.length,
-                        max: COLLECTION_NAME_MAX_LENGTH,
+                  {action === 'editCollection' && (
+                    <Textarea
+                      label={t('collectionDescription')}
+                      description={t('collectionDescriptionHint', {
+                        count: collectionDescription.length,
+                        max: COLLECTION_DESCRIPTION_MAX_LENGTH,
                       })}
-                    </small>
+                      rows={8}
+                      maxLength={COLLECTION_DESCRIPTION_MAX_LENGTH}
+                      value={collectionDescription}
+                      onValueChange={setCollectionDescription}
+                    />
                   )}
-                </label>
+                </>
               )}
               <div className="dialog-actions">
                 <Button isDisabled={busy} onPress={closeAction}>
@@ -1039,19 +1090,35 @@ export function Library({
                 <button
                   disabled={
                     busy ||
-                    (action === 'renameCollection' &&
-                      (!name.trim() || name.length > COLLECTION_NAME_MAX_LENGTH))
+                    (action === 'editCollection' &&
+                      (!name.trim() ||
+                        name.length > COLLECTION_NAME_MAX_LENGTH ||
+                        collectionDescription.trim().length > COLLECTION_DESCRIPTION_MAX_LENGTH))
                   }
                   aria-busy={busy || undefined}
                   className="button primary-button"
                 >
                   {busy && <LoadingMark size={18} />}
-                  {tc(action === 'delete' || action === 'deleteCollection' ? 'delete' : 'rename')}
+                  {tc(
+                    action === 'delete' || action === 'deleteCollection'
+                      ? 'delete'
+                      : action === 'editCollection'
+                        ? 'save'
+                        : 'rename',
+                  )}
                 </button>
               </div>
             </form>
           )}
         </Dialog>
+      )}
+      {shareOpen && activeCollection && (
+        <CollectionShareDialog
+          collection={activeCollection}
+          returnFocusRef={shareTrigger}
+          onChange={replaceCollection}
+          onClose={() => setShareOpen(false)}
+        />
       )}
     </>
   );

@@ -54,7 +54,7 @@ export function SecuritySettingsModals({
               <p className="text-sm text-foreground/70 mb-1">{t('enterKeyManually')}</p>
               <div className="flex items-center gap-2 bg-content2 p-2 rounded">
                 <code className="text-sm break-all select-all flex-1">{state.totpSecret}</code>
-                <Button isIconOnly size="sm" onPress={state.copySecret} aria-label={tc('copy')}>
+                <Button isIconOnly onPress={state.copySecret} aria-label={tc('copy')}>
                   {state.secretCopied ? <Check size={14} /> : <Copy size={14} />}
                 </Button>
               </div>
@@ -109,19 +109,12 @@ export function SecuritySettingsModals({
             </div>
             <div className="flex flex-wrap justify-end gap-2 mt-2">
               <Button
-                size="sm"
-                variant="flat"
                 startContent={state.codesCopied ? <Check size={14} /> : <Copy size={14} />}
                 onPress={state.copyRecoveryCodes}
               >
                 {state.codesCopied ? tc('copied') : t('copyCodes')}
               </Button>
-              <Button
-                size="sm"
-                variant="flat"
-                startContent={<Download size={14} />}
-                onPress={state.downloadRecoveryCodes}
-              >
+              <Button startContent={<Download size={14} />} onPress={state.downloadRecoveryCodes}>
                 {t('downloadCodes')}
               </Button>
             </div>

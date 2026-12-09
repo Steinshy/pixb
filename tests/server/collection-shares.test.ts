@@ -1,0 +1,476 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import bcrypt from 'bcryptjs';
+
+const db = vi.hoisted(() => ({
+  collection: { findFirst: vi.fn() },
+  collectionMedia: {
+    findFirst: vi.fn(),
+    findUnique: vi.fn(),
+  },
+  collectionShare: {
+    findUnique: vi.fn(),
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    deleteMany: vi.fn(),
+  },
+  media: { findFirst: vi.fn() },
+  $executeRaw: vi.fn(),
+  $transaction: vi.fn(),
+}));
+
+vi.mock('@/lib/db/prisma', () => ({ prisma: db }));
+
+import {
+  canAccessCollectionMedia,
+  createCollectionUnlockToken,
+  createCollectionShare,
+  getPublicCollection,
+  getPublicCollectionAccess,
+  revokeCollectionShare,
+  unlockCollection,
+  updateCollectionShare,
+} from '@/lib/server/collectionShares';
+
+const uid = 'abcdefghijklmnopqrstuv';
+const share = {
+  id: 8n,
+  uid,
+  collection_id: 3n,
+  user_id: 10n,
+  allow_download: true,
+  password_digest: null,
+  expires_at: null,
+};
+const media = {
+  id: 1n,
+  uid: 'private-media-uid',
+  upload_id: null,
+  filename: 'Trip.jpg',
+  mime_type: 'image/jpeg',
+  size: 125n,
+  file_data: '/private/trip.jpg',
+  user_id: 10n,
+  created_at: new Date('2026-01-02T00:00:00Z'),
+  updated_at: new Date('2026-01-02T00:00:00Z'),
+  is_shared: false,
+  is_favorite: true,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv('JWT_SECRET', 'collection-test-secret');
+  db.$transaction.mockImplementation(async (fn) => fn(db));
+  db.collection.findFirst.mockResolvedValue({ id: 3n, user_id: 10n, share: null });
+  db.collectionShare.findUnique.mockResolvedValue(null);
+  db.collectionShare.create.mockImplementation(async ({ data }) => ({ ...share, ...data }));
+  db.collectionShare.update.mockImplementation(async ({ data }) => ({ ...share, ...data }));
+  db.collectionShare.deleteMany.mockResolvedValue({ count: 1 });
+  db.collectionMedia.findFirst.mockResolvedValue(null);
+  db.collectionMedia.findUnique.mockResolvedValue(null);
+  db.media.findFirst.mockResolvedValue(null);
+});
+
+describe('collection share lifecycle', () => {
+  it('creates one owner-scoped link under the advisory lock', async () => {
+    const result = await createCollectionShare(10n, 3n);
+    expect(db.$executeRaw).toHaveBeenCalledOnce();
+    expect(db.collection.findFirst).toHaveBeenCalledWith({
+      where: { id: 3n, user_id: 10n },
+      include: { share: true },
+    });
+    expect(result.uid).toMatch(/^[A-Za-z0-9_-]{22}$/);
+    expect(db.collectionShare.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ collection_id: 3n, user_id: 10n }),
+    });
+  });
+
+  it('returns an existing link without rotating it', async () => {
+    db.collection.findFirst.mockResolvedValue({ id: 3n, user_id: 10n, share });
+    expect(await createCollectionShare(10n, 3n)).toBe(share);
+    expect(db.collectionShare.create).not.toHaveBeenCalled();
+  });
+
+  it('updates only explicit boolean download permission', async () => {
+    db.collection.findFirst.mockResolvedValue({ id: 3n, user_id: 10n, share });
+    expect((await updateCollectionShare(10n, 3n, { allowDownload: false })).allow_download).toBe(
+      false,
+    );
+    await expect(updateCollectionShare(10n, 3n, { allowDownload: 'false' })).rejects.toMatchObject({
+      code: 'invalidInput',
+      status: 422,
+    });
+  });
+
+  it('updates expiration and rotates unlocks only when the password changes', async () => {
+    db.collection.findFirst.mockResolvedValue({ id: 3n, user_id: 10n, share });
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    await updateCollectionShare(10n, 3n, { expiresAt });
+    expect(db.collectionShare.update).toHaveBeenLastCalledWith({
+      where: { collection_id: 3n },
+      data: { expires_at: new Date(expiresAt) },
+    });
+    await updateCollectionShare(10n, 3n, { password: 'x' });
+    expect(db.collectionShare.update).toHaveBeenLastCalledWith({
+      where: { collection_id: 3n },
+      data: {
+        password_digest: expect.any(String),
+      },
+    });
+    await expect(
+      updateCollectionShare(10n, 3n, { expiresAt: new Date(Date.now() - 1).toISOString() }),
+    ).rejects.toMatchObject({ code: 'invalidInput', status: 422 });
+    await expect(updateCollectionShare(10n, 3n, { password: '' })).rejects.toMatchObject({
+      code: 'invalidInput',
+      status: 422,
+    });
+    await expect(
+      updateCollectionShare(10n, 3n, { password: 'x'.repeat(129) }),
+    ).rejects.toMatchObject({ code: 'invalidInput', status: 422 });
+  });
+
+  it('refuses a share update that changes nothing', async () => {
+    db.collection.findFirst.mockResolvedValue({ id: 3n, user_id: 10n, share });
+    await expect(updateCollectionShare(10n, 3n, {})).rejects.toMatchObject({
+      code: 'invalidInput',
+      status: 422,
+    });
+    expect(db.collectionShare.update).not.toHaveBeenCalled();
+  });
+
+  it('revokes idempotently while still requiring collection ownership', async () => {
+    await revokeCollectionShare(10n, 3n);
+    expect(db.collectionShare.deleteMany).toHaveBeenCalledWith({
+      where: { collection_id: 3n, user_id: 10n },
+    });
+    db.collection.findFirst.mockResolvedValue(null);
+    await expect(revokeCollectionShare(20n, 3n)).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('public collection capability', () => {
+  it('serializes only collection-scoped links and keeps owner state out', async () => {
+    db.collectionShare.findUnique.mockResolvedValue({
+      ...share,
+      collection: {
+        id: 3n,
+        name: 'Quiet trip',
+        description: null,
+        user_id: 10n,
+        _count: { medias: 1 },
+        medias: [{ media_id: 1n, media }],
+      },
+    });
+    const result = await getPublicCollection(uid);
+    expect(result).toMatchObject({
+      uid,
+      name: 'Quiet trip',
+      count: 1,
+      nextCursor: null,
+      hasMore: false,
+      allowDownload: true,
+      description: null,
+      cover: null,
+      files: [
+        {
+          id: '1',
+          name: 'Trip.jpg',
+          links: {
+            original: `/c/${uid}/raw/private-media-uid.jpg`,
+            download: `/c/${uid}/dl/private-media-uid.jpg`,
+            thumbnail: `/c/${uid}/thumb/private-media-uid`,
+          },
+        },
+      ],
+    });
+    expect(result?.files[0]).not.toHaveProperty('favorite');
+    expect(result?.files[0]).not.toHaveProperty('shared');
+    expect(result?.files[0]).not.toHaveProperty('collections');
+  });
+
+  it('omits downloads when disabled and rejects malformed links before querying', async () => {
+    db.collectionShare.findUnique.mockResolvedValue({
+      ...share,
+      allow_download: false,
+      collection: {
+        name: 'Quiet trip',
+        description: null,
+        _count: { medias: 1 },
+        medias: [{ media_id: 1n, media }],
+      },
+    });
+    expect((await getPublicCollection(uid))?.files[0].links.download).toBeNull();
+    db.collectionShare.findUnique.mockClear();
+    expect(await getPublicCollection('bad/link')).toBeNull();
+    expect(await getPublicCollection(uid, 'not-a-cursor')).toBeNull();
+    expect(db.collectionShare.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('pages in the owner newest-first order with the media id breaking ties', async () => {
+    const newest = new Date('2026-03-01T00:00:00Z');
+    const rows = Array.from({ length: 31 }, (_, index) => ({
+      media_id: BigInt(100 - index),
+      media: {
+        ...media,
+        id: BigInt(100 - index),
+        // Two files share the boundary timestamp, so the media id must break the tie.
+        created_at: new Date(newest.getTime() - Math.min(index, 29) * 1000),
+      },
+    }));
+    db.collectionShare.findUnique.mockResolvedValue({
+      ...share,
+      collection: {
+        name: 'Quiet trip',
+        description: null,
+        _count: { medias: rows.length },
+        medias: rows,
+      },
+    });
+    const first = await getPublicCollection(uid);
+    expect(first?.files.map((file) => file.id)).toEqual(
+      rows.slice(0, 30).map((row) => row.media_id.toString()),
+    );
+    expect(db.collectionShare.findUnique).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          collection: expect.objectContaining({
+            include: expect.objectContaining({
+              medias: expect.objectContaining({
+                orderBy: [{ media: { created_at: 'desc' } }, { media_id: 'desc' }],
+              }),
+            }),
+          }),
+        }),
+      }),
+    );
+    expect(first?.nextCursor).toEqual(expect.any(String));
+    const boundary = rows[29];
+    await getPublicCollection(uid, first?.nextCursor);
+    expect(db.collectionShare.findUnique).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          collection: expect.objectContaining({
+            include: expect.objectContaining({
+              medias: expect.objectContaining({
+                take: 31,
+                where: {
+                  OR: [
+                    { media: { created_at: { lt: boundary.media.created_at } } },
+                    {
+                      media: { created_at: boundary.media.created_at },
+                      media_id: { lt: boundary.media_id },
+                    },
+                  ],
+                },
+              }),
+            }),
+          }),
+        }),
+      }),
+    );
+  });
+
+  it('rejects malformed and old-format cursors before querying', async () => {
+    const oldFormat = Buffer.from(JSON.stringify([7, '29', '30'])).toString('base64url');
+    const negative = Buffer.from(JSON.stringify([-1, '30'])).toString('base64url');
+    for (const cursor of [
+      oldFormat,
+      negative,
+      'not base64!',
+      Buffer.from('{').toString('base64url'),
+    ])
+      expect(await getPublicCollectionAccess(uid, cursor)).toBeNull();
+    expect(db.collectionShare.findUnique).not.toHaveBeenCalled();
+  });
+
+  const available = (coverId: bigint | null = null) =>
+    db.collectionShare.findUnique.mockResolvedValue({
+      ...share,
+      collection: {
+        name: 'A collection title',
+        description: 'A small note',
+        cover_media_id: coverId,
+        _count: { medias: 1 },
+        medias: [{ media_id: 1n, media }],
+      },
+    });
+  const video = { ...media, id: 2n, uid: 'clip', filename: 'Clip.mp4', mime_type: 'video/mp4' };
+
+  it('shows a chosen picture cover as the banner and embeds it in link previews', async () => {
+    available(1n);
+    db.collectionMedia.findUnique.mockResolvedValue({ media });
+    expect(await getPublicCollection(uid)).toMatchObject({
+      name: 'A collection title',
+      description: 'A small note',
+      cover: `/c/${uid}/raw/private-media-uid.jpg`,
+      preview: {
+        id: '1',
+        kind: 'image',
+        links: { original: `/c/${uid}/raw/private-media-uid.jpg` },
+      },
+    });
+    expect(db.collectionMedia.findUnique).toHaveBeenCalledWith({
+      where: { collection_id_media_id: { collection_id: 3n, media_id: 1n } },
+      include: { media: true },
+    });
+    expect(db.media.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('uses a chosen video cover as a poster banner and a playable preview', async () => {
+    available(2n);
+    db.collectionMedia.findUnique.mockResolvedValue({ media: video });
+    expect(await getPublicCollection(uid)).toMatchObject({
+      cover: `/c/${uid}/cover/clip`,
+      preview: { kind: 'video', links: { original: `/c/${uid}/raw/clip.mp4` } },
+    });
+  });
+
+  it('previews the newest picture, else the newest video, without adding a banner', async () => {
+    available();
+    db.media.findFirst.mockResolvedValueOnce(media);
+    expect(await getPublicCollection(uid)).toMatchObject({ cover: null, preview: { id: '1' } });
+    expect(db.media.findFirst).toHaveBeenCalledWith({
+      where: {
+        collections: { some: { collection_id: 3n } },
+        mime_type: { startsWith: 'image/' },
+        NOT: { mime_type: 'image/svg+xml' },
+      },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+    });
+
+    db.media.findFirst.mockReset().mockResolvedValueOnce(null).mockResolvedValueOnce(video);
+    expect(await getPublicCollection(uid)).toMatchObject({
+      cover: null,
+      preview: { id: '2', kind: 'video' },
+    });
+    expect(db.media.findFirst).toHaveBeenLastCalledWith({
+      where: { collections: { some: { collection_id: 3n } }, mime_type: { startsWith: 'video/' } },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+    });
+
+    db.media.findFirst.mockReset().mockResolvedValue(null);
+    expect(await getPublicCollection(uid)).toMatchObject({ cover: null, preview: null });
+  });
+
+  it('falls back to the automatic preview when the chosen cover is no longer a picture', async () => {
+    available(1n);
+    db.collectionMedia.findUnique.mockResolvedValue({
+      media: { ...media, mime_type: 'application/pdf' },
+    });
+    db.media.findFirst.mockResolvedValueOnce(video);
+    expect(await getPublicCollection(uid)).toMatchObject({ cover: null, preview: { id: '2' } });
+  });
+
+  it('authorizes only exact live membership and enforces download permission', async () => {
+    db.collectionShare.findFirst.mockResolvedValue(share);
+    expect(await canAccessCollectionMedia(uid, media, false)).toBe(true);
+    expect(db.collectionShare.findFirst).toHaveBeenLastCalledWith({
+      where: {
+        uid,
+        user_id: 10n,
+        collection: { medias: { some: { media_id: 1n, user_id: 10n } } },
+      },
+      select: {
+        id: true,
+        uid: true,
+        allow_download: true,
+        password_digest: true,
+        expires_at: true,
+      },
+    });
+    await canAccessCollectionMedia(uid, media, true);
+    expect(db.collectionShare.findFirst).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ allow_download: true }) }),
+    );
+    db.collectionShare.findFirst.mockResolvedValue(null);
+    expect(await canAccessCollectionMedia(uid, media, false)).toBe(false);
+  });
+
+  it('does not query or expose collection metadata until the password is unlocked', async () => {
+    const protectedShare = {
+      ...share,
+      password_digest: await bcrypt.hash('quiet-passphrase', 4),
+    };
+    db.collectionShare.findUnique.mockResolvedValue(protectedShare);
+    expect(await getPublicCollectionAccess(uid)).toEqual({ state: 'passwordRequired' });
+    expect(db.collectionShare.findUnique).toHaveBeenCalledOnce();
+
+    db.collectionShare.findUnique
+      .mockReset()
+      .mockResolvedValueOnce(protectedShare)
+      .mockResolvedValueOnce({
+        ...protectedShare,
+        collection: {
+          name: 'Quiet trip',
+          description: null,
+          _count: { medias: 0 },
+          medias: [],
+        },
+      });
+    const token = createCollectionUnlockToken(uid, protectedShare.password_digest);
+    expect(await getPublicCollectionAccess(uid, null, token)).toMatchObject({
+      state: 'available',
+      collection: { name: 'Quiet trip' },
+    });
+  });
+
+  it('blocks expired shares and retires unlocks whenever the password is set again', async () => {
+    db.collectionShare.findUnique.mockResolvedValue({
+      ...share,
+      expires_at: new Date(Date.now() - 1),
+    });
+    expect(await getPublicCollectionAccess(uid)).toEqual({ state: 'expired' });
+
+    // Saving the very same password again still produces a new hash (fresh salt).
+    const before = await bcrypt.hash('quiet-passphrase', 4);
+    const after = await bcrypt.hash('quiet-passphrase', 4);
+    expect(after).not.toBe(before);
+    const oldUnlock = createCollectionUnlockToken(uid, before);
+    db.collectionShare.findFirst.mockResolvedValue({ ...share, password_digest: before });
+    expect(await canAccessCollectionMedia(uid, media, false, oldUnlock)).toBe(true);
+    db.collectionShare.findFirst.mockResolvedValue({ ...share, password_digest: after });
+    expect(await canAccessCollectionMedia(uid, media, false, oldUnlock)).toBe(false);
+    expect(
+      await canAccessCollectionMedia(uid, media, false, createCollectionUnlockToken(uid, after)),
+    ).toBe(true);
+    // An unlock for one share never opens another share with the same password hash.
+    expect(
+      await canAccessCollectionMedia(
+        uid,
+        media,
+        false,
+        createCollectionUnlockToken('zyxwvutsrqponmlkjihgfe', after),
+      ),
+    ).toBe(false);
+  });
+
+  it('rejects malformed, expired and old-format unlock tokens', async () => {
+    const digest = await bcrypt.hash('quiet-passphrase', 4);
+    db.collectionShare.findFirst.mockResolvedValue({ ...share, password_digest: digest });
+    const valid = createCollectionUnlockToken(uid, digest);
+    const [, expiration, signature] = valid.split('.');
+    for (const token of [
+      `v1.0.${expiration}.${signature}`,
+      `v2.${expiration}`,
+      `v2.${expiration}.${signature}.extra`,
+      `v2.soon.${signature}`,
+      `v2.${expiration}.${signature.slice(1)}`,
+      createCollectionUnlockToken(uid, digest, new Date(Date.now() - 1000)),
+    ])
+      expect(await canAccessCollectionMedia(uid, media, false, token)).toBe(false);
+    expect(await canAccessCollectionMedia(uid, media, false, valid)).toBe(true);
+  });
+
+  it('verifies passwords without revealing whether a wrong password or link was used', async () => {
+    const digest = await bcrypt.hash('quiet-passphrase', 4);
+    db.collectionShare.findUnique.mockResolvedValue({
+      ...share,
+      password_digest: digest,
+    });
+    expect(await unlockCollection(uid, 'wrong-passphrase')).toEqual({ state: 'invalid' });
+    expect(await unlockCollection(uid, 'quiet-passphrase')).toMatchObject({
+      state: 'unlocked',
+      token: createCollectionUnlockToken(uid, digest),
+    });
+  });
+});

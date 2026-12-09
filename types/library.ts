@@ -1,11 +1,21 @@
 export type FileKind = 'image' | 'video' | 'audio' | 'document' | 'other';
-export type LibraryFile = {
+export type MediaDisplayFile = {
   id: string;
   name: string;
   mime: string;
   size: string;
   createdAt: string;
   kind: FileKind;
+  links: {
+    original: string;
+    download: string | null;
+    thumbnail: string | null;
+    poster: string | null;
+    preview: string | null;
+  };
+};
+export type PublicCollectionFile = MediaDisplayFile;
+export type LibraryFile = Omit<MediaDisplayFile, 'links'> & {
   favorite: boolean;
   shared: boolean;
   collections: string[];
@@ -22,9 +32,37 @@ export type CollectionPreview = { id: string; kind: FileKind; thumbnail: string 
 export type LibraryCollection = {
   id: string;
   name: string;
+  description: string | null;
   count: number;
   cover: string | null;
   previews: CollectionPreview[];
+  shared: boolean;
+  shareUrl: string | null;
+  allowDownload: boolean;
+  passwordProtected: boolean;
+  expiresAt: string | null;
+  coverMediaId: string | null;
+};
+export type PublicCollection = {
+  uid: string;
+  name: string;
+  description: string | null;
+  count: number;
+  files: PublicCollectionFile[];
+  nextCursor: string | null;
+  hasMore: boolean;
+  allowDownload: boolean;
+  // The chosen cover, shown as the page banner. Absent unless the owner set one.
+  cover: string | null;
+  // What a pasted link embeds: the chosen cover, else the newest image, else the newest video.
+  preview: PublicCollectionFile | null;
 };
 export type LibraryPage = { files: LibraryFile[]; page: number; hasMore: boolean; total: number };
-export type InitialLibraryData = { page: LibraryPage; collections: LibraryCollection[] };
+export type CollectionPage = {
+  collections: LibraryCollection[];
+  page: number;
+  hasMore: boolean;
+  total: number;
+};
+// The active collection is present only on a collection's own page.
+export type InitialLibraryData = { page: LibraryPage; collection?: LibraryCollection };

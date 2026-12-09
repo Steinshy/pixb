@@ -199,8 +199,15 @@ describe('orphan file maintenance', () => {
     );
   });
 
-  it('ignores links and other non-file entries in storage', async () => {
-    await symlink(path.join(storageDir, 'loose.bin'), path.join(storageDir, 'link.bin'));
+  it('ignores links and other non-file entries in storage', async ({ skip }) => {
+    try {
+      await symlink(path.join(storageDir, 'loose.bin'), path.join(storageDir, 'link.bin'));
+    } catch (error) {
+      // Windows only lets Developer Mode or administrators create symlinks; CI still runs this.
+      if ((error as NodeJS.ErrnoException).code === 'EPERM')
+        skip('Creating symlinks is not permitted on this machine');
+      throw error;
+    }
     const { scanOrphanFiles } = await import('@/lib/server/orphanFiles');
 
     const result = await scanOrphanFiles();
