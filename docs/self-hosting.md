@@ -4,15 +4,15 @@ Everything you need to install, configure, upgrade and back up PixB with Docker 
 
 ## Requirements
 
-| Need           | Detail                                           |
-| -------------- | ------------------------------------------------ |
-| Docker Compose | Compose plugin 2.17 or later (`docker compose`). |
-| Platform       | x86-64 (`linux/amd64`) only                      |
-| Port           | `3010`, or set `PIXB_PORT`                       |
-| Network        | Access to `ghcr.io`                              |
-| Download       | About 850 MB of images                           |
-| Memory         | About 200 MiB idle, more with real use           |
-| Disk           | Your files, plus 128 MiB kept free               |
+| Need           | Detail                                                             |
+| -------------- | ------------------------------------------------------------------ |
+| Docker Compose | Compose plugin 2.17 or later (`docker compose`).                   |
+| Platform       | x86-64 (`linux/amd64`) only                                        |
+| Port           | `3010`, or set `PIXB_PORT`                                         |
+| Network        | Access to `ghcr.io` or Docker Hub                                  |
+| Download       | About 210 MB of images                                             |
+| Memory         | About 200 MiB idle, more with real use                             |
+| Disk           | About 850 MB for the images, plus your files and 128 MiB kept free |
 
 ## Install
 
@@ -35,6 +35,17 @@ The first start creates the database password and instance keys. `up --wait` ret
 Then open `http://127.0.0.1:3010/setup` to create the first administrator. On a remote server, read [Remote access](#remote-access) first.
 
 > **Keep `/setup` private until you have created the administrator:** whoever reaches it first creates that account.
+
+### Docker Hub
+
+Both images are also on Docker Hub. To pull from there, add to `.env` before `up`:
+
+```env
+PIXB_IMAGE=docker.io/vulptik/pixb:1.2.0
+PIXB_DATABASE_IMAGE=docker.io/vulptik/pixb-postgres:1.2.0
+```
+
+These names fix the version, so `PIXB_VERSION` and `PIXB_DATABASE_VERSION` no longer apply: upgrade by changing the tags here.
 
 ### TrueNAS
 
@@ -72,18 +83,19 @@ Start as above, without `pull`.
 
 Administrators can override the public address under Settings → Instance → Advanced.
 
-| Setting                             | What it does                                                                     |
-| ----------------------------------- | -------------------------------------------------------------------------------- |
-| `PUBLIC_URL`                        | The address people use: a plain origin (no path, query, credentials or subpath). |
-| `PIXB_BIND_ADDRESS`                 | Host address the app listens on (default `127.0.0.1`).                           |
-| `PIXB_PORT`                         | Host port (default `3010`).                                                      |
-| `PIXB_VERSION`                      | App image version. Defaults to the release the Compose file came from.           |
-| `PIXB_DATABASE_VERSION`             | Database image version. Change it only when release notes say so.                |
-| `PIXB_IMAGE`, `PIXB_DATABASE_IMAGE` | Replace the image names, e.g. with your own builds.                              |
-| `TZ`                                | Time zone of both containers, for example `Europe/Paris` (default `UTC`).        |
-| `PIXB_CPUS`, `PIXB_MEMORY`          | Optional app limits, e.g. `2` and `2g`; none by default.                         |
-| `PIXB_DATABASE_CPUS`                | Database CPU limit, e.g. `2`; none by default.                                   |
-| `PIXB_DATABASE_MEMORY`              | Database memory limit, e.g. `2g`; none by default.                               |
+| Setting                    | What it does                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| `PUBLIC_URL`               | The address people use: a plain origin (no path, query, credentials or subpath). |
+| `PIXB_BIND_ADDRESS`        | Host address the app listens on (default `127.0.0.1`).                           |
+| `PIXB_PORT`                | Host port (default `3010`).                                                      |
+| `PIXB_VERSION`             | App image version. Defaults to the release the Compose file came from.           |
+| `PIXB_DATABASE_VERSION`    | Database image version. Change it only when release notes say so.                |
+| `PIXB_IMAGE`               | Full app image name, e.g. from [Docker Hub](#docker-hub) or your own build.      |
+| `PIXB_DATABASE_IMAGE`      | Full database image name, the same way.                                          |
+| `TZ`                       | Time zone of both containers, for example `Europe/Paris` (default `UTC`).        |
+| `PIXB_CPUS`, `PIXB_MEMORY` | Optional app limits, e.g. `2` and `2g`; none by default.                         |
+| `PIXB_DATABASE_CPUS`       | Database CPU limit, e.g. `2`; none by default.                                   |
+| `PIXB_DATABASE_MEMORY`     | Database memory limit, e.g. `2g`; none by default.                               |
 
 To generate your `.env` in the browser, use the .env builder on the [website version of this page](https://vulptik.github.io/pixb/docs/self-hosting.html#config-builder).
 
@@ -308,7 +320,7 @@ It listens on a free local port (printed by the tool) and is managed with the `c
 
 1. Read the release notes for every version you’re skipping.
 2. Take a [backup](#backup-and-restore).
-3. Set `PIXB_VERSION` in `.env` to the new version, then:
+3. Set `PIXB_VERSION` in `.env` to the new version (on [Docker Hub](#docker-hub), the tag in `PIXB_IMAGE`), then:
 
    ```sh
    docker compose -f compose.production.yml pull app
@@ -460,3 +472,5 @@ docker compose -f compose.production.yml down -v
 docker image rm ghcr.io/vulptik/pixb:VERSION \
   ghcr.io/vulptik/pixb-postgres:VERSION
 ```
+
+From Docker Hub, use the `docker.io/vulptik/…` names instead.
