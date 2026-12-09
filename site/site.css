@@ -417,6 +417,9 @@
   .block {
     display: block;
   }
+  .contents {
+    display: contents;
+  }
   .flex {
     display: flex;
   }
@@ -2919,6 +2922,37 @@ html:has(.search-dialog[open]) {
   .table-wrap td:first-child .req {
     margin-left: 0;
   }
+  .table-wrap tr {
+    padding-block: 0.85rem;
+  }
+  .table-wrap td:first-child > .sep {
+    display: none;
+  }
+  .table-wrap td:first-child:has(> .sep) {
+    column-gap: 1rem;
+  }
+  .table-wrap tr:not(:has(.method)) > td:first-child > code {
+    color: var(--accent);
+    background: 0 0;
+    border: 0;
+    padding: 0;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .table-wrap tr:not(:has(.method)) > td:first-child:not(:has(> code)) {
+    color: var(--accent);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .table-wrap tr:not(:has(.method)) > td:first-child > a {
+    color: inherit;
+  }
+  .table-wrap tr:not(:has(.method)) > td:first-child ~ td {
+    color: var(--muted);
+    margin-top: 0.3rem;
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
   .table-wrap td:has(> .method:first-child) {
     white-space: normal;
   }
@@ -2950,6 +2984,65 @@ html:has(.search-dialog[open]) {
     color: var(--muted);
     font-size: 0.8125rem;
   }
+}
+.to-top {
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 20;
+  border: 1px solid var(--border);
+  background: var(--raised);
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--heading);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.18s var(--ease),
+    translate 0.32s var(--settle),
+    visibility 0s linear 0.18s;
+  border-radius: 999px;
+  place-items: center;
+  display: grid;
+  position: fixed;
+  translate: 0 0.5rem;
+}
+.to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.18s var(--ease),
+    translate 0.32s var(--settle);
+  translate: 0;
+}
+.to-top:active {
+  scale: 0.94;
+}
+.to-top svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  width: 1.15rem;
+  height: 1.15rem;
+}
+@media (min-width: 64rem) {
+  .to-top {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .to-top,
+  .to-top.is-visible {
+    transition: opacity 0.18s var(--ease);
+    translate: 0;
+  }
+}
+main[tabindex='-1']:focus {
+  outline: none;
+}
+.prose :is(code, pre) {
+  font-variant-ligatures: none;
 }
 @property --tw-space-y-reverse {
   syntax: '*';

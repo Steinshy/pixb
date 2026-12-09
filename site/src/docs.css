@@ -1350,6 +1350,39 @@ html:has(.search-dialog[open]) {
   .table-wrap td:first-child .req {
     margin-left: 0;
   }
+  /* Settings rows: the names read as a title (accent, no chip), the description sits under it
+     in a quieter tone; the comma between two names becomes the gap. */
+  .table-wrap tr {
+    padding-block: 0.85rem;
+  }
+  .table-wrap td:first-child > .sep {
+    display: none;
+  }
+  .table-wrap td:first-child:has(> .sep) {
+    column-gap: 1rem;
+  }
+  .table-wrap tr:not(:has(.method)) > td:first-child > code {
+    background: none;
+    border: 0;
+    padding: 0;
+    color: var(--accent);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .table-wrap tr:not(:has(.method)) > td:first-child:not(:has(> code)) {
+    color: var(--accent);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+  .table-wrap tr:not(:has(.method)) > td:first-child > a {
+    color: inherit;
+  }
+  .table-wrap tr:not(:has(.method)) > td:first-child ~ td {
+    margin-top: 0.3rem;
+    color: var(--muted);
+    font-size: 0.875rem;
+    line-height: 1.55;
+  }
   .table-wrap td:has(> .method:first-child) {
     white-space: normal;
   }
@@ -1382,4 +1415,69 @@ html:has(.search-dialog[open]) {
     color: var(--muted);
     font-size: 0.8125rem;
   }
+}
+
+/* Back to top: phones and tablets only, fades in after one screen of scrolling. */
+.to-top {
+  position: fixed;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--heading);
+  opacity: 0;
+  visibility: hidden;
+  translate: 0 0.5rem;
+  transition:
+    opacity 0.18s var(--ease),
+    translate 0.32s var(--settle),
+    visibility 0s linear 0.18s;
+}
+.to-top.is-visible {
+  opacity: 1;
+  visibility: visible;
+  translate: 0 0;
+  transition:
+    opacity 0.18s var(--ease),
+    translate 0.32s var(--settle);
+}
+.to-top:active {
+  scale: 0.94;
+}
+.to-top svg {
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+@media (min-width: 64rem) {
+  .to-top {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .to-top,
+  .to-top.is-visible {
+    translate: 0 0;
+    transition: opacity 0.18s var(--ease);
+  }
+}
+
+/* Back to top moves focus to main; that programmatic focus draws no ring. */
+main[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Commands are copied by eye too: show `--` and `->` as typed, never as ligatures. */
+.prose :is(code, pre) {
+  font-variant-ligatures: none;
 }

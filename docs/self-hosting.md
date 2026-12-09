@@ -274,52 +274,56 @@ Everything lives in four volumes. Back them up together:
    docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
    ```
 
-When the release notes say the Compose file changed, download the new `compose.production.yml` first and start everything with `docker compose -f compose.production.yml up -d --wait` instead, so the database is recreated with it.
+4. Check existing files, a new upload and your share links before letting people back in.
 
-If you [built from source](#build-from-source), `pull` fails on the local images: check out the new tag in your clone (`git fetch --tags && git checkout vX.Y.Z`), rebuild, then run only the `up` command.
+| If                                               | Then                                                                                                                                                                                                    |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The Compose file changed                         | Set `PIXB_VERSION` as in step 3, download the new `compose.production.yml`, then run `docker compose -f compose.production.yml up -d --wait` instead of its commands, so the database is recreated too. |
+| [Built from source](#build-from-source)          | `pull` fails on local images. Run `git fetch --tags && git checkout vX.Y.Z`, rebuild, then run only the `up` command.                                                                                   |
+| A migration fails or the schema isn’t recognized | PixB stops without changing anything. Keep your data as it is, read the logs, then go back to the previous image or restore your backup.                                                                |
 
-The new version applies its database migrations on start. Check existing files, a new upload and your share links before letting people back in. PixB never downgrades a database, so going back means [restoring](#restore) the backup you took. If a migration fails or the schema isn’t recognized, PixB stops without changing anything: keep your data as it is, read the logs, and go back to the previous image or restore your backup.
+Migrations run on start, and PixB never downgrades a database: going back means [restoring](#restore) the backup you took.
 
 ## Backup
 
-The backup tool lives in the repository: run it from a checkout of the release you’re running, with Node 26.13 or later. It pauses the app while it copies (the database stays online) and restarts it afterwards.
+Run the backup tool from a checkout of the release you run, with Node 26.13 or later. It pauses the app while it copies (the database stays online), then restarts it.
 
 ```sh
 node scripts/backup.mjs backup pixb-production /private/backups/pixb-backup
 node scripts/backup.mjs verify /private/backups/pixb-backup
 ```
 
-`pixb-production` is the Compose project name from `compose.production.yml`; if you started with `-p`, use that name. `verify` checks the checksums only and does not replace a restore drill, so try a [restore](#restore) from time to time.
+- `pixb-production` is the Compose project name; use yours if you started with `-p`.
+- `verify` only checks checksums: try a [restore](#restore) from time to time.
+- The tool never overwrites a folder. A folder marked `.incomplete` is a failed backup.
 
-> A backup holds a database dump, all files and secrets, the Compose file, and a manifest with checksums and the exact image IDs. **It isn’t encrypted,** so keep it somewhere private, with a copy off the host. **Images are recorded, not included:** save them too, or you can’t restore on a new machine.
+> A backup holds the database dump, files, secrets, the Compose file and a manifest with checksums and image IDs. **It isn’t encrypted:** keep it private, with a copy off the host. **Images are recorded, not included:** save them too, or you can’t restore on a new machine.
 
 ```sh
 docker image save --output /private/pixb-images.tar APP_IMAGE_ID DATABASE_IMAGE_ID
 ```
 
-The tool never overwrites an existing folder. A folder marked `.incomplete` is a failed backup.
-
 ### Schedule backups
 
-Clone the release you run (the same tag as `PIXB_VERSION`); it needs only Node built-ins, so no `npm install`. Each backup needs a new folder, so name it with the date. An example weekly `cron` entry for a user who can run Docker, to adapt:
+Clone the tag that matches `PIXB_VERSION` (Node built-ins only, no `npm install`). Each backup needs a new folder, so name it by date. A weekly `cron` example for a user who can run Docker:
 
 ```sh
 git clone --depth 1 --branch v1.2.0 https://github.com/Vulptik/pixb.git /opt/pixb-release
 0 3 * * 0  cd /opt/pixb-release && node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)
 ```
 
-Old backups are never removed for you, so delete the ones you no longer need, and keep a copy off the host.
+Old backups are never removed for you: delete the ones you no longer need.
 
 ## Restore
 
-A restore never touches the original installation. It creates a new, separate one from the backup, with the exact recorded images (load them first with `docker image load`):
+A restore never touches the original installation: it creates a new one from the backup with the recorded images (load them first with `docker image load`).
 
 ```sh
 node scripts/backup.mjs restore /private/backups/pixb-backup \
   https://files.example.com /private/restores/pixb
 ```
 
-The restored app listens on a free local port, which the tool prints, and is managed with the `compose.restore.yml` it writes. Settings, share links and passkeys come back as they were, so review them before exposing a copy. Switching traffic and removing the old installation are up to you.
+The restored app listens on a free local port (printed by the tool) and is managed with the `compose.restore.yml` it writes. Settings, share links and passkeys come back as they were, so review them before exposing it. Switching traffic and removing the old installation are up to you.
 
 ## Recover the administrator password
 
@@ -335,21 +339,19 @@ This resets the first administrator’s password; their authenticator app and pa
 
 ### "Set the client-facing PixB address"
 
-Compose stops with `required variable PUBLIC_URL is missing a value: Set the client-facing PixB address` when `PUBLIC_URL` is empty or missing. Set it in `.env`, next to `compose.production.yml`, and run the command again.
+Compose stops with `required variable PUBLIC_URL is missing a value: Set the client-facing PixB address`. Set `PUBLIC_URL` in the `.env` next to `compose.production.yml` and run the command again.
 
 ### PUBLIC_URL must be a plain http or https address
 
-Use a plain origin such as `https://files.example.com`: no path, query, fragment or credentials. A value with no scheme is treated as `https://`.
-
-With a bad value the container keeps restarting, and `docker compose -f compose.production.yml logs app` shows `PUBLIC_URL must be a plain http or https address…`. Fix the value in `.env` and recreate the app.
+The container keeps restarting, and `docker compose -f compose.production.yml logs app` shows this message. Set a plain origin in `.env`, such as `https://files.example.com`: no path, query, fragment or credentials (no scheme means `https://`). Then recreate the app.
 
 ### Port already in use
 
-Docker cannot bind port `3010` because something else uses it. Set another `PIXB_PORT` and update the port in `PUBLIC_URL`.
+Something else uses port `3010`. Set another `PIXB_PORT` and update the port in `PUBLIC_URL`.
 
 ### Permission errors on host folders
 
-With Docker Compose the app runs as UID and GID 1001 (on TrueNAS, the user and group you set, 568 by default). If you replaced a named volume with a host folder, give that user access. The same applies to a database folder, which belongs to PostgreSQL (UID and GID 999):
+A host folder that replaces a named volume must belong to the container user: UID and GID 1001 for the app (on TrueNAS, the user you set, 568 by default), 999 for the database.
 
 ```sh
 sudo chown -R 1001:1001 /path/to/folder
@@ -358,37 +360,32 @@ sudo chown -R 999:999 /path/to/database-folder
 
 ### Refuses to start: secrets don’t match
 
-The log says `Persistent secrets do not match this database. Restore its matching config; startup is refused.` The `config` volume does not match the data. Restore the original `config` and `database-secret` volumes from a backup.
+The log says `Persistent secrets do not match this database. Restore its matching config; startup is refused.` Restore the original `config` and `database-secret` volumes from a backup.
 
 > **Never delete volumes or regenerate secrets to fix this.** New keys cannot read existing data.
 
 ### Uploads fail with 507 or 503
 
-Uploads keep a 128 MiB free-space margin. `507 storageFull` means the disk is full; `503 storageUnavailable` means the storage mount or its permissions broke. Fix the cause and retry: resumable uploads carry on from where they stopped. A failed preview never removes the original.
+| Error                    | Cause                                         |
+| ------------------------ | --------------------------------------------- |
+| `507 storageFull`        | The disk is full (uploads keep 128 MiB free). |
+| `503 storageUnavailable` | The storage mount or its permissions broke.   |
+
+Fix the cause and retry: resumable uploads carry on where they stopped. A failed preview never removes the original.
 
 ## Stop and uninstall
 
-Stop PixB and keep everything:
+Run each as `docker compose -f compose.production.yml <command>`:
 
-```sh
-docker compose -f compose.production.yml stop
-```
+| Command        | Effect                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| `stop`         | Stops PixB and keeps everything.                                                                 |
+| `up -d --wait` | Starts it again.                                                                                 |
+| `down`         | Removes containers and networks, keeps the four volumes; `up` brings the same installation back. |
 
-Start it again:
+> **`down -v` deletes everything:** files, database and keys are gone for good. Take a [backup](#backup) first.
 
-```sh
-docker compose -f compose.production.yml up -d --wait
-```
-
-`down` removes the containers and networks but keeps the four volumes, so `up` brings the same installation back:
-
-```sh
-docker compose -f compose.production.yml down
-```
-
-> **Add `-v` only to delete everything.** `down -v` removes the volumes: your files, database and keys are gone for good. Take a [backup](#backup) first.
-
-To remove PixB completely after a backup, run `down -v`, remove the images (`docker image rm ghcr.io/vulptik/pixb:VERSION ghcr.io/vulptik/pixb-postgres:VERSION`) and delete the folder that holds `compose.production.yml` and `.env`.
+To uninstall completely after a backup, run `down -v`, remove the images (`docker image rm ghcr.io/vulptik/pixb:VERSION ghcr.io/vulptik/pixb-postgres:VERSION`) and delete the folder that holds `compose.production.yml` and `.env`.
 
 ## Housekeeping
 

@@ -1015,4 +1015,24 @@
       if (event.target === dialog) dialog.close();
     });
   }
+
+  // ---------- Back to top (phones and tablets; wide screens keep the contents rail) ----------
+  {
+    const top = el('button', { type: 'button', className: 'to-top', title: 'Back to top' });
+    top.setAttribute('aria-label', 'Back to top');
+    top.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>';
+    top.addEventListener('click', () => {
+      const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.scrollTo({ top: 0, behavior: still ? 'instant' : 'smooth' });
+      // Move keyboard focus to the page top too, so Tab continues from there.
+      const start = document.querySelector('main') ?? document.body;
+      if (!start.hasAttribute('tabindex')) start.setAttribute('tabindex', '-1');
+      start.focus({ preventScroll: true });
+    });
+    const toggle = () => top.classList.toggle('is-visible', window.scrollY > window.innerHeight);
+    window.addEventListener('scroll', toggle, { passive: true });
+    document.body.append(top);
+    toggle();
+  }
 })();
