@@ -327,7 +327,7 @@
       copy.disabled = !ready;
       downloadEnv.disabled = !ready;
       envText = ready
-        ? `# PixB environment, from the docs config builder.\n${lines.join('\n')}\n`
+        ? `# PixB environment, from the docs .env builder.\n${lines.join('\n')}\n`
         : '';
       const version = inputs.PIXB_VERSION.value.trim().replace(/^v/, '');
       const pinned = version && /^[\w.+-]+$/.test(version);
@@ -336,7 +336,7 @@
       output.textContent = ready
         ? `# Add to .env\n${lines.join('\n')}\n\n# Then run\n${commands(pinned ? version : '')}`
         : valid
-          ? 'Enter a valid PUBLIC_URL to generate your config.'
+          ? 'Type the address people will use, and your config appears here.'
           : 'Fix the highlighted fields to generate your config.';
     };
     downloadEnv.addEventListener('click', () => {
@@ -438,9 +438,18 @@
           { className: 'endpoint-path' },
           ...endpoint.path
             .split(/(?<=\/)/)
-            .flatMap((part, i) => (i ? [document.createElement('wbr'), part] : [part])),
+            .map((part) =>
+              part.startsWith(':')
+                ? [
+                    el('span', { className: 'param', textContent: part.replace(/\/$/, '') }),
+                    part.endsWith('/') ? '/' : '',
+                  ]
+                : [part],
+            )
+            .flatMap((nodes, i) => (i ? [document.createElement('wbr'), ...nodes] : nodes)),
         ),
         scopeTag(endpoint.scope),
+        el('span', { className: 'endpoint-chevron', ariaHidden: 'true' }),
         el('span', { className: 'endpoint-summary', textContent: endpoint.summary }),
       );
       const detail = el('div', { className: 'endpoint-detail' });
@@ -651,7 +660,9 @@
             'select',
             {},
             el('option', { value: '', textContent: 'Not set' }),
-            ...values.map((value) => el('option', { value, textContent: value })),
+            ...values.map((value) =>
+              el('option', { value, textContent: value[0].toUpperCase() + value.slice(1) }),
+            ),
           );
           make(friendly(field.name), control, field.note || undefined);
         } else {

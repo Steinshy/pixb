@@ -155,9 +155,11 @@
   line-height: 1.2;
   scroll-margin-top: 1.5rem;
 }
+/* Sub-headings: more room above than below so they bind to their content, and a softer tone
+   than the section title. */
 .prose h3 {
-  margin: 1.75rem 0 0.75rem;
-  color: var(--heading);
+  margin: 2.25rem 0 0.5rem;
+  color: color-mix(in srgb, var(--heading) 80%, var(--muted));
   font-size: 1.15rem;
   font-weight: 600;
   scroll-margin-top: 1.5rem;
@@ -290,6 +292,10 @@
   overflow-wrap: normal;
 }
 .table-wrap td:first-child code {
+  white-space: nowrap;
+}
+/* A field name with its Required tag stays on one line, which also sizes the column. */
+.table-wrap td:first-child:has(> .req) {
   white-space: nowrap;
 }
 .req {
@@ -590,7 +596,7 @@
 }
 .endpoint-head {
   display: grid;
-  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto auto;
   align-items: baseline;
   gap: 0.75rem;
   width: 100%;
@@ -643,10 +649,12 @@
 .builder::before {
   content: '';
   position: absolute;
-  inset: -4px;
+  /* A second pencil stroke hugging the frame: its corners differ from the frame's, so the two
+     lines drift apart and cross at the corners. No rotation: on a tall box a turn pushes one
+     side out and reads as a shadow. */
+  inset: -2px;
   border: 1px solid color-mix(in srgb, var(--muted) 28%, transparent);
   border-radius: 20px 14px 22px 16px / 15px 22px 16px 20px;
-  rotate: -0.4deg;
   pointer-events: none;
 }
 .endpoint-detail .table-wrap {
@@ -877,7 +885,7 @@ html:has(.search-dialog[open]) {
   outline: none;
 }
 .prose :is(.callout, .code-block, .tabs, .tool, .table-wrap) + h3 {
-  margin-top: 1.75rem;
+  margin-top: 2.25rem;
 }
 
 /* curl builder: form on the left, live command pinned on the right when there is room */
@@ -1307,8 +1315,12 @@ html:has(.search-dialog[open]) {
 .table-wrap td > code wbr {
   display: none;
 }
+/* One width for every method chip, so the paths line up in a column. */
 .table-wrap td > .method:first-child {
+  display: inline-block;
+  min-width: 4.4rem;
   margin-right: 0.35rem;
+  text-align: center;
 }
 
 /* Narrow screens: table rows stack (name, then details, then description) so nothing needs
@@ -1480,4 +1492,117 @@ main[tabindex='-1']:focus {
 /* Commands are copied by eye too: show `--` and `->` as typed, never as ligatures. */
 .prose :is(code, pre) {
   font-variant-ligatures: none;
+}
+
+/* The config builder section: plain paragraphs and readable field hints. */
+.prose [data-config-builder] .tool-hint {
+  color: var(--text);
+  font-size: inherit;
+}
+.prose [data-config-builder] .field small {
+  font-size: 0.8125rem;
+}
+
+/* Product logos beside a heading (Simple Icons, CC0): one color, sized to the text. */
+.heading-logo {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.45em;
+  vertical-align: -0.15em;
+  fill: currentColor;
+}
+
+/* Field dropdowns (curl builder parameters): the same drawn list as the endpoint picker, opening
+   right under its field and as wide as it. Other browsers keep the native list. */
+@supports (appearance: base-select) {
+  .field select,
+  .field select::picker(select) {
+    appearance: base-select;
+  }
+  .field select::picker-icon,
+  .field option::checkmark {
+    display: none;
+  }
+  .field select::picker(select) {
+    box-sizing: border-box;
+    width: anchor-size(width);
+    max-height: min(20rem, 60vh);
+    margin-top: 0.4rem;
+    border: 1px solid var(--border);
+    border-radius: 0.75rem;
+    background: var(--raised);
+    padding: 0.4rem;
+    opacity: 0;
+    translate: 0 -4px;
+    transition:
+      opacity 0.22s var(--ease),
+      translate 0.28s var(--settle),
+      display 0.28s allow-discrete,
+      overlay 0.28s allow-discrete;
+  }
+  .field select:open::picker(select) {
+    opacity: 1;
+    translate: 0;
+  }
+  @starting-style {
+    .field select:open::picker(select) {
+      opacity: 0;
+      translate: 0 -4px;
+    }
+  }
+  .field option {
+    border-radius: 0.5rem;
+    padding: 0.4rem 0.7rem;
+    cursor: pointer;
+    transition:
+      background-color 0.18s var(--ease),
+      color 0.18s var(--ease);
+  }
+  .field option:hover,
+  .field option:focus-visible {
+    background: color-mix(in srgb, var(--muted) 16%, transparent);
+  }
+  .field option:checked {
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--heading);
+  }
+}
+
+/* A list of allowed values: three per row, so the options scan as a set. */
+.value-grid {
+  display: inline-grid;
+  grid-template-columns: repeat(3, max-content);
+  gap: 0.35rem 0.4rem;
+}
+
+/* Explorer rows open a detail panel: a chevron says so, and turns when the row is open. */
+.endpoint-chevron {
+  width: 0.5rem;
+  height: 0.5rem;
+  align-self: center;
+  margin: 0 0.15rem 0 0.25rem;
+  border-right: 2px solid var(--muted);
+  border-bottom: 2px solid var(--muted);
+  rotate: 45deg;
+  translate: 0 -0.15rem;
+  transition:
+    rotate 0.28s var(--settle),
+    translate 0.28s var(--settle),
+    border-color 0.18s var(--ease);
+}
+.endpoint[data-open] .endpoint-chevron {
+  rotate: 225deg;
+  translate: 0 0.1rem;
+}
+.endpoint-head:hover .endpoint-chevron {
+  border-color: var(--heading);
+}
+.endpoint-head .param {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .endpoint-chevron {
+    transition: none;
+  }
 }

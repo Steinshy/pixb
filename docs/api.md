@@ -191,7 +191,7 @@ The web app uses resumable uploads at `/files`; API clients send a normal multip
 
 ### Storage errors
 
-A full disk returns HTTP 507 (`storageFull`) and unavailable storage returns 503 (`storageUnavailable`), both with `{message, code}`. Free space or fix the mount, then retry; see [storage errors](self-hosting.md#uploads-fail-with-507-or-503) for recovery.
+A full disk returns HTTP 507 (`storageFull`) and unavailable storage returns 503 (`storageUnavailable`), both with `{message, code}`. Free space or fix the mount, then retry; see [storage errors](self-hosting.md#storage-errors) for recovery.
 
 ## Sharing
 
