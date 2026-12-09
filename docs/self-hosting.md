@@ -70,19 +70,20 @@ Start as above, without `pull`.
 
 ## Configuration
 
-| Setting                                      | What it does                                                                     |
-| -------------------------------------------- | -------------------------------------------------------------------------------- |
-| `PUBLIC_URL`                                 | The address people use: a plain origin (no path, query, credentials or subpath). |
-| `PIXB_BIND_ADDRESS`                          | Host address the app listens on (default `127.0.0.1`).                           |
-| `PIXB_PORT`                                  | Host port (default `3010`).                                                      |
-| `PIXB_VERSION`                               | App image version. Defaults to the release the Compose file came from.           |
-| `PIXB_DATABASE_VERSION`                      | Database image version. Change it only when release notes say so.                |
-| `PIXB_IMAGE`, `PIXB_DATABASE_IMAGE`          | Replace the image names, e.g. with your own builds.                              |
-| `TZ`                                         | Time zone of both containers, for example `Europe/Paris` (default `UTC`).        |
-| `PIXB_CPUS`, `PIXB_MEMORY`                   | Optional app limits, e.g. `2` and `2g`; none by default.                         |
-| `PIXB_DATABASE_CPUS`, `PIXB_DATABASE_MEMORY` | The same limits for the database.                                                |
-
 Administrators can override the public address under Settings → Instance → Advanced.
+
+| Setting                             | What it does                                                                     |
+| ----------------------------------- | -------------------------------------------------------------------------------- |
+| `PUBLIC_URL`                        | The address people use: a plain origin (no path, query, credentials or subpath). |
+| `PIXB_BIND_ADDRESS`                 | Host address the app listens on (default `127.0.0.1`).                           |
+| `PIXB_PORT`                         | Host port (default `3010`).                                                      |
+| `PIXB_VERSION`                      | App image version. Defaults to the release the Compose file came from.           |
+| `PIXB_DATABASE_VERSION`             | Database image version. Change it only when release notes say so.                |
+| `PIXB_IMAGE`, `PIXB_DATABASE_IMAGE` | Replace the image names, e.g. with your own builds.                              |
+| `TZ`                                | Time zone of both containers, for example `Europe/Paris` (default `UTC`).        |
+| `PIXB_CPUS`, `PIXB_MEMORY`          | Optional app limits, e.g. `2` and `2g`; none by default.                         |
+| `PIXB_DATABASE_CPUS`                | Database CPU limit, e.g. `2`; none by default.                                   |
+| `PIXB_DATABASE_MEMORY`              | Database memory limit, e.g. `2g`; none by default.                               |
 
 To generate your `.env` in the browser, use the .env builder on the [website version of this page](https://vulptik.github.io/pixb/docs/self-hosting.html#config-builder).
 
@@ -107,18 +108,14 @@ Call the health endpoint; it answers once the app is up and times a quick databa
 
 ```sh
 curl http://127.0.0.1:3010/api/health
-```
-
-| Status | When | Body |
-| ------ | ------------------------------------------ |
-| `200` | Healthy | `{"status":"ok","db":"up","latency_ms":2}` |
-| `500` | Database down | `{"status":"error","db":"down"}` |
-
-If it’s down, read the logs:
-
-```sh
+# If it’s down, read the logs
 docker compose -f compose.production.yml logs app db
 ```
+
+| Status | When          | Body                                       |
+| ------ | ------------- | ------------------------------------------ |
+| `200`  | Healthy       | `{"status":"ok","db":"up","latency_ms":2}` |
+| `500`  | Database down | `{"status":"error","db":"down"}`           |
 
 ## First steps
 
@@ -132,11 +129,11 @@ docker compose -f compose.production.yml logs app db
 
 On a NAS or VPS, pick one:
 
-| Option | Who can reach it | HTTPS |
-| ----------------------------------------------- | ---------------- |
+| Option                    | Who can reach it      | HTTPS            |
+| ------------------------- | --------------------- | ---------------- |
 | [SSH tunnel](#ssh-tunnel) | Only you, through SSH | Encrypted by SSH |
-| [LAN access](#lan-access) | Your local network | No: plain HTTP |
-| [Reverse proxy](#https) | Anyone you allow | Yes |
+| [LAN access](#lan-access) | Your local network    | No: plain HTTP   |
+| [Reverse proxy](#https)   | Anyone you allow      | Yes              |
 
 ### SSH tunnel
 
@@ -318,49 +315,67 @@ It listens on a free local port (printed by the tool) and is managed with the `c
 
 4. Check existing files, a new upload and your share links before letting people back in.
 
-| If                                               | Then                                                                                                                                                                                            |
-| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The Compose file changed                         | Keep step 3’s `PIXB_VERSION`, download the new `compose.production.yml`, and run `docker compose -f compose.production.yml up -d --wait` instead of its commands, so the database is recreated. |
-| [Built from source](#build-from-source)          | `pull` fails on local images. Run `git fetch --tags && git checkout vX.Y.Z`, rebuild, then run only the `up` command.                                                                           |
-| A migration fails or the schema isn’t recognized | PixB stops without changing anything. Leave your data as it is, read the logs, then go back to the previous image or restore your backup.                                                       |
+| If                                      | Then                                                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| The Compose file changed                | Download the new `compose.production.yml`, then run `up -d --wait` instead of step 3’s commands (recreates the database). |
+| [Built from source](#build-from-source) | Run `git fetch --tags && git checkout vX.Y.Z`, rebuild, then only `up`.                                                   |
+| Migration fails                         | Nothing is changed. Read the logs, then go back to the previous image or restore your backup.                             |
 
 Migrations run on start, and PixB never downgrades a database: going back means [restoring](#restore) the backup you took.
 
 ## Maintenance
 
-| When       | What PixB does                                  |
-| ---------- | ----------------------------------------------- |
-| Every hour | Removes expired sessions and abandoned uploads. |
-| Every day  | Recounts storage.                               |
-
-No cron job needed. Orphaned files are logged, never deleted on their own. To list them:
+PixB cleans up on its own; no cron job needed. Orphaned files are only logged, never deleted for you; handle them with the maintenance script:
 
 ```sh
 docker compose -f compose.production.yml exec app node docker/maintenance.js
 ```
 
-| Add                    | To                                                    |
-| ---------------------- | ----------------------------------------------------- |
-| `--delete-orphan PATH` | Removes one orphan (a `relativePath` from that list). |
-| `--apply`              | Runs the cleanup now.                                 |
+| Run                    | Task                                           |
+| ---------------------- | ---------------------------------------------- |
+| Every hour             | Removes expired sessions and abandoned uploads |
+| Every day              | Recounts storage                               |
+| Script, _no flag_      | Lists orphaned files                           |
+| `--delete-orphan PATH` | Removes one (a `relativePath` from that list)  |
+| `--apply`              | Runs the scheduled cleanup now                 |
 
 ## Troubleshooting
 
 ### PUBLIC_URL is missing
 
-Compose stops with `required variable PUBLIC_URL is missing a value: Set the client-facing PixB address`. Set `PUBLIC_URL` in `.env` (next to `compose.production.yml`) and rerun.
+```text
+required variable PUBLIC_URL is missing a value: Set the client-facing PixB address
+```
+
+**Cause:** `PUBLIC_URL` is not set in `.env` (next to `compose.production.yml`).<br>
+**Fix:** Set it and rerun.
 
 ### PUBLIC_URL is rejected
 
-The container keeps restarting and `docker compose -f compose.production.yml logs app` shows `PUBLIC_URL must be a plain http or https address…`. Use a plain origin in `.env`, like `https://files.example.com` (no path, query, fragment or credentials; no scheme means `https://`), then recreate the app.
+```text
+PUBLIC_URL must be a plain http or https address…
+```
+
+**Cause:** The address has a path, query, fragment or credentials, so the container keeps restarting (`docker compose -f compose.production.yml logs app` shows it).<br>
+**Fix:** Use a plain origin like `https://files.example.com` (no scheme means `https://`), then recreate the app.
 
 ### Port conflict
 
-Something else uses port `3010`. Set another `PIXB_PORT` and update the port in `PUBLIC_URL`.
+```text
+Bind for 0.0.0.0:3010 failed: port is already allocated
+```
+
+**Cause:** Something else uses port `3010`.<br>
+**Fix:** Set another `PIXB_PORT` and update the port in `PUBLIC_URL`.
 
 ### Permission errors
 
-A host folder that replaces a named volume must belong to the container user: UID and GID 1001 for the app (on TrueNAS, the user you set, 568 by default), 999 for the database.
+```text
+Cannot read persistent config. Check the config mount and permissions.
+```
+
+**Cause:** A host folder that replaces a named volume belongs to the wrong user.<br>
+**Fix:** Give it to the container user: UID and GID 1001 for the app (on TrueNAS, the user you set, 568 by default), 999 for the database.
 
 ```sh
 sudo chown -R 1001:1001 /path/to/folder
@@ -369,38 +384,47 @@ sudo chown -R 999:999 /path/to/database-folder
 
 ### Secrets don’t match
 
-The log says `Persistent secrets do not match this database. Restore its matching config; startup is refused.` Restore the original `config` and `database-secret` volumes from a backup.
+```text
+Persistent secrets do not match this database. Restore its matching config; startup is refused.
+```
+
+**Cause:** The `config` volume no longer matches the database.<br>
+**Fix:** Restore the original `config` and `database-secret` volumes from a backup.
 
 > **Never delete volumes or regenerate secrets to fix this.** New keys cannot read existing data.
 
 ### Storage errors
+
+```text
+Not enough storage space. Free some space and retry.
+File storage is unavailable. Check its mount and write permissions.
+```
 
 | Error                    | Cause                                         |
 | ------------------------ | --------------------------------------------- |
 | `507 storageFull`        | The disk is full (uploads keep 128 MiB free). |
 | `503 storageUnavailable` | The storage mount or its permissions broke.   |
 
-Fix the cause and retry: resumable uploads carry on where they stopped. A failed preview never removes the original.
+**Fix:** Fix the cause and retry: resumable uploads carry on where they stopped, and a failed preview never removes the original.
 
 ### Password recovery
 
+```text
+The email, username or password is incorrect. Check your details and try again.
+```
+
 This resets the first administrator’s password; their authenticator app and passkeys stay.
 
-1. Make sure only you can reach PixB.
-2. Arm recovery:
+1. Make sure only you can reach PixB, then arm recovery and restart in recovery mode:
 
    ```sh
    docker compose -f compose.production.yml exec app node docker/db-check.js arm-recovery
-   ```
-
-3. Add `RECOVERY_MODE=true` to `.env` and recreate the app:
-
-   ```sh
+   echo 'RECOVERY_MODE=true' >> .env
    docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
    ```
 
-4. Open `/recover` and set the new password. It works once.
-5. Remove the `RECOVERY_MODE` line and recreate the app the same way.
+2. Open `/recover` and set the new password. It works once.
+3. Remove the `RECOVERY_MODE` line from `.env` and run the last command again.
 
 ## Security
 
@@ -417,12 +441,16 @@ This resets the first administrator’s password; their authenticator app and pa
 
 Run each as `docker compose -f compose.production.yml <command>`:
 
-| Command        | Effect                                                                      |
-| -------------- | --------------------------------------------------------------------------- |
-| `stop`         | Stops PixB and keeps everything.                                            |
-| `up -d --wait` | Starts it again.                                                            |
-| `down`         | Removes containers and networks; keeps the volumes, so `up` brings it back. |
+| Command        | Effect                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| `stop`         | Stops PixB and keeps everything.                                                                                |
+| `up -d --wait` | Starts it again.                                                                                                |
+| `down`         | Removes containers and networks; keeps the volumes, so `up` brings it back.                                     |
+| `down -v`      | **Deletes everything:** files, database and keys are gone for good. Take a [backup](#backup-and-restore) first. |
 
-> **`down -v` deletes everything:** files, database and keys are gone for good. Take a [backup](#backup-and-restore) first.
+To uninstall completely after a backup, delete the volumes and images, then the folder that holds `compose.production.yml` and `.env`:
 
-To uninstall completely after a backup, run `down -v`, remove the images (`docker image rm ghcr.io/vulptik/pixb:VERSION ghcr.io/vulptik/pixb-postgres:VERSION`) and delete the folder that holds `compose.production.yml` and `.env`.
+```sh
+docker compose -f compose.production.yml down -v
+docker image rm ghcr.io/vulptik/pixb:VERSION ghcr.io/vulptik/pixb-postgres:VERSION
+```

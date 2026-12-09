@@ -12,37 +12,47 @@ Everything lives under `/api/v1` on your `PUBLIC_URL`.
 
 ### Errors
 
-Errors have an HTTP status and a JSON body with a `message` and a stable `code`, for example `{"message":"Unauthorized","code":"unauthorized"}`. Errors about specific fields add `items`, keyed by field, for example `{"message":"Invalid name","code":"invalidName","items":{"name":["is invalid"]}}`.
+Every error has an HTTP status and a JSON body with a `message` and a stable `code`. Field errors add `items`, keyed by field:
 
-Match on `code`, not `message`. Library routes (files, uploads, sharing, collections) can return a more specific code such as `fileTooLarge`; otherwise the code follows the status:
+```json
+{
+  "message": "Invalid name",
+  "code": "invalidName",
+  "items": { "name": ["is invalid"] }
+}
+```
 
-| Status | code            |
-| ------ | --------------- |
-| 400    | `badRequest`    |
-| 401    | `unauthorized`  |
-| 403    | `forbidden`     |
-| 404    | `notFound`      |
-| 409    | `conflict`      |
-| 422    | `invalidInput`  |
-| 429    | `rateLimited`   |
-| 5xx    | `requestFailed` |
+Match on `code`, not `message`. Library routes may return a more specific code, such as `fileTooLarge`; otherwise it follows the status:
+
+| Status Code | code            |
+| ----------- | --------------- |
+| 400         | `badRequest`    |
+| 401         | `unauthorized`  |
+| 403         | `forbidden`     |
+| 404         | `notFound`      |
+| 409         | `conflict`      |
+| 422         | `invalidInput`  |
+| 429         | `rateLimited`   |
+| 5xx         | `requestFailed` |
 
 ## API quick start
 
 1. Create a key in Settings → API keys. Give it read and write scope, and copy it: it is shown once. [More on keys](#api-keys).
-2. Send it as `Authorization: Bearer YOUR_KEY` to `/api/v1` on your `PUBLIC_URL`.
+2. Send it with every request to `/api/v1` on your `PUBLIC_URL`:
+
+   ```http
+   GET https://files.example.com/api/v1/medias
+   Authorization: Bearer YOUR_KEY
+   ```
 
 ### Upload a file
 
+Returns HTTP 201 with `{file, shareUrl, rawUrl}`. Uploads are private, so `shareUrl` is `null`; add `-F 'share=true'` to publish at once. File fields: [File objects](#file-objects).
+
 ```sh
 curl -H 'Authorization: Bearer YOUR_KEY' \
-  -F 'file=@notes.txt' \
-  https://files.example.com/api/v1/uploads
+  -F 'file=@notes.txt' https://files.example.com/api/v1/uploads
 ```
-
-It returns HTTP 201 with `{file, shareUrl, rawUrl}`; uploads are private, so `shareUrl` is `null`. See [File objects](#file-objects) for the `file` fields.
-
-Add `-F 'share=true'` to publish it at once.
 
 ### Share an existing file
 
@@ -55,12 +65,16 @@ It returns the same `{file, shareUrl, rawUrl}` with `shared: true` and a real `s
 
 ### List your files
 
+Up to 40 files per page; see [Paginate](#paginate) for more.
+
 ```sh
 curl -H 'Authorization: Bearer YOUR_KEY' \
   'https://files.example.com/api/v1/medias?page=1'
 ```
 
-It returns `{"files":[…],"total":1,"page":1,"hasMore":false}`, up to 40 files per page. See [Paginate](#paginate) for more than one page.
+```json
+{ "files": […], "total": 1, "page": 1, "hasMore": false }
+```
 
 ## Endpoint explorer
 
@@ -101,7 +115,7 @@ Your own files: list them, read one, rename or favorite it, delete it.
 
 `GET /medias` · scope: read
 
-Returns `{files, total, page, hasMore}`, up to 40 owner files per page. The optional query fields combine on the server.
+Returns `{files, total, page, hasMore}`, up to 40 owner files per page. Query fields combine, and an unknown `type` or a `page` below 1 still returns HTTP 200.
 
 | Field        | Details                                               | Description                                |
 | ------------ | ----------------------------------------------------- | ------------------------------------------ |
@@ -113,11 +127,12 @@ Returns `{files, total, page, hasMore}`, up to 40 owner files per page. The opti
 | `collection` | collection ID                                         | Owner collection ID                        |
 | `page`       | 1, 2, …                                               | Positive page number, starting at 1        |
 
-An unknown `type` or a `page` below 1 is not rejected: the request still succeeds with HTTP 200.
-
 ### File objects
 
-Every file is returned in the same shape (IDs and sizes are strings):
+Every file has the same shape. IDs and sizes are strings.
+
+- **Links:** full URLs in upload responses, paths on your server everywhere else.
+- **Sharing:** upload and share responses add `shareUrl` and `rawUrl` as full URLs. `links.share` exists even for a private file, so check `shareUrl` to see whether it is shared.
 
 ```json
 {
@@ -141,8 +156,6 @@ Every file is returned in the same shape (IDs and sizes are strings):
 }
 ```
 
-In upload responses `links` are full URLs; everywhere else, including share responses, they are paths on your server (add your address in front). Upload and share responses also return `shareUrl` and `rawUrl` as full URLs. `links.share` is filled in even for a private file, but it only works once sharing is enabled: use `shareUrl` to tell whether a file is shared.
-
 ### Paginate
 
 Keep requesting the next page while `hasMore` is `true`. A shell example with `jq` (to adapt):
@@ -158,6 +171,8 @@ done
 ```
 
 ### Read, update and delete a file
+
+Work on one file by its ID:
 
 | Endpoint               | Scope  | What it does                                                                          |
 | ---------------------- | ------ | ------------------------------------------------------------------------------------- |
@@ -182,8 +197,12 @@ Send multipart form data. Uploads are private by default. Example: see [Upload a
 ### Limits
 
 - **File type:** there is no allowlist. Content validation still applies.
-- **Upload size:** an administrator can set a maximum in MB (`0` for unlimited) under Settings → Instance → Advanced. A larger file gets HTTP 413 and `{"message":"File too large","code":"fileTooLarge"}`.
+- **Upload size:** an administrator can set a maximum in MB (`0` for unlimited) under Settings → Instance → Advanced. A larger file gets HTTP 413 (below).
 - **Quota:** an administrator can give each user a storage quota in GB; `0` means unlimited, the default.
+
+```json
+{ "message": "File too large", "code": "fileTooLarge" }
+```
 
 ### Resumable uploads
 
@@ -232,13 +251,19 @@ Group files without moving them. Deleting a collection never deletes its files.
 
 ### Cover
 
+`PATCH /collections/:id` (write scope)
+
 `coverMediaId` takes the ID of an image or video in the collection, or `null` to return to the automatic cover; anything else returns 422. Removing that file from the collection, or deleting it, clears the cover.
 
 A shared collection link previews its cover when pasted into a chat, or else its newest image, or else its newest video. Password-protected and expired links preview as text only.
 
 ### Change members
 
-Both member endpoints accept `{ids: ["file-id", ...]}`, 1 to 200 IDs.
+Both member endpoints take 1 to 200 file IDs:
+
+```json
+{ "ids": ["12", "34"] }
+```
 
 - **Idempotent:** repeating a request changes nothing more.
 - **Ownership:** the collection and every selected file must belong to the authenticated user.
@@ -250,6 +275,12 @@ These need a signed-in session, not a scoped key.
 
 - **Account:** profile, sessions, passkeys, TOTP, recovery and `/api_keys`.
 - **Administration:** `/instance`, user administration and `/settings/smtp` need an administrator signed in with a session. An API key, even an administrator’s, gets `401`.
+
+An API key on these routes gets HTTP 401:
+
+```json
+{ "message": "Unauthorized", "code": "unauthorized" }
+```
 
 ### Instance settings
 
@@ -322,7 +353,11 @@ Create keys under Settings → API keys or over the API with a session. Copy the
 { "api_key": { "name": "backup", "expiration": 1, "scopes": ["read"] } }
 ```
 
-The response is HTTP 201 with `{"encoded_token":"…"}`.
+Response (HTTP 201):
+
+```json
+{ "encoded_token": "…" }
+```
 
 ### List and revoke
 
@@ -333,13 +368,13 @@ The response is HTTP 201 with `{"encoded_token":"…"}`.
 
 ### Scopes
 
+A key without the scope an endpoint needs gets `403` with `forbidden`.
+
 | Scope  | Allows                                                                                                                   |
 | ------ | ------------------------------------------------------------------------------------------------------------------------ |
 | read   | List and read files and collections; read originals and downloads of your own files.                                     |
 | write  | Upload, rename and favorite files, enable and disable sharing, create and rename collections, change collection members. |
 | delete | Delete files and collections.                                                                                            |
-
-A key without the scope an endpoint needs gets `403` with `forbidden`.
 
 ## Setup, sign-in and health
 

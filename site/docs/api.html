@@ -174,25 +174,26 @@
                 </ul>
                 <h3 id="errors">Errors</h3>
                 <p>
-                  Errors have an HTTP status and a JSON body with a <code>message</code> and a
-                  stable <code>code</code>, for example
-                  <code>{"message":"Unauthorized","code":"unauthorized"}</code>. Errors about
-                  specific fields add <code>items</code>, keyed by field, for example
-                  <code
-                    >{"message":"Invalid name","code":"invalidName","items":{"name":["is
-                    invalid"]}}</code
-                  >.
+                  Every error has an HTTP status and a JSON body with a <code>message</code> and a
+                  stable <code>code</code>. Field errors add <code>items</code>, keyed by field:
                 </p>
+                <pre data-lang="json"><code>
+                  {
+                    "message": "Invalid name",
+                    "code": "invalidName",
+                    "items": { "name": ["is invalid"] }
+                  }
+                </code></pre>
                 <p>
-                  Match on <code>code</code>, not <code>message</code>. Library routes (files,
-                  uploads, sharing, collections) can return a more specific code such as
-                  <code>fileTooLarge</code>; otherwise the code follows the status:
+                  Match on <code>code</code>, not <code>message</code>. Library routes may return a
+                  more specific code, such as <code>fileTooLarge</code>; otherwise it follows the
+                  status:
                 </p>
                 <div class="table-wrap">
                   <table>
                     <thead>
                       <tr>
-                        <th>Status</th>
+                        <th>Status Code</th>
                         <th>code</th>
                       </tr>
                     </thead>
@@ -241,22 +242,24 @@
                     it is shown once. <a href="#api-keys">More on keys</a>.
                   </li>
                   <li>
-                    Send it as <code>Authorization: Bearer YOUR_KEY</code> to
-                    <code>/api/v1</code> on your <code>PUBLIC_URL</code>.
+                    Send it with every request to <code>/api/v1</code> on your
+                    <code>PUBLIC_URL</code>:
+                    <pre data-lang="http"><code>
+                      GET https://files.example.com/api/v1/medias
+                      Authorization: Bearer YOUR_KEY
+                    </code></pre>
                   </li>
                 </ol>
                 <h3 id="api-qs-upload">Upload a file</h3>
+                <p>
+                  Returns HTTP 201 with <code>{file, shareUrl, rawUrl}</code>. Uploads are private,
+                  so <code>shareUrl</code> is <code>null</code>; add <code>-F 'share=true'</code> to
+                  publish at once. File fields: <a href="#file-objects">File objects</a>.
+                </p>
                 <pre data-lang="sh"><code>
                   curl -H 'Authorization: Bearer YOUR_KEY' \
-                    -F 'file=@notes.txt' \
-                    https://files.example.com/api/v1/uploads
+                    -F 'file=@notes.txt' https://files.example.com/api/v1/uploads
                 </code></pre>
-                <p>
-                  It returns HTTP 201 with <code>{file, shareUrl, rawUrl}</code>; uploads are
-                  private, so <code>shareUrl</code> is <code>null</code>. See
-                  <a href="#file-objects">File objects</a> for the <code>file</code> fields.
-                </p>
-                <p>Add <code>-F 'share=true'</code> to publish it at once.</p>
                 <h3 id="api-qs-share">Share an existing file</h3>
                 <pre data-lang="sh"><code>
                   curl -X POST -H 'Authorization: Bearer YOUR_KEY' \
@@ -268,14 +271,14 @@
                   the same path turns sharing off and breaks the old links.
                 </p>
                 <h3 id="api-qs-list">List your files</h3>
+                <p>Up to 40 files per page; see <a href="#paginate">Paginate</a> for more.</p>
                 <pre data-lang="sh"><code>
                   curl -H 'Authorization: Bearer YOUR_KEY' \
                     'https://files.example.com/api/v1/medias?page=1'
                 </code></pre>
-                <p>
-                  It returns <code>{"files":[…],"total":1,"page":1,"hasMore":false}</code>, up to 40
-                  files per page. See <a href="#paginate">Paginate</a> for more than one page.
-                </p>
+                <pre data-lang="json"><code>
+                  { "files": […], "total": 1, "page": 1, "hasMore": false }
+                </code></pre>
               </section>
               <section aria-labelledby="explorer" data-explorer hidden>
                 <h2 id="explorer">Endpoint explorer</h2>
@@ -283,39 +286,41 @@
                   Filter endpoints, open one for its parameters, and build a
                   <code>curl</code> command. Nothing leaves your browser.
                 </p>
-                <label class="field mt-5"
-                  ><span class="sr-only">Filter endpoints</span>
-                  <input
-                    type="search"
-                    placeholder="Filter by path or description"
-                    autocomplete="off"
-                    spellcheck="false"
-                    data-endpoint-filter
-                /></label>
-                <div class="filters">
-                  <div class="filter-row">
-                    <span class="docs-label">Method</span>
-                    <div
-                      class="chips"
-                      role="group"
-                      aria-label="Filter by method"
-                      data-chips="method"
-                    ></div>
+                <div class="explorer-browse">
+                  <label class="field mt-5"
+                    ><span class="sr-only">Filter endpoints</span>
+                    <input
+                      type="search"
+                      placeholder="Filter by path or description"
+                      autocomplete="off"
+                      spellcheck="false"
+                      data-endpoint-filter
+                  /></label>
+                  <div class="filters">
+                    <div class="filter-row">
+                      <span class="docs-label">Method</span>
+                      <div
+                        class="chips"
+                        role="group"
+                        aria-label="Filter by method"
+                        data-chips="method"
+                      ></div>
+                    </div>
+                    <div class="filter-row">
+                      <span class="docs-label">Access</span>
+                      <div
+                        class="chips"
+                        role="group"
+                        aria-label="Filter by scope"
+                        data-chips="scope"
+                      ></div>
+                    </div>
                   </div>
-                  <div class="filter-row">
-                    <span class="docs-label">Access</span>
-                    <div
-                      class="chips"
-                      role="group"
-                      aria-label="Filter by scope"
-                      data-chips="scope"
-                    ></div>
-                  </div>
+                  <ul class="endpoint-list" data-endpoint-list></ul>
+                  <p class="empty-note" role="status" data-endpoint-empty hidden>
+                    No endpoint matches those filters.
+                  </p>
                 </div>
-                <ul class="endpoint-list" data-endpoint-list></ul>
-                <p class="empty-note" role="status" data-endpoint-empty hidden>
-                  No endpoint matches those filters.
-                </p>
                 <div class="tool builder" data-curl-builder>
                   <h3 class="tool-title" id="curl-builder">Curl builder</h3>
                   <p class="tool-hint">
@@ -880,7 +885,8 @@
                 </div>
                 <p>
                   Returns <code>{files, total, page, hasMore}</code>, up to 40 owner files per page.
-                  The optional query fields combine on the server.
+                  Query fields combine, and an unknown <code>type</code> or a
+                  <code>page</code> below 1 still returns HTTP 200.
                 </p>
                 <div class="table-wrap">
                   <table>
@@ -935,12 +941,20 @@
                     </tbody>
                   </table>
                 </div>
-                <p>
-                  An unknown <code>type</code> or a <code>page</code> below 1 is not rejected: the
-                  request still succeeds with HTTP 200.
-                </p>
                 <h3 id="file-objects">File objects</h3>
-                <p>Every file is returned in the same shape (IDs and sizes are strings):</p>
+                <p>Every file has the same shape. IDs and sizes are strings.</p>
+                <ul>
+                  <li>
+                    <strong>Links:</strong> full URLs in upload responses, paths on your server
+                    everywhere else.
+                  </li>
+                  <li>
+                    <strong>Sharing:</strong> upload and share responses add
+                    <code>shareUrl</code> and <code>rawUrl</code> as full URLs.
+                    <code>links.share</code> exists even for a private file, so check
+                    <code>shareUrl</code> to see whether it is shared.
+                  </li>
+                </ul>
                 <pre data-lang="json"><code>
                   {
                     "id": "1",
@@ -958,14 +972,6 @@
                     }
                   }
                 </code></pre>
-                <p>
-                  In upload responses <code>links</code> are full URLs; everywhere else, including
-                  share responses, they are paths on your server (add your address in front). Upload
-                  and share responses also return <code>shareUrl</code> and <code>rawUrl</code> as
-                  full URLs. <code>links.share</code> is filled in even for a private file, but it
-                  only works once sharing is enabled: use <code>shareUrl</code> to tell whether a
-                  file is shared.
-                </p>
                 <h3 id="paginate">Paginate</h3>
                 <p>
                   Keep requesting the next page while <code>hasMore</code> is <code>true</code>. A
@@ -981,6 +987,7 @@
                   done
                 </code></pre>
                 <h3 id="library-file">Read, update and delete a file</h3>
+                <p>Work on one file by its ID:</p>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1082,13 +1089,16 @@
                       >0</code
                     >
                     for unlimited) under Settings → Instance → Advanced. A larger file gets HTTP 413
-                    and <code>{"message":"File too large","code":"fileTooLarge"}</code>.
+                    (below).
                   </li>
                   <li>
                     <strong>Quota:</strong> an administrator can give each user a storage quota in
                     GB; <code>0</code> means unlimited, the default.
                   </li>
                 </ul>
+                <pre data-lang="json"><code>
+                  { "message": "File too large", "code": "fileTooLarge" }
+                </code></pre>
                 <h3 id="upload-resumable">Resumable uploads</h3>
                 <p>
                   The web app uses resumable uploads at <code>/files</code>; API clients send a
@@ -1226,6 +1236,11 @@
                   <code>hasMore</code> is <code>true</code>.
                 </p>
                 <h3 id="collection-cover">Cover</h3>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="PATCH">PATCH</span>
+                  <span class="path">/collections/<span class="param">:id</span></span>
+                  <span class="scope-tag" data-scope="write">write</span>
+                </div>
                 <p>
                   <code>coverMediaId</code> takes the ID of an image or video in the collection, or
                   <code>null</code> to return to the automatic cover; anything else returns 422.
@@ -1237,9 +1252,10 @@
                   preview as text only.
                 </p>
                 <h3 id="collection-members">Change members</h3>
-                <p>
-                  Both member endpoints accept <code>{ids: ["file-id", ...]}</code>, 1 to 200 IDs.
-                </p>
+                <p>Both member endpoints take 1 to 200 file IDs:</p>
+                <pre data-lang="json"><code>
+                  { "ids": ["12", "34"] }
+                </code></pre>
                 <ul>
                   <li><strong>Idempotent:</strong> repeating a request changes nothing more.</li>
                   <li>
@@ -1266,6 +1282,10 @@
                     API key, even an administrator’s, gets <code>401</code>.
                   </li>
                 </ul>
+                <p>An API key on these routes gets HTTP 401:</p>
+                <pre data-lang="json"><code>
+                  { "message": "Unauthorized", "code": "unauthorized" }
+                </code></pre>
                 <h3 id="instance-settings">Instance settings</h3>
                 <div class="endpoint-bar">
                   <span class="method" data-method="GET">GET</span>
@@ -1438,9 +1458,15 @@
                         <td></td>
                       </tr>
                     </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          It answers <code>{"message":"SMTP settings saved."}</code>.
+                        </td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
-                <p>It answers <code>{"message":"SMTP settings saved."}</code>.</p>
               </section>
               <section aria-labelledby="api-keys">
                 <h2 id="api-keys">API keys</h2>
@@ -1490,10 +1516,12 @@
                     </tbody>
                   </table>
                 </div>
-                <pre data-lang="json"><code>
-                  {"api_key":{"name":"backup","expiration":1,"scopes":["read"]}}
+                <pre data-lang="json" data-title="Request"><code>
+  { "api_key": { "name": "backup", "expiration": 1, "scopes": ["read"] } }
+</code></pre>
+                <pre data-lang="json" data-title="Response · HTTP 201"><code>
+                  { "encoded_token": "…" }
                 </code></pre>
-                <p>The response is HTTP 201 with <code>{"encoded_token":"…"}</code>.</p>
                 <h3 id="key-manage">List and revoke</h3>
                 <div class="table-wrap">
                   <table>
@@ -1526,6 +1554,10 @@
                   </table>
                 </div>
                 <h3 id="key-scopes">Scopes</h3>
+                <p>
+                  A key without the scope an endpoint needs gets <code>403</code> with
+                  <code>forbidden</code>.
+                </p>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1556,10 +1588,6 @@
                     </tbody>
                   </table>
                 </div>
-                <p>
-                  A key without the scope an endpoint needs gets <code>403</code> with
-                  <code>forbidden</code>.
-                </p>
               </section>
               <section aria-labelledby="setup-and-sign-in">
                 <h2 id="setup-and-sign-in">Setup, sign-in and health</h2>

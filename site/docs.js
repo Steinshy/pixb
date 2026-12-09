@@ -16,19 +16,117 @@
     sh: 'Terminal',
     env: '.env',
     json: 'JSON',
+    http: 'HTTP request',
     yaml: 'YAML',
     caddy: 'Caddyfile',
     nginx: 'nginx',
   };
+  // ---------- Code colours: one small tokenizer per language, run once per static block ----------
+  // Each line becomes <span class="line">, so CSS can draw a shell prompt or mark a key line
+  // without either reaching the copied text. Live outputs (curl and .env builders) stay plain.
+  const COMMANDS = /^(docker|curl|node|git|ssh|sudo|mkdir|cd|cp|echo)\b/;
+  const RULES = {
+    sh: [
+      ['cmt', /(?:^|\s)#.*$/],
+      ['sched', /^[\d*/,-]+(?:\s+[\d*/,-]+){4}(?=\s)/],
+      ['cmd', /^(?:sudo\s+)?[a-z][\w-]*(?:\s+(?:compose|image|exec|scripts\/[\w.]+))?/],
+      ['str', /'[^']*'|"[^"]*"|https?:\/\/[^\s'"]+/],
+      ['num', /\$\([^)]*\)|\$\w+/],
+      ['key', /\b[A-Z_][A-Z0-9_]*(?==)/],
+      ['op', /&&|\|\||\||>/],
+      ['flag', /(?<=\s)--?[\w-]+(?:=\S*)?/],
+      ['dim', /\\$/],
+    ],
+    env: [
+      ['cmt', /^#.*$/],
+      ['key', /^[A-Z_][A-Z0-9_]*(?==)/],
+      ['str', /(?<==).+$/],
+    ],
+    yaml: [
+      ['cmt', /(?:^|\s)#.*$/],
+      ['key', /[\w.-]+(?=:(\s|$))/],
+      ['str', /'[^']*'|"[^"]*"|`[^`]*`|(?<=:\s)[a-z][\w./@-]*$/i],
+      ['num', /\b\d+(?:\.\d+)?s?\b/],
+    ],
+    conf: [
+      ['cmt', /#.*$/],
+      ['key', /^\s*[a-z_]+(?=\s)/],
+      ['num', /\b\d+(?:\.\d+)?s?\b/],
+      ['str', /\$\w+|https?:\/\/[^\s;]+/],
+    ],
+  };
+  RULES.http = [
+    ['cmd', /^[A-Z]+(?=\s)/],
+    ['key', /^[\w-]+(?=:\s)/],
+    ['str', /https?:\/\/\S+/],
+  ];
+  RULES.caddy = RULES.conf;
+  RULES.nginx = RULES.conf;
+  const tokenize = (line, rules) => {
+    const out = [];
+    let rest = line;
+    while (rest) {
+      let best = null;
+      for (const [kind, re] of rules) {
+        if (kind === 'cmd' && rest !== line) continue;
+        const m = re.exec(rest);
+        if (m && (!best || m.index < best.index)) best = { kind, index: m.index, text: m[0] };
+      }
+      if (!best || !best.text) {
+        out.push(rest);
+        break;
+      }
+      if (best.index) out.push(rest.slice(0, best.index));
+      out.push(el('span', { className: `tok-${best.kind}`, textContent: best.text }));
+      rest = rest.slice(best.index + best.text.length);
+    }
+    return out;
+  };
+  const highlightPre = (pre) => {
+    const code = pre.querySelector('code');
+    if (!code || pre.dataset.colored || code.matches('[data-curl-output], [data-env-output]'))
+      return;
+    pre.dataset.colored = '';
+    const lang = pre.dataset.lang;
+    if (lang === 'json') return colorJson(code);
+    const rules = RULES[lang];
+    const marks = (pre.dataset.highlight ?? '').split('|').filter(Boolean);
+    let continued = false;
+    const lines = code.textContent.split('\n').map((text, index) => {
+      const command = lang === 'sh' && !continued && COMMANDS.test(text);
+      const active = command ? rules : rules?.filter(([kind]) => kind !== 'cmd');
+      const line = el('span', { className: 'line' }, ...(active ? tokenize(text, active) : [text]));
+      if (command) line.classList.add('is-command');
+      continued = lang === 'sh' && text.trimEnd().endsWith('\\');
+      if (marks.some((mark) => text.includes(mark))) line.classList.add('is-marked');
+      // A comment introduces a new step: give it room from the command above.
+      if (lang === 'sh' && /^\s*#/.test(text) && index > 0) {
+        line.classList.add('is-gap');
+      }
+      return line;
+    });
+    code.replaceChildren(...lines.flatMap((line, i) => (i ? ['\n', line] : [line])));
+  };
+
   const enhancePre = (pre) => {
     if (pre.parentElement?.classList.contains('code-block')) return;
+    highlightPre(pre);
     const state = el('span', { className: 'copy-state', textContent: 'Copy' });
+    const icon = (paths) => {
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.innerHTML = paths;
+      return svg;
+    };
     state.setAttribute('aria-hidden', 'true');
     const status = el('span', { className: 'sr-only' });
     status.setAttribute('role', 'status');
     const button = el(
       'button',
       { type: 'button', className: 'code-copy', ariaLabel: 'Copy code' },
+      icon('<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h8"/>'),
+      icon('<path d="m5 12 5 5 9-10"/>'),
       state,
     );
     let timer = 0;
@@ -37,6 +135,7 @@
         await navigator.clipboard.writeText(pre.textContent.trim());
         state.textContent = 'Copied';
         status.textContent = 'Copied to clipboard';
+        button.dataset.done = '';
       } catch {
         state.textContent = 'Couldn’t copy';
         status.textContent = 'Couldn’t copy';
@@ -45,13 +144,28 @@
       timer = window.setTimeout(() => {
         state.textContent = 'Copy';
         status.textContent = '';
+        delete button.dataset.done;
       }, 2200);
     });
+    // Long lines scroll sideways; on small screens a Wrap toggle shows them whole instead.
+    const wrap = el('button', { type: 'button', className: 'code-wrap', textContent: 'Wrap' });
+    wrap.setAttribute('aria-pressed', 'false');
+    wrap.addEventListener('click', () => {
+      const on = pre.classList.toggle('is-wrapped');
+      wrap.setAttribute('aria-pressed', String(on));
+    });
+    const label = el('span', {
+      className: 'code-label',
+      textContent: pre.dataset.title ?? LABELS[pre.dataset.lang] ?? 'Code',
+    });
+    if (pre.dataset.lang === 'sh') {
+      label.prepend(icon('<path d="m5 8 4 4-4 4"/><path d="M12 17h7"/>'));
+    }
     const bar = el(
       'div',
       { className: 'code-bar' },
-      el('span', { textContent: pre.dataset.title ?? LABELS[pre.dataset.lang] ?? 'Code' }),
-      button,
+      label,
+      el('span', { className: 'code-actions' }, wrap, button),
       status,
     );
     const wrapper = el('div', { className: 'code-block' });
@@ -60,7 +174,53 @@
     window.pixbWatchCode?.(pre);
   };
 
+  // ---------- JSON colours: keys, strings, numbers, booleans and null get their own tone ----------
+  // Works on each text node, so <wbr> wrap points inside inline JSON stay where they are.
+  const JSON_TOKEN =
+    /("(?:\\.|[^"\\])*")(\s*:)?|(-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|\b(true|false)\b|\b(null)\b/g;
+  const colorJson = (root) => {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    while (walker.nextNode()) texts.push(walker.currentNode);
+    texts.forEach((text) => {
+      const source = text.data;
+      const parts = [];
+      let last = 0;
+      for (const match of source.matchAll(JSON_TOKEN)) {
+        if (match.index > last) parts.push(source.slice(last, match.index));
+        const [, str, colon, num, bool] = match;
+        const kind = str ? (colon ? 'key' : 'str') : num ? 'num' : bool ? 'bool' : 'null';
+        parts.push(el('span', { className: `json-${kind}`, textContent: str ?? match[0] }));
+        if (colon) parts.push(colon);
+        last = match.index + match[0].length;
+      }
+      if (!parts.length) return;
+      if (last < source.length) parts.push(source.slice(last));
+      text.replaceWith(...parts);
+    });
+  };
+
+  // ---------- HTTP status codes in tables: coloured by class (2xx ok, 4xx client, 5xx server) ----------
+  const TONES = { 2: 'ok', 3: 'info', 4: 'warn', 5: 'error' };
+  const colorStatus = (cell) => {
+    const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+    while (walker.nextNode()) {
+      const text = walker.currentNode;
+      const match = /^(\s*)([1-5](?:\d\d|xx))\b/.exec(text.data);
+      if (!text.data.trim()) continue;
+      if (!match) return;
+      const status = el('span', { className: 'status', textContent: match[2] });
+      status.dataset.tone = TONES[match[2][0]] ?? 'info';
+      text.replaceWith(match[1], status, text.data.slice(match[0].length));
+      return;
+    }
+  };
+
   if (prose) {
+    prose.querySelectorAll('.table-wrap td:first-child').forEach(colorStatus);
+    prose
+      .querySelectorAll(':not(pre) > code')
+      .forEach((code) => /^[{[]/.test(code.textContent.trim()) && colorJson(code));
     prose.querySelectorAll('pre').forEach((pre) => {
       if (!pre.closest('[hidden]')) enhancePre(pre);
     });
@@ -525,6 +685,7 @@
           const chip = el('button', { type: 'button', className: 'chip', textContent: value });
           chip.setAttribute('aria-pressed', 'false');
           if (key === 'method') chip.dataset.method = value;
+          else chip.dataset.scope = value;
           chip.addEventListener('click', () => {
             const on = chip.getAttribute('aria-pressed') !== 'true';
             chip.setAttribute('aria-pressed', String(on));

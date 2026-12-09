@@ -323,6 +323,10 @@
               </section>
               <section aria-labelledby="configuration">
                 <h2 id="configuration">Configuration</h2>
+                <p>
+                  Administrators can override the public address under Settings → Instance →
+                  Advanced.
+                </p>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -381,24 +385,26 @@
                         </td>
                       </tr>
                       <tr>
-                        <td>
-                          <code>PIXB_DATABASE_CPUS</code><span class="sep">, </span
-                          ><code>PIXB_DATABASE_MEMORY</code>
-                        </td>
-                        <td>The same limits for the database.</td>
+                        <td><code>PIXB_DATABASE_CPUS</code></td>
+                        <td>Database CPU limit, e.g. <code>2</code>; none by default.</td>
+                      </tr>
+                      <tr>
+                        <td><code>PIXB_DATABASE_MEMORY</code></td>
+                        <td>Database memory limit, e.g. <code>2g</code>; none by default.</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
-                <p>
-                  Administrators can override the public address under Settings → Instance →
-                  Advanced.
-                </p>
                 <div data-config-builder hidden>
                   <h3 id="config-builder">.env builder</h3>
                   <p class="tool-hint">
-                    Type your values to get the <code>.env</code> lines and commands. Nothing leaves
+                    Fill in your values to get the <code>.env</code> and commands; nothing leaves
                     your browser.
+                  </p>
+                  <p class="tool-hint">
+                    Save both downloads in one empty folder, and rename the file to
+                    <code>.env</code> if needed. The compose file matches the version you set, or
+                    the latest release.
                   </p>
                   <div class="field-grid">
                     <div class="field field-wide">
@@ -479,11 +485,6 @@
                       >Download compose file</a
                     >
                   </div>
-                  <p class="tool-hint mt-3">
-                    The compose file comes from the PixB release on GitHub; with a version set, you
-                    get that release’s file. Put both files in the same empty folder. If your
-                    browser renames the download, rename it to <code>.env</code>.
-                  </p>
                 </div>
 
                 <h3 id="smtp">Email (SMTP)</h3>
@@ -541,6 +542,8 @@
                 </p>
                 <pre data-lang="sh"><code>
                   curl http://127.0.0.1:3010/api/health
+                  # If it’s down, read the logs
+                  docker compose -f compose.production.yml logs app db
                 </code></pre>
                 <div class="table-wrap">
                   <table>
@@ -569,10 +572,6 @@
                     </tbody>
                   </table>
                 </div>
-                <p>If it’s down, read the logs:</p>
-                <pre data-lang="sh"><code>
-                  docker compose -f compose.production.yml logs app db
-                </code></pre>
               </section>
               <section aria-labelledby="next-steps">
                 <h2 id="next-steps">First steps</h2>
@@ -637,7 +636,7 @@
                   Set <code>PIXB_BIND_ADDRESS</code> in <code>.env</code> to the server's LAN
                   address, and <code>PUBLIC_URL</code> to the matching address.
                 </p>
-                <pre data-lang="sh"><code>
+                <pre data-lang="env"><code>
                   PIXB_BIND_ADDRESS=192.168.1.20
                   PUBLIC_URL=http://192.168.1.20:3010
                 </code></pre>
@@ -711,7 +710,7 @@
                   <code>client_max_body_size 0</code> disables nginx’s own limit (otherwise large
                   uploads get <code>413</code>). The timeout is an example.
                 </p>
-                <pre data-lang="nginx"><code>
+                <pre data-lang="nginx" data-highlight="client_max_body_size 0"><code>
                   server {
                       listen 443 ssl;
                       server_name files.example.com;
@@ -746,7 +745,11 @@
                   certificate and a longer read timeout (default 60 s); the dynamic file routes your
                   domain. Email, domain and paths are examples.
                 </p>
-                <pre data-lang="yaml" data-title="traefik.yml · static configuration"><code>
+                <pre
+                  data-lang="yaml"
+                  data-highlight="readTimeout: 300s"
+                  data-title="traefik.yml · static configuration"
+                ><code>
                   entryPoints:
                     web:
                       address: ':80'
@@ -919,25 +922,23 @@
                       <tr>
                         <td>The Compose file changed</td>
                         <td>
-                          Keep step 3’s <code>PIXB_VERSION</code>, download the new
-                          <code>compose.production.yml</code>, and run
-                          <code>docker compose -f compose.production.yml up -d --wait</code> instead
-                          of its commands, so the database is recreated.
+                          Download the new <code>compose.production.yml</code>, then run
+                          <code>up -d --wait</code> instead of step 3’s commands (recreates the
+                          database).
                         </td>
                       </tr>
                       <tr>
                         <td><a href="#build-from-source">Built from source</a></td>
                         <td>
-                          <code>pull</code> fails on local images. Run
-                          <code>git fetch --tags &amp;&amp; git checkout vX.Y.Z</code>, rebuild,
-                          then run only the <code>up</code> command.
+                          Run <code>git fetch --tags &amp;&amp; git checkout vX.Y.Z</code>, rebuild,
+                          then only <code>up</code>.
                         </td>
                       </tr>
                       <tr>
-                        <td>A migration fails or the schema isn’t recognized</td>
+                        <td>Migration fails</td>
                         <td>
-                          PixB stops without changing anything. Leave your data as it is, read the
-                          logs, then go back to the previous image or restore your backup.
+                          Nothing is changed. Read the logs, then go back to the previous image or
+                          restore your backup.
                         </td>
                       </tr>
                     </tbody>
@@ -950,29 +951,9 @@
               </section>
               <section aria-labelledby="housekeeping">
                 <h2 id="housekeeping">Maintenance</h2>
-                <div class="table-wrap">
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>When</th>
-                        <th>What PixB does</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>Every hour</td>
-                        <td>Removes expired sessions and abandoned uploads.</td>
-                      </tr>
-                      <tr>
-                        <td>Every day</td>
-                        <td>Recounts storage.</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
                 <p>
-                  No cron job needed. Orphaned files are logged, never deleted on their own. To list
-                  them:
+                  PixB cleans up on its own; no cron job needed. Orphaned files are only logged,
+                  never deleted for you; handle them with the maintenance script:
                 </p>
                 <pre data-lang="sh"><code>
                   docker compose -f compose.production.yml exec app node docker/maintenance.js
@@ -981,18 +962,30 @@
                   <table>
                     <thead>
                       <tr>
-                        <th>Add</th>
-                        <th>To</th>
+                        <th>Run</th>
+                        <th>Task</th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
+                        <td>Every hour</td>
+                        <td>Removes expired sessions and abandoned uploads</td>
+                      </tr>
+                      <tr>
+                        <td>Every day</td>
+                        <td>Recounts storage</td>
+                      </tr>
+                      <tr>
+                        <td>Script, <em>no flag</em></td>
+                        <td>Lists orphaned files</td>
+                      </tr>
+                      <tr>
                         <td><code>--delete-orphan PATH</code></td>
-                        <td>Removes one orphan (a <code>relativePath</code> from that list).</td>
+                        <td>Removes one (a <code>relativePath</code> from that list)</td>
                       </tr>
                       <tr>
                         <td><code>--apply</code></td>
-                        <td>Runs the cleanup now.</td>
+                        <td>Runs the scheduled cleanup now</td>
                       </tr>
                     </tbody>
                   </table>
@@ -1001,53 +994,102 @@
               <section aria-labelledby="troubleshooting">
                 <h2 id="troubleshooting">Troubleshooting</h2>
                 <h3 id="ts-public-url">PUBLIC_URL is missing</h3>
-                <p>
-                  Compose stops with
-                  <code
+                <p class="ts-message" data-tone="error">
+                  <small>Compose</small
+                  ><code
                     >required variable PUBLIC_URL is missing a value: Set the client-facing PixB
                     address</code
-                  >. Set <code>PUBLIC_URL</code> in <code>.env</code> (next to
-                  <code>compose.production.yml</code>) and rerun.
+                  >
                 </p>
+                <dl class="ts-steps">
+                  <dt>Cause</dt>
+                  <dd>
+                    <code>PUBLIC_URL</code> is not set in <code>.env</code> (next to
+                    <code>compose.production.yml</code>).
+                  </dd>
+                  <dt>Fix</dt>
+                  <dd>Set it and rerun.</dd>
+                </dl>
                 <h3 id="ts-public-url-format">PUBLIC_URL is rejected</h3>
-                <p>
-                  The container keeps restarting and
-                  <code>docker compose -f compose.production.yml logs app</code> shows
-                  <code>PUBLIC_URL must be a plain http or https address…</code>. Use a plain origin
-                  in <code>.env</code>, like <code>https://files.example.com</code> (no path, query,
-                  fragment or credentials; no scheme means <code>https://</code>), then recreate the
-                  app.
+                <p class="ts-message" data-tone="error">
+                  <small>App log</small
+                  ><code>PUBLIC_URL must be a plain http or https address…</code>
                 </p>
+                <dl class="ts-steps">
+                  <dt>Cause</dt>
+                  <dd>
+                    The address has a path, query, fragment or credentials, so the container keeps
+                    restarting (<code>docker compose -f compose.production.yml logs app</code> shows
+                    it).
+                  </dd>
+                  <dt>Fix</dt>
+                  <dd>
+                    Use a plain origin like <code>https://files.example.com</code> (no scheme means
+                    <code>https://</code>), then recreate the app.
+                  </dd>
+                </dl>
                 <h3 id="ts-port">Port conflict</h3>
-                <p>
-                  Something else uses port <code>3010</code>. Set another <code>PIXB_PORT</code> and
-                  update the port in <code>PUBLIC_URL</code>.
+                <p class="ts-message" data-tone="error">
+                  <small>Compose</small
+                  ><code>Bind for 0.0.0.0:3010 failed: port is already allocated</code>
                 </p>
+                <dl class="ts-steps">
+                  <dt>Cause</dt>
+                  <dd>Something else uses port <code>3010</code>.</dd>
+                  <dt>Fix</dt>
+                  <dd>
+                    Set another <code>PIXB_PORT</code> and update the port in
+                    <code>PUBLIC_URL</code>.
+                  </dd>
+                </dl>
                 <h3 id="ts-permissions">Permission errors</h3>
-                <p>
-                  A host folder that replaces a named volume must belong to the container user: UID
-                  and GID 1001 for the app (on TrueNAS, the user you set, 568 by default), 999 for
-                  the database.
+                <p class="ts-message" data-tone="error">
+                  <small>App log</small
+                  ><code
+                    >Cannot read persistent config. Check the config mount and permissions.</code
+                  >
                 </p>
+                <dl class="ts-steps">
+                  <dt>Cause</dt>
+                  <dd>A host folder that replaces a named volume belongs to the wrong user.</dd>
+                  <dt>Fix</dt>
+                  <dd>
+                    Give it to the container user: UID and GID 1001 for the app (on TrueNAS, the
+                    user you set, 568 by default), 999 for the database.
+                  </dd>
+                </dl>
                 <pre data-lang="sh"><code>
                   sudo chown -R 1001:1001 /path/to/folder
                   sudo chown -R 999:999 /path/to/database-folder
                 </code></pre>
                 <h3 id="ts-keys">Secrets don’t match</h3>
-                <p>
-                  The log says
-                  <code
+                <p class="ts-message" data-tone="error">
+                  <small>App log</small
+                  ><code
                     >Persistent secrets do not match this database. Restore its matching config;
                     startup is refused.</code
                   >
-                  Restore the original <code>config</code> and <code>database-secret</code> volumes
-                  from a backup.
                 </p>
+                <dl class="ts-steps">
+                  <dt>Cause</dt>
+                  <dd>The <code>config</code> volume no longer matches the database.</dd>
+                  <dt>Fix</dt>
+                  <dd>
+                    Restore the original <code>config</code> and
+                    <code>database-secret</code> volumes from a backup.
+                  </dd>
+                </dl>
                 <p class="callout">
                   <strong>Never delete volumes or regenerate secrets to fix this.</strong> New keys
                   cannot read existing data.
                 </p>
                 <h3 id="storage-errors">Storage errors</h3>
+                <p class="ts-message" data-tone="error">
+                  <small>Upload</small
+                  ><code>Not enough storage space. Free some space and retry.</code><br /><code
+                    >File storage is unavailable. Check its mount and write permissions.</code
+                  >
+                </p>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1068,33 +1110,40 @@
                     </tbody>
                   </table>
                 </div>
-                <p>
-                  Fix the cause and retry: resumable uploads carry on where they stopped. A failed
-                  preview never removes the original.
-                </p>
+                <dl class="ts-steps">
+                  <dt>Fix</dt>
+                  <dd>
+                    Fix the cause and retry: resumable uploads carry on where they stopped, and a
+                    failed preview never removes the original.
+                  </dd>
+                </dl>
 
                 <h3 id="recover-the-administrator-password">Password recovery</h3>
+                <p class="ts-message" data-tone="error">
+                  <small>Sign-in</small
+                  ><code
+                    >The email, username or password is incorrect. Check your details and try
+                    again.</code
+                  >
+                </p>
                 <p>
                   This resets the first administrator’s password; their authenticator app and
                   passkeys stay.
                 </p>
                 <ol>
-                  <li>Make sure only you can reach PixB.</li>
                   <li>
-                    Arm recovery:
+                    Make sure only you can reach PixB, then arm recovery and restart in recovery
+                    mode:
                     <pre data-lang="sh"><code>
                       docker compose -f compose.production.yml exec app node docker/db-check.js arm-recovery
-                    </code></pre>
-                  </li>
-                  <li>
-                    Add <code>RECOVERY_MODE=true</code> to <code>.env</code> and recreate the app:
-                    <pre data-lang="sh"><code>
+                      echo 'RECOVERY_MODE=true' &gt;&gt; .env
                       docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
                     </code></pre>
                   </li>
                   <li>Open <code>/recover</code> and set the new password. It works once.</li>
                   <li>
-                    Remove the <code>RECOVERY_MODE</code> line and recreate the app the same way.
+                    Remove the <code>RECOVERY_MODE</code> line from <code>.env</code> and run the
+                    last command again.
                   </li>
                 </ol>
               </section>
@@ -1146,21 +1195,24 @@
                           <code>up</code> brings it back.
                         </td>
                       </tr>
+                      <tr>
+                        <td><code>down -v</code></td>
+                        <td>
+                          <strong>Deletes everything:</strong> files, database and keys are gone for
+                          good. Take a <a href="#back-up">backup</a> first.
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
-                <p class="callout">
-                  <strong><code>down -v</code> deletes everything:</strong> files, database and keys
-                  are gone for good. Take a <a href="#back-up">backup</a> first.
-                </p>
                 <p>
-                  To uninstall completely after a backup, run <code>down -v</code>, remove the
-                  images (<code
-                    >docker image rm ghcr.io/vulptik/pixb:VERSION
-                    ghcr.io/vulptik/pixb-postgres:VERSION</code
-                  >) and delete the folder that holds <code>compose.production.yml</code> and
-                  <code>.env</code>.
+                  To uninstall completely after a backup, delete the volumes and images, then the
+                  folder that holds <code>compose.production.yml</code> and <code>.env</code>:
                 </p>
+                <pre data-lang="sh"><code>
+                  docker compose -f compose.production.yml down -v
+                  docker image rm ghcr.io/vulptik/pixb:VERSION ghcr.io/vulptik/pixb-postgres:VERSION
+                </code></pre>
               </section>
             </div>
             <nav aria-label="Pages" class="docs-pager">
