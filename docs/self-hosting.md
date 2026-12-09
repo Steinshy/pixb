@@ -4,12 +4,15 @@ Everything you need to install, configure, upgrade and back up PixB with Docker 
 
 ## Requirements
 
-- Docker with the Compose plugin 2.17 or later (`docker compose`, not `docker-compose`).
-- An x86-64 (`linux/amd64`) machine: the published images are built for that platform only.
-- A free host port: PixB uses `3010` unless you set `PIXB_PORT`.
-- Network access to `ghcr.io` to pull the images.
-- About 850 MB of images to download, and about 200 MiB of memory when idle (more with real use).
-- Disk space for your files, plus the 128 MiB of free space that uploads keep as a margin.
+| Need           | Detail                                                             |
+| -------------- | ------------------------------------------------------------------ |
+| Docker Compose | Compose plugin 2.17 or later (`docker compose`).                   |
+| Platform       | x86-64 (`linux/amd64`) only                                        |
+| Port           | `3010`, or set `PIXB_PORT`                                         |
+| Network        | Access to `ghcr.io` or Docker Hub                                  |
+| Download       | About 210 MB of images                                             |
+| Memory         | About 200 MiB idle, more with real use                             |
+| Disk           | About 850 MB for the images, plus your files and 128 MiB kept free |
 
 ## Install
 
@@ -25,17 +28,42 @@ docker compose -f compose.production.yml pull
 docker compose -f compose.production.yml up -d --wait
 ```
 
-The first start creates the database password and the instance keys, and later starts keep them. `up --wait` returns when the app reports healthy (about 20 seconds on a fresh install).
+The first start creates the database password and instance keys. `up --wait` returns once the app is healthy (about 20 s).
 
-`PUBLIC_URL` defaults to `http://localhost:3010`, fine for a local trial. Otherwise set it to the address people will use (with the port, if you changed `PIXB_PORT`) before running `up`.
+`PUBLIC_URL` defaults to `http://localhost:3010` for a local trial; otherwise set it before `up` (see [Configuration](#configuration)).
 
-Then [check that it works](#check-that-it-works) and open `http://127.0.0.1:3010/setup` to create the first administrator. On a server you can't reach from your own computer, read [Access from other machines](#access-from-other-machines) first.
+Then open `http://127.0.0.1:3010/setup` to create the first administrator. On a remote server, read [Remote access](#remote-access) first.
 
 > **Keep `/setup` private until you have created the administrator:** whoever reaches it first creates that account.
 
+### Docker Hub
+
+Both images are also on Docker Hub. To pull from there, add to `.env` before `up`:
+
+```env
+PIXB_IMAGE=docker.io/vulptik/pixb:1.2.0
+PIXB_DATABASE_IMAGE=docker.io/vulptik/pixb-postgres:1.2.0
+```
+
+These names fix the version, so `PIXB_VERSION` and `PIXB_DATABASE_VERSION` no longer apply: upgrade by changing the tags here.
+
+### TrueNAS
+
+PixB is in the TrueNAS Community catalog: open Apps, find PixB and install it, or see [its catalog page](https://apps.truenas.com/catalog/pixb_community/). The install form asks for:
+
+| Field                        | Notes                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------- |
+| Public URL (required)        | Your NAS IP and port (`http://192.168.1.20:30641`) or your HTTPS domain. No `/setup`. |
+| Database Password (required) | Choose a strong password.                                                             |
+| Postgres image               | Postgres 18 by default. Keep it: a newer choice upgrades the database one way.        |
+| WebUI Port                   | `30641` by default.                                                                   |
+| User ID and Group ID         | `568` by default.                                                                     |
+
+Then open `/setup` on that address to create the first administrator. The rest of this page assumes Docker Compose; on TrueNAS, use the app’s own storage and backup tools.
+
 ### Build from source
 
-Clone the release you want and build with the build override, which names the images `pixb:local` and `pixb-postgres:local`:
+Clone the release and build with the override (images `pixb:local` and `pixb-postgres:local`):
 
 ```sh
 git clone --branch v1.2.0 https://github.com/Vulptik/pixb.git
@@ -43,62 +71,83 @@ cd pixb
 cp .env.example .env
 ```
 
-The build needs `PUBLIC_URL`, so set it in `.env` first, along with `PIXB_IMAGE=pixb:local` and `PIXB_DATABASE_IMAGE=pixb-postgres:local`. Then build:
+Set `PUBLIC_URL`, `PIXB_IMAGE=pixb:local` and `PIXB_DATABASE_IMAGE=pixb-postgres:local` in `.env`, then build:
 
 ```sh
 docker compose -f compose.production.yml -f compose.build.yml build
 ```
 
-Start it as above, without the `pull`.
+Start as above, without `pull`.
 
-To generate your `.env` in the browser, use the config builder on the [website version of this page](https://vulptik.github.io/pixb/docs/self-hosting.html#config-builder).
+## Configuration
 
-## Install on TrueNAS
+Administrators can override the public address under Settings → Instance → Advanced.
 
-PixB is in the TrueNAS Community catalog: open Apps, find PixB and install it, or see [its catalog page](https://apps.truenas.com/catalog/pixb_community/). The install form asks for:
+| Setting                    | What it does                                                                     |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| `PUBLIC_URL`               | The address people use: a plain origin (no path, query, credentials or subpath). |
+| `PIXB_BIND_ADDRESS`        | Host address the app listens on (default `127.0.0.1`).                           |
+| `PIXB_PORT`                | Host port (default `3010`).                                                      |
+| `PIXB_VERSION`             | App image version. Defaults to the release the Compose file came from.           |
+| `PIXB_DATABASE_VERSION`    | Database image version. Change it only when release notes say so.                |
+| `PIXB_IMAGE`               | Full app image name, e.g. from [Docker Hub](#docker-hub) or your own build.      |
+| `PIXB_DATABASE_IMAGE`      | Full database image name, the same way.                                          |
+| `TZ`                       | Time zone of both containers, for example `Europe/Paris` (default `UTC`).        |
+| `PIXB_CPUS`, `PIXB_MEMORY` | Optional app limits, e.g. `2` and `2g`; none by default.                         |
+| `PIXB_DATABASE_CPUS`       | Database CPU limit, e.g. `2`; none by default.                                   |
+| `PIXB_DATABASE_MEMORY`     | Database memory limit, e.g. `2g`; none by default.                               |
 
-- **Public URL** (required): the address you use to open PixB. On your home network, use your NAS's IP address and WebUI port (for example, `http://192.168.1.20:30641`). If you use a domain, enter its HTTPS address (for example, `https://pixb.example.com`). Don't add `/setup` here.
-- **Database Password** and the Postgres image choice: leave the defaults unless you know why you need to change them.
-- **WebUI Port**: `30641` by default.
-- **User ID and Group ID**: `568` by default.
+To generate your `.env` in the browser, use the .env builder on the [website version of this page](https://vulptik.github.io/pixb/docs/self-hosting.html#config-builder).
 
-Open `/setup` on that address to create the first administrator, as in the Docker install. The rest of this page (configuration, reverse proxy, backups) is written for Docker Compose; on TrueNAS use the app’s own storage and backup tools.
+### Email (SMTP)
 
-## Check that it works
+Optional, only for password-reset links (without it, use [administrator recovery](#password-recovery)). Set it under Settings → Instance → Password recovery email:
 
-Ask the app if it can reach its database.
+| Field          | Notes                                         |
+| -------------- | --------------------------------------------- |
+| SMTP host      | Your mail server.                             |
+| Port           | 587 if left empty.                            |
+| SMTP username  | If your server needs one.                     |
+| SMTP password  | Leave blank to keep the saved password.       |
+| Sender address | The address reset mail comes from.            |
+| Use TLS        | On if your server expects TLS from the start. |
+
+Reset links use your `PUBLIC_URL` (or the saved custom address), never the address a request arrived on.
+
+## Health check
+
+Call the health endpoint; it answers once the app is up and times a quick database query:
 
 ```sh
 curl http://127.0.0.1:3010/api/health
-```
-
-A healthy install answers:
-
-```json
-{ "status": "ok", "db": "up", "latency_ms": 2 }
-```
-
-If the database is unreachable, you get HTTP 500 and `{"status":"error","db":"down"}`. Read the logs:
-
-```sh
+# If it’s down, read the logs
 docker compose -f compose.production.yml logs app db
 ```
 
-## Next steps
+| Status | When          | Body                                       |
+| ------ | ------------- | ------------------------------------------ |
+| `200`  | Healthy       | `{"status":"ok","db":"up","latency_ms":2}` |
+| `500`  | Database down | `{"status":"error","db":"down"}`           |
+
+## First steps
 
 1. Add people under Settings → Users (administrators only).
 2. Upload from the Library in the web app.
 3. For scripts, create an API key under Settings → API keys, then follow the [API quick start](api.md#api-quick-start).
-4. Optional: under Settings → Instance → Advanced you can set a custom address and a maximum upload size, and under Settings → Instance you can set up [email for password resets](#email-smtp).
-5. Take a first [backup](#backup) and check it with `verify`.
+4. Optional: a custom address and upload limit (Settings → Instance → Advanced), and [email for password resets](#email-smtp).
+5. Take a first [backup](#backup-and-restore) and check it with `verify`.
 
-## Access from other machines
+## Remote access
 
-By default the app listens on `127.0.0.1:3010`. Only the server itself can reach it.
+On a NAS or VPS, pick one:
 
-On a NAS or VPS, pick one: an SSH tunnel, listening on the network, or a reverse proxy with HTTPS (see [Reverse proxy](#reverse-proxy-and-https)).
+| Option                    | Who can reach it      | HTTPS            |
+| ------------------------- | --------------------- | ---------------- |
+| [SSH tunnel](#ssh-tunnel) | Only you, through SSH | Encrypted by SSH |
+| [LAN access](#lan-access) | Your local network    | No: plain HTTP   |
+| [Reverse proxy](#https)   | Anyone you allow      | Yes              |
 
-### SSH tunnel (simplest, private)
+### SSH tunnel
 
 ```sh
 ssh -L 3010:127.0.0.1:3010 you@your-server
@@ -106,7 +155,7 @@ ssh -L 3010:127.0.0.1:3010 you@your-server
 
 Keep `PUBLIC_URL=http://localhost:3010` and open that address on your laptop.
 
-### Listen on the network
+### LAN access
 
 Set `PIXB_BIND_ADDRESS` in `.env` to the server's LAN address, and `PUBLIC_URL` to the matching address.
 
@@ -115,27 +164,19 @@ PIXB_BIND_ADDRESS=192.168.1.20
 PUBLIC_URL=http://192.168.1.20:3010
 ```
 
-Recreate the app with `docker compose -f compose.production.yml up -d --wait app`.
-
-The app then listens only on that address: `http://127.0.0.1:3010` and SSH tunnels to it stop working, so use the LAN address for checks too.
+Recreate the app with `docker compose -f compose.production.yml up -d --wait app`. It then listens only on that address, so `http://127.0.0.1:3010` and SSH tunnels stop working; use the LAN address for checks too.
 
 > This serves plain HTTP. Do not expose it to the internet. Browsers only allow passkeys on HTTPS (or on `localhost`).
 
-## Reverse proxy and HTTPS
+## HTTPS
 
-Keep the default `127.0.0.1` binding and run the proxy on the same host.
+Keep the default `127.0.0.1` binding, run the proxy on the same host, and set `PUBLIC_URL` to its HTTPS address (e.g. `https://files.example.com`). Passkeys need HTTPS and are tied to the domain.
 
-Set `PUBLIC_URL` to the HTTPS address, for example `https://files.example.com`.
+Links always use `PUBLIC_URL`. The proxy must **overwrite** `X-Forwarded-Host` and `X-Forwarded-Proto` (cookies, passkeys) and `X-Forwarded-For` (rate limits); nothing else may reach the app directly.
 
-Links always use `PUBLIC_URL`. PixB reads `X-Forwarded-Host` and `X-Forwarded-Proto` for sign-in cookies and passkeys, and the visitor address from `X-Forwarded-For` for rate limits, so the proxy must **overwrite** them, and nothing else should reach the app directly.
+Don’t cap the request body (API clients send whole files; PixB enforces its own [limit](api.md#account-and-instance)) and allow a long read timeout. Adapt these examples to your setup.
 
-Use HTTPS. Browsers only allow passkeys on secure origins, and passkeys are tied to the domain.
-
-The web app uploads in 10 MiB parts, but API clients send a whole file in one request. Don’t cap the request body size in the proxy (PixB enforces its own limit: see Maximum upload size in [Account and instance](api.md#account-and-instance)) and allow a generous read timeout.
-
-Adapt these examples to your setup.
-
-### Caddy example
+### Caddy
 
 ```caddyfile
 files.example.com {
@@ -145,9 +186,9 @@ files.example.com {
 
 Caddy sets the forwarded headers itself, replacing any a visitor sends, and gets the HTTPS certificate for you.
 
-### nginx example
+### Nginx
 
-`client_max_body_size 0` turns off nginx’s own limit, which would otherwise reject large API uploads with `413`. The timeout is an example value; adjust it to your setup.
+`client_max_body_size 0` disables Nginx’s own limit (otherwise large uploads get `413`). The timeout is an example.
 
 ```nginx
 server {
@@ -167,9 +208,9 @@ server {
 }
 ```
 
-### Traefik example
+### Traefik
 
-Traefik reaches PixB on `127.0.0.1:3010`, so run it on the host, or in Docker with `network_mode: host`. Two files: the static configuration sets the entrypoints, the certificate and the longer read timeout (60 seconds by default), and the dynamic one routes your domain to PixB. The email, domain and paths are examples to adapt.
+Run Traefik on the host (or in Docker with `network_mode: host`) to reach `127.0.0.1:3010`. The static file sets entrypoints, the certificate and a longer read timeout (default 60 s); the dynamic file routes your domain. Email, domain and paths are examples.
 
 `traefik.yml` (static configuration):
 
@@ -217,40 +258,9 @@ http:
           - url: http://127.0.0.1:3010
 ```
 
-Traefik has no request body limit, so large API uploads pass. It replaces the `X-Forwarded-*` headers a visitor sends, as long as you leave `forwardedHeaders.trustedIPs` unset. Set it only when another proxy sits in front of Traefik.
+Traefik has no body limit and replaces visitor `X-Forwarded-*` headers while `forwardedHeaders.trustedIPs` is unset; set it only when another proxy sits in front.
 
-## Configuration
-
-| Setting                                      | What it does                                                                                                    |
-| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_URL`                                 | The address people use. A plain origin: no path, query or credentials; hosting under a subpath isn’t supported. |
-| `PIXB_BIND_ADDRESS`                          | Host address the app listens on (default `127.0.0.1`).                                                          |
-| `PIXB_PORT`                                  | Host port (default `3010`).                                                                                     |
-| `PIXB_VERSION`                               | App image version. Defaults to the release the Compose file came from.                                          |
-| `PIXB_DATABASE_VERSION`                      | Database image version. Change it only when release notes say so.                                               |
-| `PIXB_IMAGE`, `PIXB_DATABASE_IMAGE`          | Replace the image names entirely, for example with your own builds.                                             |
-| `TZ`                                         | Time zone of both containers, for example `Europe/Paris` (default `UTC`).                                       |
-| `PIXB_CPUS`, `PIXB_MEMORY`                   | Optional CPU and memory limits for the app, for example `2` and `2g`. No limit by default.                      |
-| `PIXB_DATABASE_CPUS`, `PIXB_DATABASE_MEMORY` | The same limits for the database.                                                                               |
-
-Administrators can override the public address under Settings → Instance → Advanced.
-
-## Email (SMTP)
-
-Email is optional. PixB only uses it to send password-reset links; without it, use [the administrator recovery](#recover-the-administrator-password). Administrators set it up under Settings → Instance → Password recovery email:
-
-| Field          | Notes                                                           |
-| -------------- | --------------------------------------------------------------- |
-| SMTP host      | Your mail server.                                               |
-| Port           | 587 if left empty.                                              |
-| SMTP username  | If your server needs one.                                       |
-| SMTP password  | Leave blank to keep the saved password.                         |
-| Sender address | The address reset mail comes from.                              |
-| Use TLS        | Turn on if your server expects a TLS connection from the start. |
-
-Reset links use your `PUBLIC_URL` (or the saved custom address), never the address a request arrived on.
-
-## Your data
+## Volumes
 
 Everything lives in four volumes. Back them up together:
 
@@ -261,148 +271,206 @@ Everything lives in four volumes. Back them up together:
 | `files`           | Originals, avatars, previews, resumable uploads |
 | `database`        | PostgreSQL 18 data                              |
 
-> If you use host folders instead of named volumes, give the app and database users access: see [Permission errors on host folders](#permission-errors-on-host-folders). **Never delete volumes or regenerate secrets to fix an error:** PixB refuses to start with keys from another installation, and new keys can’t read existing data.
+> Using host folders? Give the app and database users access (see [Permission errors](#permission-errors)). **Never delete volumes or regenerate secrets to fix an error.**
 
-## Upgrade
+## Backup and restore
 
-1. Read the release notes for every version you’re skipping.
-2. Take a [backup](#backup).
-3. Set `PIXB_VERSION` in `.env` to the new version, then:
-
-   ```sh
-   docker compose -f compose.production.yml pull app
-   docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
-   ```
-
-When the release notes say the Compose file changed, download the new `compose.production.yml` first and start everything with `docker compose -f compose.production.yml up -d --wait` instead, so the database is recreated with it.
-
-If you [built from source](#build-from-source), `pull` fails on the local images: check out the new tag in your clone (`git fetch --tags && git checkout vX.Y.Z`), rebuild, then run only the `up` command.
-
-The new version applies its database migrations on start. Check existing files, a new upload and your share links before letting people back in. PixB never downgrades a database, so going back means [restoring](#restore) the backup you took. If a migration fails or the schema isn’t recognized, PixB stops without changing anything: keep your data as it is, read the logs, and go back to the previous image or restore your backup.
-
-## Backup
-
-The backup tool lives in the repository: run it from a checkout of the release you’re running, with Node 26.13 or later. It pauses the app while it copies (the database stays online) and restarts it afterwards.
+Run the backup tool from a checkout of your release (Node 26.13+). The app pauses while copying; the database stays online.
 
 ```sh
 node scripts/backup.mjs backup pixb-production /private/backups/pixb-backup
 node scripts/backup.mjs verify /private/backups/pixb-backup
 ```
 
-`pixb-production` is the Compose project name from `compose.production.yml`; if you started with `-p`, use that name. `verify` checks the checksums only and does not replace a restore drill, so try a [restore](#restore) from time to time.
+- `pixb-production` is the Compose project name; use yours if you started with `-p`.
+- `verify` only checks checksums: try a [restore](#restore) from time to time.
+- The tool never overwrites a folder. A folder marked `.incomplete` is a failed backup.
 
-> A backup holds a database dump, all files and secrets, the Compose file, and a manifest with checksums and the exact image IDs. **It isn’t encrypted,** so keep it somewhere private, with a copy off the host. **Images are recorded, not included:** save them too, or you can’t restore on a new machine.
+> A backup holds the database dump, files, secrets, the Compose file and a manifest with checksums and image IDs. **Not encrypted:** keep it private, with a copy off the host. **Images are recorded, not included:** save them too to restore on a new machine.
 
 ```sh
-docker image save --output /private/pixb-images.tar APP_IMAGE_ID DATABASE_IMAGE_ID
+docker image save --output /private/pixb-images.tar \
+  APP_IMAGE_ID DATABASE_IMAGE_ID
 ```
 
-The tool never overwrites an existing folder. A folder marked `.incomplete` is a failed backup.
+### Scheduled backups
 
-### Schedule backups
-
-Clone the release you run (the same tag as `PIXB_VERSION`); it needs only Node built-ins, so no `npm install`. Each backup needs a new folder, so name it with the date. An example weekly `cron` entry for a user who can run Docker, to adapt:
+Clone the tag matching `PIXB_VERSION` (Node built-ins only, no `npm install`). Each backup needs a new, dated folder. Weekly `cron` example, as a user who can run Docker:
 
 ```sh
-git clone --depth 1 --branch v1.2.0 https://github.com/Vulptik/pixb.git /opt/pixb-release
+git clone --depth 1 --branch v1.2.0 \
+  https://github.com/Vulptik/pixb.git /opt/pixb-release
 0 3 * * 0  cd /opt/pixb-release && node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)
 ```
 
-Old backups are never removed for you, so delete the ones you no longer need, and keep a copy off the host.
+Old backups are never removed for you.
 
-## Restore
+### Restore
 
-A restore never touches the original installation. It creates a new, separate one from the backup, with the exact recorded images (load them first with `docker image load`):
+A restore never touches the original: it creates a new installation with the recorded images (load them first with `docker image load`).
 
 ```sh
 node scripts/backup.mjs restore /private/backups/pixb-backup \
   https://files.example.com /private/restores/pixb
 ```
 
-The restored app listens on a free local port, which the tool prints, and is managed with the `compose.restore.yml` it writes. Settings, share links and passkeys come back as they were, so review them before exposing a copy. Switching traffic and removing the old installation are up to you.
+It listens on a free local port (printed by the tool) and is managed with the `compose.restore.yml` it writes. Settings, share links and passkeys come back as they were: review them before exposing it. Switching traffic and removing the old installation are up to you.
 
-## Recover the administrator password
+## Upgrade
 
-This resets the first administrator’s password; their authenticator app and passkeys stay.
+1. Read the release notes for every version you’re skipping.
+2. Take a [backup](#backup-and-restore).
+3. Set `PIXB_VERSION` in `.env` to the new version (on [Docker Hub](#docker-hub), the tag in `PIXB_IMAGE`), then:
 
-1. Make sure only you can reach PixB.
-2. Arm recovery: `docker compose -f compose.production.yml exec app node docker/db-check.js arm-recovery`.
-3. Add `RECOVERY_MODE=true` to `.env` and recreate the app: `docker compose -f compose.production.yml up -d --no-deps --pull never --wait app`.
-4. Open `/recover` and set the new password. It works once.
-5. Remove the `RECOVERY_MODE` line and recreate the app the same way.
+   ```sh
+   docker compose -f compose.production.yml pull app
+   docker compose -f compose.production.yml up -d \
+     --no-deps --pull never --wait app
+   ```
+
+4. Check existing files, a new upload and your share links before letting people back in.
+
+| If                                      | Then                                                                                                                      |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| The Compose file changed                | Download the new `compose.production.yml`, then run `up -d --wait` instead of step 3’s commands (recreates the database). |
+| [Built from source](#build-from-source) | Run `git fetch --tags && git checkout vX.Y.Z`, rebuild, then only `up`.                                                   |
+| Migration fails                         | Nothing is changed. Read the logs, then go back to the previous image or restore your backup.                             |
+
+Migrations run on start, and PixB never downgrades a database: going back means [restoring](#restore) the backup you took.
+
+## Maintenance
+
+PixB cleans up on its own; no cron job needed. Orphaned files are only logged, never deleted for you; handle them with the maintenance script:
+
+```sh
+docker compose -f compose.production.yml exec app node docker/maintenance.js
+```
+
+| Run                    | Task                                           |
+| ---------------------- | ---------------------------------------------- |
+| Every hour             | Removes expired sessions and abandoned uploads |
+| Every day              | Recounts storage                               |
+| Script, _no flag_      | Lists orphaned files                           |
+| `--delete-orphan PATH` | Removes one (a `relativePath` from that list)  |
+| `--apply`              | Runs the scheduled cleanup now                 |
 
 ## Troubleshooting
 
-### "Set the client-facing PixB address"
+### PUBLIC_URL is missing
 
-Compose stops with `required variable PUBLIC_URL is missing a value: Set the client-facing PixB address` when `PUBLIC_URL` is empty or missing. Set it in `.env`, next to `compose.production.yml`, and run the command again.
+```text
+required variable PUBLIC_URL is missing a value: Set the client-facing PixB address
+```
 
-### PUBLIC_URL must be a plain http or https address
+**Cause:** `PUBLIC_URL` is not set in `.env` (next to `compose.production.yml`).<br>
+**Fix:** Set it and rerun.
 
-Use a plain origin such as `https://files.example.com`: no path, query, fragment or credentials. A value with no scheme is treated as `https://`.
+### PUBLIC_URL is rejected
 
-With a bad value the container keeps restarting, and `docker compose -f compose.production.yml logs app` shows `PUBLIC_URL must be a plain http or https address…`. Fix the value in `.env` and recreate the app.
+```text
+PUBLIC_URL must be a plain http or https address…
+```
 
-### Port already in use
+**Cause:** The address has a path, query, fragment or credentials, so the container keeps restarting (`docker compose -f compose.production.yml logs app` shows it).<br>
+**Fix:** Use a plain origin like `https://files.example.com` (no scheme means `https://`), then recreate the app.
 
-Docker cannot bind port `3010` because something else uses it. Set another `PIXB_PORT` and update the port in `PUBLIC_URL`.
+### Port conflict
 
-### Permission errors on host folders
+```text
+Bind for 0.0.0.0:3010 failed: port is already allocated
+```
 
-With Docker Compose the app runs as UID and GID 1001 (on TrueNAS, the user and group you set, 568 by default). If you replaced a named volume with a host folder, give that user access. The same applies to a database folder, which belongs to PostgreSQL (UID and GID 999):
+**Cause:** Something else uses port `3010`.<br>
+**Fix:** Set another `PIXB_PORT` and update the port in `PUBLIC_URL`.
+
+### Permission errors
+
+```text
+Cannot read persistent config. Check the config mount and permissions.
+```
+
+**Cause:** A host folder that replaces a named volume belongs to the wrong user.<br>
+**Fix:** Give it to the container user: UID and GID 1001 for the app (on TrueNAS, the user you set, 568 by default), 999 for the database.
 
 ```sh
 sudo chown -R 1001:1001 /path/to/folder
 sudo chown -R 999:999 /path/to/database-folder
 ```
 
-### Refuses to start: secrets don’t match
+### Secrets don’t match
 
-The log says `Persistent secrets do not match this database. Restore its matching config; startup is refused.` The `config` volume does not match the data. Restore the original `config` and `database-secret` volumes from a backup.
+```text
+Persistent secrets do not match this database. Restore its matching config; startup is refused.
+```
+
+**Cause:** The `config` volume no longer matches the database.<br>
+**Fix:** Restore the original `config` and `database-secret` volumes from a backup.
 
 > **Never delete volumes or regenerate secrets to fix this.** New keys cannot read existing data.
 
-### Uploads fail with 507 or 503
+### Storage errors
 
-Uploads keep a 128 MiB free-space margin. `507 storageFull` means the disk is full; `503 storageUnavailable` means the storage mount or its permissions broke. Fix the cause and retry: resumable uploads carry on from where they stopped. A failed preview never removes the original.
+```text
+Not enough storage space. Free some space and retry.
+File storage is unavailable. Check its mount and write permissions.
+```
+
+| Error                    | Cause                                         |
+| ------------------------ | --------------------------------------------- |
+| `507 storageFull`        | The disk is full (uploads keep 128 MiB free). |
+| `503 storageUnavailable` | The storage mount or its permissions broke.   |
+
+**Fix:** Fix the cause and retry: resumable uploads carry on where they stopped, and a failed preview never removes the original.
+
+### Password recovery
+
+```text
+The email, username or password is incorrect. Check your details and try again.
+```
+
+This resets the first administrator’s password; their authenticator app and passkeys stay.
+
+1. Make sure only you can reach PixB, then arm recovery and restart in recovery mode:
+
+   ```sh
+   docker compose -f compose.production.yml exec app \
+     node docker/db-check.js arm-recovery
+   echo 'RECOVERY_MODE=true' >> .env
+   docker compose -f compose.production.yml up -d \
+     --no-deps --pull never --wait app
+   ```
+
+2. Open `/recover` and set the new password. It works once.
+3. Remove the `RECOVERY_MODE` line from `.env` and run the last command again.
+
+## Security
+
+- Keep `/setup` private until the first administrator exists.
+- Use HTTPS through a reverse proxy; keep the `127.0.0.1` binding unless the proxy runs elsewhere.
+- The proxy overwrites `X-Forwarded-Host` and `X-Forwarded-Proto`; nothing else reaches the app.
+- API keys: only the scopes needed, short expiry.
+- Back up privately (not encrypted), with a copy off the host.
+- Turn `RECOVERY_MODE` off once recovery is done.
+- Never delete volumes or regenerate secrets to fix an error.
+- Read the release notes and back up before every upgrade.
 
 ## Stop and uninstall
 
-Stop PixB and keep everything:
+Run each as `docker compose -f compose.production.yml <command>`:
+
+| Command        | Effect                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| `stop`         | Stops PixB and keeps everything.                                                                                |
+| `up -d --wait` | Starts it again.                                                                                                |
+| `down`         | Removes containers and networks; keeps the volumes, so `up` brings it back.                                     |
+| `down -v`      | **Deletes everything:** files, database and keys are gone for good. Take a [backup](#backup-and-restore) first. |
+
+To uninstall completely after a backup, delete the volumes and images, then the folder that holds `compose.production.yml` and `.env`:
 
 ```sh
-docker compose -f compose.production.yml stop
+docker compose -f compose.production.yml down -v
+docker image rm ghcr.io/vulptik/pixb:VERSION \
+  ghcr.io/vulptik/pixb-postgres:VERSION
 ```
 
-Start it again:
-
-```sh
-docker compose -f compose.production.yml up -d --wait
-```
-
-`down` removes the containers and networks but keeps the four volumes, so `up` brings the same installation back:
-
-```sh
-docker compose -f compose.production.yml down
-```
-
-> **Add `-v` only to delete everything.** `down -v` removes the volumes: your files, database and keys are gone for good. Take a [backup](#backup) first.
-
-To remove PixB completely after a backup, run `down -v`, remove the images (`docker image rm ghcr.io/vulptik/pixb:VERSION ghcr.io/vulptik/pixb-postgres:VERSION`) and delete the folder that holds `compose.production.yml` and `.env`.
-
-## Housekeeping
-
-PixB cleans up expired sessions and abandoned uploads every hour and recounts storage every day; no cron job needed. It logs orphaned files but never deletes them on its own.
-
-To list orphaned files, run `docker compose -f compose.production.yml exec app node docker/maintenance.js`. Add `--delete-orphan PATH` (a `relativePath` from that list) to remove one, or `--apply` to run the cleanup now.
-
-## Security checklist
-
-- Keep `/setup` private until the first administrator exists.
-- Serve PixB over HTTPS through a reverse proxy, and keep the default `127.0.0.1` binding unless the proxy runs elsewhere.
-- Make the proxy overwrite `X-Forwarded-Host` and `X-Forwarded-Proto`, and let nothing else reach the app directly.
-- Give each API key only the scopes it needs, and a short expiry.
-- Store backups somewhere private: they aren’t encrypted. Keep a copy off the host.
-- Turn `RECOVERY_MODE` off as soon as the recovery is done.
-- Never delete volumes or regenerate secrets to fix an error.
-- Read the release notes, and take a backup, before every upgrade.
+From Docker Hub, use the `docker.io/vulptik/…` names instead.

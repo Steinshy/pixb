@@ -32,64 +32,86 @@
   </head>
   <body class="flex min-h-full flex-col font-sans" data-docs="api">
     <a href="#main-content" class="skip-link">Skip to content</a>
-    <header class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
-      <a href="../index.html" class="nav-link" aria-label="PixB home"
-        ><span class="inline-flex items-center gap-2.5 font-semibold text-heading"
-          ><span class="mark size-5" aria-hidden="true"
-            ><span></span><span></span><span></span><span></span></span
-          ><span>PixB<span class="text-accent">.</span></span></span
-        ></a
-      >
-      <div class="flex items-center gap-5">
-        <a href="index.html" class="nav-link text-sm font-semibold text-heading" aria-current="page"
-          >Docs</a
+    <header class="docs-header" data-docs-header>
+      <div class="mx-auto flex h-full w-full max-w-6xl items-center justify-between px-6">
+        <a href="../index.html" class="nav-link" aria-label="PixB home"
+          ><span class="inline-flex items-center gap-2.5 font-semibold text-heading"
+            ><span class="mark size-5" aria-hidden="true"
+              ><span></span><span></span><span></span><span></span></span
+            ><span>PixB<span class="text-accent">.</span></span></span
+          ></a
         >
-        <a
-          href="https://github.com/Vulptik/pixb"
-          class="nav-link text-sm font-semibold text-heading"
-          >GitHub</a
-        >
-        <button
-          type="button"
-          class="theme-toggle"
-          data-theme-toggle
-          aria-label="Dark theme"
-          style="cursor: pointer"
-        >
-          <svg
-            class="theme-icon-moon"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+        <div class="flex items-center gap-5">
+          <button type="button" class="search-trigger" data-search-open hidden>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <span class="max-sm:sr-only">Search</span><kbd>/</kbd>
+          </button>
+          <a
+            href="index.html"
+            class="nav-link text-sm font-semibold text-heading"
+            aria-current="page"
+            >Docs</a
           >
-            <path
-              d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
-            ></path>
-          </svg>
-          <svg
-            class="theme-icon-sun"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+          <a
+            href="https://github.com/Vulptik/pixb"
+            class="nav-link text-sm font-semibold text-heading"
+            >GitHub</a
           >
-            <circle cx="12" cy="12" r="4"></circle>
-            <path
-              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
-            ></path>
-          </svg>
-        </button>
+          <button
+            type="button"
+            class="theme-toggle"
+            data-theme-toggle
+            aria-label="Dark theme"
+            style="cursor: pointer"
+          >
+            <svg
+              class="theme-icon-moon"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+              ></path>
+            </svg>
+            <svg
+              class="theme-icon-sun"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4"></circle>
+              <path
+                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+              ></path>
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
     <main id="main-content" tabindex="-1" class="flex-1">
@@ -129,28 +151,11 @@
             </nav>
           </aside>
           <article class="min-w-0">
-            <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <div class="mb-8">
               <nav aria-label="Breadcrumb" class="text-sm text-muted">
                 <a href="index.html" class="nav-link">Docs</a> <span aria-hidden="true">/</span>
                 <span aria-current="page">API</span>
               </nav>
-              <button type="button" class="search-trigger" data-search-open hidden>
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="11" cy="11" r="8"></circle>
-                  <path d="m21 21-4.3-4.3"></path>
-                </svg>
-                <span>Search</span><kbd>/</kbd>
-              </button>
             </div>
             <h1 class="font-display text-4xl tracking-[-0.03em] text-heading sm:text-5xl">API</h1>
             <p class="mt-5 text-lg leading-relaxed text-muted">
@@ -174,25 +179,26 @@
                 </ul>
                 <h3 id="errors">Errors</h3>
                 <p>
-                  Errors have an HTTP status and a JSON body with a <code>message</code> and a
-                  stable <code>code</code>, for example
-                  <code>{"message":"Unauthorized","code":"unauthorized"}</code>. Errors about
-                  specific fields add <code>items</code>, keyed by field, for example
-                  <code
-                    >{"message":"Invalid name","code":"invalidName","items":{"name":["is
-                    invalid"]}}</code
-                  >.
+                  Every error has an HTTP status and a JSON body with a <code>message</code> and a
+                  stable <code>code</code>. Field errors add <code>items</code>, keyed by field:
                 </p>
+                <pre data-lang="json"><code>
+                  {
+                    "message": "Invalid name",
+                    "code": "invalidName",
+                    "items": { "name": ["is invalid"] }
+                  }
+                </code></pre>
                 <p>
-                  Match on <code>code</code>, not <code>message</code>. Library routes (files,
-                  uploads, sharing, collections) can return a more specific code such as
-                  <code>fileTooLarge</code>; otherwise the code follows the status:
+                  Match on <code>code</code>, not <code>message</code>. Library routes may return a
+                  more specific code, such as <code>fileTooLarge</code>; otherwise it follows the
+                  status:
                 </p>
                 <div class="table-wrap">
                   <table>
                     <thead>
                       <tr>
-                        <th>Status</th>
+                        <th>Status Code</th>
                         <th>code</th>
                       </tr>
                     </thead>
@@ -241,22 +247,24 @@
                     it is shown once. <a href="#api-keys">More on keys</a>.
                   </li>
                   <li>
-                    Send it as <code>Authorization: Bearer YOUR_KEY</code> to
-                    <code>/api/v1</code> on your <code>PUBLIC_URL</code>.
+                    Send it with every request to <code>/api/v1</code> on your
+                    <code>PUBLIC_URL</code>:
+                    <pre data-lang="http"><code>
+                      GET https://files.example.com/api/v1/medias
+                      Authorization: Bearer YOUR_KEY
+                    </code></pre>
                   </li>
                 </ol>
                 <h3 id="api-qs-upload">Upload a file</h3>
+                <p>
+                  Returns HTTP 201 with <code>{file, shareUrl, rawUrl}</code>. Uploads are private,
+                  so <code>shareUrl</code> is <code>null</code>; add <code>-F 'share=true'</code> to
+                  publish at once. File fields: <a href="#file-objects">File objects</a>.
+                </p>
                 <pre data-lang="sh"><code>
                   curl -H 'Authorization: Bearer YOUR_KEY' \
-                    -F 'file=@notes.txt' \
-                    https://files.example.com/api/v1/uploads
+                    -F 'file=@notes.txt' https://files.example.com/api/v1/uploads
                 </code></pre>
-                <p>
-                  It returns HTTP 201 with <code>{file, shareUrl, rawUrl}</code>; uploads are
-                  private, so <code>shareUrl</code> is <code>null</code>. See
-                  <a href="#file-objects">File objects</a> for the <code>file</code> fields.
-                </p>
-                <p>Add <code>-F 'share=true'</code> to publish it at once.</p>
                 <h3 id="api-qs-share">Share an existing file</h3>
                 <pre data-lang="sh"><code>
                   curl -X POST -H 'Authorization: Bearer YOUR_KEY' \
@@ -268,14 +276,14 @@
                   the same path turns sharing off and breaks the old links.
                 </p>
                 <h3 id="api-qs-list">List your files</h3>
+                <p>Up to 40 files per page; see <a href="#paginate">Paginate</a> for more.</p>
                 <pre data-lang="sh"><code>
                   curl -H 'Authorization: Bearer YOUR_KEY' \
                     'https://files.example.com/api/v1/medias?page=1'
                 </code></pre>
-                <p>
-                  It returns <code>{"files":[…],"total":1,"page":1,"hasMore":false}</code>, up to 40
-                  files per page. See <a href="#paginate">Paginate</a> for more than one page.
-                </p>
+                <pre data-lang="json"><code>
+                  { "files": […], "total": 1, "page": 1, "hasMore": false }
+                </code></pre>
               </section>
               <section aria-labelledby="explorer" data-explorer hidden>
                 <h2 id="explorer">Endpoint explorer</h2>
@@ -283,39 +291,41 @@
                   Filter endpoints, open one for its parameters, and build a
                   <code>curl</code> command. Nothing leaves your browser.
                 </p>
-                <label class="field mt-5"
-                  ><span class="sr-only">Filter endpoints</span>
-                  <input
-                    type="search"
-                    placeholder="Filter by path or description"
-                    autocomplete="off"
-                    spellcheck="false"
-                    data-endpoint-filter
-                /></label>
-                <div class="filters">
-                  <div class="filter-row">
-                    <span class="docs-label">Method</span>
-                    <div
-                      class="chips"
-                      role="group"
-                      aria-label="Filter by method"
-                      data-chips="method"
-                    ></div>
+                <div class="explorer-browse">
+                  <label class="field mt-5"
+                    ><span class="sr-only">Filter endpoints</span>
+                    <input
+                      type="search"
+                      placeholder="Filter by path or description"
+                      autocomplete="off"
+                      spellcheck="false"
+                      data-endpoint-filter
+                  /></label>
+                  <div class="filters">
+                    <div class="filter-row">
+                      <span class="docs-label">Method</span>
+                      <div
+                        class="chips"
+                        role="group"
+                        aria-label="Filter by method"
+                        data-chips="method"
+                      ></div>
+                    </div>
+                    <div class="filter-row">
+                      <span class="docs-label">Access</span>
+                      <div
+                        class="chips"
+                        role="group"
+                        aria-label="Filter by scope"
+                        data-chips="scope"
+                      ></div>
+                    </div>
                   </div>
-                  <div class="filter-row">
-                    <span class="docs-label">Access</span>
-                    <div
-                      class="chips"
-                      role="group"
-                      aria-label="Filter by scope"
-                      data-chips="scope"
-                    ></div>
-                  </div>
+                  <ul class="endpoint-list" data-endpoint-list></ul>
+                  <p class="empty-note" role="status" data-endpoint-empty hidden>
+                    No endpoint matches those filters.
+                  </p>
                 </div>
-                <ul class="endpoint-list" data-endpoint-list></ul>
-                <p class="empty-note" role="status" data-endpoint-empty hidden>
-                  No endpoint matches those filters.
-                </p>
                 <div class="tool builder" data-curl-builder>
                   <h3 class="tool-title" id="curl-builder">Curl builder</h3>
                   <p class="tool-hint">
@@ -389,12 +399,12 @@
                           "values": "all, image, video, audio, document, other",
                           "note": ""
                         },
-                        { "name": "order", "values": "newest (default), oldest", "note": "" },
+                        { "name": "order", "values": "newest, oldest", "note": "" },
                         { "name": "favorite", "values": "true", "note": "Include only favorites" },
                         {
                           "name": "shared",
                           "values": "true",
-                          "note": "Include only files with active share links"
+                          "note": "Only shared files"
                         },
                         {
                           "name": "collection",
@@ -404,7 +414,7 @@
                         {
                           "name": "page",
                           "values": "1, 2, ...",
-                          "note": "Positive page number, starting at 1"
+                          "note": "Positive page only"
                         }
                       ],
                       "body": [],
@@ -446,7 +456,7 @@
                       "path": "/medias/:id",
                       "scope": "delete",
                       "group": "Library",
-                      "summary": "Remove original, generated derivatives and memberships; no recycle bin",
+                      "summary": "Delete for good",
                       "anchor": "library",
                       "query": [],
                       "body": [],
@@ -512,7 +522,32 @@
                       "path": "/collections",
                       "scope": "read",
                       "group": "Collections",
-                      "summary": "List collections; returns {collections}",
+                      "summary": "List collections; returns {collections, total, page, hasMore}, up to 40 per page",
+                      "anchor": "collections",
+                      "query": [
+                        {
+                          "name": "q",
+                          "values": "text",
+                          "note": "Case-insensitive name search"
+                        },
+                        { "name": "order", "values": "newest, oldest", "note": "" },
+                        {
+                          "name": "page",
+                          "values": "1, 2, ...",
+                          "note": "Positive page only"
+                        }
+                      ],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "get-collection",
+                      "method": "GET",
+                      "path": "/collections/:id",
+                      "scope": "read",
+                      "group": "Collections",
+                      "summary": "Get a collection",
                       "anchor": "collections",
                       "query": [],
                       "body": [],
@@ -533,15 +568,24 @@
                       "example": null
                     },
                     {
-                      "id": "rename-collection",
+                      "id": "update-collection",
                       "method": "PATCH",
                       "path": "/collections/:id",
                       "scope": "write",
                       "group": "Collections",
-                      "summary": "Rename a collection",
+                      "summary": "Edit a collection's name, description or cover",
                       "anchor": "collections",
                       "query": [],
-                      "body": [{ "name": "name", "type": "string", "required": true, "note": "" }],
+                      "body": [
+                        { "name": "name", "type": "string", "required": false, "note": "" },
+                        { "name": "description", "type": "string", "required": false, "note": "" },
+                        {
+                          "name": "coverMediaId",
+                          "type": "string | null",
+                          "required": false,
+                          "note": "An image or video in the collection; null restores the automatic cover"
+                        }
+                      ],
                       "multipart": [],
                       "example": null
                     },
@@ -839,14 +883,11 @@
                 <h2 id="library">Library</h2>
                 <p>Your own files: list them, read one, rename or favorite it, delete it.</p>
                 <h3 id="list-files">List files</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="GET">GET</span> <code>/medias</code>
-                  <span class="scope-tag">read</span>
-                </p>
-                <p>
-                  Returns <code>{files, total, page, hasMore}</code>, up to 40 owner files per page.
-                  The optional query fields combine on the server.
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="GET">GET</span>
+                  <span class="path">/medias</span>
+                  <span class="scope-tag" data-scope="read">read</span>
+                </div>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -865,15 +906,17 @@
                       <tr>
                         <td><code>type</code></td>
                         <td>
-                          <code>all</code>, <code>image</code>, <code>video</code>,
-                          <code>audio</code>, <code>document</code>, <code>other</code>
+                          <span class="value-grid"
+                            ><code>all</code><code>image</code><code>video</code><code>audio</code
+                            ><code>document</code><code>other</code></span
+                          >
                         </td>
-                        <td></td>
+                        <td>Filter by file kind</td>
                       </tr>
                       <tr>
                         <td><code>order</code></td>
-                        <td><code>newest</code> (default), <code>oldest</code></td>
-                        <td></td>
+                        <td><code>newest</code>, <code>oldest</code></td>
+                        <td>Sort by upload date</td>
                       </tr>
                       <tr>
                         <td><code>favorite</code></td>
@@ -883,7 +926,7 @@
                       <tr>
                         <td><code>shared</code></td>
                         <td><code>true</code></td>
-                        <td>Include only files with active share links</td>
+                        <td>Only shared files</td>
                       </tr>
                       <tr>
                         <td><code>collection</code></td>
@@ -893,17 +936,34 @@
                       <tr>
                         <td><code>page</code></td>
                         <td>1, 2, …</td>
-                        <td>Positive page number, starting at 1</td>
+                        <td>Positive page only</td>
                       </tr>
                     </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          Returns <code>{files, total, page, hasMore}</code>, 40 per page. Fields
+                          combine; an unknown <code>type</code> or a <code>page</code> below 1 still
+                          returns 200.
+                        </td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
-                <p>
-                  An unknown <code>type</code> or a <code>page</code> below 1 is not rejected: the
-                  request still succeeds with HTTP 200.
-                </p>
                 <h3 id="file-objects">File objects</h3>
-                <p>Every file is returned in the same shape (IDs and sizes are strings):</p>
+                <p>Every file has the same shape. IDs and sizes are strings.</p>
+                <ul>
+                  <li>
+                    <strong>Links:</strong> full URLs in upload responses, paths on your server
+                    everywhere else.
+                  </li>
+                  <li>
+                    <strong>Sharing:</strong> upload and share responses add
+                    <code>shareUrl</code> and <code>rawUrl</code> as full URLs.
+                    <code>links.share</code> exists even for a private file, so check
+                    <code>shareUrl</code> to see whether it is shared.
+                  </li>
+                </ul>
                 <pre data-lang="json"><code>
                   {
                     "id": "1",
@@ -921,14 +981,6 @@
                     }
                   }
                 </code></pre>
-                <p>
-                  In upload responses <code>links</code> are full URLs; everywhere else, including
-                  share responses, they are paths on your server (add your address in front). Upload
-                  and share responses also return <code>shareUrl</code> and <code>rawUrl</code> as
-                  full URLs. <code>links.share</code> is filled in even for a private file, but it
-                  only works once sharing is enabled: use <code>shareUrl</code> to tell whether a
-                  file is shared.
-                </p>
                 <h3 id="paginate">Paginate</h3>
                 <p>
                   Keep requesting the next page while <code>hasMore</code> is <code>true</code>. A
@@ -937,13 +989,15 @@
                 <pre data-lang="sh"><code>
                   page=1
                   while :; do
-                    body=$(curl -s -H 'Authorization: Bearer YOUR_KEY' "https://files.example.com/api/v1/medias?page=$page")
+                    body=$(curl -s -H 'Authorization: Bearer YOUR_KEY' \
+                      "https://files.example.com/api/v1/medias?page=$page")
                     echo "$body" | jq -r '.files[].name'
                     [ "$(echo "$body" | jq .hasMore)" = true ] || break
                     page=$((page + 1))
                   done
                 </code></pre>
                 <h3 id="library-file">Read, update and delete a file</h3>
+                <p>Work on one file by its ID:</p>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -956,40 +1010,50 @@
                     <tbody>
                       <tr>
                         <td>
-                          <span class="method" data-method="GET">GET</span> <code>/medias/:id</code>
+                          <span class="method" data-method="GET">GET</span>
+                          <code>/medias<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">read</span></td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
                         <td>Returns one file.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="PATCH">PATCH</span>
-                          <code>/medias/:id</code>
+                          <code>/medias<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">write</span></td>
-                        <td>Updates the file. Accepts <code>{name?, favorite?}</code>.</td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Updates the file.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="DELETE">DELETE</span>
-                          <code>/medias/:id</code>
+                          <code>/medias<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">delete</span></td>
-                        <td>
-                          Removes the original, generated derivatives and memberships. There is no
-                          recycle bin.
-                        </td>
+                        <td><span class="scope-tag" data-scope="delete">delete</span></td>
+                        <td>Deletes it for good.</td>
                       </tr>
                     </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          <code>GET</code> and <code>PATCH</code> return <code>{file}</code>;
+                          <code>DELETE</code> returns <code>{}</code>.
+                        </td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
+                <pre data-lang="json" data-title="PATCH request"><code>
+                  { "name": "notes.txt", "favorite": true }
+                </code></pre>
               </section>
               <section aria-labelledby="upload">
                 <h2 id="upload">Upload</h2>
-                <p class="endpoint-line">
-                  <span class="method" data-method="POST">POST</span> <code>/uploads</code>
-                  <span class="scope-tag">write</span>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/uploads</span>
+                  <span class="scope-tag" data-scope="write">write</span>
+                </div>
                 <p>
                   Send multipart form data. Uploads are private by default. Example: see
                   <a href="#api-qs-upload">Upload a file</a>.
@@ -1022,16 +1086,17 @@
                         </td>
                       </tr>
                     </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          Returns HTTP 201 with <code>{file, shareUrl, rawUrl}</code>.<br />A
+                          private upload has a null <code>shareUrl</code>, and its
+                          <code>rawUrl</code> needs your key.
+                        </td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
-                <p class="callout">
-                  <strong
-                    >Success returns HTTP 201 with <code>{file, shareUrl, rawUrl}</code>.</strong
-                  >
-                  <code>shareUrl</code> is null for a private upload, and <code>rawUrl</code> still
-                  needs owner authentication until sharing is enabled, so don’t treat it as a public
-                  link.
-                </p>
                 <h3 id="upload-limits">Limits</h3>
                 <ul>
                   <li>
@@ -1043,13 +1108,16 @@
                       >0</code
                     >
                     for unlimited) under Settings → Instance → Advanced. A larger file gets HTTP 413
-                    and <code>{"message":"File too large","code":"fileTooLarge"}</code>.
+                    (below).
                   </li>
                   <li>
                     <strong>Quota:</strong> an administrator can give each user a storage quota in
                     GB; <code>0</code> means unlimited, the default.
                   </li>
                 </ul>
+                <pre data-lang="json"><code>
+                  { "message": "File too large", "code": "fileTooLarge" }
+                </code></pre>
                 <h3 id="upload-resumable">Resumable uploads</h3>
                 <p>
                   The web app uses resumable uploads at <code>/files</code>; API clients send a
@@ -1065,47 +1133,92 @@
               </section>
               <section aria-labelledby="sharing">
                 <h2 id="sharing">Sharing</h2>
-                <h3 id="share-enable">Enable sharing</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="POST">POST</span> <code>/medias/:id/share</code>
-                  <span class="scope-tag">write</span>
-                </p>
+                <h3 id="share-enable">Enable and disable sharing</h3>
                 <p>
-                  Enables sharing and returns <code>{file, shareUrl, rawUrl}</code>. Repeating it
-                  returns the existing link. The recipient page and the raw URL are separate.
+                  Both return <code>{file, shareUrl, rawUrl}</code>; the recipient page and the raw
+                  URL are separate.
                 </p>
-                <h3 id="share-disable">Disable sharing</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="DELETE">DELETE</span>
-                  <code>/medias/:id/share</code> <span class="scope-tag">write</span>
-                </p>
-                <p>
-                  Disables sharing and gives the file a new link ID, so old links stop working;
-                  sharing again creates new links. Collection membership has no influence on public
-                  access.
-                </p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Endpoint</th>
+                        <th>Scope</th>
+                        <th>What it does</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="POST">POST</span>
+                          <code>/medias<wbr />/<span class="param">:id</span>/share</code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Enables sharing; repeating it returns the same link.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="DELETE">DELETE</span>
+                          <code>/medias<wbr />/<span class="param">:id</span>/share</code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Disables sharing; old links stop working.</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          Disabling gives the file a new link ID, so sharing again creates new
+                          links. Collection membership never makes a file public.
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <pre data-lang="json" data-title="Response"><code>
+                  {
+                    "file": { "id": "12", "name": "notes.txt" },
+                    "shareUrl": "https://files.example.com/s/…",
+                    "rawUrl": "https://files.example.com/raw/…"
+                  }
+                </code></pre>
                 <h3 id="share-visibility">Who can see what</h3>
-                <ul>
-                  <li>
-                    <strong>Private files:</strong> asset requests by non-owners return 404. That
-                    covers metadata, originals, downloads, thumbnails, video posters and PDF
-                    previews.
-                  </li>
-                  <li>
-                    <strong>Owners</strong> can authenticate asset reads with a session or a
-                    read-scoped key.
-                  </li>
-                  <li><strong>Media</strong> responses support byte ranges.</li>
-                  <li>
-                    <strong>Previews:</strong> <code>/preview/:uid</code> works for PDFs only.
-                  </li>
-                </ul>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Who</th>
+                        <th>Sees</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Owner</td>
+                        <td>Everything, with a session or a read-scoped key</td>
+                      </tr>
+                      <tr>
+                        <td>Anyone with the link</td>
+                        <td>The shared file</td>
+                      </tr>
+                      <tr>
+                        <td>Everyone else</td>
+                        <td>HTTP 404 for private files, previews and thumbnails included</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="2">
+                          Media supports byte ranges; <code>/preview/:uid</code> works for PDFs
+                          only.
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
               </section>
               <section aria-labelledby="collections">
                 <h2 id="collections">Collections</h2>
-                <p>
-                  Group files without moving them. Deleting a collection never deletes its files.
-                </p>
+                <p>A collection groups files without moving them. Deleting it keeps the files.</p>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1121,100 +1234,190 @@
                           <span class="method" data-method="GET">GET</span>
                           <code>/collections</code>
                         </td>
-                        <td><span class="scope-tag">read</span></td>
-                        <td>Returns <code>{collections}</code>.</td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
+                        <td>Lists collections, 40 per page.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="GET">GET</span>
+                          <code>/collections<wbr />/<span class="param">:id</span></code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
+                        <td>Returns one collection.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="POST">POST</span>
                           <code>/collections</code>
                         </td>
-                        <td><span class="scope-tag">write</span></td>
-                        <td>Creates a collection. Accepts <code>{name}</code>.</td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Creates one with a name.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="PATCH">PATCH</span>
-                          <code>/collections/:id</code>
+                          <code>/collections<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">write</span></td>
-                        <td>Renames it with <code>{name}</code>.</td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Renames it, or changes its description or cover.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="DELETE">DELETE</span>
-                          <code>/collections/:id</code>
+                          <code>/collections<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">delete</span></td>
-                        <td>Removes the collection and its memberships, preserving files.</td>
+                        <td><span class="scope-tag" data-scope="delete">delete</span></td>
+                        <td>Deletes it; files stay.</td>
                       </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          <code>GET /collections</code> takes <code>q</code>, <code>order</code> and
+                          <code>page</code>, like <a href="#list-files">List files</a>.
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <pre data-lang="json" data-title="Response · GET /collections"><code>
+                  {
+                    "collections": [
+                      { "id": "7", "name": "Trips", "count": 24, "coverMediaId": "12", "shared": false }
+                    ],
+                    "total": 1,
+                    "page": 1,
+                    "hasMore": false
+                  }
+                </code></pre>
+                <h3 id="collection-cover">Cover</h3>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="PATCH">PATCH</span>
+                  <span class="path">/collections/<span class="param">:id</span></span>
+                  <span class="scope-tag" data-scope="write">write</span>
+                </div>
+                <p>
+                  <code>coverMediaId</code> takes the ID of an image or video in the collection, or
+                  <code>null</code> to return to the automatic cover; anything else returns 422.
+                  Removing that file from the collection, or deleting it, clears the cover.
+                </p>
+                <pre data-lang="json"><code>
+                  { "coverMediaId": "12" }
+                </code></pre>
+                <p>
+                  A shared collection link previews its cover when pasted into a chat, or else its
+                  newest image, or else its newest video. Password-protected and expired links
+                  preview as text only.
+                </p>
+                <h3 id="collection-members">Change members</h3>
+                <p>Both take 1 to 200 file IDs. You must own the collection and every file.</p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Endpoint</th>
+                        <th>Scope</th>
+                        <th>What it does</th>
+                      </tr>
+                    </thead>
+                    <tbody>
                       <tr>
                         <td>
                           <span class="method" data-method="POST">POST</span>
-                          <code>/collections/:id/members</code>
+                          <code
+                            >/collections<wbr />/<span class="param">:id</span><wbr />/members</code
+                          >
                         </td>
-                        <td><span class="scope-tag">write</span></td>
-                        <td>Adds files to the collection.</td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Adds the files to the collection; ones already in it are skipped.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="DELETE">DELETE</span>
-                          <code>/collections/:id/members</code>
+                          <code
+                            >/collections<wbr />/<span class="param">:id</span><wbr />/members</code
+                          >
                         </td>
-                        <td><span class="scope-tag">write</span></td>
-                        <td>Removes files from the collection.</td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Takes the files out of the collection; they stay in your library.</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          Both return <code>{}</code>. Repeating a request changes nothing more; a
+                          mixed-owner request changes nothing at all.
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <pre data-lang="json" data-title="Request · POST /collections/7/members"><code>
+                  { "ids": ["12", "34", "56"] }
+                </code></pre>
+              </section>
+              <section aria-labelledby="account-and-instance">
+                <h2 id="account-and-instance">Account and instance</h2>
+                <p>
+                  These routes need a signed-in session; an API key, even an administrator’s, gets
+                  HTTP 401.
+                </p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Area</th>
+                        <th>Routes</th>
+                        <th>Who</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Account</td>
+                        <td>Profile, sessions, passkeys, TOTP, recovery, <code>/api_keys</code></td>
+                        <td>Any user</td>
+                      </tr>
+                      <tr>
+                        <td>Administration</td>
+                        <td><code>/instance</code>, users, <code>/settings/smtp</code></td>
+                        <td>Administrators</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
-                <h3 id="collection-members">Change members</h3>
-                <p>
-                  Both member endpoints accept <code>{ids: ["file-id", ...]}</code>, 1 to 200 IDs.
-                </p>
-                <ul>
-                  <li><strong>Idempotent:</strong> repeating a request changes nothing more.</li>
-                  <li>
-                    <strong>Ownership:</strong> the collection and every selected file must belong
-                    to the authenticated user.
-                  </li>
-                  <li>
-                    <strong>All or nothing:</strong> a mixed-owner request fails without applying
-                    partial changes.
-                  </li>
-                </ul>
-              </section>
-              <section aria-labelledby="account-and-instance">
-                <h2 id="account-and-instance">Account and instance</h2>
-                <p>These need a signed-in session, not a scoped key.</p>
-                <ul>
-                  <li>
-                    <strong>Account:</strong> profile, sessions, passkeys, TOTP, recovery and
-                    <code>/api_keys</code>.
-                  </li>
-                  <li>
-                    <strong>Administration:</strong> <code>/instance</code>, user administration and
-                    <code>/settings/smtp</code> need an administrator signed in with a session. An
-                    API key, even an administrator’s, gets <code>401</code>.
-                  </li>
-                </ul>
+                <pre data-lang="json" data-title="Response · HTTP 401"><code>
+                  { "message": "Unauthorized", "code": "unauthorized" }
+                </code></pre>
                 <h3 id="instance-settings">Instance settings</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="GET">GET</span> <code>/instance</code>
-                  <span class="scope-tag">admin</span>
-                </p>
-                <p>
-                  Returns
-                  <code
-                    >{"settings":{"publicUrl","publicUrlOverride","installationUrl","maxUploadSize"}}</code
-                  >. <code>publicUrl</code> is the effective address,
-                  <code>publicUrlOverride</code> the explicitly saved one (empty when inherited) and
-                  <code>installationUrl</code> the <code>PUBLIC_URL</code> from <code>.env</code>.
-                  The override is read-only here.
-                </p>
-                <p class="endpoint-line">
-                  <span class="method" data-method="PATCH">PATCH</span> <code>/instance</code>
-                  <span class="scope-tag">admin</span>
-                </p>
+                <p>Both return the fields below, wrapped in <code>{settings}</code>.</p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Endpoint</th>
+                        <th>Scope</th>
+                        <th>What it does</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="GET">GET</span> <code>/instance</code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="admin">admin</span></td>
+                        <td>Reads the settings.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="PATCH">PATCH</span>
+                          <code>/instance</code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="admin">admin</span></td>
+                        <td>Changes the address or upload limit.</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1228,10 +1431,17 @@
                       <tr>
                         <td><code>settings.publicUrl</code></td>
                         <td>string</td>
-                        <td>
-                          A plain origin, or an empty string to clear the override. A path is
-                          refused with 422.
-                        </td>
+                        <td>The address in use. Set a plain origin, or empty to clear.</td>
+                      </tr>
+                      <tr>
+                        <td><code>settings.publicUrlOverride</code></td>
+                        <td>string</td>
+                        <td>The saved override, empty when inherited; read-only</td>
+                      </tr>
+                      <tr>
+                        <td><code>settings.installationUrl</code></td>
+                        <td>string</td>
+                        <td><code>PUBLIC_URL</code> from <code>.env</code>; read-only</td>
                       </tr>
                       <tr>
                         <td><code>settings.maxUploadSize</code></td>
@@ -1241,6 +1451,14 @@
                     </tbody>
                   </table>
                 </div>
+                <pre data-lang="json" data-title="PATCH request"><code>
+                  {
+                    "settings": {
+                      "publicUrl": "https://files.example.com",
+                      "maxUploadSize": 0
+                    }
+                  }
+                </code></pre>
                 <p>Which address PixB uses, in order:</p>
                 <ol>
                   <li>The stored override.</li>
@@ -1248,18 +1466,11 @@
                   <li>The request origin, for ordinary links only.</li>
                 </ol>
                 <h3 id="smtp-settings">SMTP settings</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="GET">GET</span> <code>/settings/smtp</code>
-                  <span class="scope-tag">admin</span>
-                </p>
-                <p>
-                  Returns <code>{host, port, user, from, secure, configured}</code> and never the
-                  password.
-                </p>
-                <p class="endpoint-line">
-                  <span class="method" data-method="PUT">PUT</span> <code>/settings/smtp</code>
-                  <span class="scope-tag">admin</span>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="GET">GET</span>
+                  <span class="path">/settings/smtp</span>
+                  <span class="scope-tag" data-scope="admin">admin</span>
+                </div>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1273,7 +1484,60 @@
                       <tr>
                         <td><code>host</code></td>
                         <td>string</td>
-                        <td></td>
+                        <td>Empty when unset</td>
+                      </tr>
+                      <tr>
+                        <td><code>port</code></td>
+                        <td>number</td>
+                        <td>587 when unset</td>
+                      </tr>
+                      <tr>
+                        <td><code>user</code></td>
+                        <td>string</td>
+                        <td>Sign-in username</td>
+                      </tr>
+                      <tr>
+                        <td><code>from</code></td>
+                        <td>string</td>
+                        <td>Sender address on emails</td>
+                      </tr>
+                      <tr>
+                        <td><code>secure</code></td>
+                        <td>boolean</td>
+                        <td>TLS from the first byte (port 465)</td>
+                      </tr>
+                      <tr>
+                        <td><code>configured</code></td>
+                        <td>boolean</td>
+                        <td><code>true</code> once a host is saved</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">The password is never returned.</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="PUT">PUT</span>
+                  <span class="path">/settings/smtp</span>
+                  <span class="scope-tag" data-scope="admin">admin</span>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Field</th>
+                        <th>Details</th>
+                        <th>Description</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><code>host</code></td>
+                        <td>string</td>
+                        <td>Mail server hostname</td>
                       </tr>
                       <tr>
                         <td><code>port</code></td>
@@ -1283,7 +1547,7 @@
                       <tr>
                         <td><code>user</code></td>
                         <td>string</td>
-                        <td></td>
+                        <td>Sign-in username</td>
                       </tr>
                       <tr>
                         <td><code>pass</code></td>
@@ -1293,17 +1557,23 @@
                       <tr>
                         <td><code>from</code></td>
                         <td>string</td>
-                        <td></td>
+                        <td>Sender address on emails</td>
                       </tr>
                       <tr>
                         <td><code>secure</code></td>
                         <td>boolean</td>
-                        <td></td>
+                        <td>TLS from the first byte (port 465)</td>
                       </tr>
                     </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          It answers <code>{"message":"SMTP settings saved."}</code>.
+                        </td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
-                <p>It answers <code>{"message":"SMTP settings saved."}</code>.</p>
               </section>
               <section aria-labelledby="api-keys">
                 <h2 id="api-keys">API keys</h2>
@@ -1312,10 +1582,11 @@
                   secret right away: it is shown only once.
                 </p>
                 <h3 id="key-create">Create a key</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="POST">POST</span> <code>/api_keys</code>
-                  <span class="scope-tag">session</span>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/api_keys</span>
+                  <span class="scope-tag" data-scope="session">session</span>
+                </div>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1340,8 +1611,8 @@
                         <td><code>expiration</code><span class="req">required</span></td>
                         <td>number</td>
                         <td>
-                          <code>0</code> is 1 day, <code>1</code> is 7 days, <code>2</code> is 30
-                          days, <code>3</code> is 365 days, <code>4</code> never expires
+                          Key lifetime: <code>0</code> 1 day, <code>1</code> 1 week,
+                          <code>2</code> 30 days, <code>3</code> 1 year, <code>4</code> never
                         </td>
                       </tr>
                       <tr>
@@ -1352,10 +1623,18 @@
                     </tbody>
                   </table>
                 </div>
-                <pre data-lang="json"><code>
-                  {"api_key":{"name":"backup","expiration":1,"scopes":["read"]}}
+                <pre data-lang="json" data-title="Request"><code>
+                  {
+                    "api_key": {
+                      "name": "backup",
+                      "expiration": 1,
+                      "scopes": ["read"]
+                    }
+                  }
                 </code></pre>
-                <p>The response is HTTP 201 with <code>{"encoded_token":"…"}</code>.</p>
+                <pre data-lang="json" data-title="Response · HTTP 201"><code>
+                  { "encoded_token": "…" }
+                </code></pre>
                 <h3 id="key-manage">List and revoke</h3>
                 <div class="table-wrap">
                   <table>
@@ -1371,18 +1650,17 @@
                         <td>
                           <span class="method" data-method="GET">GET</span> <code>/api_keys</code>
                         </td>
-                        <td><span class="scope-tag">session</span></td>
+                        <td><span class="scope-tag" data-scope="session">session</span></td>
                         <td>
-                          Lists only keys that haven’t expired, 10 per page. Use <code>page</code>,
-                          and <code>query</code> to filter by name.
+                          Lists active keys, 10 per page; filter by name with <code>query</code>.
                         </td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="DELETE">DELETE</span>
-                          <code>/api_keys/:id</code>
+                          <code>/api_keys<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">session</span></td>
+                        <td><span class="scope-tag" data-scope="session">session</span></td>
                         <td>Revokes a key.</td>
                       </tr>
                     </tbody>
@@ -1399,37 +1677,42 @@
                     </thead>
                     <tbody>
                       <tr>
-                        <td><span class="scope-tag">read</span></td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
                         <td>
                           List and read files and collections; read originals and downloads of your
                           own files.
                         </td>
                       </tr>
                       <tr>
-                        <td><span class="scope-tag">write</span></td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
                         <td>
                           Upload, rename and favorite files, enable and disable sharing, create and
                           rename collections, change collection members.
                         </td>
                       </tr>
                       <tr>
-                        <td><span class="scope-tag">delete</span></td>
+                        <td><span class="scope-tag" data-scope="delete">delete</span></td>
                         <td>Delete files and collections.</td>
                       </tr>
                     </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="2">
+                          A key without the scope an endpoint needs gets <code>403</code> with
+                          <code>forbidden</code>.
+                        </td>
+                      </tr>
+                    </tfoot>
                   </table>
                 </div>
-                <p>
-                  A key without the scope an endpoint needs gets <code>403</code> with
-                  <code>forbidden</code>.
-                </p>
               </section>
               <section aria-labelledby="setup-and-sign-in">
                 <h2 id="setup-and-sign-in">Setup, sign-in and health</h2>
                 <h3 id="api-setup">Set up the first administrator</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="POST">POST</span> <code>/api/v1/setup</code>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/api/v1/setup</span>
+                </div>
                 <p>
                   For scripted installs. It works only while no administrator exists, and signs you
                   in with the session cookie.
@@ -1447,24 +1730,24 @@
                       <tr>
                         <td><code>admin.username</code><span class="req">required</span></td>
                         <td>string</td>
-                        <td></td>
+                        <td>3 to 14 letters, digits or <code>_</code></td>
                       </tr>
                       <tr>
                         <td><code>admin.email</code><span class="req">required</span></td>
                         <td>string</td>
-                        <td></td>
+                        <td>A valid email address</td>
                       </tr>
                       <tr>
                         <td><code>admin.password</code><span class="req">required</span></td>
                         <td>string</td>
-                        <td></td>
+                        <td>8+ characters with upper and lower case, a digit and a symbol</td>
                       </tr>
                       <tr>
                         <td>
                           <code>admin.password_confirmation</code><span class="req">required</span>
                         </td>
                         <td>string</td>
-                        <td></td>
+                        <td>The same password again</td>
                       </tr>
                       <tr>
                         <td><code>settings.public_url</code></td>
@@ -1482,15 +1765,26 @@
                   </li>
                   <li><strong>Limit:</strong> 10 attempts per 15 minutes per address.</li>
                 </ul>
+                <pre data-lang="json" data-title="setup.json"><code>
+                  {
+                    "admin": {
+                      "username": "admin",
+                      "email": "you@example.com",
+                      "password": "YOUR_PASSWORD",
+                      "password_confirmation": "YOUR_PASSWORD"
+                    }
+                  }
+                </code></pre>
                 <pre data-lang="sh"><code>
-                  curl -c cookies.txt -H 'Content-Type: application/json' \
-                    -d '{"admin":{"username":"admin","email":"you@example.com","password":"YOUR_PASSWORD","password_confirmation":"YOUR_PASSWORD"}}' \
-                    https://files.example.com/api/v1/setup
+                  curl -c cookies.txt https://files.example.com/api/v1/setup \
+                    -H 'Content-Type: application/json' \
+                    -d @setup.json
                 </code></pre>
                 <h3 id="api-sign-in">Sign in</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="POST">POST</span> <code>/api/v1/sessions</code>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/api/v1/sessions</span>
+                </div>
                 <p>Signs in and sets the session cookie.</p>
                 <div class="table-wrap">
                   <table>
@@ -1510,36 +1804,54 @@
                       <tr>
                         <td><code>user.password</code><span class="req">required</span></td>
                         <td>string</td>
-                        <td></td>
+                        <td>The account password</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
                 <pre data-lang="sh"><code>
-                  curl -c cookies.txt -H 'Content-Type: application/json' \
-                    -d '{"user":{"login":"admin","password":"YOUR_PASSWORD"}}' \
-                    https://files.example.com/api/v1/sessions
+                  curl -c cookies.txt https://files.example.com/api/v1/sessions \
+                    -H 'Content-Type: application/json' \
+                    -d '{"user":{"login":"admin","password":"YOUR_PASSWORD"}}'
                 </code></pre>
                 <h3 id="api-health">Health</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="GET">GET</span> <code>/api/health</code>
-                  <span class="endpoint-or">or</span> <code>/api/v1/health</code>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="GET">GET</span>
+                  <span class="path">/api/health</span> <span class="endpoint-or">or</span>
+                  <span class="path">/api/v1/health</span>
+                </div>
                 <p>No authentication needed. It reports whether the app can reach its database.</p>
-                <ul>
-                  <li>
-                    <strong>Healthy:</strong>
-                    <pre data-lang="json"><code>
-                      {"status":"ok","db":"up","latency_ms":2}
-                    </code></pre>
-                  </li>
-                  <li>
-                    <strong>Database down:</strong> HTTP 500
-                    <pre data-lang="json"><code>
-                      {"status":"error","db":"down"}
-                    </code></pre>
-                  </li>
-                </ul>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Status</th>
+                        <th>When</th>
+                        <th>Body</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><code>200</code></td>
+                        <td>Healthy</td>
+                        <td>
+                          <code>{"status":"ok",<wbr />"db":"up",<wbr />"latency_ms":2}</code>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><code>500</code></td>
+                        <td>Database down</td>
+                        <td>
+                          <code>{"status":"error",<wbr />"db":"down"}</code>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p>
+                  <code>/api/v1/health</code> also adds
+                  <code>"message":"Database unavailable"</code> when down.
+                </p>
               </section>
             </div>
             <nav aria-label="Pages" class="docs-pager">
@@ -1569,10 +1881,11 @@
               ><a href="#upload-resumable" class="docs-link" data-depth="3">Resumable uploads</a
               ><a href="#upload-storage-errors" class="docs-link" data-depth="3">Storage errors</a
               ><a href="#sharing" class="docs-link" data-depth="2">Sharing</a
-              ><a href="#share-enable" class="docs-link" data-depth="3">Enable sharing</a
-              ><a href="#share-disable" class="docs-link" data-depth="3">Disable sharing</a
+              ><a href="#share-enable" class="docs-link" data-depth="3"
+                >Enable and disable sharing</a
               ><a href="#share-visibility" class="docs-link" data-depth="3">Who can see what</a
               ><a href="#collections" class="docs-link" data-depth="2">Collections</a
+              ><a href="#collection-cover" class="docs-link" data-depth="3">Cover</a
               ><a href="#collection-members" class="docs-link" data-depth="3">Change members</a
               ><a href="#account-and-instance" class="docs-link" data-depth="2"
                 >Account and instance</a
@@ -1584,7 +1897,8 @@
               ><a href="#key-scopes" class="docs-link" data-depth="3">Scopes</a
               ><a href="#setup-and-sign-in" class="docs-link" data-depth="2"
                 >Setup, sign-in and health</a
-              ><a href="#api-setup" class="docs-link" data-depth="3">Set up the administrator</a
+              ><a href="#api-setup" class="docs-link" data-depth="3"
+                >Set up the first administrator</a
               ><a href="#api-sign-in" class="docs-link" data-depth="3">Sign in</a
               ><a href="#api-health" class="docs-link" data-depth="3">Health</a>
             </nav>

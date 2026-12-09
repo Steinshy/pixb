@@ -11,3 +11,5 @@ prisma/migrations/
 *.log
 *.tmp
 *.lock
+catalog/
+pixb.code-workspace

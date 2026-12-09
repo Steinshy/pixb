@@ -36,7 +36,12 @@ export function SiteFooter({ className = '' }: { className?: string }) {
         <p>
           {t.rich('footerCredit', {
             author: (name) => (
-              <a href="https://vulptik.dev" target="_blank" rel="noreferrer" title={t('authorBlog')}>
+              <a
+                href="https://vulptik.dev"
+                target="_blank"
+                rel="noreferrer"
+                title={t('authorBlog')}
+              >
                 {name}
               </a>
             ),
