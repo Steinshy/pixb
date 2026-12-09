@@ -35,64 +35,86 @@
   </head>
   <body class="flex min-h-full flex-col font-sans" data-docs="self-hosting">
     <a href="#main-content" class="skip-link">Skip to content</a>
-    <header class="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
-      <a href="../index.html" class="nav-link" aria-label="PixB home"
-        ><span class="inline-flex items-center gap-2.5 font-semibold text-heading"
-          ><span class="mark size-5" aria-hidden="true"
-            ><span></span><span></span><span></span><span></span></span
-          ><span>PixB<span class="text-accent">.</span></span></span
-        ></a
-      >
-      <div class="flex items-center gap-5">
-        <a href="index.html" class="nav-link text-sm font-semibold text-heading" aria-current="page"
-          >Docs</a
+    <header class="docs-header" data-docs-header>
+      <div class="mx-auto flex h-full w-full max-w-6xl items-center justify-between px-6">
+        <a href="../index.html" class="nav-link" aria-label="PixB home"
+          ><span class="inline-flex items-center gap-2.5 font-semibold text-heading"
+            ><span class="mark size-5" aria-hidden="true"
+              ><span></span><span></span><span></span><span></span></span
+            ><span>PixB<span class="text-accent">.</span></span></span
+          ></a
         >
-        <a
-          href="https://github.com/Vulptik/pixb"
-          class="nav-link text-sm font-semibold text-heading"
-          >GitHub</a
-        >
-        <button
-          type="button"
-          class="theme-toggle"
-          data-theme-toggle
-          aria-label="Dark theme"
-          style="cursor: pointer"
-        >
-          <svg
-            class="theme-icon-moon"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+        <div class="flex items-center gap-5">
+          <button type="button" class="search-trigger" data-search-open hidden>
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <span class="max-sm:sr-only">Search</span><kbd>/</kbd>
+          </button>
+          <a
+            href="index.html"
+            class="nav-link text-sm font-semibold text-heading"
+            aria-current="page"
+            >Docs</a
           >
-            <path
-              d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
-            ></path>
-          </svg>
-          <svg
-            class="theme-icon-sun"
-            width="17"
-            height="17"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            aria-hidden="true"
+          <a
+            href="https://github.com/Vulptik/pixb"
+            class="nav-link text-sm font-semibold text-heading"
+            >GitHub</a
           >
-            <circle cx="12" cy="12" r="4"></circle>
-            <path
-              d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
-            ></path>
-          </svg>
-        </button>
+          <button
+            type="button"
+            class="theme-toggle"
+            data-theme-toggle
+            aria-label="Dark theme"
+            style="cursor: pointer"
+          >
+            <svg
+              class="theme-icon-moon"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"
+              ></path>
+            </svg>
+            <svg
+              class="theme-icon-sun"
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="12" r="4"></circle>
+              <path
+                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"
+              ></path>
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
     <main id="main-content" tabindex="-1" class="flex-1">
@@ -132,28 +154,11 @@
             </nav>
           </aside>
           <article class="min-w-0">
-            <div class="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <div class="mb-8">
               <nav aria-label="Breadcrumb" class="text-sm text-muted">
                 <a href="index.html" class="nav-link">Docs</a> <span aria-hidden="true">/</span>
                 <span aria-current="page">Self-hosting</span>
               </nav>
-              <button type="button" class="search-trigger" data-search-open hidden>
-                <svg
-                  width="15"
-                  height="15"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  aria-hidden="true"
-                >
-                  <circle cx="11" cy="11" r="8"></circle>
-                  <path d="m21 21-4.3-4.3"></path>
-                </svg>
-                <span>Search</span><kbd>/</kbd>
-              </button>
             </div>
             <h1 class="font-display text-4xl tracking-[-0.03em] text-heading sm:text-5xl">
               Self-hosting

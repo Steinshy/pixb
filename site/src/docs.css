@@ -23,8 +23,8 @@
   .docs-side,
   .docs-toc {
     position: sticky;
-    top: 1.5rem;
-    max-height: calc(100vh - 3rem);
+    top: calc(var(--docs-header-h, 0px) + 1.5rem);
+    max-height: calc(100vh - var(--docs-header-h, 0px) - 3rem);
     overflow-y: auto;
   }
 }
@@ -136,9 +136,38 @@
   }
 }
 
+/* Sticky docs header: flat, page-coloured, and a border only once content scrolls under it.
+   Every sticky offset and anchor margin on the page adds its height. */
+:root:has(.docs-header) {
+  --docs-header-h: 4.25rem;
+}
+.docs-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: var(--docs-header-h);
+  border-bottom: 1px solid transparent;
+  background: var(--page);
+  transition: border-color 0.22s var(--ease);
+}
+.docs-header[data-stuck] {
+  border-bottom-color: var(--border);
+}
+@media (max-width: 39.99rem) {
+  .docs-header .search-trigger {
+    justify-content: center;
+    width: 2.375rem;
+    height: 2.375rem;
+    padding: 0;
+  }
+  .docs-header .search-trigger kbd {
+    display: none;
+  }
+}
+
 /* Prose */
 .prose > section {
-  scroll-margin-top: 1.5rem;
+  scroll-margin-top: calc(var(--docs-header-h, 0px) + 1.5rem);
   border-top: 1px solid var(--border);
   padding-block: 2.25rem;
 }
@@ -153,7 +182,7 @@
   font-size: 1.85rem;
   letter-spacing: -0.02em;
   line-height: 1.2;
-  scroll-margin-top: 1.5rem;
+  scroll-margin-top: calc(var(--docs-header-h, 0px) + 1.5rem);
 }
 /* Sub-headings: more room above than below so they bind to their content, and a softer tone
    than the section title. */
@@ -162,7 +191,7 @@
   color: color-mix(in srgb, var(--heading) 80%, var(--muted));
   font-size: 1.15rem;
   font-weight: 600;
-  scroll-margin-top: 1.5rem;
+  scroll-margin-top: calc(var(--docs-header-h, 0px) + 1.5rem);
 }
 .prose p,
 .prose li {
@@ -928,7 +957,7 @@ html:has(.search-dialog[open]) {
   }
   .builder-out {
     position: sticky;
-    top: 1rem;
+    top: calc(var(--docs-header-h, 0px) + 1rem);
     z-index: 1;
     align-self: start;
   }
@@ -1896,7 +1925,7 @@ pre {
    once the list ends (it is sticky inside the list's wrapper only). */
 .explorer-browse > .field:has([data-endpoint-filter]) {
   position: sticky;
-  top: 0;
+  top: var(--docs-header-h, 0px);
   z-index: 3;
   margin-inline: -0.5rem;
   background: var(--page);

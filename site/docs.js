@@ -378,6 +378,14 @@
     if (side) side.append(el('div', { className: 'docs-toc-inline' }, ...sectionList()));
   }
 
+  // ---------- Sticky header: border once the page scrolls under it ----------
+  const header = document.querySelector('[data-docs-header]');
+  if (header) {
+    const stick = () => header.toggleAttribute('data-stuck', window.scrollY > 0);
+    window.addEventListener('scroll', stick, { passive: true });
+    stick();
+  }
+
   // ---------- Scroll-spy ----------
   const tocLinks = [...document.querySelectorAll('nav[aria-label^="On this page"] a[href^="#"]')];
   if (tocLinks.length && 'IntersectionObserver' in window) {

@@ -830,6 +830,19 @@
       color: var(--on-code);
     }
   }
+  @media not all and (min-width: 40rem) {
+    .max-sm\:sr-only {
+      clip-path: inset(50%);
+      white-space: nowrap;
+      border-width: 0;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      position: absolute;
+      overflow: hidden;
+    }
+  }
   @media (min-width: 40rem) {
     .sm\:mt-16 {
       margin-top: calc(var(--spacing) * 16);
@@ -1546,9 +1559,9 @@ html:has(.lightbox[open]) {
 @media (min-width: 64rem) {
   .docs-side,
   .docs-toc {
-    max-height: calc(100vh - 3rem);
+    top: calc(var(--docs-header-h, 0px) + 1.5rem);
+    max-height: calc(100vh - var(--docs-header-h, 0px) - 3rem);
     position: sticky;
-    top: 1.5rem;
     overflow-y: auto;
   }
 }
@@ -1653,10 +1666,36 @@ html:has(.lightbox[open]) {
     display: block;
   }
 }
+:root:has(.docs-header) {
+  --docs-header-h: 4.25rem;
+}
+.docs-header {
+  z-index: 20;
+  height: var(--docs-header-h);
+  background: var(--page);
+  transition: border-color 0.22s var(--ease);
+  border-bottom: 1px solid #0000;
+  position: sticky;
+  top: 0;
+}
+.docs-header[data-stuck] {
+  border-bottom-color: var(--border);
+}
+@media (max-width: 39.99rem) {
+  .docs-header .search-trigger {
+    justify-content: center;
+    width: 2.375rem;
+    height: 2.375rem;
+    padding: 0;
+  }
+  .docs-header .search-trigger kbd {
+    display: none;
+  }
+}
 .prose > section {
+  scroll-margin-top: calc(var(--docs-header-h, 0px) + 1.5rem);
   border-top: 1px solid var(--border);
   padding-block: 2.25rem;
-  scroll-margin-top: 1.5rem;
 }
 .prose > section:first-child {
   border-top: 0;
@@ -1666,8 +1705,8 @@ html:has(.lightbox[open]) {
   color: var(--heading);
   font-family: var(--font-display);
   letter-spacing: -0.02em;
+  scroll-margin-top: calc(var(--docs-header-h, 0px) + 1.5rem);
   margin-bottom: 1rem;
-  scroll-margin-top: 1.5rem;
   font-size: 1.85rem;
   line-height: 1.2;
 }
@@ -1681,7 +1720,7 @@ html:has(.lightbox[open]) {
   }
 }
 .prose h3 {
-  scroll-margin-top: 1.5rem;
+  scroll-margin-top: calc(var(--docs-header-h, 0px) + 1.5rem);
   font-size: 1.15rem;
   font-weight: 600;
 }
@@ -2474,10 +2513,10 @@ html:has(.search-dialog[open]) {
     gap: 1.75rem;
   }
   .builder-out {
+    top: calc(var(--docs-header-h, 0px) + 1rem);
     z-index: 1;
     align-self: start;
     position: sticky;
-    top: 1rem;
   }
 }
 .builder-meta {
@@ -3507,12 +3546,12 @@ pre {
   }
 }
 .explorer-browse > .field:has([data-endpoint-filter]) {
+  top: var(--docs-header-h, 0px);
   z-index: 3;
   background: var(--page);
   margin-inline: -0.5rem;
   padding: 0.75rem 0.5rem;
   position: sticky;
-  top: 0;
 }
 @media (max-width: 30rem) {
   .table-wrap tfoot td {
