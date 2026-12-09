@@ -19,7 +19,7 @@
     http: 'HTTP request',
     yaml: 'YAML',
     caddy: 'Caddyfile',
-    nginx: 'nginx',
+    nginx: 'Nginx',
   };
   // ---------- Code colours: one small tokenizer per language, run once per static block ----------
   // Each line becomes <span class="line">, so CSS can draw a shell prompt or mark a key line

@@ -85,7 +85,7 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `GET`    | `/medias`                  | read    | List owner files; returns {files, total, page, hasMore}, up to 40 per page            |
 | `GET`    | `/medias/:id`              | read    | Get a file                                                                            |
 | `PATCH`  | `/medias/:id`              | write   | Update a file's name or favorite flag                                                 |
-| `DELETE` | `/medias/:id`              | delete  | Remove original, generated derivatives and memberships; no recycle bin                |
+| `DELETE` | `/medias/:id`              | delete  | Delete for good                                                                       |
 | `POST`   | `/uploads`                 | write   | Multipart upload; private by default; returns 201 {file, shareUrl, rawUrl}            |
 | `POST`   | `/medias/:id/share`        | write   | Enable sharing; returns {file, shareUrl, rawUrl}; repeating returns the existing link |
 | `DELETE` | `/medias/:id/share`        | write   | Disable sharing; old links stop working                                               |
@@ -115,17 +115,17 @@ Your own files: list them, read one, rename or favorite it, delete it.
 
 `GET /medias` · scope: read
 
-Returns `{files, total, page, hasMore}`, up to 40 owner files per page. Query fields combine, and an unknown `type` or a `page` below 1 still returns HTTP 200.
+| Field        | Details                                               | Description                      |
+| ------------ | ----------------------------------------------------- | -------------------------------- |
+| `q`          | text                                                  | Case-insensitive filename search |
+| `type`       | `all`, `image`, `video`, `audio`, `document`, `other` | Filter by file kind              |
+| `order`      | `newest`, `oldest`                                    | Sort by upload date              |
+| `favorite`   | `true`                                                | Include only favorites           |
+| `shared`     | `true`                                                | Only shared files                |
+| `collection` | collection ID                                         | Owner collection ID              |
+| `page`       | 1, 2, …                                               | Positive page only               |
 
-| Field        | Details                                               | Description                                |
-| ------------ | ----------------------------------------------------- | ------------------------------------------ |
-| `q`          | text                                                  | Case-insensitive filename search           |
-| `type`       | `all`, `image`, `video`, `audio`, `document`, `other` |                                            |
-| `order`      | `newest` (default), `oldest`                          |                                            |
-| `favorite`   | `true`                                                | Include only favorites                     |
-| `shared`     | `true`                                                | Include only files with active share links |
-| `collection` | collection ID                                         | Owner collection ID                        |
-| `page`       | 1, 2, …                                               | Positive page number, starting at 1        |
+Returns `{files, total, page, hasMore}`, 40 per page. Fields combine; an unknown `type` or a `page` below 1 still returns 200.
 
 ### File objects
 
@@ -163,7 +163,8 @@ Keep requesting the next page while `hasMore` is `true`. A shell example with `j
 ```sh
 page=1
 while :; do
-  body=$(curl -s -H 'Authorization: Bearer YOUR_KEY' "https://files.example.com/api/v1/medias?page=$page")
+  body=$(curl -s -H 'Authorization: Bearer YOUR_KEY' \
+    "https://files.example.com/api/v1/medias?page=$page")
   echo "$body" | jq -r '.files[].name'
   [ "$(echo "$body" | jq .hasMore)" = true ] || break
   page=$((page + 1))
@@ -174,11 +175,19 @@ done
 
 Work on one file by its ID:
 
-| Endpoint               | Scope  | What it does                                                                          |
-| ---------------------- | ------ | ------------------------------------------------------------------------------------- |
-| `GET` `/medias/:id`    | read   | Returns one file.                                                                     |
-| `PATCH` `/medias/:id`  | write  | Updates the file. Accepts `{name?, favorite?}`.                                       |
-| `DELETE` `/medias/:id` | delete | Removes the original, generated derivatives and memberships. There is no recycle bin. |
+| Endpoint               | Scope  | What it does         |
+| ---------------------- | ------ | -------------------- |
+| `GET` `/medias/:id`    | read   | Returns one file.    |
+| `PATCH` `/medias/:id`  | write  | Updates the file.    |
+| `DELETE` `/medias/:id` | delete | Deletes it for good. |
+
+`GET` and `PATCH` return `{file}`; `DELETE` returns `{}`.
+
+PATCH request:
+
+```json
+{ "name": "notes.txt", "favorite": true }
+```
 
 ## Upload
 
@@ -192,7 +201,8 @@ Send multipart form data. Uploads are private by default. Example: see [Upload a
 | `collection`      | string  | An owned collection ID                                    |
 | `share`           | string  | Send `share=true` to publish the upload; omit for private |
 
-> **Success returns HTTP 201 with `{file, shareUrl, rawUrl}`.** `shareUrl` is null for a private upload, and `rawUrl` still needs owner authentication until sharing is enabled, so don’t treat it as a public link.
+Returns HTTP 201 with `{file, shareUrl, rawUrl}`.<br>
+A private upload has a null `shareUrl`, and its `rawUrl` needs your key.
 
 ### Limits
 
@@ -214,40 +224,59 @@ A full disk returns HTTP 507 (`storageFull`) and unavailable storage returns 503
 
 ## Sharing
 
-### Enable sharing
+### Enable and disable sharing
 
-`POST /medias/:id/share` · scope: write
+Both return `{file, shareUrl, rawUrl}`; the recipient page and the raw URL are separate.
 
-Enables sharing and returns `{file, shareUrl, rawUrl}`. Repeating it returns the existing link. The recipient page and the raw URL are separate.
+| Endpoint                     | Scope | What it does                                         |
+| ---------------------------- | ----- | ---------------------------------------------------- |
+| `POST` `/medias/:id/share`   | write | Enables sharing; repeating it returns the same link. |
+| `DELETE` `/medias/:id/share` | write | Disables sharing; old links stop working.            |
 
-### Disable sharing
+Disabling gives the file a new link ID, so sharing again creates new links. Collection membership never makes a file public.
 
-`DELETE /medias/:id/share` · scope: write
-
-Disables sharing and gives the file a new link ID, so old links stop working; sharing again creates new links. Collection membership has no influence on public access.
+```json
+{
+  "file": { "id": "12", "name": "notes.txt" },
+  "shareUrl": "https://files.example.com/s/…",
+  "rawUrl": "https://files.example.com/raw/…"
+}
+```
 
 ### Who can see what
 
-- **Private files:** asset requests by non-owners return 404. That covers metadata, originals, downloads, thumbnails, video posters and PDF previews.
-- **Owners** can authenticate asset reads with a session or a read-scoped key.
-- **Media** responses support byte ranges.
-- **Previews:** `/preview/:uid` works for PDFs only.
+| Who                  | Sees                                                         |
+| -------------------- | ------------------------------------------------------------ |
+| Owner                | Everything, with a session or a read-scoped key              |
+| Anyone with the link | The shared file                                              |
+| Everyone else        | HTTP 404 for private files, previews and thumbnails included |
+
+Media supports byte ranges; `/preview/:uid` works for PDFs only.
 
 ## Collections
 
-Group files without moving them. Deleting a collection never deletes its files.
+A collection groups files without moving them. Deleting it keeps the files.
 
-| Endpoint                            | Scope  | What it does                                  |
-| ----------------------------------- | ------ | --------------------------------------------- |
-| `GET` `/collections`                | read   | Lists collections, 40 per page.               |
-| `GET` `/collections/:id`            | read   | Returns one collection.                       |
-| `POST` `/collections`               | write  | Creates one from `{name}`.                    |
-| `PATCH` `/collections/:id`          | write  | Edits `{name?, description?, coverMediaId?}`. |
-| `DELETE` `/collections/:id`         | delete | Deletes it; files stay.                       |
-| `POST` `/collections/:id/members`   | write  | Adds files.                                   |
-| `DELETE` `/collections/:id/members` | write  | Removes files.                                |
+| Endpoint                    | Scope  | What it does                                     |
+| --------------------------- | ------ | ------------------------------------------------ |
+| `GET` `/collections`        | read   | Lists collections, 40 per page.                  |
+| `GET` `/collections/:id`    | read   | Returns one collection.                          |
+| `POST` `/collections`       | write  | Creates one with a name.                         |
+| `PATCH` `/collections/:id`  | write  | Renames it, or changes its description or cover. |
+| `DELETE` `/collections/:id` | delete | Deletes it; files stay.                          |
 
-`GET /collections` takes `q`, `order` and `page` like `GET /medias`; request the next page while `hasMore` is `true`.
+`GET /collections` takes `q`, `order` and `page`, like [List files](#list-files).
+
+```json
+{
+  "collections": [
+    { "id": "7", "name": "Trips", "count": 24, "coverMediaId": "12", "shared": false }
+  ],
+  "total": 1,
+  "page": 1,
+  "hasMore": false
+}
+```
 
 ### Cover
 
@@ -255,28 +284,37 @@ Group files without moving them. Deleting a collection never deletes its files.
 
 `coverMediaId` takes the ID of an image or video in the collection, or `null` to return to the automatic cover; anything else returns 422. Removing that file from the collection, or deleting it, clears the cover.
 
+```json
+{ "coverMediaId": "12" }
+```
+
 A shared collection link previews its cover when pasted into a chat, or else its newest image, or else its newest video. Password-protected and expired links preview as text only.
 
 ### Change members
 
-Both member endpoints take 1 to 200 file IDs:
+Both take 1 to 200 file IDs. You must own the collection and every file.
+
+| Endpoint                            | Scope | What it does                                                      |
+| ----------------------------------- | ----- | ----------------------------------------------------------------- |
+| `POST` `/collections/:id/members`   | write | Adds the files to the collection; ones already in it are skipped. |
+| `DELETE` `/collections/:id/members` | write | Takes the files out of the collection; they stay in your library. |
+
+Both return `{}`. Repeating a request changes nothing more; a mixed-owner request changes nothing at all.
+
+Request (`POST /collections/7/members`):
 
 ```json
-{ "ids": ["12", "34"] }
+{ "ids": ["12", "34", "56"] }
 ```
-
-- **Idempotent:** repeating a request changes nothing more.
-- **Ownership:** the collection and every selected file must belong to the authenticated user.
-- **All or nothing:** a mixed-owner request fails without applying partial changes.
 
 ## Account and instance
 
-These need a signed-in session, not a scoped key.
+These routes need a signed-in session; an API key, even an administrator’s, gets HTTP 401.
 
-- **Account:** profile, sessions, passkeys, TOTP, recovery and `/api_keys`.
-- **Administration:** `/instance`, user administration and `/settings/smtp` need an administrator signed in with a session. An API key, even an administrator’s, gets `401`.
-
-An API key on these routes gets HTTP 401:
+| Area           | Routes                                                   | Who            |
+| -------------- | -------------------------------------------------------- | -------------- |
+| Account        | Profile, sessions, passkeys, TOTP, recovery, `/api_keys` | Any user       |
+| Administration | `/instance`, users, `/settings/smtp`                     | Administrators |
 
 ```json
 { "message": "Unauthorized", "code": "unauthorized" }
@@ -284,21 +322,30 @@ An API key on these routes gets HTTP 401:
 
 ### Instance settings
 
-`GET /instance` · scope: admin
+Both return the fields below, wrapped in `{settings}`.
 
-| Field                        | Details | Description                                              |
-| ---------------------------- | ------- | -------------------------------------------------------- |
-| `settings.publicUrl`         | string  | The effective address                                    |
-| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only here |
-| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`                                 |
-| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                              |
+| Endpoint            | Scope | What it does                         |
+| ------------------- | ----- | ------------------------------------ |
+| `GET` `/instance`   | admin | Reads the settings.                  |
+| `PATCH` `/instance` | admin | Changes the address or upload limit. |
 
-`PATCH /instance` · scope: admin
+| Field                        | Details | Description                                                |
+| ---------------------------- | ------- | ---------------------------------------------------------- |
+| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear. |
+| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only        |
+| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                        |
+| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                |
 
-| Field                    | Details | Description                                                                           |
-| ------------------------ | ------- | ------------------------------------------------------------------------------------- |
-| `settings.publicUrl`     | string  | A plain origin, or an empty string to clear the override. A path is refused with 422. |
-| `settings.maxUploadSize` | number  | Whole MB; `0` for unlimited                                                           |
+PATCH request:
+
+```json
+{
+  "settings": {
+    "publicUrl": "https://files.example.com",
+    "maxUploadSize": 0
+  }
+}
+```
 
 Which address PixB uses, in order:
 
@@ -310,14 +357,14 @@ Which address PixB uses, in order:
 
 `GET /settings/smtp` · scope: admin
 
-| Field        | Details | Description                 |
-| ------------ | ------- | --------------------------- |
-| `host`       | string  | Empty when unset            |
-| `port`       | number  | 587 when unset              |
-| `user`       | string  |                             |
-| `from`       | string  |                             |
-| `secure`     | boolean |                             |
-| `configured` | boolean | `true` once a host is saved |
+| Field        | Details | Description                        |
+| ------------ | ------- | ---------------------------------- |
+| `host`       | string  | Empty when unset                   |
+| `port`       | number  | 587 when unset                     |
+| `user`       | string  | Sign-in username                   |
+| `from`       | string  | Sender address on emails           |
+| `secure`     | boolean | TLS from the first byte (port 465) |
+| `configured` | boolean | `true` once a host is saved        |
 
 The password is never returned.
 
@@ -325,12 +372,12 @@ The password is never returned.
 
 | Field    | Details | Description                          |
 | -------- | ------- | ------------------------------------ |
-| `host`   | string  |                                      |
+| `host`   | string  | Mail server hostname                 |
 | `port`   | number  | 587 if empty                         |
-| `user`   | string  |                                      |
+| `user`   | string  | Sign-in username                     |
 | `pass`   | string  | Leave out to keep the saved password |
-| `from`   | string  |                                      |
-| `secure` | boolean |                                      |
+| `from`   | string  | Sender address on emails             |
+| `secure` | boolean | TLS from the first byte (port 465)   |
 
 It answers `{"message":"SMTP settings saved."}`.
 
@@ -342,15 +389,21 @@ Create keys under Settings → API keys or over the API with a session. Copy the
 
 `POST /api_keys` · scope: session
 
-| Field                   | Details  | Description                                                                     |
-| ----------------------- | -------- | ------------------------------------------------------------------------------- |
-| `name` (required)       | string   | Up to 20 characters                                                             |
-| `description`           | string   | Up to 80 characters                                                             |
-| `expiration` (required) | number   | `0` is 1 day, `1` is 7 days, `2` is 30 days, `3` is 365 days, `4` never expires |
-| `scopes` (required)     | string[] | Any of `read`, `write`, `delete`                                                |
+| Field                   | Details  | Description                                                             |
+| ----------------------- | -------- | ----------------------------------------------------------------------- |
+| `name` (required)       | string   | Up to 20 characters                                                     |
+| `description`           | string   | Up to 80 characters                                                     |
+| `expiration` (required) | number   | Key lifetime: `0` 1 day, `1` 1 week, `2` 30 days, `3` 1 year, `4` never |
+| `scopes` (required)     | string[] | Any of `read`, `write`, `delete`                                        |
 
 ```json
-{ "api_key": { "name": "backup", "expiration": 1, "scopes": ["read"] } }
+{
+  "api_key": {
+    "name": "backup",
+    "expiration": 1,
+    "scopes": ["read"]
+  }
+}
 ```
 
 Response (HTTP 201):
@@ -368,13 +421,13 @@ Response (HTTP 201):
 
 ### Scopes
 
-A key without the scope an endpoint needs gets `403` with `forbidden`.
-
 | Scope  | Allows                                                                                                                   |
 | ------ | ------------------------------------------------------------------------------------------------------------------------ |
 | read   | List and read files and collections; read originals and downloads of your own files.                                     |
 | write  | Upload, rename and favorite files, enable and disable sharing, create and rename collections, change collection members. |
 | delete | Delete files and collections.                                                                                            |
+
+A key without the scope an endpoint needs gets `403` with `forbidden`.
 
 ## Setup, sign-in and health
 
@@ -384,22 +437,35 @@ A key without the scope an endpoint needs gets `403` with `forbidden`.
 
 For scripted installs. It works only while no administrator exists, and signs you in with the session cookie.
 
-| Field                                    | Details | Description                 |
-| ---------------------------------------- | ------- | --------------------------- |
-| `admin.username` (required)              | string  |                             |
-| `admin.email` (required)                 | string  |                             |
-| `admin.password` (required)              | string  |                             |
-| `admin.password_confirmation` (required) | string  |                             |
-| `settings.public_url`                    | string  | Saved as the custom address |
+| Field                                    | Details | Description                                                   |
+| ---------------------------------------- | ------- | ------------------------------------------------------------- |
+| `admin.username` (required)              | string  | 3 to 14 letters, digits or `_`                                |
+| `admin.email` (required)                 | string  | A valid email address                                         |
+| `admin.password` (required)              | string  | 8+ characters with upper and lower case, a digit and a symbol |
+| `admin.password_confirmation` (required) | string  | The same password again                                       |
+| `settings.public_url`                    | string  | Saved as the custom address                                   |
 
 - **Success:** HTTP 201 with `{token, expires_at}`.
 - **Already set up:** HTTP 409, `Setup already completed.`
 - **Limit:** 10 attempts per 15 minutes per address.
 
+`setup.json`:
+
+```json
+{
+  "admin": {
+    "username": "admin",
+    "email": "you@example.com",
+    "password": "YOUR_PASSWORD",
+    "password_confirmation": "YOUR_PASSWORD"
+  }
+}
+```
+
 ```sh
-curl -c cookies.txt -H 'Content-Type: application/json' \
-  -d '{"admin":{"username":"admin","email":"you@example.com","password":"YOUR_PASSWORD","password_confirmation":"YOUR_PASSWORD"}}' \
-  https://files.example.com/api/v1/setup
+curl -c cookies.txt https://files.example.com/api/v1/setup \
+  -H 'Content-Type: application/json' \
+  -d @setup.json
 ```
 
 ### Sign in
@@ -408,15 +474,15 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 Signs in and sets the session cookie.
 
-| Field                      | Details | Description       |
-| -------------------------- | ------- | ----------------- |
-| `user.login` (required)    | string  | Username or email |
-| `user.password` (required) | string  |                   |
+| Field                      | Details | Description          |
+| -------------------------- | ------- | -------------------- |
+| `user.login` (required)    | string  | Username or email    |
+| `user.password` (required) | string  | The account password |
 
 ```sh
-curl -c cookies.txt -H 'Content-Type: application/json' \
-  -d '{"user":{"login":"admin","password":"YOUR_PASSWORD"}}' \
-  https://files.example.com/api/v1/sessions
+curl -c cookies.txt https://files.example.com/api/v1/sessions \
+  -H 'Content-Type: application/json' \
+  -d '{"user":{"login":"admin","password":"YOUR_PASSWORD"}}'
 ```
 
 ### Health

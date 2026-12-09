@@ -174,9 +174,9 @@ files.example.com {
 
 Caddy sets the forwarded headers itself, replacing any a visitor sends, and gets the HTTPS certificate for you.
 
-### nginx
+### Nginx
 
-`client_max_body_size 0` disables nginx’s own limit (otherwise large uploads get `413`). The timeout is an example.
+`client_max_body_size 0` disables Nginx’s own limit (otherwise large uploads get `413`). The timeout is an example.
 
 ```nginx
 server {
@@ -277,7 +277,8 @@ node scripts/backup.mjs verify /private/backups/pixb-backup
 > A backup holds the database dump, files, secrets, the Compose file and a manifest with checksums and image IDs. **Not encrypted:** keep it private, with a copy off the host. **Images are recorded, not included:** save them too to restore on a new machine.
 
 ```sh
-docker image save --output /private/pixb-images.tar APP_IMAGE_ID DATABASE_IMAGE_ID
+docker image save --output /private/pixb-images.tar \
+  APP_IMAGE_ID DATABASE_IMAGE_ID
 ```
 
 ### Scheduled backups
@@ -285,7 +286,8 @@ docker image save --output /private/pixb-images.tar APP_IMAGE_ID DATABASE_IMAGE_
 Clone the tag matching `PIXB_VERSION` (Node built-ins only, no `npm install`). Each backup needs a new, dated folder. Weekly `cron` example, as a user who can run Docker:
 
 ```sh
-git clone --depth 1 --branch v1.2.0 https://github.com/Vulptik/pixb.git /opt/pixb-release
+git clone --depth 1 --branch v1.2.0 \
+  https://github.com/Vulptik/pixb.git /opt/pixb-release
 0 3 * * 0  cd /opt/pixb-release && node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)
 ```
 
@@ -310,7 +312,8 @@ It listens on a free local port (printed by the tool) and is managed with the `c
 
    ```sh
    docker compose -f compose.production.yml pull app
-   docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
+   docker compose -f compose.production.yml up -d \
+     --no-deps --pull never --wait app
    ```
 
 4. Check existing files, a new upload and your share links before letting people back in.
@@ -418,9 +421,11 @@ This resets the first administrator’s password; their authenticator app and pa
 1. Make sure only you can reach PixB, then arm recovery and restart in recovery mode:
 
    ```sh
-   docker compose -f compose.production.yml exec app node docker/db-check.js arm-recovery
+   docker compose -f compose.production.yml exec app \
+     node docker/db-check.js arm-recovery
    echo 'RECOVERY_MODE=true' >> .env
-   docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
+   docker compose -f compose.production.yml up -d \
+     --no-deps --pull never --wait app
    ```
 
 2. Open `/recover` and set the new password. It works once.
@@ -452,5 +457,6 @@ To uninstall completely after a backup, delete the volumes and images, then the 
 
 ```sh
 docker compose -f compose.production.yml down -v
-docker image rm ghcr.io/vulptik/pixb:VERSION ghcr.io/vulptik/pixb-postgres:VERSION
+docker image rm ghcr.io/vulptik/pixb:VERSION \
+  ghcr.io/vulptik/pixb-postgres:VERSION
 ```

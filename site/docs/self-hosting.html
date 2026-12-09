@@ -709,10 +709,10 @@
                     <path
                       d="M12 0L1.605 6v12L12 24l10.395-6V6L12 0zm6 16.59c0 .705-.646 1.29-1.529 1.29-.631 0-1.351-.255-1.801-.81l-6-7.141v6.66c0 .721-.57 1.29-1.274 1.29H7.32c-.721 0-1.29-.6-1.29-1.29V7.41c0-.705.63-1.29 1.5-1.29.646 0 1.38.255 1.83.81l5.97 7.141V7.41c0-.721.6-1.29 1.29-1.29h.075c.72 0 1.29.6 1.29 1.29v9.18H18z"
                     /></svg
-                  >nginx
+                  >Nginx
                 </h3>
                 <p>
-                  <code>client_max_body_size 0</code> disables nginx’s own limit (otherwise large
+                  <code>client_max_body_size 0</code> disables Nginx’s own limit (otherwise large
                   uploads get <code>413</code>). The timeout is an example.
                 </p>
                 <pre data-lang="nginx" data-highlight="client_max_body_size 0"><code>
@@ -868,7 +868,8 @@
                   them too to restore on a new machine.
                 </p>
                 <pre data-lang="sh"><code>
-                  docker image save --output /private/pixb-images.tar APP_IMAGE_ID DATABASE_IMAGE_ID
+                  docker image save --output /private/pixb-images.tar \
+                    APP_IMAGE_ID DATABASE_IMAGE_ID
                 </code></pre>
                 <h3 id="schedule-backups">Scheduled backups</h3>
                 <p>
@@ -877,7 +878,8 @@
                   <code>cron</code> example, as a user who can run Docker:
                 </p>
                 <pre data-lang="sh"><code>
-                  git clone --depth 1 --branch v1.2.0 https://github.com/Vulptik/pixb.git /opt/pixb-release
+                  git clone --depth 1 --branch v1.2.0 \
+                    https://github.com/Vulptik/pixb.git /opt/pixb-release
                   0 3 * * 0  cd /opt/pixb-release &amp;&amp; node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)
                 </code></pre>
                 <p>Old backups are never removed for you.</p>
@@ -907,7 +909,8 @@
                     Set <code>PIXB_VERSION</code> in <code>.env</code> to the new version, then:
                     <pre data-lang="sh"><code>
                       docker compose -f compose.production.yml pull app
-                      docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
+                      docker compose -f compose.production.yml up -d \
+                        --no-deps --pull never --wait app
                     </code></pre>
                   </li>
                   <li>
@@ -1140,9 +1143,11 @@
                     Make sure only you can reach PixB, then arm recovery and restart in recovery
                     mode:
                     <pre data-lang="sh"><code>
-                      docker compose -f compose.production.yml exec app node docker/db-check.js arm-recovery
+                      docker compose -f compose.production.yml exec app \
+                        node docker/db-check.js arm-recovery
                       echo 'RECOVERY_MODE=true' &gt;&gt; .env
-                      docker compose -f compose.production.yml up -d --no-deps --pull never --wait app
+                      docker compose -f compose.production.yml up -d \
+                        --no-deps --pull never --wait app
                     </code></pre>
                   </li>
                   <li>Open <code>/recover</code> and set the new password. It works once.</li>
@@ -1216,7 +1221,8 @@
                 </p>
                 <pre data-lang="sh"><code>
                   docker compose -f compose.production.yml down -v
-                  docker image rm ghcr.io/vulptik/pixb:VERSION ghcr.io/vulptik/pixb-postgres:VERSION
+                  docker image rm ghcr.io/vulptik/pixb:VERSION \
+                    ghcr.io/vulptik/pixb-postgres:VERSION
                 </code></pre>
               </section>
             </div>
@@ -1242,7 +1248,7 @@
               ><a href="#bind-address" class="docs-link" data-depth="3">LAN access</a
               ><a href="#reverse-proxy" class="docs-link" data-depth="2">HTTPS</a
               ><a href="#caddy" class="docs-link" data-depth="3">Caddy</a
-              ><a href="#nginx" class="docs-link" data-depth="3">nginx</a
+              ><a href="#nginx" class="docs-link" data-depth="3">Nginx</a
               ><a href="#traefik" class="docs-link" data-depth="3">Traefik</a
               ><a href="#your-data" class="docs-link" data-depth="2">Volumes</a
               ><a href="#back-up" class="docs-link" data-depth="2">Backup and restore</a
