@@ -873,10 +873,11 @@
                 <h2 id="library">Library</h2>
                 <p>Your own files: list them, read one, rename or favorite it, delete it.</p>
                 <h3 id="list-files">List files</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="GET">GET</span> <code>/medias</code>
-                  <span class="scope-tag">read</span>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="GET">GET</span>
+                  <span class="path">/medias</span>
+                  <span class="scope-tag" data-scope="read">read</span>
+                </div>
                 <p>
                   Returns <code>{files, total, page, hasMore}</code>, up to 40 owner files per page.
                   The optional query fields combine on the server.
@@ -990,25 +991,26 @@
                     <tbody>
                       <tr>
                         <td>
-                          <span class="method" data-method="GET">GET</span> <code>/medias/:id</code>
+                          <span class="method" data-method="GET">GET</span>
+                          <code>/medias<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">read</span></td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
                         <td>Returns one file.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="PATCH">PATCH</span>
-                          <code>/medias/:id</code>
+                          <code>/medias<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">write</span></td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
                         <td>Updates the file. Accepts <code>{name?, favorite?}</code>.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="DELETE">DELETE</span>
-                          <code>/medias/:id</code>
+                          <code>/medias<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">delete</span></td>
+                        <td><span class="scope-tag" data-scope="delete">delete</span></td>
                         <td>
                           Removes the original, generated derivatives and memberships. There is no
                           recycle bin.
@@ -1020,10 +1022,11 @@
               </section>
               <section aria-labelledby="upload">
                 <h2 id="upload">Upload</h2>
-                <p class="endpoint-line">
-                  <span class="method" data-method="POST">POST</span> <code>/uploads</code>
-                  <span class="scope-tag">write</span>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/uploads</span>
+                  <span class="scope-tag" data-scope="write">write</span>
+                </div>
                 <p>
                   Send multipart form data. Uploads are private by default. Example: see
                   <a href="#api-qs-upload">Upload a file</a>.
@@ -1100,19 +1103,21 @@
               <section aria-labelledby="sharing">
                 <h2 id="sharing">Sharing</h2>
                 <h3 id="share-enable">Enable sharing</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="POST">POST</span> <code>/medias/:id/share</code>
-                  <span class="scope-tag">write</span>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/medias/<span class="param">:id</span>/share</span>
+                  <span class="scope-tag" data-scope="write">write</span>
+                </div>
                 <p>
                   Enables sharing and returns <code>{file, shareUrl, rawUrl}</code>. Repeating it
                   returns the existing link. The recipient page and the raw URL are separate.
                 </p>
                 <h3 id="share-disable">Disable sharing</h3>
-                <p class="endpoint-line">
+                <div class="endpoint-bar">
                   <span class="method" data-method="DELETE">DELETE</span>
-                  <code>/medias/:id/share</code> <span class="scope-tag">write</span>
-                </p>
+                  <span class="path">/medias/<span class="param">:id</span>/share</span>
+                  <span class="scope-tag" data-scope="write">write</span>
+                </div>
                 <p>
                   Disables sharing and gives the file a new link ID, so old links stop working;
                   sharing again creates new links. Collection membership has no influence on public
@@ -1155,72 +1160,68 @@
                           <span class="method" data-method="GET">GET</span>
                           <code>/collections</code>
                         </td>
-                        <td><span class="scope-tag">read</span></td>
-                        <td>
-                          Returns <code>{collections, total, page, hasMore}</code>, up to 40 per
-                          page.
-                        </td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
+                        <td>Lists collections, 40 per page.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="GET">GET</span>
-                          <code>/collections/:id</code>
+                          <code>/collections<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">read</span></td>
-                        <td>Returns <code>{collection}</code>.</td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
+                        <td>Returns one collection.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="POST">POST</span>
                           <code>/collections</code>
                         </td>
-                        <td><span class="scope-tag">write</span></td>
-                        <td>Creates a collection. Accepts <code>{name}</code>.</td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Creates one from <code>{name}</code>.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="PATCH">PATCH</span>
-                          <code>/collections/:id</code>
+                          <code>/collections<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">write</span></td>
-                        <td>
-                          Accepts <code>{name?, description?, coverMediaId?}</code>; returns
-                          <code>{collection}</code>.
-                        </td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Edits <code>{name?, description?, coverMediaId?}</code>.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="DELETE">DELETE</span>
-                          <code>/collections/:id</code>
+                          <code>/collections<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">delete</span></td>
-                        <td>Removes the collection and its memberships, preserving files.</td>
+                        <td><span class="scope-tag" data-scope="delete">delete</span></td>
+                        <td>Deletes it; files stay.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="POST">POST</span>
-                          <code>/collections/:id/members</code>
+                          <code
+                            >/collections<wbr />/<span class="param">:id</span><wbr />/members</code
+                          >
                         </td>
-                        <td><span class="scope-tag">write</span></td>
-                        <td>Adds files to the collection.</td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Adds files.</td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="DELETE">DELETE</span>
-                          <code>/collections/:id/members</code>
+                          <code
+                            >/collections<wbr />/<span class="param">:id</span><wbr />/members</code
+                          >
                         </td>
-                        <td><span class="scope-tag">write</span></td>
-                        <td>Removes files from the collection.</td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Removes files.</td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
                 <p>
-                  <code>GET /collections</code> takes the same optional <code>q</code> (name
-                  contains, case-insensitive), <code>order</code> (<code>newest</code> or
-                  <code>oldest</code>) and <code>page</code> fields as <code>GET /medias</code>.
-                  Keep requesting the next page while <code>hasMore</code> is <code>true</code>;
-                  earlier versions returned every collection at once.
+                  <code>GET /collections</code> takes <code>q</code>, <code>order</code> and
+                  <code>page</code> like <code>GET /medias</code>; request the next page while
+                  <code>hasMore</code> is <code>true</code>.
                 </p>
                 <h3 id="collection-cover">Cover</h3>
                 <p>
@@ -1264,23 +1265,49 @@
                   </li>
                 </ul>
                 <h3 id="instance-settings">Instance settings</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="GET">GET</span> <code>/instance</code>
-                  <span class="scope-tag">admin</span>
-                </p>
-                <p>
-                  Returns
-                  <code
-                    >{"settings":{"publicUrl","publicUrlOverride","installationUrl","maxUploadSize"}}</code
-                  >. <code>publicUrl</code> is the effective address,
-                  <code>publicUrlOverride</code> the explicitly saved one (empty when inherited) and
-                  <code>installationUrl</code> the <code>PUBLIC_URL</code> from <code>.env</code>.
-                  The override is read-only here.
-                </p>
-                <p class="endpoint-line">
-                  <span class="method" data-method="PATCH">PATCH</span> <code>/instance</code>
-                  <span class="scope-tag">admin</span>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="GET">GET</span>
+                  <span class="path">/instance</span>
+                  <span class="scope-tag" data-scope="admin">admin</span>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Field</th>
+                        <th>Details</th>
+                        <th>Description</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><code>settings.publicUrl</code></td>
+                        <td>string</td>
+                        <td>The effective address</td>
+                      </tr>
+                      <tr>
+                        <td><code>settings.publicUrlOverride</code></td>
+                        <td>string</td>
+                        <td>The saved override, empty when inherited; read-only here</td>
+                      </tr>
+                      <tr>
+                        <td><code>settings.installationUrl</code></td>
+                        <td>string</td>
+                        <td><code>PUBLIC_URL</code> from <code>.env</code></td>
+                      </tr>
+                      <tr>
+                        <td><code>settings.maxUploadSize</code></td>
+                        <td>number</td>
+                        <td>Whole MB; <code>0</code> for unlimited</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="PATCH">PATCH</span>
+                  <span class="path">/instance</span>
+                  <span class="scope-tag" data-scope="admin">admin</span>
+                </div>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1314,18 +1341,60 @@
                   <li>The request origin, for ordinary links only.</li>
                 </ol>
                 <h3 id="smtp-settings">SMTP settings</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="GET">GET</span> <code>/settings/smtp</code>
-                  <span class="scope-tag">admin</span>
-                </p>
-                <p>
-                  Returns <code>{host, port, user, from, secure, configured}</code> and never the
-                  password.
-                </p>
-                <p class="endpoint-line">
-                  <span class="method" data-method="PUT">PUT</span> <code>/settings/smtp</code>
-                  <span class="scope-tag">admin</span>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="GET">GET</span>
+                  <span class="path">/settings/smtp</span>
+                  <span class="scope-tag" data-scope="admin">admin</span>
+                </div>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Field</th>
+                        <th>Details</th>
+                        <th>Description</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><code>host</code></td>
+                        <td>string</td>
+                        <td>Empty when unset</td>
+                      </tr>
+                      <tr>
+                        <td><code>port</code></td>
+                        <td>number</td>
+                        <td>587 when unset</td>
+                      </tr>
+                      <tr>
+                        <td><code>user</code></td>
+                        <td>string</td>
+                        <td></td>
+                      </tr>
+                      <tr>
+                        <td><code>from</code></td>
+                        <td>string</td>
+                        <td></td>
+                      </tr>
+                      <tr>
+                        <td><code>secure</code></td>
+                        <td>boolean</td>
+                        <td></td>
+                      </tr>
+                      <tr>
+                        <td><code>configured</code></td>
+                        <td>boolean</td>
+                        <td><code>true</code> once a host is saved</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p>The password is never returned.</p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="PUT">PUT</span>
+                  <span class="path">/settings/smtp</span>
+                  <span class="scope-tag" data-scope="admin">admin</span>
+                </div>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1378,10 +1447,11 @@
                   secret right away: it is shown only once.
                 </p>
                 <h3 id="key-create">Create a key</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="POST">POST</span> <code>/api_keys</code>
-                  <span class="scope-tag">session</span>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/api_keys</span>
+                  <span class="scope-tag" data-scope="session">session</span>
+                </div>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -1437,18 +1507,17 @@
                         <td>
                           <span class="method" data-method="GET">GET</span> <code>/api_keys</code>
                         </td>
-                        <td><span class="scope-tag">session</span></td>
+                        <td><span class="scope-tag" data-scope="session">session</span></td>
                         <td>
-                          Lists only keys that haven’t expired, 10 per page. Use <code>page</code>,
-                          and <code>query</code> to filter by name.
+                          Lists active keys, 10 per page; filter by name with <code>query</code>.
                         </td>
                       </tr>
                       <tr>
                         <td>
                           <span class="method" data-method="DELETE">DELETE</span>
-                          <code>/api_keys/:id</code>
+                          <code>/api_keys<wbr />/<span class="param">:id</span></code>
                         </td>
-                        <td><span class="scope-tag">session</span></td>
+                        <td><span class="scope-tag" data-scope="session">session</span></td>
                         <td>Revokes a key.</td>
                       </tr>
                     </tbody>
@@ -1465,21 +1534,21 @@
                     </thead>
                     <tbody>
                       <tr>
-                        <td><span class="scope-tag">read</span></td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
                         <td>
                           List and read files and collections; read originals and downloads of your
                           own files.
                         </td>
                       </tr>
                       <tr>
-                        <td><span class="scope-tag">write</span></td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
                         <td>
                           Upload, rename and favorite files, enable and disable sharing, create and
                           rename collections, change collection members.
                         </td>
                       </tr>
                       <tr>
-                        <td><span class="scope-tag">delete</span></td>
+                        <td><span class="scope-tag" data-scope="delete">delete</span></td>
                         <td>Delete files and collections.</td>
                       </tr>
                     </tbody>
@@ -1493,9 +1562,10 @@
               <section aria-labelledby="setup-and-sign-in">
                 <h2 id="setup-and-sign-in">Setup, sign-in and health</h2>
                 <h3 id="api-setup">Set up the first administrator</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="POST">POST</span> <code>/api/v1/setup</code>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/api/v1/setup</span>
+                </div>
                 <p>
                   For scripted installs. It works only while no administrator exists, and signs you
                   in with the session cookie.
@@ -1554,9 +1624,10 @@
                     https://files.example.com/api/v1/setup
                 </code></pre>
                 <h3 id="api-sign-in">Sign in</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="POST">POST</span> <code>/api/v1/sessions</code>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/api/v1/sessions</span>
+                </div>
                 <p>Signs in and sets the session cookie.</p>
                 <div class="table-wrap">
                   <table>
@@ -1587,25 +1658,43 @@
                     https://files.example.com/api/v1/sessions
                 </code></pre>
                 <h3 id="api-health">Health</h3>
-                <p class="endpoint-line">
-                  <span class="method" data-method="GET">GET</span> <code>/api/health</code>
-                  <span class="endpoint-or">or</span> <code>/api/v1/health</code>
-                </p>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="GET">GET</span>
+                  <span class="path">/api/health</span> <span class="endpoint-or">or</span>
+                  <span class="path">/api/v1/health</span>
+                </div>
                 <p>No authentication needed. It reports whether the app can reach its database.</p>
-                <ul>
-                  <li>
-                    <strong>Healthy:</strong>
-                    <pre data-lang="json"><code>
-                      {"status":"ok","db":"up","latency_ms":2}
-                    </code></pre>
-                  </li>
-                  <li>
-                    <strong>Database down:</strong> HTTP 500
-                    <pre data-lang="json"><code>
-                      {"status":"error","db":"down"}
-                    </code></pre>
-                  </li>
-                </ul>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Status</th>
+                        <th>When</th>
+                        <th>Body</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><code>200</code></td>
+                        <td>Healthy</td>
+                        <td>
+                          <code>{"status":"ok",<wbr />"db":"up",<wbr />"latency_ms":2}</code>
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><code>500</code></td>
+                        <td>Database down</td>
+                        <td>
+                          <code>{"status":"error",<wbr />"db":"down"}</code>
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p>
+                  <code>/api/v1/health</code> also adds
+                  <code>"message":"Database unavailable"</code> when down.
+                </p>
               </section>
             </div>
             <nav aria-label="Pages" class="docs-pager">

@@ -218,17 +218,17 @@ Disables sharing and gives the file a new link ID, so old links stop working; sh
 
 Group files without moving them. Deleting a collection never deletes its files.
 
-| Endpoint                            | Scope  | What it does                                                            |
-| ----------------------------------- | ------ | ----------------------------------------------------------------------- |
-| `GET` `/collections`                | read   | Returns `{collections, total, page, hasMore}`, up to 40 per page.       |
-| `GET` `/collections/:id`            | read   | Returns `{collection}`.                                                 |
-| `POST` `/collections`               | write  | Creates a collection. Accepts `{name}`.                                 |
-| `PATCH` `/collections/:id`          | write  | Accepts `{name?, description?, coverMediaId?}`; returns `{collection}`. |
-| `DELETE` `/collections/:id`         | delete | Removes the collection and its memberships, preserving files.           |
-| `POST` `/collections/:id/members`   | write  | Adds files to the collection.                                           |
-| `DELETE` `/collections/:id/members` | write  | Removes files from the collection.                                      |
+| Endpoint                            | Scope  | What it does                                  |
+| ----------------------------------- | ------ | --------------------------------------------- |
+| `GET` `/collections`                | read   | Lists collections, 40 per page.               |
+| `GET` `/collections/:id`            | read   | Returns one collection.                       |
+| `POST` `/collections`               | write  | Creates one from `{name}`.                    |
+| `PATCH` `/collections/:id`          | write  | Edits `{name?, description?, coverMediaId?}`. |
+| `DELETE` `/collections/:id`         | delete | Deletes it; files stay.                       |
+| `POST` `/collections/:id/members`   | write  | Adds files.                                   |
+| `DELETE` `/collections/:id/members` | write  | Removes files.                                |
 
-`GET /collections` takes the same optional `q` (name contains, case-insensitive), `order` (`newest` or `oldest`) and `page` fields as `GET /medias`. Keep requesting the next page while `hasMore` is `true`; earlier versions returned every collection at once.
+`GET /collections` takes `q`, `order` and `page` like `GET /medias`; request the next page while `hasMore` is `true`.
 
 ### Cover
 
@@ -255,7 +255,12 @@ These need a signed-in session, not a scoped key.
 
 `GET /instance` · scope: admin
 
-Returns `{"settings":{"publicUrl","publicUrlOverride","installationUrl","maxUploadSize"}}`. `publicUrl` is the effective address, `publicUrlOverride` the explicitly saved one (empty when inherited) and `installationUrl` the `PUBLIC_URL` from `.env`. The override is read-only here.
+| Field                        | Details | Description                                              |
+| ---------------------------- | ------- | -------------------------------------------------------- |
+| `settings.publicUrl`         | string  | The effective address                                    |
+| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only here |
+| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`                                 |
+| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                              |
 
 `PATCH /instance` · scope: admin
 
@@ -274,7 +279,16 @@ Which address PixB uses, in order:
 
 `GET /settings/smtp` · scope: admin
 
-Returns `{host, port, user, from, secure, configured}` and never the password.
+| Field        | Details | Description                 |
+| ------------ | ------- | --------------------------- |
+| `host`       | string  | Empty when unset            |
+| `port`       | number  | 587 when unset              |
+| `user`       | string  |                             |
+| `from`       | string  |                             |
+| `secure`     | boolean |                             |
+| `configured` | boolean | `true` once a host is saved |
+
+The password is never returned.
 
 `PUT /settings/smtp` · scope: admin
 
@@ -312,10 +326,10 @@ The response is HTTP 201 with `{"encoded_token":"…"}`.
 
 ### List and revoke
 
-| Endpoint                 | Scope   | What it does                                                                                  |
-| ------------------------ | ------- | --------------------------------------------------------------------------------------------- |
-| `GET` `/api_keys`        | session | Lists only keys that haven’t expired, 10 per page. Use `page`, and `query` to filter by name. |
-| `DELETE` `/api_keys/:id` | session | Revokes a key.                                                                                |
+| Endpoint                 | Scope   | What it does                                                 |
+| ------------------------ | ------- | ------------------------------------------------------------ |
+| `GET` `/api_keys`        | session | Lists active keys, 10 per page; filter by name with `query`. |
+| `DELETE` `/api_keys/:id` | session | Revokes a key.                                               |
 
 ### Scopes
 
@@ -376,14 +390,9 @@ curl -c cookies.txt -H 'Content-Type: application/json' \
 
 No authentication needed. It reports whether the app can reach its database.
 
-- **Healthy:**
+| Status | When          | Body                                       |
+| ------ | ------------- | ------------------------------------------ |
+| `200`  | Healthy       | `{"status":"ok","db":"up","latency_ms":2}` |
+| `500`  | Database down | `{"status":"error","db":"down"}`           |
 
-  ```json
-  { "status": "ok", "db": "up", "latency_ms": 2 }
-  ```
-
-- **Database down:** HTTP 500
-
-  ```json
-  { "status": "error", "db": "down" }
-  ```
+`/api/v1/health` also adds `"message":"Database unavailable"` when down.

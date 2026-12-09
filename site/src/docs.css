@@ -604,7 +604,7 @@
   font-size: 0.875rem;
 }
 .endpoint-scope {
-  color: var(--muted);
+  color: var(--m-text);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -1214,13 +1214,43 @@ html:has(.search-dialog[open]) {
   }
 }
 
-/* "METHOD /path" line under an API heading */
-.prose .endpoint-line {
+/* Endpoint bar under an API heading: one flat strip with the method, the path (parameters in the
+   accent) and the scope pushed to the end. */
+.prose .endpoint-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  gap: 0.5rem 0.6rem;
+  margin: 0.5rem 0 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.6rem;
+  background: var(--panel);
+  padding: 0.45rem 0.5rem;
+}
+.prose h3:has(+ .endpoint-bar) {
+  margin-bottom: 0;
+}
+/* A second endpoint in the same section gets room from the content above it. */
+.prose :not(h2, h3) + .endpoint-bar {
+  margin-top: 1.75rem;
+}
+.endpoint-bar .method {
+  min-width: 0;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.6875rem;
+}
+.endpoint-bar .path {
+  min-width: 0;
+  color: var(--heading);
+  font-family: var(--font-mono);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+.prose .param {
+  color: var(--accent);
+}
+.endpoint-bar .scope-tag {
+  margin-left: auto;
 }
 .endpoint-or {
   color: var(--muted);
@@ -1229,18 +1259,56 @@ html:has(.search-dialog[open]) {
 
 /* Scope tag beside an endpoint: what kind of key or session it needs. */
 .scope-tag {
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--m) 40%, transparent);
+  background: color-mix(in srgb, var(--m) 12%, transparent);
   border-radius: 999px;
   padding: 0.05rem 0.55rem;
-  color: var(--muted);
+  color: var(--m-text);
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
 }
+/* Scope hues follow the method badges: read like GET, write like POST, delete like DELETE,
+   admin like PUT; a session stays in the accent. */
+:is(.scope-tag, .endpoint-scope) {
+  --m: var(--accent);
+  --m-text: var(--accent);
+}
+:is(.scope-tag, .endpoint-scope)[data-scope='read'] {
+  --m: #61affe;
+  --m-text: #2a6cb3;
+}
+:is(.scope-tag, .endpoint-scope)[data-scope='write'] {
+  --m: #49cc90;
+  --m-text: #1b7f54;
+}
+:is(.scope-tag, .endpoint-scope)[data-scope='delete'] {
+  --m: #f93e3e;
+  --m-text: #bd2d2d;
+}
+:is(.scope-tag, .endpoint-scope)[data-scope='admin'] {
+  --m: #fca130;
+  --m-text: #a85f08;
+}
+:root[data-theme='dark'] :is(.scope-tag, .endpoint-scope)[data-scope] {
+  --m-text: var(--m);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.scope-tag, .endpoint-scope)[data-scope] {
+    --m-text: var(--m);
+  }
+}
 .table-wrap td:has(> .method:first-child) {
   white-space: nowrap;
+}
+/* Paths break only at a slash, and only on narrow screens. */
+.table-wrap td > code wbr {
+  display: none;
+}
+.table-wrap td > .method:first-child {
+  margin-right: 0.35rem;
 }
 
 /* Narrow screens: table rows stack (name, then details, then description) so nothing needs
@@ -1284,6 +1352,31 @@ html:has(.search-dialog[open]) {
   }
   .table-wrap td:has(> .method:first-child) {
     white-space: normal;
+  }
+  /* Endpoint rows: method, path and scope share one line; the description goes below. */
+  .table-wrap tr:has(> td:first-child > .method) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+  }
+  .table-wrap tr:has(> td:first-child > .method) > td:first-child {
+    flex: 1;
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .table-wrap tr:has(> td:first-child > .method) > td:first-child code {
+    min-width: 0;
+    white-space: normal;
+  }
+  .table-wrap td > code wbr {
+    display: inline;
+  }
+  .table-wrap tr:has(> td:first-child > .method) > td:last-child {
+    flex-basis: 100%;
+  }
+  .table-wrap td > .method:first-child {
+    margin-right: 0;
   }
   .table-wrap td:nth-child(2):not(:last-child) {
     color: var(--muted);

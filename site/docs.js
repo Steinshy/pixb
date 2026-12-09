@@ -372,6 +372,11 @@
       badge.dataset.method = method;
       return badge;
     };
+    const scopeTag = (scope) => {
+      const tag = el('span', { className: 'endpoint-scope', textContent: scope });
+      tag.dataset.scope = scope;
+      return tag;
+    };
     const buildable = endpoints.filter((endpoint) => endpoint.method !== 'ANY');
     // What a `:id` path parameter refers to, by the endpoint's path prefix.
     const RESOURCES = {
@@ -435,7 +440,7 @@
             .split(/(?<=\/)/)
             .flatMap((part, i) => (i ? [document.createElement('wbr'), part] : [part])),
         ),
-        el('span', { className: 'endpoint-scope', textContent: endpoint.scope }),
+        scopeTag(endpoint.scope),
         el('span', { className: 'endpoint-summary', textContent: endpoint.summary }),
       );
       const detail = el('div', { className: 'endpoint-detail' });

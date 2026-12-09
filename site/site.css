@@ -2113,7 +2113,7 @@ html:has(.lightbox[open]) {
   font-size: 0.875rem;
 }
 .endpoint-scope {
-  color: var(--muted);
+  color: var(--m-text);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   font-size: 0.7rem;
@@ -2780,20 +2780,63 @@ html:has(.search-dialog[open]) {
     gap: 0.4rem;
   }
 }
-.prose .endpoint-line {
+.prose .endpoint-bar {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  border-radius: 0.6rem;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem;
-  margin-top: 0.5rem;
+  gap: 0.5rem 0.6rem;
+  margin: 0.5rem 0 1rem;
+  padding: 0.45rem 0.5rem;
   display: flex;
+}
+.prose h3:has(+ .endpoint-bar) {
+  margin-bottom: 0;
+}
+.prose :not(h2, h3) + .endpoint-bar {
+  margin-top: 1.75rem;
+}
+.endpoint-bar .method {
+  min-width: 0;
+  padding: 0.05rem 0.4rem;
+  font-size: 0.6875rem;
+}
+.endpoint-bar .path {
+  min-width: 0;
+  color: var(--heading);
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+  font-size: 0.875rem;
+}
+.prose .param {
+  color: var(--accent);
+}
+.endpoint-bar .scope-tag {
+  margin-left: auto;
 }
 .endpoint-or {
   color: var(--muted);
   font-size: 0.875rem;
 }
 .scope-tag {
-  border: 1px solid var(--border);
-  color: var(--muted);
+  border: 1px solid var(--m);
+}
+@supports (color: color-mix(in lab, red, red)) {
+  .scope-tag {
+    border: 1px solid color-mix(in srgb, var(--m) 40%, transparent);
+  }
+}
+.scope-tag {
+  background: var(--m);
+}
+@supports (color: color-mix(in lab, red, red)) {
+  .scope-tag {
+    background: color-mix(in srgb, var(--m) 12%, transparent);
+  }
+}
+.scope-tag {
+  color: var(--m-text);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -2802,8 +2845,42 @@ html:has(.search-dialog[open]) {
   font-size: 0.6875rem;
   font-weight: 600;
 }
+:is(.scope-tag, .endpoint-scope) {
+  --m: var(--accent);
+  --m-text: var(--accent);
+}
+:is(.scope-tag, .endpoint-scope)[data-scope='read'] {
+  --m: #61affe;
+  --m-text: #2a6cb3;
+}
+:is(.scope-tag, .endpoint-scope)[data-scope='write'] {
+  --m: #49cc90;
+  --m-text: #1b7f54;
+}
+:is(.scope-tag, .endpoint-scope)[data-scope='delete'] {
+  --m: #f93e3e;
+  --m-text: #bd2d2d;
+}
+:is(.scope-tag, .endpoint-scope)[data-scope='admin'] {
+  --m: #fca130;
+  --m-text: #a85f08;
+}
+:root[data-theme='dark'] :is(.scope-tag, .endpoint-scope)[data-scope] {
+  --m-text: var(--m);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) :is(.scope-tag, .endpoint-scope)[data-scope] {
+    --m-text: var(--m);
+  }
+}
 .table-wrap td:has(> .method:first-child) {
   white-space: nowrap;
+}
+.table-wrap td > code wbr {
+  display: none;
+}
+.table-wrap td > .method:first-child {
+  margin-right: 0.35rem;
 }
 @media (max-width: 30rem) {
   .endpoint-detail {
@@ -2844,6 +2921,30 @@ html:has(.search-dialog[open]) {
   }
   .table-wrap td:has(> .method:first-child) {
     white-space: normal;
+  }
+  .table-wrap tr:has(> td:first-child > .method) {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 0.5rem;
+    display: flex;
+  }
+  .table-wrap tr:has(> td:first-child > .method) > td:first-child {
+    flex-wrap: nowrap;
+    flex: 1;
+    min-width: 0;
+  }
+  .table-wrap tr:has(> td:first-child > .method) > td:first-child code {
+    white-space: normal;
+    min-width: 0;
+  }
+  .table-wrap td > code wbr {
+    display: inline;
+  }
+  .table-wrap tr:has(> td:first-child > .method) > td:last-child {
+    flex-basis: 100%;
+  }
+  .table-wrap td > .method:first-child {
+    margin-right: 0;
   }
   .table-wrap td:nth-child(2):not(:last-child) {
     color: var(--muted);
