@@ -512,7 +512,32 @@
                       "path": "/collections",
                       "scope": "read",
                       "group": "Collections",
-                      "summary": "List collections; returns {collections}",
+                      "summary": "List collections; returns {collections, total, page, hasMore}, up to 40 per page",
+                      "anchor": "collections",
+                      "query": [
+                        {
+                          "name": "q",
+                          "values": "text",
+                          "note": "Case-insensitive name search"
+                        },
+                        { "name": "order", "values": "newest (default), oldest", "note": "" },
+                        {
+                          "name": "page",
+                          "values": "1, 2, ...",
+                          "note": "Positive page number, starting at 1"
+                        }
+                      ],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "get-collection",
+                      "method": "GET",
+                      "path": "/collections/:id",
+                      "scope": "read",
+                      "group": "Collections",
+                      "summary": "Get a collection",
                       "anchor": "collections",
                       "query": [],
                       "body": [],
@@ -533,15 +558,24 @@
                       "example": null
                     },
                     {
-                      "id": "rename-collection",
+                      "id": "update-collection",
                       "method": "PATCH",
                       "path": "/collections/:id",
                       "scope": "write",
                       "group": "Collections",
-                      "summary": "Rename a collection",
+                      "summary": "Edit a collection's name, description or cover",
                       "anchor": "collections",
                       "query": [],
-                      "body": [{ "name": "name", "type": "string", "required": true, "note": "" }],
+                      "body": [
+                        { "name": "name", "type": "string", "required": false, "note": "" },
+                        { "name": "description", "type": "string", "required": false, "note": "" },
+                        {
+                          "name": "coverMediaId",
+                          "type": "string | null",
+                          "required": false,
+                          "note": "An image or video in the collection; null restores the automatic cover"
+                        }
+                      ],
                       "multipart": [],
                       "example": null
                     },
@@ -1122,7 +1156,18 @@
                           <code>/collections</code>
                         </td>
                         <td><span class="scope-tag">read</span></td>
-                        <td>Returns <code>{collections}</code>.</td>
+                        <td>
+                          Returns <code>{collections, total, page, hasMore}</code>, up to 40 per
+                          page.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="GET">GET</span>
+                          <code>/collections/:id</code>
+                        </td>
+                        <td><span class="scope-tag">read</span></td>
+                        <td>Returns <code>{collection}</code>.</td>
                       </tr>
                       <tr>
                         <td>
@@ -1138,7 +1183,10 @@
                           <code>/collections/:id</code>
                         </td>
                         <td><span class="scope-tag">write</span></td>
-                        <td>Renames it with <code>{name}</code>.</td>
+                        <td>
+                          Accepts <code>{name?, description?, coverMediaId?}</code>; returns
+                          <code>{collection}</code>.
+                        </td>
                       </tr>
                       <tr>
                         <td>
@@ -1167,6 +1215,24 @@
                     </tbody>
                   </table>
                 </div>
+                <p>
+                  <code>GET /collections</code> takes the same optional <code>q</code> (name
+                  contains, case-insensitive), <code>order</code> (<code>newest</code> or
+                  <code>oldest</code>) and <code>page</code> fields as <code>GET /medias</code>.
+                  Keep requesting the next page while <code>hasMore</code> is <code>true</code>;
+                  earlier versions returned every collection at once.
+                </p>
+                <h3 id="collection-cover">Cover</h3>
+                <p>
+                  <code>coverMediaId</code> takes the ID of an image or video in the collection, or
+                  <code>null</code> to return to the automatic cover; anything else returns 422.
+                  Removing that file from the collection, or deleting it, clears the cover.
+                </p>
+                <p>
+                  A shared collection link previews its cover when pasted into a chat, or else its
+                  newest image, or else its newest video. Password-protected and expired links
+                  preview as text only.
+                </p>
                 <h3 id="collection-members">Change members</h3>
                 <p>
                   Both member endpoints accept <code>{ids: ["file-id", ...]}</code>, 1 to 200 IDs.
@@ -1573,6 +1639,7 @@
               ><a href="#share-disable" class="docs-link" data-depth="3">Disable sharing</a
               ><a href="#share-visibility" class="docs-link" data-depth="3">Who can see what</a
               ><a href="#collections" class="docs-link" data-depth="2">Collections</a
+              ><a href="#collection-cover" class="docs-link" data-depth="3">Cover</a
               ><a href="#collection-members" class="docs-link" data-depth="3">Change members</a
               ><a href="#account-and-instance" class="docs-link" data-depth="2"
                 >Account and instance</a
