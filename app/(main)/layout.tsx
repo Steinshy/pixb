@@ -5,6 +5,7 @@ import { getInitialCollections, getInitialLibraryData } from '@/lib/server/libra
 import { serializeUser } from '@/lib/server/serializers/user';
 import UserProvider from '@/components/providers/UserProvider';
 import { ThemeProvider } from '@/lib/contexts/ThemeContext';
+import { OfflineSupport } from '@/components/shelf/OfflineSupport';
 import { ShelfUploads } from '@/components/shelf/ShelfUploads';
 import { ShelfShell } from '@/components/shelf/ShelfShell';
 export const dynamic = 'force-dynamic';
@@ -24,6 +25,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
   return (
     <UserProvider initialUser={serializeUser(auth.user, '')}>
       <ThemeProvider initialTheme={auth.user.theme} persist>
+        <OfflineSupport />
         <ShelfUploads>
           <ShelfShell username={auth.user.username}>{children}</ShelfShell>
         </ShelfUploads>

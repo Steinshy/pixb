@@ -336,6 +336,8 @@
     "oopsSomethingWentWrong": "This page ran into a problem",
     "unexpectedError": "If this continues, refresh your browser.",
     "reload": "Try again",
+    "serverUnreachable": "Can’t reach PixB right now",
+    "serverUnreachableHint": "Check your connection. If it’s fine, PixB may just be restarting.",
     "backToSignIn": "Back to sign in",
     "notFound": "The resource you've requested was not found."
   },
