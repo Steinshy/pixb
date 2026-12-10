@@ -48,14 +48,7 @@ describe('shared primitive interactions', () => {
     expect(control).not.toBeChecked();
     fireEvent.click(control);
     expect(change).toHaveBeenCalledWith(true);
-    rerender(
-      <Switch
-        aria-label="Sharing"
-        isSelected
-        isDisabled
-        onValueChange={change}
-      />,
-    );
+    rerender(<Switch aria-label="Sharing" isSelected isDisabled onValueChange={change} />);
     expect(control).toBeChecked();
     expect(control).toBeDisabled();
     fireEvent.click(control);
