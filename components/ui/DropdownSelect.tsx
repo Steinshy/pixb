@@ -1,6 +1,7 @@
 'use client';
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { MenuContent } from '@/components/ui/MenuContent';
 import { Check, ChevronDown } from 'lucide-react';
 import { Button } from './primitives';
 
@@ -31,7 +32,7 @@ export function DropdownSelect<T extends string>({
         </Button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
+        <MenuContent
           className="library-sort-menu staggered-menu pixb-select-menu"
           align="end"
           sideOffset={6}
@@ -56,7 +57,7 @@ export function DropdownSelect<T extends string>({
               </DropdownMenu.RadioItem>
             ))}
           </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
+        </MenuContent>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );

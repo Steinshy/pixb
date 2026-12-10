@@ -20,51 +20,45 @@ import clsx from 'clsx';
 import { useTranslations } from 'next-intl';
 import { LoadingMark } from './LoadingMark';
 import { ActionButton, IconButton } from './ShelfButtons';
+import { interactionAt, returnFocus, type Interaction } from '@/lib/utils/focusReturn';
 
 type Color = 'default' | 'foreground' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger';
 type Size = 'sm' | 'md' | 'lg' | 'xl' | 'full';
 type Variant = 'solid' | 'flat' | 'bordered' | 'light' | 'ghost' | 'shadow' | 'faded' | 'filled';
 
-const colorClasses: Record<Color, { solid: string; flat: string; text: string; border: string }> = {
+const colorClasses: Record<Color, { flat: string; text: string; border: string }> = {
   default: {
-    solid: 'bg-content3 text-foreground hover:bg-content4',
-    flat: 'bg-content2 text-foreground hover:bg-content3',
+    flat: 'bg-content2 text-foreground',
     text: 'text-foreground',
     border: 'border-divider',
   },
   foreground: {
-    solid: 'bg-foreground text-background hover:bg-foreground/90',
-    flat: 'bg-foreground/10 text-foreground hover:bg-foreground/15',
+    flat: 'bg-foreground/10 text-foreground',
     text: 'text-foreground',
     border: 'border-foreground/25',
   },
   primary: {
-    solid: 'bg-primary text-primary-foreground hover:bg-primary/90',
-    flat: 'bg-primary/10 text-primary hover:bg-primary/15',
+    flat: 'bg-primary/10 text-primary',
     text: 'text-primary',
     border: 'border-primary/35',
   },
   secondary: {
-    solid: 'bg-secondary text-secondary-foreground hover:bg-secondary/90',
-    flat: 'bg-secondary/10 text-secondary hover:bg-secondary/15',
+    flat: 'bg-secondary/10 text-secondary',
     text: 'text-secondary',
     border: 'border-secondary/35',
   },
   success: {
-    solid: 'bg-success text-success-foreground hover:bg-success/90',
-    flat: 'bg-success/10 text-success hover:bg-success/15',
+    flat: 'bg-success/10 text-success',
     text: 'text-success',
     border: 'border-success/35',
   },
   warning: {
-    solid: 'bg-warning text-warning-foreground hover:bg-warning/90',
-    flat: 'bg-warning/10 text-warning hover:bg-warning/15',
+    flat: 'bg-warning/10 text-warning',
     text: 'text-warning',
     border: 'border-warning/35',
   },
   danger: {
-    solid: 'bg-danger text-danger-foreground hover:bg-danger/90',
-    flat: 'bg-danger/10 text-danger hover:bg-danger/15',
+    flat: 'bg-danger/10 text-danger',
     text: 'text-danger',
     border: 'border-danger/35',
   },
@@ -207,10 +201,7 @@ const Avatar = ({
           className={clsx('h-full w-full object-cover', classNames?.img)}
         />
       ) : (
-        <UserIcon
-          aria-hidden="true"
-          className="h-[55%] w-[55%] text-foreground/60 transition-colors duration-300 group-hover:text-foreground"
-        />
+        <UserIcon aria-hidden="true" className="h-[55%] w-[55%] text-foreground/60" />
       )}
     </span>
   );
@@ -307,7 +298,7 @@ export const Input = forwardRef<HTMLInputElement, TextInputProps>(
             readOnly={isReadOnly}
             required={isRequired}
             className={clsx(
-              'min-w-0 w-full flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-foreground/60 disabled:opacity-50',
+              'min-w-0 w-full flex-1 bg-transparent text-base text-foreground placeholder:text-foreground/60 disabled:opacity-50',
               classNames?.input,
             )}
             onChange={(event) => {
@@ -395,7 +386,7 @@ export const Checkbox = forwardRef<
         }}
         disabled={isDisabled}
         className={clsx(
-          'pixb-checkbox flex h-4 w-4 items-center justify-center rounded border border-divider bg-content3 text-primary outline-none data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
+          'pixb-checkbox flex h-4 w-4 items-center justify-center rounded border border-divider bg-content3 text-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
           classNames?.wrapper,
         )}
       >
@@ -482,7 +473,7 @@ const Slider = ({
           <SliderPrimitive.Track className="relative h-1.5 grow overflow-hidden rounded-full bg-content3">
             <SliderPrimitive.Range className="absolute h-full bg-primary" />
           </SliderPrimitive.Track>
-          <SliderPrimitive.Thumb className="pixb-slider-thumb block h-4 w-4 rounded-full border border-primary bg-content1 outline-none" />
+          <SliderPrimitive.Thumb className="pixb-slider-thumb block h-4 w-4 rounded-full border border-primary bg-content1" />
         </SliderPrimitive.Root>
         {endContent}
       </div>
@@ -574,10 +565,15 @@ export const ModalContent = ({
   onInteractOutside,
   onEscapeKeyDown,
   onCloseAutoFocus,
+  onKeyDownCapture,
+  onPointerDownCapture,
+  returnFocusTo,
   ...props
 }: {
   children: ReactNode;
   className?: string;
+  /** Where focus goes when the modal closes, when that is not the element that opened it. */
+  returnFocusTo?: React.RefObject<HTMLElement | null>;
 } & React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) => {
   const { isOpen, size, mobilePresentation, classNames, isDismissable, onDismiss } =
     useContext(ModalContext);
@@ -586,13 +582,22 @@ export const ModalContent = ({
   // It is read while rendering the opening, before an autoFocus field inside takes focus.
   const [opener, setOpener] = useState<HTMLElement | null>(null);
   const [wasOpen, setWasOpen] = useState(false);
+  // The last way the user acted on this modal decides whether returned focus shows its ring;
+  // until they act on it, the way they opened it does.
+  const [openedWith, setOpenedWith] = useState<Interaction>('pointer');
+  const interaction = useRef<Interaction | null>(null);
   if (Boolean(isOpen) !== wasOpen) {
     setWasOpen(Boolean(isOpen));
     if (isOpen && typeof document !== 'undefined') {
       const active = document.activeElement;
-      setOpener(active instanceof HTMLElement && active !== document.body ? active : null);
+      const target = active instanceof HTMLElement && active !== document.body ? active : null;
+      setOpener(target);
+      setOpenedWith(interactionAt(target));
     }
   }
+  useEffect(() => {
+    if (isOpen) interaction.current = null;
+  }, [isOpen]);
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -602,6 +607,9 @@ export const ModalContent = ({
     <>
       <DialogPrimitive.Overlay
         className={clsx('pixb-modal-overlay fixed inset-0 z-50', classNames?.backdrop)}
+        onPointerDown={() => {
+          interaction.current = 'pointer';
+        }}
         onClick={(event) => {
           event.stopPropagation();
           if (isDismissable) onDismiss?.();
@@ -611,7 +619,7 @@ export const ModalContent = ({
         aria-describedby={undefined}
         data-mobile-presentation={mobilePresentation}
         className={clsx(
-          'pixb-modal-content fixed left-1/2 top-1/2 z-50 flex max-h-[85dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-divider bg-content1 text-foreground outline-none',
+          'pixb-modal-content fixed left-1/2 top-1/2 z-50 flex max-h-[85dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-xl border border-divider bg-content1 text-foreground',
           modalSizeClass(size),
           classNames?.base,
           classNames?.wrapper,
@@ -633,6 +641,14 @@ export const ModalContent = ({
           onPointerDown?.(event);
           event.stopPropagation();
         }}
+        onPointerDownCapture={(event) => {
+          interaction.current = 'pointer';
+          onPointerDownCapture?.(event);
+        }}
+        onKeyDownCapture={(event) => {
+          interaction.current = 'keyboard';
+          onKeyDownCapture?.(event);
+        }}
         onPointerDownOutside={(event) => {
           onPointerDownOutside?.(event);
           if (!isDismissable) event.preventDefault();
@@ -649,8 +665,9 @@ export const ModalContent = ({
           onCloseAutoFocus?.(event);
           if (event.defaultPrevented) return;
           event.preventDefault();
-          if (opener?.isConnected && !opener.closest('[inert]'))
-            opener.focus({ preventScroll: true });
+          const target = returnFocusTo?.current ?? opener;
+          if (target?.isConnected && !target.closest('[inert]'))
+            returnFocus(target, interaction.current ?? openedWith);
         }}
         {...props}
       >

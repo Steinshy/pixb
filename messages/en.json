@@ -614,7 +614,6 @@
     "collectionShareStoppedDescription": "The previous link no longer works.",
     "collectionShareFailed": "The collection link could not be updated. Please try again.",
     "collectionShareEmptyTitle": "Nothing has been shared here yet",
-    "collectionShareEmptyHint": "Files added to this collection will appear here.",
     "sharedCollectionUnavailableHint": "This collection link may be incorrect, or the collection may no longer be shared.",
     "loadMore": "Load more",
     "fileDetails": "{size} · {type}",

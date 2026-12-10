@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { sessionDevice } from '@/lib/utils/sessionDevice';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { MenuContent } from '@/components/ui/MenuContent';
 import UserContext from '@/lib/contexts/UserContext';
 import UpdateProfile from '@/components/profile/UpdateProfile';
 import UpdatePassword from '@/components/profile/UpdatePassword';
@@ -347,7 +348,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
               </button>
             </DropdownMenu.Trigger>
             <DropdownMenu.Portal>
-              <DropdownMenu.Content
+              <MenuContent
                 className="library-sort-menu settings-section-menu"
                 align="start"
                 sideOffset={6}
@@ -371,7 +372,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                     </DropdownMenu.RadioItem>
                   ))}
                 </DropdownMenu.RadioGroup>
-              </DropdownMenu.Content>
+              </MenuContent>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
         </div>
@@ -962,7 +963,7 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
             <ApiKeySecret secret={secret} onClose={closeDialog} />
           ) : (
             <form
-              className="shelf-form"
+              className="shelf-form dialog-layout-body"
               onSubmit={(e) => void submit(e, dialog)}
               noValidate={dialog === 'user'}
               onChange={(event) => {
@@ -975,218 +976,224 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
                 if (!Object.keys(remaining).length) setError('');
               }}
             >
-              {error && (
-                <FormError message={error} key={attempt}>
-                  {Object.keys(fieldErrors).length > 0 && (
-                    <ul>
-                      {Object.entries(fieldErrors).map(([field, message]) => (
-                        <li key={field}>
-                          {dialog === 'user' ? (
-                            <a
-                              href={`#settings-user-${field}`}
-                              onClick={() =>
-                                document.getElementById(`settings-user-${field}`)?.focus()
-                              }
+              <div className="dialog-scroll-body">
+                {error && (
+                  <FormError message={error} key={attempt}>
+                    {Object.keys(fieldErrors).length > 0 && (
+                      <ul>
+                        {Object.entries(fieldErrors).map(([field, message]) => (
+                          <li key={field}>
+                            {dialog === 'user' ? (
+                              <a
+                                href={`#settings-user-${field}`}
+                                onClick={() =>
+                                  document.getElementById(`settings-user-${field}`)?.focus()
+                                }
+                              >
+                                {message}
+                              </a>
+                            ) : (
+                              message
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </FormError>
+                )}
+                {dialog === 'key' ? (
+                  <>
+                    <Input label={t('keyName')} name="name" required maxLength={20} />
+                    <div className="auth-field">
+                      <label htmlFor="settings-key-expiration">{t('expiration')}</label>
+                      <input type="hidden" name="expiration" value={keyExpiration} />
+                      <DropdownMenu.Root modal={false}>
+                        <DropdownMenu.Trigger asChild>
+                          <button
+                            id="settings-key-expiration"
+                            type="button"
+                            className="settings-role-trigger pixb-field-control"
+                            disabled={busy}
+                          >
+                            <span>
+                              {t(
+                                ['day1', 'day7', 'day30', 'day365', 'never'][Number(keyExpiration)],
+                              )}
+                            </span>
+                            <ChevronDown size={16} aria-hidden="true" />
+                          </button>
+                        </DropdownMenu.Trigger>
+                        <DropdownMenu.Portal>
+                          <MenuContent
+                            className="library-sort-menu settings-role-menu"
+                            onEscapeKeyDown={(event) => event.stopPropagation()}
+                            align="start"
+                            sideOffset={6}
+                            collisionPadding={12}
+                          >
+                            <DropdownMenu.RadioGroup
+                              value={keyExpiration}
+                              aria-label={t('expiration')}
+                              onValueChange={setKeyExpiration}
                             >
-                              {message}
-                            </a>
-                          ) : (
-                            message
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </FormError>
-              )}
-              {dialog === 'key' ? (
-                <>
-                  <Input label={t('keyName')} name="name" required maxLength={20} />
-                  <div className="auth-field">
-                    <label htmlFor="settings-key-expiration">{t('expiration')}</label>
-                    <input type="hidden" name="expiration" value={keyExpiration} />
-                    <DropdownMenu.Root modal={false}>
-                      <DropdownMenu.Trigger asChild>
-                        <button
-                          id="settings-key-expiration"
-                          type="button"
-                          className="settings-role-trigger pixb-field-control"
-                          disabled={busy}
-                        >
-                          <span>
-                            {t(['day1', 'day7', 'day30', 'day365', 'never'][Number(keyExpiration)])}
+                              {['day1', 'day7', 'day30', 'day365', 'never'].map((key, i) => (
+                                <DropdownMenu.RadioItem
+                                  className="library-sort-option"
+                                  key={key}
+                                  value={String(i)}
+                                >
+                                  <span>{t(key)}</span>
+                                  <DropdownMenu.ItemIndicator>
+                                    <Check size={16} aria-hidden="true" />
+                                  </DropdownMenu.ItemIndicator>
+                                </DropdownMenu.RadioItem>
+                              ))}
+                            </DropdownMenu.RadioGroup>
+                          </MenuContent>
+                        </DropdownMenu.Portal>
+                      </DropdownMenu.Root>
+                    </div>
+                    <fieldset
+                      className="key-permissions"
+                      aria-describedby={scopes.length === 0 ? 'key-scopes-help' : undefined}
+                    >
+                      <legend>{t('scopes')}</legend>
+                      {['read', 'write', 'delete'].map((scope) => (
+                        <label className="key-permission" key={scope}>
+                          <input
+                            type="checkbox"
+                            checked={scopes.includes(scope)}
+                            onChange={(e) =>
+                              setScopes((prev) =>
+                                e.target.checked
+                                  ? [...prev, scope]
+                                  : prev.filter((s) => s !== scope),
+                              )
+                            }
+                          />
+                          <span className="key-permission-check" aria-hidden="true">
+                            <Check size={14} />
                           </span>
-                          <ChevronDown size={16} aria-hidden="true" />
-                        </button>
-                      </DropdownMenu.Trigger>
-                      <DropdownMenu.Portal>
-                        <DropdownMenu.Content
-                          className="library-sort-menu settings-role-menu"
-                          onEscapeKeyDown={(event) => event.stopPropagation()}
-                          align="start"
-                          sideOffset={6}
-                          collisionPadding={12}
-                        >
-                          <DropdownMenu.RadioGroup
-                            value={keyExpiration}
-                            aria-label={t('expiration')}
-                            onValueChange={setKeyExpiration}
+                          <span>{t(`scope_${scope}`)}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                    {scopes.length === 0 && (
+                      <p id="key-scopes-help" className="settings-hint" role="status">
+                        {t('keyPermissionsRequired')}
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <div className="auth-field">
+                      <Input
+                        label={t('username')}
+                        name="username"
+                        {...fieldProps('username')}
+                        required
+                        defaultValue={editing?.attributes.username}
+                        minLength={USERNAME_MIN}
+                        maxLength={USERNAME_MAX}
+                      />
+                      {fieldHint('username')}
+                    </div>
+                    <div className="auth-field">
+                      <Input
+                        label={t('email')}
+                        name="email"
+                        {...fieldProps('email')}
+                        type="email"
+                        required
+                        defaultValue={editing?.attributes.email}
+                      />
+                      {fieldHint('email')}
+                    </div>
+                    <PasswordFields
+                      idPrefix="settings-user"
+                      passwordLabel={t('password')}
+                      confirmationLabel={t('confirmPassword')}
+                      required={!editing}
+                      disabled={busy}
+                      errors={fieldErrors}
+                      onValuesChange={() => {
+                        setFieldErrors((current) => {
+                          const remaining = { ...current };
+                          delete remaining.password;
+                          delete remaining.password_confirmation;
+                          return remaining;
+                        });
+                      }}
+                    />
+                    <div className="auth-field">
+                      <NumberInput
+                        label={t('quota')}
+                        name="quota"
+                        {...fieldProps('quota')}
+                        min={1}
+                        step={1}
+                        max={2147483647}
+                        placeholder={t('noStorageLimit')}
+                        defaultValue={editing?.attributes.quotaLimit || ''}
+                      />
+                      {fieldHint('quota')}
+                      <small>{t('quotaHint')}</small>
+                    </div>
+                    <div className="auth-field">
+                      <label htmlFor="settings-user-role">{t('role')}</label>
+                      <input type="hidden" name="role" value={userRole} />
+                      <DropdownMenu.Root modal={false}>
+                        <DropdownMenu.Trigger asChild>
+                          <button
+                            type="button"
+                            className="settings-role-trigger pixb-field-control"
+                            {...fieldProps('role')}
+                            disabled={busy}
                           >
-                            {['day1', 'day7', 'day30', 'day365', 'never'].map((key, i) => (
-                              <DropdownMenu.RadioItem
-                                className="library-sort-option"
-                                key={key}
-                                value={String(i)}
-                              >
-                                <span>{t(key)}</span>
-                                <DropdownMenu.ItemIndicator>
-                                  <Check size={16} aria-hidden="true" />
-                                </DropdownMenu.ItemIndicator>
-                              </DropdownMenu.RadioItem>
-                            ))}
-                          </DropdownMenu.RadioGroup>
-                        </DropdownMenu.Content>
-                      </DropdownMenu.Portal>
-                    </DropdownMenu.Root>
-                  </div>
-                  <fieldset
-                    className="key-permissions"
-                    aria-describedby={scopes.length === 0 ? 'key-scopes-help' : undefined}
-                  >
-                    <legend>{t('scopes')}</legend>
-                    {['read', 'write', 'delete'].map((scope) => (
-                      <label className="key-permission" key={scope}>
-                        <input
-                          type="checkbox"
-                          checked={scopes.includes(scope)}
-                          onChange={(e) =>
-                            setScopes((prev) =>
-                              e.target.checked ? [...prev, scope] : prev.filter((s) => s !== scope),
-                            )
-                          }
-                        />
-                        <span className="key-permission-check" aria-hidden="true">
-                          <Check size={14} />
-                        </span>
-                        <span>{t(`scope_${scope}`)}</span>
-                      </label>
-                    ))}
-                  </fieldset>
-                  {scopes.length === 0 && (
-                    <p id="key-scopes-help" className="settings-hint" role="status">
-                      {t('keyPermissionsRequired')}
-                    </p>
-                  )}
-                </>
-              ) : (
-                <>
-                  <div className="auth-field">
-                    <Input
-                      label={t('username')}
-                      name="username"
-                      {...fieldProps('username')}
-                      required
-                      defaultValue={editing?.attributes.username}
-                      minLength={USERNAME_MIN}
-                      maxLength={USERNAME_MAX}
-                    />
-                    {fieldHint('username')}
-                  </div>
-                  <div className="auth-field">
-                    <Input
-                      label={t('email')}
-                      name="email"
-                      {...fieldProps('email')}
-                      type="email"
-                      required
-                      defaultValue={editing?.attributes.email}
-                    />
-                    {fieldHint('email')}
-                  </div>
-                  <PasswordFields
-                    idPrefix="settings-user"
-                    passwordLabel={t('password')}
-                    confirmationLabel={t('confirmPassword')}
-                    required={!editing}
-                    disabled={busy}
-                    errors={fieldErrors}
-                    onValuesChange={() => {
-                      setFieldErrors((current) => {
-                        const remaining = { ...current };
-                        delete remaining.password;
-                        delete remaining.password_confirmation;
-                        return remaining;
-                      });
-                    }}
-                  />
-                  <div className="auth-field">
-                    <NumberInput
-                      label={t('quota')}
-                      name="quota"
-                      {...fieldProps('quota')}
-                      min={1}
-                      step={1}
-                      max={2147483647}
-                      placeholder={t('noStorageLimit')}
-                      defaultValue={editing?.attributes.quotaLimit || ''}
-                    />
-                    {fieldHint('quota')}
-                    <small>{t('quotaHint')}</small>
-                  </div>
-                  <div className="auth-field">
-                    <label htmlFor="settings-user-role">{t('role')}</label>
-                    <input type="hidden" name="role" value={userRole} />
-                    <DropdownMenu.Root modal={false}>
-                      <DropdownMenu.Trigger asChild>
-                        <button
-                          type="button"
-                          className="settings-role-trigger pixb-field-control"
-                          {...fieldProps('role')}
-                          disabled={busy}
-                        >
-                          <span>{t(`role_${userRole}`)}</span>
-                          <ChevronDown size={16} aria-hidden="true" />
-                        </button>
-                      </DropdownMenu.Trigger>
-                      <DropdownMenu.Portal>
-                        <DropdownMenu.Content
-                          className="library-sort-menu settings-role-menu"
-                          onEscapeKeyDown={(event) => event.stopPropagation()}
-                          align="start"
-                          sideOffset={6}
-                          collisionPadding={12}
-                        >
-                          <DropdownMenu.RadioGroup
-                            value={userRole}
-                            aria-label={t('role')}
-                            onValueChange={(value) => {
-                              setUserRole(value);
-                              const remaining = { ...fieldErrors };
-                              delete remaining.role;
-                              setFieldErrors(remaining);
-                              if (!Object.keys(remaining).length) setError('');
-                            }}
+                            <span>{t(`role_${userRole}`)}</span>
+                            <ChevronDown size={16} aria-hidden="true" />
+                          </button>
+                        </DropdownMenu.Trigger>
+                        <DropdownMenu.Portal>
+                          <MenuContent
+                            className="library-sort-menu settings-role-menu"
+                            onEscapeKeyDown={(event) => event.stopPropagation()}
+                            align="start"
+                            sideOffset={6}
+                            collisionPadding={12}
                           >
-                            {['user', 'admin'].map((role) => (
-                              <DropdownMenu.RadioItem
-                                className="library-sort-option"
-                                key={role}
-                                value={role}
-                              >
-                                <span>{t(`role_${role}`)}</span>
-                                <DropdownMenu.ItemIndicator>
-                                  <Check size={16} aria-hidden="true" />
-                                </DropdownMenu.ItemIndicator>
-                              </DropdownMenu.RadioItem>
-                            ))}
-                          </DropdownMenu.RadioGroup>
-                        </DropdownMenu.Content>
-                      </DropdownMenu.Portal>
-                    </DropdownMenu.Root>
-                    {fieldHint('role')}
-                  </div>
-                </>
-              )}
+                            <DropdownMenu.RadioGroup
+                              value={userRole}
+                              aria-label={t('role')}
+                              onValueChange={(value) => {
+                                setUserRole(value);
+                                const remaining = { ...fieldErrors };
+                                delete remaining.role;
+                                setFieldErrors(remaining);
+                                if (!Object.keys(remaining).length) setError('');
+                              }}
+                            >
+                              {['user', 'admin'].map((role) => (
+                                <DropdownMenu.RadioItem
+                                  className="library-sort-option"
+                                  key={role}
+                                  value={role}
+                                >
+                                  <span>{t(`role_${role}`)}</span>
+                                  <DropdownMenu.ItemIndicator>
+                                    <Check size={16} aria-hidden="true" />
+                                  </DropdownMenu.ItemIndicator>
+                                </DropdownMenu.RadioItem>
+                              ))}
+                            </DropdownMenu.RadioGroup>
+                          </MenuContent>
+                        </DropdownMenu.Portal>
+                      </DropdownMenu.Root>
+                      {fieldHint('role')}
+                    </div>
+                  </>
+                )}
+              </div>
               <div className="dialog-actions">
                 <Button
                   isDisabled={busy}

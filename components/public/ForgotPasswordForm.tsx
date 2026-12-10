@@ -104,7 +104,7 @@ const ForgotPasswordForm: FC = (): JSX.Element => {
             )}
 
             <div className="text-center">
-              <Link href="/login" className="text-sm text-primary hover:underline">
+              <Link href="/login" className="text-button">
                 {t('backToLogin')}
               </Link>
             </div>

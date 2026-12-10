@@ -9,7 +9,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
     <div className="auth-shell">
       <AmbientBackground />
       <header>
-        <Link href="/" aria-label="PixB">
+        <Link href="/" className="topbar-brand" aria-label="PixB">
           <Brand />
         </Link>
         <div className="auth-actions">

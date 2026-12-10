@@ -19,13 +19,13 @@
   height: 44px;
   min-width: 140px;
 }
+/* No border here: the button clips its fill, which would hold the ring a border's width inside the
+   edge. The inset line is the resting edge, and the ring covers it. */
 .control .liquidButton[data-limited='true'] {
+  border: 0;
   background: var(--tint);
   color: var(--heading);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 24%, transparent);
-}
-.control .liquidButton[data-limited='true']:hover {
-  background: var(--tint-hover);
 }
 .liquidButton > :not(.liquid) {
   position: relative;
@@ -63,10 +63,6 @@
   background: transparent;
   color: var(--muted);
   border-radius: 8px;
-}
-.capacity:hover {
-  background: var(--panel);
-  color: var(--heading);
 }
 .details {
   position: absolute;

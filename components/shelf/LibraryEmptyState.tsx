@@ -10,8 +10,8 @@ export function LibraryEmptyState({
 }: {
   variant: 'library' | 'search' | 'favorites' | 'collection' | 'shared';
   title: string;
-  description: string;
-  children: ReactNode;
+  description?: string;
+  children?: ReactNode;
 }) {
   const Icon = {
     library: ImagePlus,
@@ -28,7 +28,7 @@ export function LibraryEmptyState({
         <Icon size={30} strokeWidth={1.2} className="library-empty-icon" aria-hidden="true" />
       )}
       <h2>{title}</h2>
-      <p>{description}</p>
+      {description && <p>{description}</p>}
       {children && <div className="library-empty-actions">{children}</div>}
     </div>
   );

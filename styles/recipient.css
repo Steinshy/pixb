@@ -59,19 +59,14 @@
   line-height: 1.65;
   white-space: pre-wrap;
 }
-.recipient-collection-empty {
-  min-height: 320px;
-  display: grid;
-  place-content: center;
-  text-align: center;
+.recipient-collection .library-empty-icon {
+  width: 96px;
+  height: 96px;
+  stroke-width: 0.7;
 }
-.recipient-collection-empty h2 {
-  margin: 0 0 8px;
-  color: var(--heading);
-  font-family: 'Lora', Georgia, serif;
-  font-weight: 400;
+.recipient-collection .library-empty h2 {
+  font-size: 28px;
 }
-.recipient-collection-empty p,
 .recipient-collection-more p {
   margin: 0;
   color: var(--muted);

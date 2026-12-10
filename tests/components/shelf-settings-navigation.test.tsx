@@ -444,6 +444,10 @@ it.each(['key', 'createUser', 'editUser'] as const)(
     );
     const cancel = within(dialog).getByRole('button', { name: 'Cancel', exact: true });
     expect(cancel).toHaveAttribute('type', 'button');
+    // The fields scroll; the actions stay in view below them.
+    const actions = cancel.closest('.dialog-actions');
+    expect(actions?.closest('.dialog-scroll-body')).toBeNull();
+    expect(actions?.previousElementSibling).toHaveClass('dialog-scroll-body');
     fireEvent.click(cancel);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);

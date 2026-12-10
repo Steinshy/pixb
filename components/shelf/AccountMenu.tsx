@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { MenuContent } from '@/components/ui/MenuContent';
 import { LogOut, Settings } from 'lucide-react';
 import UserContext from '@/lib/contexts/UserContext';
 import { AccountPreferences } from './Preferences';
@@ -31,32 +32,37 @@ export function AccountMenu({ username }: { username: string }) {
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          className="account-menu staggered-menu"
+        <MenuContent
+          className="library-sort-menu account-menu staggered-menu"
           align="end"
           sideOffset={12}
           collisionPadding={12}
         >
           <AccountPreferences />
           <DropdownMenu.Item asChild>
-            <Link href="/settings">
-              <Settings size={15} />
-              <span className="menu-option-text">{t('settings')}</span>
+            <Link href="/settings" className="library-sort-option">
+              <span className="menu-option-label">
+                <Settings size={15} aria-hidden="true" />
+                <span className="menu-option-text">{t('settings')}</span>
+              </span>
             </Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item asChild>
             <button
+              className="library-sort-option"
               onClick={async () => {
                 await fetch('/auth/logout', { method: 'POST' });
                 router.replace('/login');
                 router.refresh();
               }}
             >
-              <LogOut size={15} />
-              <span className="menu-option-text">{t('logout')}</span>
+              <span className="menu-option-label">
+                <LogOut size={15} aria-hidden="true" />
+                <span className="menu-option-text">{t('logout')}</span>
+              </span>
             </button>
           </DropdownMenu.Item>
-        </DropdownMenu.Content>
+        </MenuContent>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );

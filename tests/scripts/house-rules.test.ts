@@ -123,6 +123,21 @@ describe('Stylelint house rules', () => {
     expect(messages.filter((m) => m.includes('programmatic focus'))).toHaveLength(1);
   });
 
+  it('keeps hover, focus and press feedback in the shared interactions rule', async () => {
+    const css = `
+      .a:hover { background: red; }
+      .b:focus-visible { outline: 2px solid red; }
+      .c:active { transform: scale(0.97); }
+      .d [data-highlighted] { color: red; }
+      .e:hover .reveal { opacity: 1; translate: 0 0; scale: 1; }
+      .f:hover { transform: translateY(-2px); }
+      *::-webkit-scrollbar-thumb:hover { background: gray; }
+      .g { background: red; outline: 2px solid red; }`;
+    const shared = (m: string) => m.includes('shared rule in styles/interactions.css');
+    expect((await stylelintMessages(css)).filter(shared)).toHaveLength(4);
+    expect((await stylelintMessages(css, 'styles/interactions.css')).some(shared)).toBe(false);
+  });
+
   it('flags raw transition timings outside the motion tokens file', async () => {
     const css = `
       .a { transition: opacity 200ms ease; }

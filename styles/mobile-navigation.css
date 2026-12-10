@@ -67,9 +67,6 @@
     min-height: 44px;
     border-radius: 12px;
   }
-  .shelf .filters button:focus-visible {
-    outline-offset: 0;
-  }
   .shelf > .topbar {
     height: 72px;
     padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right));
@@ -156,9 +153,6 @@
     width: 22px;
     height: 22px;
   }
-  .shelf .toolbar :is(a, button):focus-visible {
-    outline-offset: 1px;
-  }
   /* Dialogs are portalled; hide navigation throughout their entrance and exit. */
   body:has(.modal-backdrop) .shelf .toolbar {
     visibility: hidden;
@@ -177,19 +171,10 @@
     min-width: 260px;
     max-width: calc(100vw - 24px);
   }
-  .account-menu .account-preferences button {
-    display: flex;
-    align-items: center;
+  /* A preference row lists its icon, name, value and chevron in reading order. */
+  .account-preference {
     justify-content: flex-start;
-    gap: 10px;
-    width: 100%;
-    min-height: 44px;
-    margin: 0;
-    padding: 10px 8px;
-    border: 0;
-    border-radius: 6px;
-    color: var(--text);
-    letter-spacing: normal;
+    gap: 8px;
   }
   .account-menu .account-preference-value {
     margin-left: auto;
@@ -197,9 +182,6 @@
   }
   .account-theme-options {
     padding-left: 27px;
-  }
-  .account-theme-options .library-sort-option {
-    min-height: 44px;
   }
   [aria-expanded='true'] > .account-theme-chevron {
     rotate: 180deg;
@@ -220,20 +202,14 @@
   }
   .shelf .toolbar .tabs a {
     transition:
+      var(--state-transition),
       color var(--motion-fast) var(--motion-ease),
-      background-color var(--motion-fast) var(--motion-ease),
-      scale var(--motion-surface) var(--motion-settle);
-  }
-  .shelf .toolbar .tabs a:active {
-    scale: 0.96;
+      background-color var(--motion-fast) var(--motion-ease);
   }
   .shelf .toolbar .upload-button {
     transition:
-      background-color var(--motion-fast) var(--motion-ease),
-      transform var(--motion-surface) var(--motion-settle);
-  }
-  .shelf .toolbar .upload-button:active {
-    transform: scale(0.94);
+      var(--state-transition),
+      background-color var(--motion-fast) var(--motion-ease);
   }
 }
 

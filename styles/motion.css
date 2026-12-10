@@ -5,6 +5,8 @@
   --motion-fast: 140ms;
   --motion-surface: 240ms;
   --motion-disclosure: 300ms;
+  --state-transition:
+    outline-color var(--motion-fast) var(--motion-ease), scale var(--motion-fast) var(--motion-ease);
 }
 
 .motion-presence {
@@ -76,16 +78,15 @@
   .text-button,
   .drop-card,
   .membership-row .button,
-  .account-menu :is(a, button),
   .library-sort-option,
   .pixb-popover [role^='menuitem'],
   .pixb-checkbox,
   .pixb-switch {
     transition:
+      var(--state-transition),
       background-color var(--motion-fast) var(--motion-ease),
       border-color var(--motion-fast) var(--motion-ease),
       color var(--motion-fast) var(--motion-ease),
-      box-shadow var(--motion-fast) var(--motion-ease),
       transform var(--motion-surface) var(--motion-settle);
   }
   .theme-toggle-face > svg,
@@ -157,22 +158,12 @@
   .pixb-modal-content .button,
   .pixb-modal-content .icon-button {
     transition:
+      var(--state-transition),
       opacity var(--motion-fast) var(--motion-ease),
-      background-color var(--motion-fast),
-      color var(--motion-fast),
-      border-color var(--motion-fast),
-      box-shadow var(--motion-fast),
+      background-color var(--motion-fast) var(--motion-ease),
+      color var(--motion-fast) var(--motion-ease),
+      border-color var(--motion-fast) var(--motion-ease),
       transform var(--motion-fast) var(--motion-ease);
-  }
-
-  .shelf .button:active,
-  .shelf .icon-button:not(.theme-toggle):active,
-  .pixb-modal-content .button:active,
-  .pixb-modal-content .icon-button:active {
-    transform: scale(0.97);
-  }
-  .theme-toggle:active > .theme-toggle-face {
-    transform: translateY(1px);
   }
   .library-sort-chevron {
     transition: transform var(--motion-fast);
@@ -223,9 +214,10 @@
   }
   .favorite {
     transition:
-      opacity var(--motion-fast),
-      background-color var(--motion-fast),
-      color var(--motion-fast),
+      var(--state-transition),
+      opacity var(--motion-fast) var(--motion-ease),
+      background-color var(--motion-fast) var(--motion-ease),
+      color var(--motion-fast) var(--motion-ease),
       transform var(--motion-fast) var(--motion-ease);
   }
   .library-gallery .select-file,
@@ -235,9 +227,9 @@
       translate var(--control-duration) var(--motion-settle),
       scale var(--control-duration) var(--motion-settle),
       transform var(--motion-fast) var(--motion-ease),
+      outline-color var(--motion-fast) var(--motion-ease),
       background-color var(--motion-fast) var(--motion-ease),
-      color var(--motion-fast) var(--motion-ease),
-      box-shadow var(--motion-fast) var(--motion-ease);
+      color var(--motion-fast) var(--motion-ease);
   }
   .picture-caption,
   .file-kind-indicator,
@@ -248,9 +240,6 @@
   }
   .filters button > svg {
     transition: transform 360ms var(--motion-settle);
-  }
-  .filters button:active {
-    transform: scale(0.97);
   }
   .filters button[aria-pressed='true'] > svg {
     transform: rotate(-6deg);
@@ -316,12 +305,11 @@
     }
     .collection-card {
       transition:
-        transform 220ms var(--motion-ease),
-        border-color 180ms;
+        var(--state-transition),
+        transform var(--motion-surface) var(--motion-ease);
     }
     .collection-card:hover {
       transform: translateY(-2px);
-      border-color: var(--accent-soft);
     }
   }
 }

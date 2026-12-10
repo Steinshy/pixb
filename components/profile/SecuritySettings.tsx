@@ -154,13 +154,7 @@ const SecuritySettings: FC = (): JSX.Element => {
         )}
       </section>
 
-      <SecuritySettingsModals
-        state={security}
-        onRecoveryCloseAutoFocus={(event) => {
-          event.preventDefault();
-          regenerateCodesButton.current?.focus();
-        }}
-      />
+      <SecuritySettingsModals state={security} recoveryReturnFocusRef={regenerateCodesButton} />
       {passkeyToDelete && (
         <Dialog
           mobilePresentation="sheet"

@@ -224,6 +224,8 @@ it('keeps failed pagination retryable and never invents a download action', asyn
 
 it('renders an empty shared collection distinctly', () => {
   show({ ...collection, count: 0, files: [], hasMore: false });
+  expect(screen.getByText('Nothing has been shared here yet')).toBeVisible();
+  expect(screen.queryByText('Empty for now')).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Nothing has been shared here yet' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
 });

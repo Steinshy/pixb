@@ -5,6 +5,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { ArrowDownToLine, ChevronDown, Plus, Upload, X } from 'lucide-react';
 import { useShelfUploads } from './ShelfUploads';
 import styles from './StorageUsage.module.css';
+import { returnFocus } from '@/lib/utils/focusReturn';
 import { ActionButton, IconButton, TextButton } from '@/components/ui/ShelfButtons';
 
 function useStorageUsage() {
@@ -152,7 +153,8 @@ export function StorageUploadControl({
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      if (details.current?.contains(document.activeElement)) trigger.current?.focus();
+      if (details.current?.contains(document.activeElement))
+        returnFocus(trigger.current, 'keyboard');
       close();
     };
     document.addEventListener('pointerdown', outside);

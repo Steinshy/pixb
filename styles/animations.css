@@ -268,10 +268,6 @@
   border-radius: 7px;
   color: var(--muted);
 }
-.pixb-toast-close:hover {
-  background: color-mix(in srgb, currentColor 9%, transparent);
-  color: var(--text);
-}
 @media (prefers-reduced-motion: no-preference) {
   .pixb-toast {
     animation: pixb-ribbon-unfold 520ms var(--motion-ease) both;

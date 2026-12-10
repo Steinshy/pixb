@@ -58,9 +58,6 @@
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
-.page-error h1:focus {
-  outline: none;
-}
 .page-error p {
   max-width: 38ch;
   margin: 18px auto 30px;

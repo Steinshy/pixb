@@ -1,5 +1,6 @@
 'use client';
 
+import { interactionAt, returnFocus } from '@/lib/utils/focusReturn';
 import {
   useEffect,
   useLayoutEffect,
@@ -41,7 +42,7 @@ export function MotionPresence({
     if (!present && retained) {
       const active = surface.current?.ownerDocument.activeElement;
       if (active instanceof HTMLElement && surface.current?.contains(active)) {
-        getExitFocus?.()?.focus({ preventScroll: true });
+        returnFocus(getExitFocus?.(), interactionAt(active));
         if (active.ownerDocument.activeElement === active) active.blur();
       }
     }

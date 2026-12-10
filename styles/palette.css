@@ -5,6 +5,10 @@
   --text-ui: 0.9375rem;
   --text-body: 1rem;
   --focus-ring-width: 2px;
+  --state-ring-offset: calc(-1 * var(--focus-ring-width));
+  --press-scale: 0.97;
+  --link-underline-offset: 3px;
+  --link-ring-offset: 2px;
   --field-radius: 0.625rem;
   --field-inner-radius: 0.4375rem;
   --field-height: 2.75rem;
@@ -95,13 +99,6 @@
 .theme-toggle {
   border-radius: 50%;
 }
-.theme-toggle:active {
-  transform: none;
-}
-.theme-toggle:hover {
-  background: transparent;
-  color: var(--accent);
-}
 .theme-toggle-face {
   display: grid;
   place-items: center;
@@ -136,9 +133,6 @@
   color: var(--on-accent);
   border-color: var(--panel);
 }
-.image-name {
-  font-family: 'Lora', Georgia, serif;
-}
 @media (min-width: 1500px) {
   .intro h1 {
     font-size: 50px;
@@ -166,6 +160,7 @@
   --color-content4: var(--tint-hover);
   --color-divider: var(--border);
   --color-focus: var(--accent-soft);
+  --state-ring: var(--accent-soft);
   --color-default: var(--panel);
   --color-primary: var(--accent);
   --color-primary-foreground: var(--on-accent);

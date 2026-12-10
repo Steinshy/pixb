@@ -48,18 +48,6 @@
   button {
     color: inherit;
   }
-  button,
-  a,
-  input,
-  select {
-    outline-offset: 5px;
-  }
-  button:focus-visible,
-  a:focus-visible,
-  input:focus-visible,
-  select:focus-visible {
-    outline: var(--focus-ring-width) solid var(--accent-soft, #78905f);
-  }
   button {
     border: 0;
   }
@@ -69,15 +57,6 @@
   }
   button svg {
     flex-shrink: 0;
-  }
-  button {
-    transition:
-      background 0.18s,
-      transform 0.18s,
-      box-shadow 0.18s;
-  }
-  button:active {
-    transform: translateY(1px);
   }
 }
 .topbar {
@@ -91,10 +70,14 @@
   padding: 0 var(--page-gutter);
   gap: 24px;
 }
+/* Room for the hover tint and focus ring around the logo, without moving it. */
 .topbar-brand {
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
+  margin: calc(-1 * var(--space-compact)) calc(-1 * var(--field-gap));
+  padding: var(--space-compact) var(--field-gap);
+  border-radius: var(--field-inner-radius);
 }
 .brand {
   display: inline-flex;
@@ -231,9 +214,6 @@
   background: var(--accent, #48563b);
   color: var(--on-accent, #fff);
 }
-.primary-button:hover {
-  background: var(--accent-hover, #35452b);
-}
 .danger-button {
   color: var(--danger, #a93632);
 }
@@ -278,9 +258,6 @@
   color: var(--accent, #5c6c4a);
   font-weight: 550;
 }
-.filters button:hover {
-  background: var(--tint, #e9ecdf);
-}
 .sort {
   display: flex;
   align-items: center;
@@ -312,10 +289,6 @@
   color: var(--muted, #8b947b);
   gap: 15px;
   padding: 20px;
-}
-.drop-card:hover {
-  background: var(--tint-hover, #e7ecdc);
-  border-color: var(--accent-soft, #91a279);
 }
 .drop-icon {
   position: relative;
@@ -436,7 +409,9 @@
   display: grid;
   place-items: center;
   opacity: 0;
-  transition: opacity 0.2s;
+  transition:
+    var(--state-transition),
+    opacity var(--motion-fast) var(--motion-ease);
 }
 .favorite.is-favorite,
 .picture:hover .favorite,
@@ -562,9 +537,6 @@ footer > span:first-child {
   background: transparent;
   color: var(--muted, #7f8973);
 }
-.icon-button:hover {
-  background: var(--tint, #e6e9de);
-}
 .viewer-image {
   position: relative;
   margin: 0 13px;
@@ -637,8 +609,9 @@ footer > span:first-child {
   .viewer-next {
     transform: translateX(var(--arrow-offset));
     transition:
-      opacity 180ms ease-out,
-      transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+      var(--state-transition),
+      opacity var(--motion-fast) var(--motion-ease),
+      transform var(--motion-surface) var(--motion-ease);
   }
 }
 .viewer-info {
@@ -647,21 +620,6 @@ footer > span:first-child {
   align-items: center;
   justify-content: space-between;
   gap: 20px;
-}
-.image-name {
-  font-size: 20px;
-  font-weight: 450;
-  letter-spacing: -0.5px;
-  color: var(--heading, #46513b);
-  background: transparent;
-  border: 0;
-  width: 100%;
-  min-width: 0;
-  padding: 4px;
-}
-.image-name:focus {
-  outline: 0;
-  border-bottom: 1px solid var(--accent-soft, #a6b692);
 }
 .viewer-actions {
   display: flex;
@@ -688,9 +646,6 @@ footer > span:first-child {
   font-size: var(--text-small);
   color: var(--muted, #748364);
   padding: 5px 0;
-}
-.text-button:hover {
-  color: var(--accent-hover, #35452b);
 }
 .recipient {
   max-width: var(--page-max-width);

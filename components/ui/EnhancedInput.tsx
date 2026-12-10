@@ -17,6 +17,7 @@ import {
 
 // PixB UI
 import { Input as HeroInput } from '@/components/ui/primitives';
+import { IconButton } from '@/components/ui/ShelfButtons';
 import { useTranslations } from 'next-intl';
 
 // Icons
@@ -315,14 +316,13 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
             <>
               <div className="flex items-center gap-2">
                 {(showGenerateButton || onGenerate) && (
-                  <button
-                    type="button"
+                  <IconButton
                     aria-label={tc('generate')}
                     onClick={handleGeneratePassword}
-                    className="hover:cursor-pointer text-foreground/60 hover:text-foreground transition-colors"
+                    className="auth-password-toggle"
                   >
                     <Shuffle size={16} />
-                  </button>
+                  </IconButton>
                 )}
                 {showPasswordStrength && (
                   <PasswordStrengthIndicator
@@ -331,20 +331,18 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
                   />
                 )}
                 {isClearable && (props.value as string) !== '' && (
-                  <button
-                    type="button"
+                  <IconButton
                     aria-label={tc('clear')}
                     onClick={handleClear}
-                    className="hover:cursor-pointer text-foreground/60 hover:text-foreground transition-colors"
+                    className="auth-password-toggle"
                   >
                     <X size={16} />
-                  </button>
+                  </IconButton>
                 )}
                 {showRevealToggle && type === 'password' && (
-                  <button
-                    type="button"
+                  <IconButton
                     onClick={handleRevealToggle}
-                    className="hover:cursor-pointer text-foreground/60 hover:text-foreground transition-colors"
+                    className="auth-password-toggle"
                     aria-label={tc(
                       confirmation
                         ? isRevealed
@@ -358,7 +356,7 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
                     aria-controls={props.id || props.name}
                   >
                     {isRevealed ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
+                  </IconButton>
                 )}
                 {endContent}
               </div>

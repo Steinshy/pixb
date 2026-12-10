@@ -28,11 +28,11 @@ vi.mock('next-intl', () => ({
 }));
 vi.mock('@/components/profile/SecuritySettingsModals', () => ({
   SecuritySettingsModals: ({
-    onRecoveryCloseAutoFocus,
+    recoveryReturnFocusRef,
   }: {
-    onRecoveryCloseAutoFocus: (event: Event) => void;
+    recoveryReturnFocusRef: React.RefObject<HTMLElement | null>;
   }) => (
-    <button type="button" onClick={(event) => onRecoveryCloseAutoFocus(event.nativeEvent)}>
+    <button type="button" onClick={() => recoveryReturnFocusRef.current?.focus()}>
       recovery dialog closed
     </button>
   ),

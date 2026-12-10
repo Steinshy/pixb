@@ -54,6 +54,7 @@ import {
 import { CollectionShareDialog } from './CollectionShareDialog';
 import { CollectionShareMenu } from './CollectionShareMenu';
 import { CollectionMembershipList } from './CollectionMembershipList';
+import { interactionAt, returnFocus, type Interaction } from '@/lib/utils/focusReturn';
 type Action = 'rename' | 'delete' | 'organize' | 'editCollection' | 'deleteCollection' | null;
 
 function AffectedFiles({ files }: { files: LibraryFile[] }) {
@@ -127,20 +128,20 @@ export function Library({
   const initialContext = useRef({ favorites, collectionId });
   const initialCollections = useRef(Boolean(initialData) && serverHydration);
   const sharingFilter = useRef<HTMLButtonElement>(null);
-  const clipboardFocus = useRef<HTMLElement | null>(null);
+  const clipboardFocus = useRef<{ target: HTMLElement; interaction: Interaction } | null>(null);
   const typeFilters = useRef<HTMLDivElement>(null);
   // A client navigation to another collection must never show the previous one's details.
   const activeCollection = collection?.id === collectionId ? collection : undefined;
   useLayoutEffect(() => {
     if (busy || collectionSharingOperation) return;
-    const target = clipboardFocus.current;
+    const restore = clipboardFocus.current;
     clipboardFocus.current = null;
     if (
-      target?.isConnected &&
-      !target.closest('[inert]') &&
+      restore?.target.isConnected &&
+      !restore.target.closest('[inert]') &&
       document.activeElement === document.body
     ) {
-      target.focus({ preventScroll: true });
+      returnFocus(restore.target, restore.interaction);
     }
   }, [busy, collectionSharingOperation]);
   useEffect(() => {
@@ -341,6 +342,7 @@ export function Library({
       const focused = (
         document.activeElement === document.body ? origin : document.activeElement
       ) as HTMLElement;
+      const interaction = interactionAt(focused);
       input.value = value;
       input.readOnly = true;
       input.style.position = 'fixed';
@@ -355,7 +357,7 @@ export function Library({
         return false;
       } finally {
         input.remove();
-        clipboardFocus.current = focused;
+        clipboardFocus.current = { target: focused, interaction };
       }
     }
   }
@@ -1038,51 +1040,53 @@ export function Library({
               {actionError && <FormError message={actionError} />}
             </div>
           ) : (
-            <form className="shelf-form" onSubmit={perform}>
-              {actionError && <FormError message={actionError} />}
-              {action === 'delete' ? (
-                <>
-                  <AffectedFiles files={targetFiles} />
-                  <p>{t('deleteWarning')}</p>
-                </>
-              ) : action === 'deleteCollection' ? (
-                <p>
-                  <strong>{activeCollection?.name || t('collections')}</strong>
-                  <br />
-                  {t('deleteCollectionHint')}
-                </p>
-              ) : (
-                <>
-                  <Input
-                    label={t(action === 'editCollection' ? 'collectionTitle' : 'fileName')}
-                    required
-                    maxLength={action === 'editCollection' ? COLLECTION_NAME_MAX_LENGTH : 255}
-                    description={
-                      action === 'editCollection'
-                        ? t('collectionNameLength', {
-                            count: name.length,
-                            max: COLLECTION_NAME_MAX_LENGTH,
-                          })
-                        : undefined
-                    }
-                    value={name}
-                    onValueChange={setName}
-                  />
-                  {action === 'editCollection' && (
-                    <Textarea
-                      label={t('collectionDescription')}
-                      description={t('collectionDescriptionHint', {
-                        count: collectionDescription.length,
-                        max: COLLECTION_DESCRIPTION_MAX_LENGTH,
-                      })}
-                      rows={8}
-                      maxLength={COLLECTION_DESCRIPTION_MAX_LENGTH}
-                      value={collectionDescription}
-                      onValueChange={setCollectionDescription}
+            <form className="shelf-form dialog-layout-body" onSubmit={perform}>
+              <div className="dialog-scroll-body">
+                {actionError && <FormError message={actionError} />}
+                {action === 'delete' ? (
+                  <>
+                    <AffectedFiles files={targetFiles} />
+                    <p>{t('deleteWarning')}</p>
+                  </>
+                ) : action === 'deleteCollection' ? (
+                  <p>
+                    <strong>{activeCollection?.name || t('collections')}</strong>
+                    <br />
+                    {t('deleteCollectionHint')}
+                  </p>
+                ) : (
+                  <>
+                    <Input
+                      label={t(action === 'editCollection' ? 'collectionTitle' : 'fileName')}
+                      required
+                      maxLength={action === 'editCollection' ? COLLECTION_NAME_MAX_LENGTH : 255}
+                      description={
+                        action === 'editCollection'
+                          ? t('collectionNameLength', {
+                              count: name.length,
+                              max: COLLECTION_NAME_MAX_LENGTH,
+                            })
+                          : undefined
+                      }
+                      value={name}
+                      onValueChange={setName}
                     />
-                  )}
-                </>
-              )}
+                    {action === 'editCollection' && (
+                      <Textarea
+                        label={t('collectionDescription')}
+                        description={t('collectionDescriptionHint', {
+                          count: collectionDescription.length,
+                          max: COLLECTION_DESCRIPTION_MAX_LENGTH,
+                        })}
+                        rows={8}
+                        maxLength={COLLECTION_DESCRIPTION_MAX_LENGTH}
+                        value={collectionDescription}
+                        onValueChange={setCollectionDescription}
+                      />
+                    )}
+                  </>
+                )}
+              </div>
               <div className="dialog-actions">
                 <Button isDisabled={busy} onPress={closeAction}>
                   {tc('cancel')}

@@ -1407,6 +1407,9 @@ describe('collection creation and recovery', () => {
     const dialog = screen.getByRole('dialog', { name: messages.shelf.newCollection });
     expect(dialog).toHaveClass('mobile-sheet');
     expect(within(dialog).getByRole('button', { name: 'Create' })).toBeDisabled();
+    expect(dialog.querySelector('.dialog-actions')?.previousElementSibling).toHaveClass(
+      'dialog-scroll-body',
+    );
     fireEvent.change(screen.getByRole('textbox', { name: /^Collection name/ }), {
       target: { value: 'Summer' },
     });

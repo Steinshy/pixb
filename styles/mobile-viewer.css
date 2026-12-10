@@ -267,15 +267,13 @@
   .mobile-viewer-caption,
   .mobile-viewer-sheet-actions :is(button, a) {
     transition:
+      var(--state-transition),
       background-color var(--motion-fast) var(--motion-ease),
-      color var(--motion-fast) var(--motion-ease),
-      transform var(--motion-surface) var(--motion-settle);
-  }
-  .mobile-viewer-actions :is(button, a):active {
-    transform: scale(0.96);
+      color var(--motion-fast) var(--motion-ease);
   }
   .mobile-viewer-pagination button {
     transition:
+      var(--state-transition),
       opacity var(--motion-fast) var(--motion-ease),
       background-color var(--motion-fast) var(--motion-ease);
   }

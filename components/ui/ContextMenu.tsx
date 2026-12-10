@@ -9,6 +9,7 @@ import { FC, JSX, useEffect, useMemo, useRef, useState, memo } from 'react';
 
 // Third-party
 import { createPortal } from 'react-dom';
+import { returnFocus } from '@/lib/utils/focusReturn';
 
 // Contexts
 import { usePortalContainer } from '@/lib/contexts/PortalContainerContext';
@@ -129,7 +130,7 @@ const ContextMenu: FC<ContextMenuProps> = ({
       switch (event.key) {
         case 'Escape':
           event.preventDefault();
-          openerRef.current?.focus({ preventScroll: true });
+          returnFocus(openerRef.current, 'keyboard');
           onCloseRef.current();
           break;
         case 'ArrowDown': {
@@ -182,13 +183,13 @@ const ContextMenu: FC<ContextMenuProps> = ({
     if (disabled) return 'opacity-40 cursor-not-allowed';
     switch (variant) {
       case 'danger':
-        return 'cursor-pointer text-danger hover:bg-danger/10';
+        return 'cursor-pointer text-danger';
       case 'warning':
-        return 'cursor-pointer text-warning hover:bg-warning/10';
+        return 'cursor-pointer text-warning';
       case 'primary':
-        return 'cursor-pointer text-primary hover:bg-primary/10';
+        return 'cursor-pointer text-primary';
       default:
-        return 'cursor-pointer text-foreground/80 hover:bg-content2 hover:text-foreground';
+        return 'cursor-pointer text-foreground/80';
     }
   };
 

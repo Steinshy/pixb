@@ -24,12 +24,17 @@ function message(property) {
 }
 
 export default {
-  plugins: ['./lint/stylelint-pixb.mjs', './lint/stylelint-single-focus.mjs'],
+  plugins: [
+    './lint/stylelint-pixb.mjs',
+    './lint/stylelint-single-focus.mjs',
+    './lint/stylelint-shared-states.mjs',
+  ],
   ignoreFiles: ['site/**', 'node_modules/**', '.next*/**', 'coverage/**', 'storage/**'],
   defaultSeverity: 'warning',
   rules: {
     'pixb/no-hover-scale': true,
     'pixb/single-focus-indicator': true,
+    'pixb/shared-interaction-states': true,
     'declaration-property-value-disallowed-list': [{ ...glow, ...motion }, { message }],
   },
   overrides: [
@@ -37,6 +42,11 @@ export default {
       // The motion tokens and the transitions built from them live here.
       files: ['styles/motion.css'],
       rules: { 'declaration-property-value-disallowed-list': [glow, { message }] },
+    },
+    {
+      // The one shared hover, focus and press rule.
+      files: ['styles/interactions.css'],
+      rules: { 'pixb/shared-interaction-states': null },
     },
   ],
 };

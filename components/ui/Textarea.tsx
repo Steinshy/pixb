@@ -49,7 +49,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           id={textareaId}
           disabled={isDisabled}
           className={clsx(
-            'pixb-field-control pixb-textarea min-h-24 w-full resize-y rounded-md border border-divider px-3 py-2 text-base text-foreground outline-none transition-colors placeholder:text-foreground/60 disabled:opacity-50',
+            'pixb-field-control pixb-textarea min-h-24 w-full resize-y rounded-md border border-divider px-3 py-2 text-base text-foreground transition-colors placeholder:text-foreground/60 disabled:opacity-50',
             isInvalid && 'border-danger/60 bg-danger/10',
             classNames?.input,
           )}

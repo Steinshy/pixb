@@ -1,6 +1,7 @@
 'use client';
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { MenuContent } from '@/components/ui/MenuContent';
 import { CalendarArrowDown, CalendarArrowUp, Check, ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useRef } from 'react';
@@ -53,7 +54,7 @@ export function LibrarySort({
         </button>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
+        <MenuContent
           className="library-sort-menu staggered-menu"
           align="end"
           sideOffset={6}
@@ -80,7 +81,7 @@ export function LibrarySort({
               );
             })}
           </DropdownMenu.RadioGroup>
-        </DropdownMenu.Content>
+        </MenuContent>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );

@@ -614,7 +614,6 @@
     "collectionShareStoppedDescription": "L’ancien lien ne fonctionne plus.",
     "collectionShareFailed": "Impossible de mettre à jour le lien de la collection. Réessayez.",
     "collectionShareEmptyTitle": "Rien n’est encore partagé ici",
-    "collectionShareEmptyHint": "Les fichiers ajoutés à cette collection apparaîtront ici.",
     "sharedCollectionUnavailableHint": "Ce lien de collection est peut-être incorrect ou la collection n’est peut-être plus partagée.",
     "loadMore": "Afficher plus",
     "fileDetails": "{size} · {type}",

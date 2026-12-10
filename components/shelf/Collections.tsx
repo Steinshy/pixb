@@ -157,20 +157,22 @@ export function Collections({ initialCollections }: { initialCollections?: Colle
           // Dialog withholds onClose while canClose is false.
           onClose={() => setOpen(false)}
         >
-          <form className="shelf-form" onSubmit={create}>
-            {error && <FormError message={error} />}
-            <Input
-              label={t('collectionName')}
-              autoComplete="off"
-              required
-              maxLength={COLLECTION_NAME_MAX_LENGTH}
-              description={t('collectionNameLength', {
-                count: name.length,
-                max: COLLECTION_NAME_MAX_LENGTH,
-              })}
-              value={name}
-              onValueChange={setName}
-            />
+          <form className="shelf-form dialog-layout-body" onSubmit={create}>
+            <div className="dialog-scroll-body">
+              {error && <FormError message={error} />}
+              <Input
+                label={t('collectionName')}
+                autoComplete="off"
+                required
+                maxLength={COLLECTION_NAME_MAX_LENGTH}
+                description={t('collectionNameLength', {
+                  count: name.length,
+                  max: COLLECTION_NAME_MAX_LENGTH,
+                })}
+                value={name}
+                onValueChange={setName}
+              />
+            </div>
             <div className="dialog-actions">
               <Button isDisabled={busy} onPress={() => setOpen(false)}>
                 {tc('cancel')}

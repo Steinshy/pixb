@@ -1,4 +1,442 @@
-/* Feedback shares the same palette in both themes, without adding resting chrome. */
+/* One interaction language. A control answers hover, press and an open menu by what it looks like
+   at rest, and keyboard focus always the same way:
+   - Bordered controls (fields, cards, tiles, permission rows, unticked checkboxes, radios): the
+     border turns into a 2px accent ring.
+   - Borderless controls (icon buttons, tabs, filters, plain buttons, nav rows): a soft tint.
+   - Accent-filled controls (primary buttons, ticked checkboxes, switches that are on): the fill
+     deepens.
+   - Keyboard focus: the 2px accent ring on every control, whatever its kind.
+   The ring is drawn just inside the edge, so it covers a resting 1px border and nothing shifts;
+   while it shows, the border itself clears, so a control never shows two indicators. Press adds
+   the shared press-in. Composite controls (fields, permission rows, tiles) answer as one item,
+   and a toggle answers when its label is hovered or pressed.
+
+   The only exceptions, each for its reason:
+   1. Accent-filled buttons carry their focus ring on their outer edge instead, because an
+      accent ring cannot be seen on an accent fill.
+   2. Menu options show the highlighted row: in a menu the highlighted row is both the hovered
+      and the focused one, and it follows arrow keys and pointer alike.
+   3. Text buttons, text disclosures and links inside text turn accent and underlined on hover
+      and press, because a box around words reads as broken. Their focus ring sits just outside
+      them, because they have no padding and a ring inside would cut through the letters.
+   4. A selected tile keeps an accent ring, stronger than the hover ring, with its checkmark.
+   5. Surfaces you look at rather than press (a focusable scroll list, the photo stage) answer
+      keyboard focus only.
+   Focus that only moves to announce something (tabindex="-1": headings, error summaries) is
+   not a control and shows no ring.
+   State feedback has to win over every resting surface, so tint, fill and the cleared
+   border are !important; the pixb/shared-interaction-states lint rule keeps all other state
+   styling out of the codebase. */
+
+/* The ring color a state turns on. It does not inherit, so a hovered tile never rings the heart
+   inside it; an overlay that draws a ring for its control asks for it explicitly. */
+@property --ring {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+:where(
+  button,
+  a[href],
+  summary,
+  select,
+  textarea,
+  [role='button'],
+  [role='tab'],
+  [role='switch'],
+  [role='checkbox'],
+  [role='radio'],
+  [role='slider'],
+  [tabindex='0'],
+  .pixb-field-control,
+  .key-permission,
+  .select-file,
+  .picture,
+  .settings-instance-radio-mark
+):where(
+  :not(
+    [role^='menuitem'],
+    [role='option'],
+    .pixb-field-control > button[data-field-trigger],
+    .picture-open
+  )
+) {
+  outline: var(--focus-ring-width) solid var(--ring);
+  outline-offset: var(--state-ring-offset);
+  transition:
+    var(--state-transition),
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease),
+    color var(--motion-fast) var(--motion-ease);
+}
+
+/* A tile's photo, a collection's cover, the avatar's own border, the upload button's storage fill,
+   the photo on its stage and the box a gallery checkbox draws on small screens cover their edge,
+   so the same ring is drawn on an overlay above them. */
+:where(
+  .picture,
+  .collection-card,
+  .account-trigger,
+  .upload-button[data-limited='true'],
+  .recipient-image-stage
+) {
+  position: relative;
+  outline-color: transparent;
+}
+:where(
+  .picture,
+  .collection-card,
+  .account-trigger,
+  .upload-button[data-limited='true'],
+  .recipient-image-stage
+)::after,
+:where(.library-gallery .select-file)::before {
+  --ring: inherit;
+  outline: var(--focus-ring-width) solid var(--ring);
+  outline-offset: var(--state-ring-offset);
+  transition:
+    outline-color var(--motion-fast) var(--motion-ease),
+    background-color var(--motion-fast) var(--motion-ease),
+    border-color var(--motion-fast) var(--motion-ease);
+}
+:where(
+  .picture,
+  .collection-card,
+  .account-trigger,
+  .upload-button[data-limited='true'],
+  .recipient-image-stage
+)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* The card's overlay spans its border too, so the ring covers that border exactly. */
+:where(.collection-card)::after {
+  inset: -1px;
+}
+
+/* Exception 1: the focus ring sits on the outer edge of accent-filled buttons. */
+:where(
+  .primary-button,
+  .auth-submit,
+  .upload-button:not([data-limited='true']),
+  .collection-share-trigger[data-shared='true'],
+  .mobile-viewer-share
+) {
+  --state-ring-offset: 0px;
+}
+
+/* Bordered: hover, press and an open menu turn the border into the ring. */
+@media (hover: hover) and (pointer: fine) {
+  :where(
+      .key-permission,
+      .picture,
+      .collection-card,
+      .drop-card,
+      .auth-passkey,
+      .settings-section-trigger,
+      .settings-role-trigger,
+      .sharing-filter,
+      .account-trigger,
+      .theme-toggle,
+      .upload-button[data-limited='true'],
+      .pixb-slider-thumb,
+      .pixb-checkbox:not([data-state='checked']),
+      .select-file:not(:has(input:checked))
+    ):where(:not(:disabled, [aria-disabled='true'], :has(input:disabled))):hover,
+  :where(.pixb-field-control):where(
+      :has(> :is(input, textarea):enabled:not([readonly])),
+      :has(> button[data-field-trigger]:enabled)
+    ):hover,
+  :where(label:not(:has(:disabled))):hover .pixb-checkbox:not([data-state='checked']),
+  :where(.settings-instance-option:not(:has(:disabled))):hover .settings-instance-radio-mark {
+    --ring: var(--state-ring);
+    border-color: transparent !important;
+  }
+}
+:where(
+    .key-permission,
+    .collection-card,
+    .drop-card,
+    .auth-passkey,
+    .settings-section-trigger,
+    .settings-role-trigger,
+    .sharing-filter,
+    .account-trigger,
+    .theme-toggle,
+    .upload-button[data-limited='true'],
+    .pixb-slider-thumb,
+    .pixb-checkbox:not([data-state='checked']),
+    .select-file:not(:has(input:checked))
+  ):where(:not(:disabled, [aria-disabled='true'], :has(input:disabled))):is(
+    :active,
+    [aria-haspopup][aria-expanded='true']
+  ),
+:where(.picture):has(> .picture-open:active),
+:where(label:not(:has(:disabled))):active .pixb-checkbox:not([data-state='checked']),
+:where(.settings-instance-option:not(:has(:disabled))):active .settings-instance-radio-mark {
+  --ring: var(--state-ring);
+  border-color: transparent !important;
+}
+
+/* Accent-filled: hover, press and an open menu deepen the fill. */
+@media (hover: hover) and (pointer: fine) {
+  :where(
+      .primary-button,
+      .auth-submit,
+      .upload-button:not([data-limited='true']),
+      .collection-share-trigger[data-shared='true'],
+      .mobile-viewer-share,
+      .pixb-switch[aria-checked='true'],
+      .pixb-checkbox[data-state='checked']
+    ):where(:not(:disabled, [aria-disabled='true'])):hover,
+  :where(label:not(:has(:disabled))):hover .pixb-checkbox[data-state='checked'],
+  :where(.library-gallery .select-file:has(input:checked)):hover::before,
+  :where(.select-file:has(input:checked)):hover {
+    border-color: var(--accent-hover) !important;
+    background-color: var(--accent-hover) !important;
+  }
+}
+:where(
+    .primary-button,
+    .auth-submit,
+    .upload-button:not([data-limited='true']),
+    .collection-share-trigger[data-shared='true'],
+    .mobile-viewer-share,
+    .pixb-switch[aria-checked='true'],
+    .pixb-checkbox[data-state='checked']
+  ):where(:not(:disabled, [aria-disabled='true'])):is(
+    :active,
+    [aria-haspopup][aria-expanded='true']
+  ),
+:where(label:not(:has(:disabled))):active .pixb-checkbox[data-state='checked'],
+:where(.library-gallery .select-file:has(input:checked)):active::before,
+:where(.select-file:has(input:checked)):active {
+  border-color: var(--accent-hover) !important;
+  background-color: var(--accent-hover) !important;
+}
+
+/* On small screens the gallery checkbox is a bare touch area around its drawn box: the box answers,
+   the area never does. */
+@media (max-width: 700px) {
+  :where(.library-gallery .select-file) {
+    outline-color: transparent;
+  }
+  :where(.library-gallery .select-file:has(input:checked)):is(:hover, :active) {
+    background-color: transparent !important;
+  }
+}
+
+/* Borderless: hover, press and an open menu tint the surface. The current page, the chosen
+   filter and other selected states keep their own look. */
+@media (hover: hover) and (pointer: fine) {
+  :where(button, a[href], summary, [role='button'], [role='tab'], [role='switch']):where(
+      :not(
+        [role^='menuitem'],
+        [role='option'],
+        .pixb-field-control > button[data-field-trigger],
+        .picture-open,
+        .text-button,
+        :is(p, .form-error, .settings-instance-detail) a,
+        .settings-device-details summary,
+        .recipient-image-stage,
+        .collection-card,
+        .drop-card,
+        .auth-passkey,
+        .settings-section-trigger,
+        .settings-role-trigger,
+        .sharing-filter,
+        .account-trigger,
+        .theme-toggle,
+        .upload-button,
+        .primary-button,
+        .auth-submit,
+        .collection-share-trigger[data-shared='true'],
+        .mobile-viewer-share,
+        .pixb-checkbox,
+        .pixb-switch[aria-checked='true'],
+        .active,
+        .chosen,
+        [aria-current='page'],
+        [aria-current='true'],
+        :disabled,
+        [aria-disabled='true']
+      )
+    ):hover {
+    background-color: var(--tint-hover) !important;
+  }
+}
+:where(button, a[href], summary, [role='button'], [role='tab'], [role='switch']):where(
+    :not(
+      [role^='menuitem'],
+      [role='option'],
+      .pixb-field-control > button[data-field-trigger],
+      .picture-open,
+      .text-button,
+      :is(p, .form-error, .settings-instance-detail) a,
+      .settings-device-details summary,
+      .recipient-image-stage,
+      .collection-card,
+      .drop-card,
+      .auth-passkey,
+      .settings-section-trigger,
+      .settings-role-trigger,
+      .sharing-filter,
+      .account-trigger,
+      .theme-toggle,
+      .upload-button,
+      .primary-button,
+      .auth-submit,
+      .collection-share-trigger[data-shared='true'],
+      .mobile-viewer-share,
+      .pixb-checkbox,
+      .pixb-switch[aria-checked='true'],
+      .active,
+      .chosen,
+      [aria-current='page'],
+      [aria-current='true'],
+      :disabled,
+      [aria-disabled='true']
+    )
+  ):is(:active, [aria-haspopup][aria-expanded='true']) {
+  background-color: var(--tint-hover) !important;
+}
+
+/* Keyboard focus: the ring on every control. */
+:where(
+    button,
+    a[href],
+    summary,
+    select,
+    textarea,
+    [role='button'],
+    [role='tab'],
+    [role='switch'],
+    [role='checkbox'],
+    [role='radio'],
+    [role='slider'],
+    [tabindex='0']
+  ):where(
+    :not(
+      [role^='menuitem'],
+      [role='option'],
+      .pixb-field-control > button[data-field-trigger],
+      .picture-open
+    )
+  ):focus-visible,
+:where(.pixb-field-control):has(> :is(input, textarea, button[data-field-trigger]):focus-visible),
+:where(.key-permission, .select-file):has(input:focus-visible),
+:where(.picture):has(> .picture-open:focus-visible),
+:where(.settings-instance-option):has(input:focus-visible) .settings-instance-radio-mark {
+  --ring: var(--state-ring);
+  border-color: transparent !important;
+}
+:where(.library-gallery .select-file):where(:hover, :active, :has(input:focus-visible))::before {
+  border-color: transparent;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :where(
+      button,
+      a[href],
+      summary,
+      [role='button'],
+      [role='tab'],
+      [role='switch'],
+      [role='checkbox'],
+      [role='radio'],
+      .key-permission
+    ):where(
+      :not(
+        [role^='menuitem'],
+        [role='option'],
+        .pixb-field-control > button[data-field-trigger],
+        .picture-open,
+        .text-button,
+        :is(p, .form-error, .settings-instance-detail) a, .settings-device-details summary,
+        .recipient-image-stage,
+        :disabled,
+        [aria-disabled='true'],
+        :has(input:disabled)
+      )
+    ):active,
+  :where(.picture):has(> .picture-open:active),
+  /* Revealed tile controls set their own scale, so the press-in has to outrank it. */
+  .library-gallery :is(.favorite, .select-file):not(:disabled):active {
+    scale: var(--press-scale);
+  }
+}
+
+/* Exception 4: selection outranks hover, focus and press on a tile. */
+.picture.selected-card {
+  --ring: var(--accent);
+}
+
+/* Exception 2: menu options highlight their row. */
+:where([role^='menuitem'], [role='option']) {
+  outline: none;
+}
+:where([role^='menuitem'], [role='option']):where([data-highlighted], :focus-visible) {
+  background-color: var(--panel) !important;
+  color: var(--heading) !important;
+}
+@media (hover: hover) and (pointer: fine) {
+  :where([role^='menuitem'], [role='option']):where(:not([data-disabled], :disabled)):hover {
+    background-color: var(--panel) !important;
+    color: var(--heading) !important;
+  }
+}
+
+/* Exception 3: words turn accent and underlined instead of wearing a box, and their focus ring
+   clears the letters. */
+:where(
+  .text-button,
+  :is(p, .form-error, .settings-instance-detail) a,
+  .settings-device-details summary
+) {
+  --state-ring-offset: var(--link-ring-offset);
+  border-radius: var(--space-compact);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(
+      .text-button,
+      :is(p, .form-error, .settings-instance-detail) a,
+      .settings-device-details summary
+    ):where(:not(:disabled)):hover {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: var(--link-underline-offset);
+  }
+}
+:is(
+    .text-button,
+    :is(p, .form-error, .settings-instance-detail) a,
+    .settings-device-details summary
+  ):where(:not(:disabled)):active {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+
+/* Announced, not operated: these take focus only so it can be read out. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+/* Composite controls: the wrapper carries the ring, never the field inside it. */
+.pixb-field-control > :is(input, textarea, button[data-field-trigger]):focus {
+  outline: none;
+}
+.key-permission input:focus,
+.select-file input:focus,
+.settings-instance-option input:focus,
+.picture-open:focus {
+  outline: none;
+}
+
 .locale {
   display: inline-grid;
   place-items: center;
@@ -6,52 +444,16 @@
   min-height: 32px;
   border-radius: 8px;
 }
-.locale,
-.account-trigger,
-.theme-toggle,
-.theme-toggle-face,
-.settings-nav button,
-.pixb-field-control {
-  transition:
-    background-color 140ms,
-    color 140ms,
-    border-color 140ms,
-    box-shadow 140ms,
-    transform 140ms var(--motion-ease);
-}
 .pixb-field-control {
   min-height: var(--field-height);
   border-radius: var(--field-radius);
   background: var(--raised);
   color: var(--heading);
-  outline: var(--focus-ring-width) solid transparent;
-  outline-offset: 0;
   transition:
+    var(--state-transition),
     background-color var(--motion-fast) var(--motion-ease),
     border-color var(--motion-fast) var(--motion-ease),
-    color var(--motion-fast) var(--motion-ease),
-    outline-color var(--motion-fast) var(--motion-ease);
-}
-.pixb-field-control > :is(input, button[data-field-trigger]):focus,
-textarea.pixb-field-control:focus {
-  outline: none;
-  box-shadow: none;
-}
-.pixb-field-control:has(> input):focus-within,
-textarea.pixb-field-control:focus-visible,
-:root:not([data-focus-modality='pointer'])
-  body
-  .pixb-field-control:has(> button[data-field-trigger]:focus-visible) {
-  border-color: transparent;
-  outline: var(--focus-ring-width) solid var(--accent-soft);
-  outline-offset: 0;
-  box-shadow: none;
-}
-.pixb-checkbox:focus-visible,
-.pixb-slider-thumb:focus-visible,
-.pixb-switch:focus-visible {
-  outline: var(--focus-ring-width) solid var(--accent-soft);
-  outline-offset: var(--space-compact);
+    color var(--motion-fast) var(--motion-ease);
 }
 .pixb-switch {
   position: relative;
@@ -62,10 +464,16 @@ textarea.pixb-field-control:focus-visible,
   border: 0;
   border-radius: var(--switch-height);
   background: var(--border);
-  transition: background-color var(--motion-fast) var(--motion-ease);
+  transition:
+    var(--state-transition),
+    background-color var(--motion-fast) var(--motion-ease);
 }
 .pixb-switch[aria-checked='true'] {
   background: var(--accent);
+}
+/* A ticked checkbox keeps a deeper edge around its fill. */
+.pixb-checkbox[data-state='checked'] {
+  border-color: var(--accent-hover);
 }
 .pixb-switch-thumb {
   display: block;
@@ -101,11 +509,6 @@ textarea.pixb-field-control:focus-visible,
   border-radius: inherit;
   pointer-events: none;
 }
-.account-trigger,
-.shelf > .topbar > .theme-toggle > .theme-toggle-face {
-  outline: var(--focus-ring-width) solid var(--header-ring, transparent);
-  outline-offset: 0;
-}
 .pixb-input-wrapper > svg,
 .pixb-input-wrapper > .pixb-number-actions ~ svg {
   flex-shrink: 0;
@@ -131,100 +534,8 @@ textarea.pixb-field-control:focus-visible,
   margin: 0;
   appearance: none;
 }
-.account-trigger,
-.shelf > .topbar > .theme-toggle {
-  box-shadow: none;
-}
-.shelf > .topbar > .theme-toggle {
-  outline: none;
-}
-.account-trigger:focus-visible,
-.account-trigger[data-state='open'],
-.shelf > .topbar > .theme-toggle[data-state='open'],
-.shelf > .topbar > .theme-toggle:focus-visible {
-  --header-ring: var(--accent-soft);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .settings-section-trigger:hover {
-    border-color: var(--accent-soft);
-    background: var(--panel);
-  }
-  .locale:hover {
-    background: var(--tint-hover);
-    color: var(--heading);
-  }
-  .theme-toggle:hover {
-    color: var(--heading);
-  }
-  .theme-toggle:hover > .theme-toggle-face {
-    background: var(--tint-hover);
-    border-color: var(--accent-soft);
-  }
-  .account-trigger:hover,
-  .shelf > .topbar > .theme-toggle:hover {
-    --header-ring: var(--accent-soft);
-  }
-  .shelf > .topbar > .theme-toggle:hover {
-    color: var(--muted);
-  }
-  .shelf > .topbar > .theme-toggle:hover > .theme-toggle-face {
-    background: var(--raised);
-    border-color: var(--border);
-  }
-  .settings-nav button:hover {
-    background: var(--tint-hover);
-    color: var(--heading);
-  }
-  .tabs a:not(.active):hover,
-  .filters button:not(.chosen):hover {
-    background: var(--tint);
-    color: var(--heading);
-  }
-  .pixb-field-control:not([class~='border-danger/60']):not(:has([aria-invalid='true'])):has(
-      :is(input, textarea):enabled:not([readonly])
-    ):hover:not(:focus-within),
-  textarea.pixb-field-control:not([class~='border-danger/60']):not(
-      [aria-invalid='true']
-    ):enabled:not([readonly]):hover:not(:focus-visible) {
-    border-color: var(--accent-soft);
-  }
-  .library-search:hover .library-search-control > svg {
-    color: var(--accent);
-  }
-  .button:not(.primary-button):not(.upload-button):not(:disabled):hover,
-  .icon-button:not(:disabled):hover,
-  .favorite:hover {
-    background: var(--tint-hover);
-  }
-  .icon-button:not(:disabled):hover,
-  .favorite:hover {
-    color: var(--accent);
-  }
-  .text-button:not(:disabled):hover {
-    text-decoration: underline;
-    text-underline-offset: 3px;
-  }
-  .library-sort-trigger:hover,
-  .library-sort-trigger:hover svg {
-    color: var(--accent);
-  }
-  .select-file:hover {
-    outline: var(--focus-ring-width) solid var(--accent-soft);
-    outline-offset: 2px;
-  }
-}
 
 @media (prefers-reduced-motion: reduce) {
-  .locale,
-  .account-trigger,
-  .theme-toggle,
-  .theme-toggle-face,
-  .settings-nav button,
-  .pixb-field-control {
-    transition: none;
-  }
-  .pixb-switch,
   .pixb-switch-thumb {
     transition: none;
   }

@@ -12,6 +12,7 @@ import { MotionGrid } from '@/components/ui/MotionGrid';
 import { Brand } from './Brand';
 import { ThemeToggle } from './AppearanceControls';
 import { SiteFooter } from './SiteFooter';
+import { LibraryEmptyState } from './LibraryEmptyState';
 import { MediaCard } from './MediaCard';
 import { DesktopMediaViewer } from './ViewerMedia';
 import { MobileLibraryViewer } from './MobileLibraryViewer';
@@ -106,7 +107,7 @@ export function RecipientCollection({ collection }: { collection: PublicCollecti
           {collection.description && (
             <p className="recipient-collection-description">{collection.description}</p>
           )}
-          <p>{t('collectionFileCount', { count })}</p>
+          {count > 0 && <p>{t('collectionFileCount', { count })}</p>}
         </section>
         {files.length ? (
           <MotionGrid
@@ -123,10 +124,7 @@ export function RecipientCollection({ collection }: { collection: PublicCollecti
             ))}
           </MotionGrid>
         ) : (
-          <div className="recipient-collection-empty">
-            <h2>{t('collectionShareEmptyTitle')}</h2>
-            <p>{t('collectionShareEmptyHint')}</p>
-          </div>
+          <LibraryEmptyState variant="collection" title={t('collectionShareEmptyTitle')} />
         )}
         {(hasMore || loadError) && (
           <div className="recipient-collection-more">

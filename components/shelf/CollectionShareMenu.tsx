@@ -1,6 +1,7 @@
 'use client';
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { MenuContent } from '@/components/ui/MenuContent';
 import { Copy, Link2, Link2Off, SlidersHorizontal } from 'lucide-react';
 import type { RefObject } from 'react';
 import { useTranslations } from 'next-intl';
@@ -36,7 +37,7 @@ export function CollectionShareMenu({
         </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
+        <MenuContent
           className="library-sort-menu collection-share-menu staggered-menu"
           align="end"
           sideOffset={8}
@@ -60,11 +61,7 @@ export function CollectionShareMenu({
                   <span className="menu-option-text">{t('collectionSharingSettings')}</span>
                 </span>
               </DropdownMenu.Item>
-              <DropdownMenu.Item
-                className="library-sort-option collection-share-menu-stop"
-                disabled={busy}
-                onSelect={onStop}
-              >
+              <DropdownMenu.Item className="library-sort-option" disabled={busy} onSelect={onStop}>
                 <span className="menu-option-label">
                   <Link2Off size={15} aria-hidden="true" />
                   <span className="menu-option-text">{t('collectionShareStop')}</span>
@@ -72,7 +69,7 @@ export function CollectionShareMenu({
               </DropdownMenu.Item>
             </>
           )}
-        </DropdownMenu.Content>
+        </MenuContent>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );

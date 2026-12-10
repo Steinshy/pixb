@@ -199,6 +199,66 @@ it('restores the last focused viewer control after an inert sheet closes', () =>
   expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
 });
 
+it('hands focus back with a ring only after keyboard use', () => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({ matches: true })),
+  );
+  function Harness() {
+    const [open, setOpen] = React.useState(false);
+    const [nested, setNested] = React.useState(false);
+    return (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <button onClick={() => setOpen(true)}>Open</button>
+        {open && (
+          <Dialog title="Edit" onClose={() => setOpen(false)} inactive={nested}>
+            <input aria-label="Name" />
+            <button onClick={() => setNested(true)}>Details</button>
+          </Dialog>
+        )}
+        {nested && (
+          <Dialog title="Details" onClose={() => setNested(false)}>
+            <button>Inner</button>
+          </Dialog>
+        )}
+      </NextIntlClientProvider>
+    );
+  }
+  render(<Harness />);
+  const opener = screen.getByRole('button', { name: 'Open' });
+  const focus = vi.spyOn(opener, 'focus');
+
+  // Mouse close from a text field: the opener takes focus quietly.
+  act(() => opener.focus());
+  fireEvent.click(opener);
+  const close = () => screen.getAllByRole('button', { name: 'Close' }).at(-1) as HTMLElement;
+  fireEvent.pointerDown(close());
+  fireEvent.click(close());
+  expect(opener).toHaveFocus();
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: false });
+
+  // Escape: the ring comes back with it.
+  fireEvent.click(opener);
+  fireEvent.keyDown(screen.getByRole('textbox', { name: 'Name' }), { key: 'Escape' });
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: true });
+
+  // Closing a nested dialog with the mouse returns quietly to the dialog below it.
+  fireEvent.click(opener);
+  const details = screen.getByRole('button', { name: 'Details' });
+  act(() => details.focus());
+  fireEvent.click(details);
+  const detailsFocus = vi.spyOn(details, 'focus');
+  // Browsers remove focus when its ancestor becomes inert; jsdom does not.
+  act(() => (document.activeElement as HTMLElement).blur());
+  fireEvent.pointerDown(close());
+  fireEvent.click(close());
+  expect(detailsFocus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: false });
+
+  // A press on the backdrop is a pointer close too.
+  fireEvent.mouseDown(document.querySelector('.modal-backdrop') as HTMLElement);
+  expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: false });
+});
+
 it.each([false, true])(
   'contains Tab when focus starts outside the active dialog (shift: %s)',
   (shiftKey) => {

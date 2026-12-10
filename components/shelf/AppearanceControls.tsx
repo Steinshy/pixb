@@ -4,6 +4,7 @@ import { useState, type ComponentPropsWithRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { MenuContent } from '@/components/ui/MenuContent';
 import { Check, ChevronDown, Languages, Monitor, Moon, Sun } from 'lucide-react';
 import { useTheme } from '@/lib/contexts/ThemeContext';
 import { themeModes } from '@/lib/utils/theme';
@@ -54,14 +55,14 @@ export function ThemeToggle() {
         </IconButton>
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content
-          className="library-sort-menu theme-menu staggered-menu"
+        <MenuContent
+          className="library-sort-menu staggered-menu"
           align="end"
           sideOffset={10}
           collisionPadding={12}
         >
           <ThemeOptions />
-        </DropdownMenu.Content>
+        </MenuContent>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
   );
@@ -81,8 +82,13 @@ export function AccountThemeOptions() {
           setExpanded((open) => !open);
         }}
       >
-        <button type="button" aria-label={t('appearance')} aria-expanded={expanded}>
-          <Icon size={17} aria-hidden="true" />
+        <button
+          type="button"
+          className="library-sort-option account-preference"
+          aria-label={t('appearance')}
+          aria-expanded={expanded}
+        >
+          <Icon size={15} aria-hidden="true" />
           <span className="menu-option-text">{t('appearance')}</span>
           <span className="account-preference-value menu-option-text">{t(label)}</span>
           <ChevronDown className="account-theme-chevron" size={14} aria-hidden="true" />
@@ -105,7 +111,7 @@ export function LocaleToggle({ labelled = false, ...props }: ToggleProps) {
     <button
       {...props}
       type="button"
-      className="locale"
+      className={labelled ? 'library-sort-option account-preference' : 'locale'}
       aria-label={t('language')}
       onClick={(event) => {
         props.onClick?.(event);
@@ -122,7 +128,7 @@ export function LocaleToggle({ labelled = false, ...props }: ToggleProps) {
     >
       {labelled ? (
         <>
-          <Languages size={17} aria-hidden="true" />
+          <Languages size={15} aria-hidden="true" />
           <span className="menu-option-text">{t('languageName')}</span>
           <span className="account-preference-value menu-option-text">
             {t(locale === 'en' ? 'english' : 'french')}

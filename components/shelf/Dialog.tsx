@@ -12,8 +12,12 @@ import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
 import { IconButton } from '@/components/ui/ShelfButtons';
+import { interactionAt, returnFocus, type Interaction } from '@/lib/utils/focusReturn';
 let scrollLocks = 0;
 let previousOverflow = '';
+// Only the topmost dialog receives input, so one record covers the whole stack: the way the user
+// last acted on a dialog decides whether the focus it hands back shows its ring.
+let lastInteraction: Interaction = 'pointer';
 export function Dialog({
   title,
   headerTitle,
@@ -76,7 +80,7 @@ export function Dialog({
     if (reactivated) {
       const target = lastFocused.current;
       if (target?.isConnected && !target.closest('[inert]') && !target.matches(':disabled')) {
-        target.focus({ preventScroll: true });
+        returnFocus(target, lastInteraction);
       } else {
         panel.current
           ?.querySelector<HTMLElement>('button:not(:disabled),input:not(:disabled)')
@@ -86,6 +90,7 @@ export function Dialog({
   }, [inactive]);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement;
+    lastInteraction = interactionAt(previous);
     if (scrollLocks++ === 0) previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     if (!panel.current?.hasAttribute('inert')) {
@@ -98,6 +103,7 @@ export function Dialog({
       const dialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]:not([inert])');
       if (e.defaultPrevented || dialogs[dialogs.length - 1] !== panel.current) return;
       if (e.key === 'Escape') {
+        lastInteraction = 'keyboard';
         e.preventDefault();
         requestClose();
       }
@@ -127,9 +133,9 @@ export function Dialog({
       if (--scrollLocks === 0) document.body.style.overflow = previousOverflow;
       document.removeEventListener('keydown', key);
       if (previous?.isConnected && previous !== document.body && !previous.closest('[inert]')) {
-        previous.focus({ preventScroll: true });
+        returnFocus(previous, lastInteraction);
       } else {
-        fallbackFocusRef?.current?.focus({ preventScroll: true });
+        returnFocus(fallbackFocusRef?.current, lastInteraction);
       }
       if (closeTimer.current) clearTimeout(closeTimer.current);
     };
@@ -140,6 +146,7 @@ export function Dialog({
       className={`modal-backdrop${mobilePresentation ? ` mobile-${mobilePresentation}-backdrop` : ''}`}
       data-state={closing ? 'closed' : 'open'}
       onMouseDown={(e) => {
+        lastInteraction = 'pointer';
         if (e.target === e.currentTarget) requestClose();
       }}
     >
@@ -151,6 +158,12 @@ export function Dialog({
         aria-modal={!inactive}
         aria-hidden={inactive || undefined}
         aria-label={title}
+        onPointerDownCapture={() => {
+          lastInteraction = 'pointer';
+        }}
+        onKeyDownCapture={() => {
+          lastInteraction = 'keyboard';
+        }}
         onFocusCapture={(event) => {
           lastFocused.current = event.target as HTMLElement;
         }}

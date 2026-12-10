@@ -20,10 +20,10 @@ import type { SecuritySettingsState } from '@/components/profile/useSecuritySett
 
 export function SecuritySettingsModals({
   state,
-  onRecoveryCloseAutoFocus,
+  recoveryReturnFocusRef,
 }: {
   state: SecuritySettingsState;
-  onRecoveryCloseAutoFocus?: (event: Event) => void;
+  recoveryReturnFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations('security');
   const tc = useTranslations('common');
@@ -94,7 +94,7 @@ export function SecuritySettingsModals({
         size="md"
         isDismissable={false}
       >
-        <ModalContent onCloseAutoFocus={onRecoveryCloseAutoFocus}>
+        <ModalContent returnFocusTo={recoveryReturnFocusRef}>
           <ModalHeader hideCloseButton>{t('recoveryCodes')}</ModalHeader>
           <ModalBody>
             <p className="text-sm text-foreground/70 mb-2">{t('saveRecoveryCodes')}</p>

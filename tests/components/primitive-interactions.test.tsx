@@ -206,13 +206,38 @@ describe('shared primitive interactions', () => {
     expect(screen.getByLabelText('Message')).toBeDisabled();
     expect(screen.getByLabelText('Message')).toHaveAccessibleDescription('Too long');
   });
-  it('keeps editable field focus visible for pointer and keyboard input', () => {
+  it('rings the whole field, never the input or trigger inside it', () => {
     const css = readFileSync('styles/interactions.css', 'utf8');
-    expect(css).toMatch(
-      /\.pixb-field-control:has\(> input\):focus-within,\s*textarea\.pixb-field-control:focus-visible,/,
+    expect(css).toContain(
+      ':where(.pixb-field-control):has(> :is(input, textarea, button[data-field-trigger]):focus-visible)',
     );
     expect(css).toMatch(
-      /:root:not\(\[data-focus-modality='pointer'\]\)\s*body\s*\.pixb-field-control:has\(> button\[data-field-trigger\]:focus-visible\)/,
+      /\.pixb-field-control > :is\(input, textarea, button\[data-field-trigger\]\):focus \{\s*outline: none;/,
+    );
+    expect(css).not.toContain('data-focus-modality');
+  });
+  it('draws the upload button ring above its storage fill, flush with the edge', () => {
+    const css = readFileSync('styles/interactions.css', 'utf8');
+    const overlay = css.match(/:where\(([^{}]*)\)::after \{\s*content: '';/)?.[1];
+    expect(overlay).toContain(".upload-button[data-limited='true']");
+    const button = readFileSync('components/shelf/StorageUsage.module.css', 'utf8');
+    expect(button).toMatch(/\.liquidButton\[data-limited='true'\] \{\s*border: 0;/);
+  });
+  it('clears every resting border while the ring shows', () => {
+    const css = readFileSync('styles/interactions.css', 'utf8');
+    const rings = css.match(/--ring: var\(--state-ring\);\s*border-color: [^;]+;/g) ?? [];
+    expect(rings).toHaveLength(3);
+    // Without !important, any border set with a stronger selector stays under the ring.
+    for (const ring of rings) expect(ring).toContain('transparent !important');
+  });
+  it('gives a photo tile and its checkbox one ring each', () => {
+    const css = readFileSync('styles/interactions.css', 'utf8');
+    // The tile's overlay carries the ring, so the photo button drops the browser's own outline.
+    expect(css).toMatch(/\.picture-open:focus \{\s*outline: none;/);
+    // Only small screens draw the checkbox box on ::before; elsewhere its own ring must show.
+    const beforeSmallScreens = css.slice(0, css.indexOf('@media (max-width: 700px)'));
+    expect(beforeSmallScreens).not.toMatch(
+      /\.library-gallery \.select-file[^{}]*\{\s*outline-color: transparent;/,
     );
   });
   it('lets the shared password field fill its form row', () => {
@@ -552,9 +577,11 @@ describe('modal focus restoration', () => {
   function Harness({
     onCloseAutoFocus,
     removeOpener = false,
+    returnFocusTo,
   }: {
     onCloseAutoFocus?: (event: Event) => void;
     removeOpener?: boolean;
+    returnFocusTo?: React.RefObject<HTMLElement | null>;
   }) {
     const [open, setOpen] = React.useState(false);
     const [opened, setOpened] = React.useState(false);
@@ -572,7 +599,7 @@ describe('modal focus restoration', () => {
         )}
         <button>Elsewhere</button>
         <Modal isOpen={open} onOpenChange={setOpen}>
-          <ModalContent onCloseAutoFocus={onCloseAutoFocus}>
+          <ModalContent onCloseAutoFocus={onCloseAutoFocus} returnFocusTo={returnFocusTo}>
             <ModalHeader>Title</ModalHeader>
             <ModalBody>
               <input autoFocus aria-label="Name" />
@@ -629,5 +656,100 @@ describe('modal focus restoration', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument();
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('shows the returned focus ring only when the modal was closed from the keyboard', async () => {
+    render(<Harness />);
+    const opener = await openFrom();
+    const focus = vi.spyOn(opener, 'focus');
+    const cancel = screen.getByRole('button', { name: 'Cancel' });
+    fireEvent.pointerDown(cancel);
+    fireEvent.click(cancel, { detail: 1 });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(opener).toHaveFocus();
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: false });
+
+    await openFrom();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: true });
+
+    // A pointer press, then the keyboard: the last way the user acted wins.
+    await openFrom();
+    const name = screen.getByRole('textbox', { name: 'Name' });
+    fireEvent.pointerDown(name);
+    fireEvent.keyDown(name, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: true });
+  });
+
+  it('treats a backdrop press as a pointer close', async () => {
+    function Dismissable() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          <Modal isOpen={open} onOpenChange={setOpen}>
+            <ModalContent>
+              <ModalHeader>Title</ModalHeader>
+            </ModalContent>
+          </Modal>
+        </>
+      );
+    }
+    render(<Dismissable />);
+    const opener = await openFrom();
+    const focus = vi.spyOn(opener, 'focus');
+    const overlay = document.querySelector('.pixb-modal-overlay') as HTMLElement;
+    fireEvent.pointerDown(overlay);
+    fireEvent.click(overlay);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: false });
+  });
+
+  it('falls back to how the modal was opened when nothing inside was used', async () => {
+    function Remote() {
+      const [open, setOpen] = React.useState(false);
+      React.useEffect(() => {
+        if (!open) return;
+        const timer = setTimeout(() => setOpen(false), 0);
+        return () => clearTimeout(timer);
+      }, [open]);
+      return (
+        <>
+          <button onClick={() => setOpen(true)}>Open</button>
+          <Modal isOpen={open} onOpenChange={setOpen}>
+            <ModalContent>
+              <ModalHeader>Title</ModalHeader>
+            </ModalContent>
+          </Modal>
+        </>
+      );
+    }
+    render(<Remote />);
+    const opener = screen.getByRole('button', { name: 'Open' });
+    const focus = vi.spyOn(opener, 'focus');
+    opener.focus();
+    fireEvent.click(opener);
+    await waitFor(() => expect(focus).toHaveBeenCalledTimes(2));
+    // The opener had visible focus when it opened the modal, so the ring comes back with it.
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true, focusVisible: true });
+  });
+
+  it('returns focus to a chosen target instead of the opener', async () => {
+    function WithTarget() {
+      const target = React.useRef<HTMLButtonElement>(null);
+      return (
+        <>
+          <button ref={target}>Target</button>
+          <Harness returnFocusTo={target} />
+        </>
+      );
+    }
+    render(<WithTarget />);
+    await openFrom();
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Target' })).toHaveFocus();
   });
 });
