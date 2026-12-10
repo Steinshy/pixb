@@ -1533,7 +1533,11 @@ describe('inline organization collection creation', () => {
     });
     return within(dialog);
   }
-  function mockEmpty(create: () => Promise<unknown>, members = () => Promise.resolve({})) {
+  function mockEmpty(
+    create: () => Promise<unknown>,
+    members = () => Promise.resolve({}),
+    refreshed: Promise<void> = Promise.resolve(),
+  ) {
     const base = state.api.getMockImplementation()!;
     let created = false;
     state.api.mockImplementation((url: string, options?: RequestInit) => {
@@ -1543,7 +1547,9 @@ describe('inline organization collection creation', () => {
           return result;
         });
       if (isCollectionList(url))
-        return Promise.resolve(collectionPage(created ? [collection] : []));
+        return created
+          ? refreshed.then(() => collectionPage([collection]))
+          : Promise.resolve(collectionPage([]));
       if (url.endsWith('/members')) return members();
       return base(url, options);
     });
@@ -1589,12 +1595,16 @@ describe('inline organization collection creation', () => {
   it('retries membership on the created collection without creating it again', async () => {
     const create = vi.fn().mockResolvedValue({ collection });
     const members = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue({});
-    mockEmpty(create, members);
+    // The refreshed list answers only after adding the files has already failed.
+    let refresh!: () => void;
+    mockEmpty(create, members, new Promise<void>((resolve) => (refresh = resolve)));
     const dialog = await openEmpty();
     fireEvent.click(dialog.getByRole('button', { name: 'Create and add files' }));
     expect(await dialog.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
     expect(dialog.queryByRole('button', { name: 'Create and add files' })).not.toBeInTheDocument();
-    expect(dialog.getByText('New home')).toBeInTheDocument();
+    expect(dialog.queryByRole('textbox', { name: /^Collection name/ })).not.toBeInTheDocument();
+    refresh();
+    expect(await dialog.findByText('New home')).toBeInTheDocument();
     fireEvent.click(dialog.getByRole('button', { name: 'Add', exact: true }));
     expect(await dialog.findByRole('button', { name: 'Remove from collection' })).toBeEnabled();
     expect(create).toHaveBeenCalledTimes(1);

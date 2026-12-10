@@ -61,7 +61,8 @@ export function CollectionMembershipList({
   const [query, setQuery] = useState('');
   const pages = useCollectionPages({ query, revision });
   const visibleResults = pages.collections;
-  if (pages.empty) return <>{emptyState}</>;
+  // A refresh here means a first collection was just created: never offer to create it again.
+  if (pages.empty) return pages.refreshing ? <LoadingState variant="inline" /> : <>{emptyState}</>;
   // Until the first page answers, show only the loader: the search field must not take focus
   // and then disappear if the owner turns out to have no collections.
   if (pages.loading && !visibleResults.length) return <LoadingState variant="inline" />;
