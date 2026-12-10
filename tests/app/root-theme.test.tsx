@@ -43,3 +43,11 @@ it('resolves System in the document head even when the account previously select
   expect(html).toMatch(/<head>.*<script>.*matchMedia.*<\/script>.*<\/head>/s);
   expect(mocks.auth).not.toHaveBeenCalled();
 });
+
+it('links the app manifest with cookies so its shortcuts follow the chosen language', async () => {
+  mocks.cookies.mockResolvedValue({ get: () => ({ value: 'light' }), has: () => false });
+  const html = renderToStaticMarkup(await RootLayout({ children: null }));
+  expect(html.match(/<link rel="manifest"[^>]*>/g)).toEqual([
+    '<link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials"/>',
+  ]);
+});

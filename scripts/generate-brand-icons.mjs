@@ -9,19 +9,27 @@ const badge = mark.replace(
   '<g fill="currentColor"',
   '<rect width="64" height="64" rx="14" fill="#f5f2eb"/><g fill="currentColor"',
 );
+// Phones cut their own icon shape, so these fill the whole square instead of rounding it.
+const fullBleed = badge.replace(' rx="14"', '');
+// Android may crop to the central 80% circle; keep the whole tilted mark inside it.
+const maskable = fullBleed.replace(
+  'transform="rotate(-9 32 32)"',
+  'transform="translate(8 8) scale(.75) rotate(-9 32 32)"',
+);
 const png = (size, source = badge) =>
   sharp(Buffer.from(source)).resize(size, size).png().toBuffer();
 await writeFile(path.join(publicDir, 'favicon.svg'), mark);
-for (const [name, size] of [
+for (const [name, size, source] of [
   ['favicon-16x16.png', 16],
   ['favicon-32x32.png', 32],
-  ['apple-touch-icon.png', 180],
+  ['apple-touch-icon.png', 180, fullBleed],
   ['android-chrome-192x192.png', 192],
   ['android-chrome-384x384.png', 384],
   ['icon-512.png', 512],
+  ['icon-maskable-512.png', 512, maskable],
   ['mstile-150x150.png', 150],
 ])
-  await writeFile(path.join(publicDir, name), await png(size));
+  await writeFile(path.join(publicDir, name), await png(size, source));
 await writeFile(path.join(publicDir, 'logo.png'), await png(512, mark));
 
 // ICO supports PNG frames at each native browser size.

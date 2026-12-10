@@ -172,6 +172,8 @@ Recreate the app with `docker compose -f compose.production.yml up -d --wait app
 
 Keep the default `127.0.0.1` binding, run the proxy on the same host, and set `PUBLIC_URL` to its HTTPS address (e.g. `https://files.example.com`). Passkeys need HTTPS and are tied to the domain.
 
+HTTPS also lets you install PixB as an app: open it on your phone and choose **Install app** or **Add to Home Screen** in the browser menu.
+
 Links always use `PUBLIC_URL`. The proxy must **overwrite** `X-Forwarded-Host` and `X-Forwarded-Proto` (cookies, passkeys) and `X-Forwarded-For` (rate limits); nothing else may reach the app directly.
 
 Don’t cap the request body (API clients send whole files; PixB enforces its own [limit](api.md#account-and-instance)) and allow a long read timeout. Adapt these examples to your setup.

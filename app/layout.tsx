@@ -31,7 +31,6 @@ export const viewport = {
 export async function generateMetadata() {
   return {
     ...(await getSiteMetadata()),
-    manifest: '/manifest.json?v=2',
     icons: {
       icon: [
         { url: '/favicon.svg?v=2', type: 'image/svg+xml', sizes: 'any' },
@@ -39,7 +38,7 @@ export async function generateMetadata() {
         { url: '/favicon-16x16.png?v=2', type: 'image/png', sizes: '16x16' },
       ],
       shortcut: '/favicon.ico?v=2',
-      apple: { url: '/apple-touch-icon.png?v=2', sizes: '180x180' },
+      apple: { url: '/apple-touch-icon.png?v=3', sizes: '180x180' },
     },
   };
 }
@@ -64,6 +63,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     >
       <head>
         <meta name="theme-color" content={themeBackgrounds[theme === 'dark' ? 'dark' : 'light']} />
+        {/* Browsers omit cookies from manifest requests by default, which would lose the language. */}
+        <link rel="manifest" href="/app.webmanifest" crossOrigin="use-credentials" />
         <style>{earlyThemeStyles}</style>
         {theme === 'system' && (
           <script dangerouslySetInnerHTML={{ __html: initializeSystemTheme }} />

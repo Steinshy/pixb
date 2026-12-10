@@ -27,9 +27,10 @@ fork for the official app.
 
 ## If you fork PixB
 
-Before distributing a fork, give it a new name and icon: replace the files in `public/` (logo,
-favicons and `manifest.json`), the brand mark in `components/shelf/Brand.tsx`, the footer credit in
-`components/shelf/SiteFooter.tsx` and `messages/`, and the image names in `compose.production.yml`.
+Before distributing a fork, give it a new name and icon: replace the files in `public/` (logo
+and app icons), the app name in `app/app.webmanifest/route.ts`, the brand mark in
+`components/shelf/Brand.tsx`, the footer credit in `components/shelf/SiteFooter.tsx` and `messages/`,
+and the image names in `compose.production.yml`.
 Publish images under your own registry names. The AGPL-3.0 still requires you to keep the copyright notices
 and license, and to offer your source code to everyone who uses your version over a network.
 
