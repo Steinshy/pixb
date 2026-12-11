@@ -10,9 +10,9 @@ Everything you need to install, configure, upgrade and back up PixB with Docker 
 | Platform       | x86-64 (`linux/amd64`) only                                        |
 | Port           | `3010`, or set `PIXB_PORT`                                         |
 | Network        | Access to `ghcr.io` or Docker Hub                                  |
-| Download       | About 210 MB of images                                             |
+| Download       | About 165 MB of images                                             |
 | Memory         | About 200 MiB idle, more with real use                             |
-| Disk           | About 850 MB for the images, plus your files and 128 MiB kept free |
+| Disk           | About 635 MB for the images, plus your files and 128 MiB kept free |
 
 ## Install
 
