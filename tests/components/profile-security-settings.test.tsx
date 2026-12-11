@@ -29,12 +29,19 @@ vi.mock('next-intl', () => ({
 vi.mock('@/components/profile/SecuritySettingsModals', () => ({
   SecuritySettingsModals: ({
     recoveryReturnFocusRef,
+    setupReturnFocusRef,
   }: {
     recoveryReturnFocusRef: React.RefObject<HTMLElement | null>;
+    setupReturnFocusRef: React.RefObject<HTMLElement | null>;
   }) => (
-    <button type="button" onClick={() => recoveryReturnFocusRef.current?.focus()}>
-      recovery dialog closed
-    </button>
+    <>
+      <button type="button" onClick={() => recoveryReturnFocusRef.current?.focus()}>
+        recovery dialog closed
+      </button>
+      <button type="button" onClick={() => setupReturnFocusRef.current?.focus()}>
+        setup dialog closed
+      </button>
+    </>
   ),
 }));
 vi.mock('@simplewebauthn/browser', () => ({ startRegistration: mocks.register }));
@@ -473,5 +480,15 @@ describe('security settings requests and feedback', () => {
     const closed = await screen.findByRole('button', { name: 'recovery dialog closed' });
     fireEvent.click(closed);
     expect(screen.getByRole('button', { name: 'regenerateCodes' })).toHaveFocus();
+  });
+
+  it('returns focus to Enable after the two-factor setup dialog closes', async () => {
+    mocks.fetch.mockImplementation(async (url: string) =>
+      ok(url.endsWith('status') ? { enabled: false } : { passkeys: [] }),
+    );
+    render(<SecuritySettings />);
+    const enable = await screen.findByRole('button', { name: 'enable' });
+    fireEvent.click(screen.getByRole('button', { name: 'setup dialog closed' }));
+    expect(enable).toHaveFocus();
   });
 });

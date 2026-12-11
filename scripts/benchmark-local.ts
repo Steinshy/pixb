@@ -9,6 +9,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import sharp from 'sharp';
 import { prisma } from '../lib/db/prisma';
+import { defaultChrome } from './chrome-path.mjs';
 import { hashToken, signSessionToken } from '../lib/server/auth';
 import { deleteLibraryFile } from '../lib/server/library';
 import { getMediaStorageDir } from '../lib/server/storagePaths';
@@ -365,7 +366,7 @@ async function lighthouse(cookie: string, fixtures: { share: string; collection:
   await writeFile(headersFile, JSON.stringify({ Cookie: cookie }), { mode: 0o600 });
   const browserEnv = {
     ...env,
-    CHROME_PATH: process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    CHROME_PATH: defaultChrome(),
   };
   const cases: Array<{
     name: string;

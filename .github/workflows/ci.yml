@@ -54,6 +54,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Lint
+        run: npm run lint
+
+      - name: Type check
+        run: npm run typecheck
+
       - name: Build and verify the PostgreSQL image
         run: |
           docker build -f docker/postgres.Dockerfile -t pixb-postgres:local .
@@ -78,9 +84,3 @@ jobs:
       - name: Tests with the 90% coverage gate
         # Threads reduce worker startup time while keeping test files isolated.
         run: npm run test:coverage -- --pool=threads
-
-      - name: Lint
-        run: npm run lint
-
-      - name: Type check
-        run: npm run typecheck

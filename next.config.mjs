@@ -56,12 +56,7 @@ const nextConfig = {
   outputFileTracingExcludes: {
     '/**': ['./node_modules/ffmpeg-static/**/*'],
   },
-  webpack: (config, { dev }) => {
-    // Vendored dependencies are immutable to webpack's cache. Invalidate the
-    // old Flight client when the local-only timing guard is first introduced.
-    if (dev && config.cache?.type === 'filesystem') {
-      config.cache.version += '|pixb-react-dev-timing-2';
-    }
+  webpack: (config) => {
     config.infrastructureLogging = {
       ...(config.infrastructureLogging || {}),
       level: 'error',

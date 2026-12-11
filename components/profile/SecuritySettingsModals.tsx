@@ -21,9 +21,11 @@ import type { SecuritySettingsState } from '@/components/profile/useSecuritySett
 export function SecuritySettingsModals({
   state,
   recoveryReturnFocusRef,
+  setupReturnFocusRef,
 }: {
   state: SecuritySettingsState;
   recoveryReturnFocusRef?: React.RefObject<HTMLElement | null>;
+  setupReturnFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations('security');
   const tc = useTranslations('common');
@@ -36,7 +38,7 @@ export function SecuritySettingsModals({
         onOpenChange={state.setupModal.onOpenChange}
         size="md"
       >
-        <ModalContent>
+        <ModalContent returnFocusTo={setupReturnFocusRef}>
           <ModalHeader>{t('setupTotp')}</ModalHeader>
           <ModalBody>
             <p className="text-sm text-foreground/70 mb-2">{t('scanQrCode')}</p>

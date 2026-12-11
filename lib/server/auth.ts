@@ -50,6 +50,8 @@ export function apiKeyHasScope(auth: ApiKeyAuthResult, scope: ApiKeyScope): bool
 }
 
 const SESSION_DURATION_DAYS = 7;
+// Phone apps renew while in use, so this is how long one can stay unopened.
+const RENEWED_SESSION_DURATION_DAYS = 30;
 const TOUCH_DEBOUNCE_MS = 60_000;
 
 const lastTouched = new Map<string, number>();
@@ -182,21 +184,7 @@ export function readCookieValue(cookieHeader: string | null, name: string): stri
   return null;
 }
 
-export async function getAuthFromRequest(request?: Request): Promise<AuthResult | null> {
-  let jwtToken: string | null = null;
-
-  try {
-    const cookieStore = await cookies();
-    jwtToken = cookieStore.get('pixb_session')?.value || null;
-  } catch {
-    // Ignore cookie store errors
-  }
-
-  if (!jwtToken) {
-    const headerCookie = request?.headers.get('cookie') ?? (await headers()).get('cookie');
-    jwtToken = readCookieValue(headerCookie, 'pixb_session');
-  }
-
+export async function getAuthFromSessionToken(jwtToken: string | null): Promise<AuthResult | null> {
   if (!jwtToken) return null;
 
   const payload = verifySessionToken(jwtToken);
@@ -229,40 +217,49 @@ export async function getAuthFromRequest(request?: Request): Promise<AuthResult 
   return { session, user: session.user, payload };
 }
 
+export async function getAuthFromRequest(request?: Request): Promise<AuthResult | null> {
+  let jwtToken: string | null = null;
+
+  try {
+    const cookieStore = await cookies();
+    jwtToken = cookieStore.get('pixb_session')?.value || null;
+  } catch {
+    // Ignore cookie store errors
+  }
+
+  if (!jwtToken) {
+    const headerCookie = request?.headers.get('cookie') ?? (await headers()).get('cookie');
+    jwtToken = readCookieValue(headerCookie, 'pixb_session');
+  }
+
+  return getAuthFromSessionToken(jwtToken);
+}
+
 export async function getAuthFromCookieHeader(
   cookieHeader: string | null,
 ): Promise<AuthResult | null> {
-  const jwtToken = readCookieValue(cookieHeader, 'pixb_session');
-  if (!jwtToken) return null;
+  return getAuthFromSessionToken(readCookieValue(cookieHeader, 'pixb_session'));
+}
 
-  const payload = verifySessionToken(jwtToken);
-  if (!payload) return null;
+/** Extends a session the caller already holds; null once it has expired or been signed out. */
+export async function renewSession(
+  jwtToken: string,
+): Promise<{ token: string; expiresAt: Date } | null> {
+  const auth = await getAuthFromSessionToken(jwtToken);
+  if (!auth?.session) return null;
 
-  let sessionId: bigint;
-  let userId: bigint;
-  try {
-    sessionId = BigInt(payload.session_id);
-    userId = BigInt(payload.user_id);
-  } catch {
-    return null;
-  }
-
-  const hashedToken = hashToken(payload.session_token);
-  const session = await prisma.session.findFirst({
-    where: {
-      id: sessionId,
-      token: hashedToken,
-      user_id: userId,
-      expires_at: { gt: new Date() },
-    },
-    include: { user: true },
+  const expiresAt = getSessionExpiry(RENEWED_SESSION_DURATION_DAYS);
+  // Signing out this device while it renews must win, so only a session that still exists is extended.
+  const { count } = await prisma.session.updateMany({
+    where: { id: auth.session.id, token: auth.session.token, expires_at: { gt: new Date() } },
+    data: { expires_at: expiresAt },
   });
+  if (!count) return null;
 
-  if (!session) return null;
-
-  await touchSessionAndUser(session.id, session.user_id);
-
-  return { session, user: session.user, payload };
+  const token = signSessionToken(
+    buildSessionPayload({ ...auth.session, expires_at: expiresAt }, auth.payload.session_token),
+  );
+  return { token, expiresAt };
 }
 
 export async function getApiKeyFromRequest(request: Request): Promise<ApiKeyAuthResult | null> {

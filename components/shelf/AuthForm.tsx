@@ -20,9 +20,12 @@ import { Input } from '@/components/ui/primitives';
 export function AuthForm({
   setup = false,
   emailConfigured = false,
+  destination = '/',
 }: {
   setup?: boolean;
   emailConfigured?: boolean;
+  /** Where a completed sign-in leads. */
+  destination?: string;
 }) {
   const t = useTranslations('shelf'),
     tc = useTranslations('common'),
@@ -57,7 +60,7 @@ export function AuthForm({
         body: JSON.stringify({ response }),
       });
       if (!result.ok) throw new Error();
-      router.replace('/');
+      router.replace(destination);
       router.refresh();
     })().catch(() => {
       // Aborts and unsupported setups stay quiet; only a picked passkey that fails is reported.
@@ -70,7 +73,7 @@ export function AuthForm({
       active = false;
       if (!chosen) WebAuthnAbortService.cancelCeremony();
     };
-  }, [setup, challenge, autofillAttempt, router, t]);
+  }, [setup, challenge, autofillAttempt, destination, router, t]);
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setAttempt((value) => value + 1);
@@ -119,7 +122,7 @@ export function AuthForm({
         setChallenge(data.challenge);
         return;
       }
-      router.replace(setup ? '/welcome' : '/');
+      router.replace(setup ? '/welcome' : destination);
       router.refresh();
     } catch {
       setError(t('requestFailed'));
@@ -141,7 +144,7 @@ export function AuthForm({
         body: JSON.stringify({ response }),
       });
       if (!result.ok) throw new Error();
-      router.replace('/');
+      router.replace(destination);
       router.refresh();
     } catch {
       setError(t('passkeyFailed'));
