@@ -12,6 +12,7 @@ export const GET = withAppRouteLogger(async () => {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
 
+  // eslint-disable-next-line pixb/bounded-find-many -- one account's passkeys, a handful per user.
   const passkeys = await prisma.passkeyCredential.findMany({
     where: { user_id: auth.user.id },
     select: { id: true, name: true, created_at: true, last_used_at: true },

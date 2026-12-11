@@ -15,13 +15,17 @@ export async function deleteUserData(userId: bigint): Promise<void> {
       'admin@pixb.local'
   )
     throw new Error('The persistent development admin must not be deleted');
-  const medias = await prisma.media.findMany({
-    where: { user_id: userId },
-    select: { file_data: true },
-  });
-
-  for (let i = 0; i < medias.length; i += FILE_DELETE_BATCH_SIZE) {
-    const batch = medias.slice(i, i + FILE_DELETE_BATCH_SIZE);
+  // Page through the files by id so a large library never loads at once.
+  let cursor: bigint | undefined;
+  for (;;) {
+    const batch = await prisma.media.findMany({
+      where: { user_id: userId, ...(cursor === undefined ? {} : { id: { gt: cursor } }) },
+      select: { id: true, file_data: true },
+      orderBy: { id: 'asc' },
+      take: FILE_DELETE_BATCH_SIZE,
+    });
+    if (!batch.length) break;
+    cursor = batch[batch.length - 1].id;
     await Promise.all(
       batch.map((media) =>
         deleteMediaFiles(media.file_data).catch((err) =>
@@ -29,6 +33,7 @@ export async function deleteUserData(userId: bigint): Promise<void> {
         ),
       ),
     );
+    if (batch.length < FILE_DELETE_BATCH_SIZE) break;
   }
 
   // Delete DB records in a transaction (memberships cascade with media and collections)

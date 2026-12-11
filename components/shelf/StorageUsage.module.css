@@ -166,8 +166,8 @@
   .level,
   .projected {
     transition:
-      transform 850ms var(--motion-ease),
-      opacity 240ms var(--motion-ease);
+      transform var(--motion-level) var(--motion-ease),
+      opacity var(--motion-surface) var(--motion-ease);
   }
   .details {
     transition:

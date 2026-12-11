@@ -117,42 +117,70 @@ async function collectFiles(dir: string, files: string[], limit: number): Promis
   return false;
 }
 
+const REFERENCE_PAGE_SIZE = 1000;
+
+function addMediaPaths(paths: Set<string>, baseDir: string, fileData: string | null) {
+  if (!fileData) return;
+  const mediaPath = path.resolve(fileData);
+  if (!isSubPath(baseDir, mediaPath)) return;
+  paths.add(mediaPath);
+  const parsed = path.parse(mediaPath);
+  paths.add(path.join(parsed.dir, 'thumbnails', `${parsed.name}.webp`));
+  paths.add(path.join(parsed.dir, 'covers', `${parsed.name}.webp`));
+}
+
+function addAvatarPaths(paths: Set<string>, baseDir: string, avatarData: string | null) {
+  if (!avatarData) return;
+  const avatarPath = path.resolve(avatarData);
+  if (!isSubPath(baseDir, avatarPath)) return;
+  paths.add(avatarPath);
+  const parsed = path.parse(avatarPath);
+  const baseName = parsed.name.endsWith('_large')
+    ? parsed.name.slice(0, -'_large'.length)
+    : parsed.name;
+  paths.add(path.join(parsed.dir, `${baseName}_medium${parsed.ext}`));
+  paths.add(path.join(parsed.dir, `${baseName}_small${parsed.ext}`));
+}
+
+// Pages by `id > lastId` (not a cursor) so a row deleted between pages cannot end the scan early.
+async function forEachPage<T extends { id: bigint }>(
+  fetchPage: (lastId: bigint | undefined) => Promise<T[]>,
+  onRow: (row: T) => void,
+) {
+  let lastId: bigint | undefined;
+  for (;;) {
+    const batch = await fetchPage(lastId);
+    for (const row of batch) onRow(row);
+    if (batch.length < REFERENCE_PAGE_SIZE) return;
+    lastId = batch[batch.length - 1].id;
+  }
+}
+
 async function getReferencedPaths(baseDir: string): Promise<Set<string>> {
-  const [medias, users] = await Promise.all([
-    prisma.media.findMany({
-      select: { file_data: true },
-    }),
-    prisma.user.findMany({
-      where: { avatar_data: { not: null } },
-      select: { avatar_data: true },
-    }),
-  ]);
   const paths = new Set<string>();
-
-  for (const media of medias) {
-    if (!media.file_data) continue;
-    const mediaPath = path.resolve(media.file_data);
-    if (!isSubPath(baseDir, mediaPath)) continue;
-    paths.add(mediaPath);
-    const parsed = path.parse(mediaPath);
-    paths.add(path.join(parsed.dir, 'thumbnails', `${parsed.name}.webp`));
-    paths.add(path.join(parsed.dir, 'covers', `${parsed.name}.webp`));
-  }
-
-  for (const user of users) {
-    if (!user.avatar_data) continue;
-    const avatarPath = path.resolve(user.avatar_data);
-    if (!isSubPath(baseDir, avatarPath)) continue;
-
-    paths.add(avatarPath);
-    const parsed = path.parse(avatarPath);
-    const baseName = parsed.name.endsWith('_large')
-      ? parsed.name.slice(0, -'_large'.length)
-      : parsed.name;
-    paths.add(path.join(parsed.dir, `${baseName}_medium${parsed.ext}`));
-    paths.add(path.join(parsed.dir, `${baseName}_small${parsed.ext}`));
-  }
-
+  await forEachPage(
+    (lastId) =>
+      prisma.media.findMany({
+        where: lastId === undefined ? {} : { id: { gt: lastId } },
+        orderBy: { id: 'asc' },
+        take: REFERENCE_PAGE_SIZE,
+        select: { id: true, file_data: true },
+      }),
+    (media) => addMediaPaths(paths, baseDir, media.file_data),
+  );
+  await forEachPage(
+    (lastId) =>
+      prisma.user.findMany({
+        where: {
+          avatar_data: { not: null },
+          ...(lastId === undefined ? {} : { id: { gt: lastId } }),
+        },
+        orderBy: { id: 'asc' },
+        take: REFERENCE_PAGE_SIZE,
+        select: { id: true, avatar_data: true },
+      }),
+    (user) => addAvatarPaths(paths, baseDir, user.avatar_data),
+  );
   return paths;
 }
 

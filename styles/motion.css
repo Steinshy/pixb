@@ -5,6 +5,11 @@
   --motion-fast: 140ms;
   --motion-surface: 240ms;
   --motion-disclosure: 300ms;
+  --motion-viewer: 320ms;
+  --motion-fill: 650ms;
+  --motion-fill-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --motion-caption: 200ms;
+  --motion-level: 850ms;
   --state-transition:
     outline-color var(--motion-fast) var(--motion-ease), scale var(--motion-fast) var(--motion-ease);
 }

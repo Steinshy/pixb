@@ -31,7 +31,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .liquid-heart-fill {
-    transition: transform 650ms cubic-bezier(0.4, 0, 0.2, 1);
+    transition: transform var(--motion-fill) var(--motion-fill-ease);
   }
   .liquid-heart[data-motion='fill'] .liquid-heart-wave {
     animation: heart-wave-fill 750ms ease-in-out both;

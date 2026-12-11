@@ -559,7 +559,7 @@ img[data-priority] {
 }
 @media (prefers-reduced-motion: no-preference) {
   .viewer-media-stage {
-    transition: height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition: height var(--motion-viewer) var(--motion-ease);
   }
 }
 .file-preview > img {
@@ -1851,34 +1851,9 @@ img[data-priority] {
   margin: 0;
   opacity: 0;
 }
-.key-permission-check {
-  display: grid;
-  place-items: center;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--raised);
-  color: var(--on-accent);
-  transition:
-    background-color var(--motion-fast) var(--motion-ease),
-    border-color var(--motion-fast) var(--motion-ease);
-}
-.key-permission-check svg {
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--motion-ease);
-}
 .key-permission:has(input:checked) {
   background: var(--tint);
   border-color: var(--accent-soft);
-}
-.key-permission input:checked + .key-permission-check {
-  background: var(--accent);
-  border-color: var(--accent-hover);
-}
-.key-permission input:checked + .key-permission-check svg {
-  opacity: 1;
 }
 .auth-shell {
   min-height: 100dvh;
