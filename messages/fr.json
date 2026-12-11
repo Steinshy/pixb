@@ -773,6 +773,7 @@
     "uploaderInstructions": "Référence de l’API d’envoi",
     "uploaderEndpoint": "Point d’accès",
     "uploaderAuth": "Authentification",
+    "uploaderContentType": "Type de contenu",
     "uploaderFile": "Obligatoire. Fichier binaire ; un fichier par requête.",
     "uploaderShare": "Facultatif. Envoyez <code>true</code> pour créer un lien de partage public du fichier envoyé.",
     "uploaderCollection": "Facultatif. ID d’une collection appartenant au propriétaire de la clé API.",

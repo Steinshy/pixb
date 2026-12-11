@@ -773,6 +773,7 @@
     "uploaderInstructions": "Upload API reference",
     "uploaderEndpoint": "Endpoint",
     "uploaderAuth": "Authentication",
+    "uploaderContentType": "Content type",
     "uploaderFile": "Required. Binary file; one file per request.",
     "uploaderShare": "Optional. Send <code>true</code> to create a public share link for the uploaded file.",
     "uploaderCollection": "Optional. ID of a collection belonging to the API key’s owner.",
