@@ -39,6 +39,7 @@ export async function getSmtpConfig(): Promise<SmtpConfig | null> {
   // Fall back to DB settings
   try {
     const allKeys = Object.values(SMTP_SETTING_KEYS);
+    // eslint-disable-next-line pixb/bounded-find-many -- one row per fixed SMTP setting key.
     const rows = await prisma.setting.findMany({
       where: { key: { in: allKeys } },
       select: { key: true, value: true },

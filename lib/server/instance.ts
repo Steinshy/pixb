@@ -29,6 +29,7 @@ export async function getInstanceSettings(): Promise<InstanceSettings> {
   if (cache && Date.now() - at < 60000) return cache;
   let rows: { key: string; value: string }[];
   try {
+    // eslint-disable-next-line pixb/bounded-find-many -- one row per fixed instance setting key.
     rows = await prisma.setting.findMany({ where: { key: { in: Object.values(keys) } } });
   } catch (e) {
     if (process.env.NODE_ENV === 'test') return defaults;

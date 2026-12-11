@@ -99,6 +99,26 @@ describe('orphan file maintenance', () => {
     });
   });
 
+  it('reads every page of referenced files before classifying orphans', async () => {
+    const live = path.join(storageDir, '1', 'media', 'live.jpg');
+    const kept = path.join(storageDir, '1', 'media', 'orphan.png');
+    const fullPage = Array.from({ length: 1000 }, (_, id) => ({
+      id: BigInt(id),
+      file_data: id === 999 ? live : null,
+    }));
+    prismaMock.media.findMany
+      .mockResolvedValueOnce(fullPage)
+      .mockResolvedValueOnce([{ id: 1000n, file_data: kept }]);
+    const { scanOrphanFiles } = await import('@/lib/server/orphanFiles');
+
+    const paths = (await scanOrphanFiles()).items.map((item) => item.relativePath).sort();
+
+    expect(paths).toEqual(['1/media/thumbnails/old.webp', 'loose.bin']);
+    expect(prismaMock.media.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ cursor: { id: 999n }, skip: 1, take: 1000 }),
+    );
+  });
+
   it.each(['EACCES', 'EIO'])(
     'rejects incomplete scans when reading storage fails with %s',
     async (code) => {

@@ -117,15 +117,42 @@ async function collectFiles(dir: string, files: string[], limit: number): Promis
   return false;
 }
 
+const REFERENCE_PAGE_SIZE = 1000;
+
+// Reads every row in id-ordered pages so no single query loads a whole table.
+// masontail: the referenced set itself still grows with the library; it holds paths, not rows.
+async function readAll<T extends { id: bigint }>(
+  page: (after: { cursor?: { id: bigint }; skip?: number }) => Promise<T[]>,
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (;;) {
+    const last = rows.at(-1);
+    const batch = await page(last ? { cursor: { id: last.id }, skip: 1 } : {});
+    rows.push(...batch);
+    if (batch.length < REFERENCE_PAGE_SIZE) return rows;
+  }
+}
+
 async function getReferencedPaths(baseDir: string): Promise<Set<string>> {
+  const order = { orderBy: { id: 'asc' as const } };
   const [medias, users] = await Promise.all([
-    prisma.media.findMany({
-      select: { file_data: true },
-    }),
-    prisma.user.findMany({
-      where: { avatar_data: { not: null } },
-      select: { avatar_data: true },
-    }),
+    readAll((after) =>
+      prisma.media.findMany({
+        ...after,
+        ...order,
+        take: REFERENCE_PAGE_SIZE,
+        select: { id: true, file_data: true },
+      }),
+    ),
+    readAll((after) =>
+      prisma.user.findMany({
+        ...after,
+        ...order,
+        take: REFERENCE_PAGE_SIZE,
+        where: { avatar_data: { not: null } },
+        select: { id: true, avatar_data: true },
+      }),
+    ),
   ]);
   const paths = new Set<string>();
 

@@ -56,6 +56,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
 
   if (isRecovery) {
     // Try recovery codes
+    // eslint-disable-next-line pixb/bounded-find-many -- one account's unused recovery codes, a fixed set per user.
     const recoveryCodes = await prisma.recoveryCode.findMany({
       where: { user_id: userId, used: false },
     });
