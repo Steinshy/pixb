@@ -1,30 +1,14 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
-import { useLocale, useTranslations } from 'next-intl';
-import { formatFileSize } from '@/lib/utils/fileSize';
-import {
-  ArrowDownToLine,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUpRight,
-  Copy,
-  ImageMinus,
-  ImagePlus,
-  Info,
-  Layers,
-  Link2Off,
-  MoreHorizontal,
-  Pencil,
-  Share2,
-  Trash2,
-} from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { useTranslations } from 'next-intl';
+import { ArrowDownToLine, ArrowLeft, ArrowRight, Info, MoreHorizontal, Share2 } from 'lucide-react';
 import type { MediaDisplayFile } from '@/types/library';
 import { Dialog } from './Dialog';
-import { FilePreview } from './FilePreview';
 import { RecipientImage, type MediaDimensions } from './RecipientImage';
 import { LiquidHeart } from './LiquidHeart';
-import { LoadingMark } from '@/components/ui/LoadingMark';
+import { SwipeMedia } from './viewer/SwipeMedia';
+import { MobileViewerSheet } from './viewer/MobileViewerSheet';
 import { IconButton } from '@/components/ui/ShelfButtons';
 
 type Props = {
@@ -71,8 +55,7 @@ export function MobileLibraryViewer({
   cover,
 }: Props) {
   const t = useTranslations('shelf'),
-    tc = useTranslations('common'),
-    locale = useLocale();
+    tc = useTranslations('common');
   const [sheet, setSheet] = useState<'details' | 'actions' | 'share' | null>(null);
   const [dimensions, setDimensions] = useState<(MediaDimensions & { id: string }) | null>(null);
   const ready = useCallback(
@@ -93,9 +76,6 @@ export function MobileLibraryViewer({
     onAction(action);
   };
   const favorite = 'favorite' in file && file.favorite === true;
-  const shared = 'shared' in file && file.shared === true;
-  const shareUrl =
-    'share' in file.links && typeof file.links.share === 'string' ? file.links.share : null;
   const publicActions = !onFavorite && !onCopy;
   return (
     <>
@@ -191,152 +171,19 @@ export function MobileLibraryViewer({
         </footer>
       </Dialog>
       {sheet && !inactive && (
-        <Dialog
-          title={
-            sheet === 'details'
-              ? t('viewerDetails')
-              : sheet === 'share'
-                ? tc('share')
-                : t('viewerMore')
-          }
-          mobilePresentation="sheet"
+        <MobileViewerSheet
+          sheet={sheet}
+          file={file}
+          dimensions={dimensions}
+          busy={busy}
+          sharingOperation={sharingOperation}
+          cover={cover}
+          onCopy={onCopy}
+          onRevoke={onRevoke}
+          onManage={manage}
           onClose={() => setSheet(null)}
-          canClose={!busy}
-        >
-          <div className="mobile-viewer-sheet-body">
-            {sheet === 'details' ? (
-              <dl className="mobile-viewer-details">
-                <div>
-                  <dt>{t('viewerName')}</dt>
-                  <dd>{file.name}</dd>
-                </div>
-                <div>
-                  <dt>{t('viewerType')}</dt>
-                  <dd>{file.mime}</dd>
-                </div>
-                <div>
-                  <dt>{t('viewerSize')}</dt>
-                  <dd>
-                    {t('viewerSizeValue', {
-                      size: formatFileSize(file.size, locale),
-                    })}
-                  </dd>
-                </div>
-                {dimensions?.id === file.id && (
-                  <div>
-                    <dt>{t('viewerResolution')}</dt>
-                    <dd>{t('viewerDimensions', dimensions)}</dd>
-                  </div>
-                )}
-              </dl>
-            ) : sheet === 'actions' ? (
-              <div className="mobile-viewer-sheet-actions">
-                <button onClick={() => manage('rename')}>
-                  <Pencil size={18} />
-                  {tc('rename')}
-                </button>
-                <button onClick={() => manage('organize')}>
-                  <Layers size={18} />
-                  {t('organize')}
-                </button>
-                {cover && (
-                  <button
-                    disabled={busy}
-                    onClick={() => {
-                      setSheet(null);
-                      cover.onToggle();
-                    }}
-                  >
-                    {cover.isCover ? <ImageMinus size={18} /> : <ImagePlus size={18} />}
-                    {t(cover.isCover ? 'removeCover' : 'setAsCover')}
-                  </button>
-                )}
-                <button className="mobile-viewer-danger" onClick={() => manage('delete')}>
-                  <Trash2 size={18} />
-                  {tc('delete')}
-                </button>
-              </div>
-            ) : (
-              <div className="mobile-viewer-sheet-actions">
-                <button
-                  disabled={busy}
-                  aria-busy={sharingOperation === 'copy' || undefined}
-                  onClick={onCopy}
-                >
-                  {sharingOperation === 'copy' ? <LoadingMark size={18} /> : <Copy size={18} />}
-                  {t('share')}
-                </button>
-                {shared && shareUrl && onRevoke && (
-                  <>
-                    <a href={shareUrl} target="_blank" rel="noreferrer">
-                      <ArrowUpRight size={18} />
-                      {t('preview')}
-                    </a>
-                    <button
-                      className="sharing-revoke"
-                      disabled={busy}
-                      aria-busy={sharingOperation === 'revoke' || undefined}
-                      onClick={onRevoke}
-                    >
-                      {sharingOperation === 'revoke' ? (
-                        <LoadingMark size={18} />
-                      ) : (
-                        <Link2Off size={18} />
-                      )}
-                      {t('stopSharing')}
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-        </Dialog>
+        />
       )}
     </>
-  );
-}
-
-/** Leave native playback and document gestures to their own controls. */
-function SwipeMedia({
-  file,
-  onNavigate,
-}: {
-  file: MediaDisplayFile;
-  onNavigate: Props['onNavigate'];
-}) {
-  const start = useRef<{ x: number; y: number; time: number; id: number } | null>(null);
-  return (
-    <div
-      className="mobile-viewer-other-media"
-      onPointerDown={(event) => {
-        if (event.button !== 0) return;
-        if ((event.target as HTMLElement).closest('button,a,video,audio,object,input')) return;
-        if (start.current) {
-          start.current = null;
-          return;
-        }
-        start.current = {
-          x: event.clientX,
-          y: event.clientY,
-          time: Date.now(),
-          id: event.pointerId,
-        };
-        event.currentTarget.setPointerCapture(event.pointerId);
-      }}
-      onPointerUp={(event) => {
-        const first = start.current;
-        start.current = null;
-        if (!first || first.id !== event.pointerId) return;
-        const dx = event.clientX - first.x,
-          dy = event.clientY - first.y;
-        if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4 && Date.now() - first.time < 900)
-          onNavigate(dx < 0 ? 1 : -1);
-      }}
-      onPointerCancel={() => {
-        start.current = null;
-      }}
-    >
-      <FilePreview file={file} />
-    </div>
   );
 }
