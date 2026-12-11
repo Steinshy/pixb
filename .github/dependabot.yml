@@ -16,5 +16,6 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
-# Container bases are updated by hand: the Node image moves together with .node-version and its
-# media libraries, and the PostgreSQL image is pinned by digest (see CONTRIBUTING.md).
+# Container bases are updated by hand: the Node image moves together with .node-version, the Debian
+# runtime base (pinned by digest) with its media libraries, and the PostgreSQL image is pinned by
+# digest (see CONTRIBUTING.md).

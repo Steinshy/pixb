@@ -1,6 +1,8 @@
 // Build-time only. Extend Next's standalone output for the container's Node
 // entrypoints instead of overwriting it with the entire production dependency tree.
-import { access, cp, mkdir, readFile, readdir } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { access, cp, mkdir, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { build } from 'esbuild';
@@ -51,6 +53,13 @@ const { fileList, warnings } = await nodeFileTrace(
   {
     base: root,
     processCwd: root,
+    // The Prisma CLI loads only @prisma/dev's state module up front. `prisma dev` (its
+    // embedded Postgres), MySQL and `prisma version`'s TypeScript lookup load lazily,
+    // and `migrate deploy` never reaches them.
+    ignore: (filename) =>
+      (filename.startsWith('node_modules/@prisma/dev/dist/') &&
+        filename !== 'node_modules/@prisma/dev/dist/state.cjs') ||
+      /^node_modules\/(mysql2|typescript)\//.test(filename),
     async readFile(filename) {
       let source;
       try {
@@ -111,4 +120,24 @@ for (const filename of fileList) {
   copied++;
 }
 await cp(maintenance, path.join(standalone, 'docker/maintenance.mjs'));
+
+// Ignored files never count as unresolved, so load the migration CLI from the packaged
+// modules alone. Outside the project, Node cannot fall back to the full node_modules.
+const check = await mkdtemp(path.join(tmpdir(), 'pixb-runtime-'));
+try {
+  await cp(path.join(standalone, 'node_modules'), path.join(check, 'node_modules'), {
+    recursive: true,
+    verbatimSymlinks: true,
+  });
+  execFileSync(
+    process.execPath,
+    ['node_modules/prisma/build/index.js', 'migrate', 'deploy', '--help'],
+    {
+      cwd: check,
+      stdio: 'pipe',
+    },
+  );
+} finally {
+  await rm(check, { recursive: true, force: true });
+}
 console.log(`Packaged ${copied} traced startup/migration files, including the native engine.`);

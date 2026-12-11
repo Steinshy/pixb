@@ -1,7 +1,14 @@
 # syntax=docker/dockerfile:1.7
 
-# Stage 1: Base
-FROM node:26.13.0-slim AS base
+# Node.js comes from the official image; the runner copies only its (stripped) binary.
+FROM node:26.13.0-slim AS node
+
+# The runner and the FFmpeg build share this OS, so FFmpeg links against the same libraries.
+# Rebase deliberately, together with the Node image, and rerun the container checks.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS os
+
+# Stage 1: Base for the build stages
+FROM node AS base
 
 WORKDIR /app
 
@@ -10,19 +17,25 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates openssl && \
     rm -rf /var/lib/apt/lists/*
 
-# Copy package files
-COPY package.json package-lock.json ./
+# Upgrade npm before copying package files so dependency changes keep this layer cached.
 RUN npm install --global npm@12.2.1
+COPY package.json package-lock.json ./
 
-# Frame extraction tools, built independently of application compilation.
+# Frame extraction tools, built independently of application compilation and dependencies.
 # Build dependencies and full FFmpeg static libraries stay in this stage.
-FROM base AS video-tools
+FROM os AS video-tools
 RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      build-essential nasm pkg-config curl xz-utils libdav1d-dev zlib1g-dev && \
+      build-essential nasm pkg-config ca-certificates curl xz-utils libdav1d-dev zlib1g-dev && \
     rm -rf /var/lib/apt/lists/*
 COPY docker/build-video-tools.sh /tmp/build-video-tools.sh
 RUN sh /tmp/build-video-tools.sh
+
+# Node without its internal symbol table (about 33 MB). The exported symbols used by native
+# addons, crash traces and diagnostic reports stay; `strip` comes with the FFmpeg build tools.
+FROM video-tools AS node-runtime
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+RUN strip /usr/local/bin/node
 
 # Stage 2: Full dependencies
 FROM base AS full-deps
@@ -61,14 +74,19 @@ FROM builder AS runtime
 RUN node scripts/prepare-container-runtime.mjs
 
 # Stage 5: Runner
-FROM base AS runner
+# No npm, corepack or Node headers: the container only runs node itself.
+FROM os AS runner
 
 WORKDIR /app
 
-# Only the small AV1 decoder is external to the custom FFmpeg executable.
+# libatomic1 and libstdc++ are Node's runtime libraries; openssl is used by Prisma's
+# platform detection; libdav1d is the only decoder outside the custom FFmpeg executable.
 RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libdav1d7 && \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      ca-certificates openssl libatomic1 libdav1d7 && \
     rm -rf /var/lib/apt/lists/*
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
 COPY --from=video-tools /opt/pixb-media /opt/pixb-media
 
 # Set production environment
@@ -76,14 +94,14 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     FFMPEG_PATH=/opt/pixb-media/bin/ffmpeg \
     HOME=/app \
-    NPM_CONFIG_CACHE=/tmp/.npm \
     PORT=3000 \
     PIXB_CONFIG_PATH=/app/config \
     HOSTNAME=0.0.0.0
 
 # Create a non-root user
-RUN addgroup --system --gid 1001 pixb && \
-    adduser --system --uid 1001 --ingroup pixb pixb
+RUN groupadd --system --gid 1001 pixb && \
+    useradd --system --uid 1001 --gid pixb --no-create-home --home-dir /nonexistent \
+      --shell /usr/sbin/nologin pixb
 
 # Standalone includes the app plus traced startup/migration dependencies.
 COPY --from=runtime --chown=pixb:pixb /app/.next/standalone ./
@@ -105,13 +123,12 @@ COPY --chown=pixb:pixb docker/maintenance.js ./docker/maintenance.js
 LABEL pixb.backup-format="1"
 
 # Directory setup (single layer)
-RUN mkdir -p storage/uploads storage/tus-uploads /tmp/.npm config database-secret && \
-    chown -R pixb:pixb storage /tmp/.npm config database-secret && \
+RUN mkdir -p storage/uploads storage/tus-uploads config database-secret && \
+    chown -R pixb:pixb storage config database-secret && \
     chmod 700 config database-secret
 
 # Entrypoint for app startup
-COPY --chown=pixb:pixb docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+COPY --chown=pixb:pixb --chmod=755 docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 
 # Switch to non-root user
 USER pixb
