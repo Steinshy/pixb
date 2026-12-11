@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, writeFileSync, rmSync, statSync, symlinkSync } from 'node:fs';
 import path from 'node:path';
-// @ts-expect-error Operator CLI is native JavaScript, independent of the app's TS build.
 import { createDestination, verify } from '../../scripts/backup.mjs';
 let directory: string;
 let manifest: Record<string, unknown>;

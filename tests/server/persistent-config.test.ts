@@ -125,7 +125,7 @@ it('reports whether init-config created secrets or kept existing ones', () => {
   );
   const run = () =>
     spawnSync(process.execPath, ['docker/config.js', 'initialize'], {
-      env: { ...childEnv, ...env },
+      env: { ...childEnv, ...env } as NodeJS.ProcessEnv,
       encoding: 'utf8',
     });
   const first = run();

@@ -20,6 +20,7 @@ vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@uppy/core', () => ({
   default: class {
     handlers: Record<string, (...args: unknown[]) => void> = {};
+    options?: { restrictions?: { maxFileSize?: number; maxNumberOfFiles?: number } };
     use = vi.fn();
     getFiles = vi.fn(() => [{ id: 'old' }]);
     removeFile = vi.fn();

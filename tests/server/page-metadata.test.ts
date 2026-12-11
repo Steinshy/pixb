@@ -27,7 +27,7 @@ beforeEach(() => {
 it('keeps PixB identity even when old settings contain a custom name', async () => {
   state.name = 'My PixB';
   const metadata = await getSiteMetadata();
-  expect(metadata.metadataBase?.href).toBe('https://files.example.test/');
+  expect((metadata.metadataBase as URL).href).toBe('https://files.example.test/');
   expect(metadata.title).toEqual({ default: 'PixB', template: '%s · PixB' });
   expect(metadata.openGraph).toMatchObject({
     title: 'PixB',
@@ -58,7 +58,7 @@ it('localizes page titles, descriptions and social image alternatives', async ()
 it('uses the request origin as the preview base when no public URL is configured', async () => {
   state.publicUrl = '';
   const metadata = await getSiteMetadata();
-  expect(metadata.metadataBase?.origin).toBe('http://local.example.test:3001');
+  expect((metadata.metadataBase as URL).origin).toBe('http://local.example.test:3001');
 });
 
 it('provides generic fallback titles without querying file or collection data', async () => {

@@ -212,7 +212,7 @@ describe('minimal authentication forms', () => {
     render(tree());
     fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'owner' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Valid123!' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() => expect(state.replace).toHaveBeenCalledWith('/'));
     expect(state.fetch).toHaveBeenCalledWith(
       '/api/v1/sessions',
@@ -229,7 +229,7 @@ describe('minimal authentication forms', () => {
     render(tree());
     fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'owner' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Valid123!' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByLabelText('Verification code');
     expect(state.replace).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }));
@@ -252,7 +252,7 @@ describe('minimal authentication forms', () => {
     render(tree());
     fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'owner' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'bad' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByRole('alert');
     expect(state.replace).not.toHaveBeenCalled();
   });
@@ -336,7 +336,7 @@ describe('minimal authentication forms', () => {
     render(tree());
     fireEvent.change(screen.getByLabelText('Email or username'), { target: { value: 'owner' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Valid123!' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
   });
   it('keeps the summary while other server field errors remain unresolved', async () => {

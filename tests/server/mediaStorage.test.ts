@@ -20,7 +20,7 @@ const fsMock = vi.hoisted(() => ({
 
 const randomBytesMock = vi.hoisted(() => vi.fn(() => Buffer.alloc(16, 1)));
 const spawnMock = vi.hoisted(() =>
-  vi.fn(() => {
+  vi.fn((_command: string, _args: string[]) => {
     const child: EventEmitter & { kill: ReturnType<typeof vi.fn> } = Object.assign(
       new EventEmitter(),
       { kill: vi.fn() },

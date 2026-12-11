@@ -51,6 +51,7 @@ const collection: PublicCollection = {
   allowDownload: true,
   description: null,
   cover: null,
+  preview: null,
 };
 
 function show(value: PublicCollection = collection) {
@@ -257,8 +258,8 @@ it.each([
     vi.mocked(fetch).mockReturnValue(new Promise<Response>((done) => (resolve = done)));
     show();
     fireEvent.click(screen.getByRole('button', { name: 'Open Sunrise.jpg' }));
-    const previous = () => screen.getByRole('button', { name: 'Previous file', exact: true });
-    const next = () => screen.getByRole('button', { name: 'Next file', exact: true });
+    const previous = () => screen.getByRole('button', { name: 'Previous file' });
+    const next = () => screen.getByRole('button', { name: 'Next file' });
     // Nothing before the first file: the arrow is unavailable, not waiting.
     expect(previous()).toBeDisabled();
     expect(previous()).not.toHaveAttribute('aria-busy');

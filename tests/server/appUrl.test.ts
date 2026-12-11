@@ -8,10 +8,13 @@ vi.mock('@/lib/server/instance', () => ({
   getInstanceSettings: instanceMock.getInstanceSettings,
 }));
 
+// NODE_ENV is typed read-only, but these tests switch it.
+const env = process.env as Record<string, string | undefined>;
+
 describe('appUrl helpers', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    delete process.env.NODE_ENV;
+    delete env.NODE_ENV;
   });
 
   describe('getAppUrlFromHeaders', () => {
@@ -55,7 +58,7 @@ describe('appUrl helpers', () => {
     it('does not assume HTTPS just because the app runs in production', async () => {
       const { getAppUrlFromHeaders } = await import('@/lib/server/appUrl');
       instanceMock.getInstanceSettings.mockResolvedValue({ publicUrl: null });
-      process.env.NODE_ENV = 'production';
+      env.NODE_ENV = 'production';
 
       const headers = new Headers({
         host: 'example.com',
