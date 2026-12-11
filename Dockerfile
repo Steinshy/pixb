@@ -4,7 +4,8 @@
 FROM node:26.13.0-slim AS node
 
 # The runner and the FFmpeg build share this OS, so FFmpeg links against the same libraries.
-FROM debian:trixie-slim AS os
+# Rebase deliberately, together with the Node image, and rerun the container checks.
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS os
 
 # Stage 1: Base for the build stages
 FROM node AS base
