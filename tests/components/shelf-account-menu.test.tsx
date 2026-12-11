@@ -9,6 +9,8 @@ import messages from '@/messages/en.json';
 vi.mock('@/lib/contexts/ThemeContext', () => ({
   useTheme: () => ({ themeMode: 'light', setTheme: vi.fn() }),
 }));
+const showToast = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/utils/helpers', () => ({ showToast }));
 const router = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('next/link', () => ({
@@ -27,7 +29,11 @@ vi.mock('@/lib/contexts/UserContext', async () => {
 import { AccountMenu } from '@/components/shelf/AccountMenu';
 import UserContext from '@/lib/contexts/UserContext';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
 function setup() {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
@@ -84,7 +90,32 @@ it('signs out on the server before returning to the login page', async () => {
   await user.click(screen.getByRole('button', { name: 'Account menu' }));
   await user.click(screen.getByRole('menuitem', { name: messages.shelf.logout }));
   await waitFor(() => expect(router.refresh).toHaveBeenCalled());
-  expect(fetchMock).toHaveBeenCalledWith('/auth/logout', { method: 'POST' });
+  expect(fetchMock).toHaveBeenCalledWith(
+    '/auth/logout',
+    expect.objectContaining({ method: 'POST' }),
+  );
   expect(router.replace).toHaveBeenCalledWith('/login');
-  vi.unstubAllGlobals();
+  expect(showToast).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['the server fails', () => Promise.resolve(new Response(null, { status: 500 }))],
+  ['the connection drops', () => Promise.reject(new TypeError('offline'))],
+])('says so, stays put and allows a retry when %s', async (_label, failure) => {
+  const fetchMock = vi.fn().mockImplementationOnce(failure).mockResolvedValue(Response.json({}));
+  vi.stubGlobal('fetch', fetchMock);
+  const user = userEvent.setup();
+  setup();
+  const signOut = async () => {
+    await user.click(screen.getByRole('button', { name: 'Account menu' }));
+    await user.click(screen.getByRole('menuitem', { name: messages.shelf.logout }));
+  };
+  await signOut();
+  await waitFor(() =>
+    expect(showToast).toHaveBeenCalledWith(messages.shelf.requestFailed, 'danger'),
+  );
+  expect(router.replace).not.toHaveBeenCalled();
+  await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+  await signOut();
+  await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login'));
 });

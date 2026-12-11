@@ -8,6 +8,8 @@ import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { MenuContent } from '@/components/ui/MenuContent';
 import { LogOut, Settings } from 'lucide-react';
 import UserContext from '@/lib/contexts/UserContext';
+import { showToast } from '@/lib/utils/helpers';
+import { shelfApi } from './api';
 import { AccountPreferences } from './Preferences';
 
 export function AccountMenu({ username }: { username: string }) {
@@ -51,7 +53,12 @@ export function AccountMenu({ username }: { username: string }) {
             <button
               className="library-sort-option"
               onClick={async () => {
-                await fetch('/auth/logout', { method: 'POST' });
+                try {
+                  await shelfApi('/auth/logout', { method: 'POST' });
+                } catch {
+                  showToast(t('requestFailed'), 'danger');
+                  return;
+                }
                 router.replace('/login');
                 router.refresh();
               }}
