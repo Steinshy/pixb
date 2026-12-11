@@ -99,24 +99,25 @@ describe('orphan file maintenance', () => {
     });
   });
 
-  it('reads every page of referenced files before classifying orphans', async () => {
+  it('keeps scanning when the last row of a page is deleted before the next page', async () => {
     const live = path.join(storageDir, '1', 'media', 'live.jpg');
-    const kept = path.join(storageDir, '1', 'media', 'orphan.png');
-    const fullPage = Array.from({ length: 1000 }, (_, id) => ({
+    const rows = Array.from({ length: 1001 }, (_, id) => ({
       id: BigInt(id),
-      file_data: id === 999 ? live : null,
+      file_data: id === 1000 ? live : null,
     }));
-    prismaMock.media.findMany
-      .mockResolvedValueOnce(fullPage)
-      .mockResolvedValueOnce([{ id: 1000n, file_data: kept }]);
+    prismaMock.media.findMany.mockImplementation(
+      async ({ where, take }: { where: { id?: { gt: bigint } }; take: number }) => {
+        const page = rows.filter((row) => !where.id || row.id > where.id.gt).slice(0, take);
+        if (page.length === take) rows.splice(rows.indexOf(page[take - 1]), 1);
+        return page;
+      },
+    );
     const { scanOrphanFiles } = await import('@/lib/server/orphanFiles');
 
     const paths = (await scanOrphanFiles()).items.map((item) => item.relativePath).sort();
 
-    expect(paths).toEqual(['1/media/thumbnails/old.webp', 'loose.bin']);
-    expect(prismaMock.media.findMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({ cursor: { id: 999n }, skip: 1, take: 1000 }),
-    );
+    expect(paths).toEqual(['1/media/orphan.png', '1/media/thumbnails/old.webp', 'loose.bin']);
+    expect(prismaMock.media.findMany).toHaveBeenCalledTimes(2);
   });
 
   it.each(['EACCES', 'EIO'])(
