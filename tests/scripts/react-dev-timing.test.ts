@@ -8,11 +8,13 @@ const source = `
   var childrenEndTime$jscomp$0 = end;
   var childrenEndTime = end;
   var childrenEndTime$jscomp$1 = childrenEndTime$jscomp$0,
-      error = root.reason;
+      error = root.reason,
+      requestId = 1;
   if (supportsUserTiming) {
     measure('errored', { start: 0, end: childrenEndTime$jscomp$1 });
   }
-  var childrenEndTime$jscomp$3 = childrenEndTime;
+  var childrenEndTime$jscomp$3 = childrenEndTime,
+      requestId$jscomp$2 = 1;
   if (supportsUserTiming) {
     measure('aborted', { start: 0, end: childrenEndTime$jscomp$3 });
   }
@@ -45,7 +47,7 @@ describe('local React development timing guard', () => {
 
   it('requires review if a dependency update changes either branch', () => {
     expect(() =>
-      guardReactDevTiming(source.replace('error = root.reason;', 'error = null;')),
+      guardReactDevTiming(source.replace('error = root.reason,', 'error = null,')),
     ).toThrow('source changed');
   });
 });
