@@ -3,17 +3,17 @@ import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { Script } from 'node:vm';
 
-// Next 16.4.6's vendored Flight client still omits the nonnegative end-time guard
+// Next 16.5.1's vendored Flight client still omits the nonnegative end-time guard
 // in its errored/aborted tracks. A 404 or redirect can leave end = -Infinity.
 // Keep this local to development; never replace the browser's Performance API.
 // Revisit when upgrading Next: https://github.com/react/react/pull/37563
 const sites = [
   {
-    context: 'error = root.reason;',
+    context: 'error = root.reason',
     end: 'childrenEndTime$jscomp$1',
   },
   {
-    context: 'childrenEndTime$jscomp$3 = childrenEndTime;',
+    context: 'childrenEndTime$jscomp$3 = childrenEndTime',
     end: 'childrenEndTime$jscomp$3',
   },
 ];
@@ -22,9 +22,11 @@ export function guardReactDevTiming(source) {
   let guarded = source;
   for (const { context, end } of sites) {
     const escaped = context.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const pattern = new RegExp(`(${escaped}\\s+if \\()(supportsUserTiming)(\\) \\{)`);
+    // The declaration list may continue (e.g. `, requestId = ...;`) before the branch.
+    const lead = `${escaped}[,;][^;{}]*;?\\s+if \\(`;
+    const pattern = new RegExp(`(${lead})(supportsUserTiming)(\\) \\{)`);
     const patchedPattern = new RegExp(
-      `${escaped}\\s+if \\(supportsUserTiming && 0 <= ${end.replaceAll('$', '\\$')}\\) \\{`,
+      `${lead}supportsUserTiming && 0 <= ${end.replaceAll('$', '\\$')}\\) \\{`,
     );
     if (patchedPattern.test(guarded)) continue;
     if (!pattern.test(guarded)) {
@@ -42,8 +44,8 @@ export function patchReactDevTiming() {
   const require = createRequire(import.meta.url);
   const nextRoot = dirname(require.resolve('next/package.json'));
   const { version } = JSON.parse(readFileSync(join(nextRoot, 'package.json'), 'utf8'));
-  if (version !== '16.4.6') {
-    throw new Error(`Review the development timing guard for Next ${version}; it targets 16.4.6.`);
+  if (version !== '16.5.1') {
+    throw new Error(`Review the development timing guard for Next ${version}; it targets 16.5.1.`);
   }
   // Cover both dev bundlers. Production bundles are deliberately untouched.
   const updates = ['webpack', 'turbopack'].map((bundler) => {
