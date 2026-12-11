@@ -88,6 +88,10 @@ upgrade between two app builds. It pulls any image that is not present locally.
 
 ## Releases
 
+First, update the `debian:trixie-slim` digest in the `Dockerfile` to the current one and rerun the
+[container checks](#container-checks). The release build reinstalls the packages the app image adds,
+but the Debian base itself only gets security updates when its digest changes.
+
 Bump `version` in `package.json` and the `PIXB_VERSION` default in `compose.production.yml` (and
 `PIXB_DATABASE_VERSION` when the database image changed), then push a matching tag such as `v1.0.0`.
 Only the maintainer can push release tags. The release workflow checks the versions, runs CI, waits
