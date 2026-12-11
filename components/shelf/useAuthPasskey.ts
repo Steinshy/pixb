@@ -13,12 +13,14 @@ export type AuthBusy = 'password' | 'passkey' | null;
 export function useAuthPasskey({
   setup,
   challenge,
+  destination,
   setBusy,
   setError,
   bumpAttempt,
 }: {
   setup: boolean;
   challenge: string;
+  destination: string;
   setBusy: (busy: AuthBusy) => void;
   setError: (message: string) => void;
   bumpAttempt: () => void;
@@ -48,7 +50,7 @@ export function useAuthPasskey({
         body: JSON.stringify({ response }),
       });
       if (!result.ok) throw new Error();
-      router.replace('/');
+      router.replace(destination);
       router.refresh();
     })().catch(() => {
       // Aborts and unsupported setups stay quiet; only a picked passkey that fails is reported.
@@ -61,7 +63,7 @@ export function useAuthPasskey({
       active = false;
       if (!chosen) WebAuthnAbortService.cancelCeremony();
     };
-  }, [setup, challenge, autofillAttempt, router, t, setBusy, setError]);
+  }, [setup, challenge, autofillAttempt, destination, router, t, setBusy, setError]);
   return async function passkey() {
     bumpAttempt();
     setBusy('passkey');
@@ -76,7 +78,7 @@ export function useAuthPasskey({
         body: JSON.stringify({ response }),
       });
       if (!result.ok) throw new Error();
-      router.replace('/');
+      router.replace(destination);
       router.refresh();
     } catch {
       setError(t('passkeyFailed'));

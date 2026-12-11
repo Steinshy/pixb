@@ -20,6 +20,8 @@ const SecuritySettings: FC = (): JSX.Element => {
   const security = useSecuritySettings();
   const regenerateCodesButton = useRef<HTMLButtonElement>(null);
   const addPasskeyButton = useRef<HTMLButtonElement>(null);
+  // Enable is disabled while setup starts, so focus leaves it before the dialog opens.
+  const enableTotpButton = useRef<HTMLButtonElement>(null);
   const [passkeyToDelete, setPasskeyToDelete] = useState<PasskeyItem | null>(null);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const deleteInFlight = useRef(false);
@@ -69,7 +71,11 @@ const SecuritySettings: FC = (): JSX.Element => {
                   {tc('disable')}
                 </Button>
               ) : (
-                <Button onPress={security.handleEnableTotp} isLoading={security.totpSubmitting}>
+                <Button
+                  ref={enableTotpButton}
+                  onPress={security.handleEnableTotp}
+                  isLoading={security.totpSubmitting}
+                >
                   {tc('enable')}
                 </Button>
               )}
@@ -154,7 +160,11 @@ const SecuritySettings: FC = (): JSX.Element => {
         )}
       </section>
 
-      <SecuritySettingsModals state={security} recoveryReturnFocusRef={regenerateCodesButton} />
+      <SecuritySettingsModals
+        state={security}
+        recoveryReturnFocusRef={regenerateCodesButton}
+        setupReturnFocusRef={enableTotpButton}
+      />
       {passkeyToDelete && (
         <Dialog
           mobilePresentation="sheet"

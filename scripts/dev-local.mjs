@@ -2,7 +2,6 @@ import { spawnSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { patchReactDevTiming } from './patch-react-dev-timing.mjs';
 mkdirSync('.local-rebuild', { recursive: true, mode: 0o700 });
 const configFile = resolve('.local-rebuild/config.json');
 if (!existsSync(configFile))
@@ -38,19 +37,19 @@ function run(command, args, environment = env) {
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
-if (process.argv.includes('--exec')) {
-  const args = process.argv.slice(process.argv.indexOf('--exec') + 1);
-  run(process.execPath, args);
-  process.exit(0);
-}
 run('docker', ['compose', '-f', 'compose.local.yml', 'up', '-d', '--build', '--wait', 'db']);
 run(process.execPath, ['scripts/deploy-schema.mjs']);
 run(process.execPath, ['node_modules/tsx/dist/cli.mjs', 'scripts/seed-local.ts'], {
   ...env,
   PIXB_LOCAL_ADMIN_PASSWORD,
 });
+// Scripts run against the current schema and admin, like the dev server.
+if (process.argv.includes('--exec')) {
+  const args = process.argv.slice(process.argv.indexOf('--exec') + 1);
+  run(process.execPath, args);
+  process.exit(0);
+}
 if (process.argv.includes('--prepare')) process.exit(0);
-patchReactDevTiming();
 const child = spawn(
   process.execPath,
   ['node_modules/next/dist/bin/next', 'dev', '--webpack', '-H', env.HOSTNAME, '-p', env.PORT],

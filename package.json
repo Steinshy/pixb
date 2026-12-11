@@ -30,7 +30,8 @@
     "maintenance": "tsx scripts/maintenance.ts",
     "test:local": "node scripts/dev-local.mjs --exec node_modules/tsx/dist/cli.mjs scripts/check-local.ts",
     "benchmark:local": "node scripts/dev-local.mjs --exec node_modules/tsx/dist/cli.mjs scripts/benchmark-local.ts",
-    "site:build": "npx --yes @tailwindcss/cli@4.3.5 -i site/src/site.css -o site/site.css --minify"
+    "site:build": "npx --yes @tailwindcss/cli@4.3.5 -i site/src/site.css -o site/site.css --minify",
+    "site:lighthouse": "node scripts/site-lighthouse.mjs"
   },
   "overrides": {
     "@prisma/config": {

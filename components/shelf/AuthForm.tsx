@@ -13,9 +13,12 @@ import { useAuthPasskey, type AuthBusy } from './useAuthPasskey';
 export function AuthForm({
   setup = false,
   emailConfigured = false,
+  destination = '/',
 }: {
   setup?: boolean;
   emailConfigured?: boolean;
+  /** Where a completed sign-in leads. */
+  destination?: string;
 }) {
   const t = useTranslations('shelf'),
     tc = useTranslations('common'),
@@ -30,6 +33,7 @@ export function AuthForm({
   const passkey = useAuthPasskey({
     setup,
     challenge,
+    destination,
     setBusy,
     setError,
     bumpAttempt: () => setAttempt((value) => value + 1),
@@ -82,7 +86,7 @@ export function AuthForm({
         setChallenge(data.challenge);
         return;
       }
-      router.replace(setup ? '/welcome' : '/');
+      router.replace(setup ? '/welcome' : destination);
       router.refresh();
     } catch {
       setError(t('requestFailed'));
