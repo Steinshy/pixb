@@ -51,6 +51,13 @@ const { fileList, warnings } = await nodeFileTrace(
   {
     base: root,
     processCwd: root,
+    // The Prisma CLI loads only @prisma/dev's state module up front. `prisma dev` (its
+    // embedded Postgres), MySQL and `prisma version`'s TypeScript lookup load lazily,
+    // and `migrate deploy` never reaches them.
+    ignore: (filename) =>
+      (filename.startsWith('node_modules/@prisma/dev/dist/') &&
+        filename !== 'node_modules/@prisma/dev/dist/state.cjs') ||
+      /^node_modules\/(mysql2|typescript)\//.test(filename),
     async readFile(filename) {
       let source;
       try {
