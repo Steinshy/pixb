@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 
-# Node.js comes from the official image; the runner copies only its binary.
+# Node.js comes from the official image; the runner copies only its (stripped) binary.
 FROM node:26.13.0-slim AS node
 
 # The runner and the FFmpeg build share this OS, so FFmpeg links against the same libraries.
@@ -30,6 +30,12 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
     rm -rf /var/lib/apt/lists/*
 COPY docker/build-video-tools.sh /tmp/build-video-tools.sh
 RUN sh /tmp/build-video-tools.sh
+
+# Node without its internal symbol table (about 33 MB). The exported symbols used by native
+# addons, crash traces and diagnostic reports stay; `strip` comes with the FFmpeg build tools.
+FROM video-tools AS node-runtime
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+RUN strip /usr/local/bin/node
 
 # Stage 2: Full dependencies
 FROM base AS full-deps
@@ -79,7 +85,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       ca-certificates openssl libatomic1 libdav1d7 && \
     rm -rf /var/lib/apt/lists/*
-COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=video-tools /opt/pixb-media /opt/pixb-media
 
 # Set production environment
