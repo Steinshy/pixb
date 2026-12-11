@@ -86,6 +86,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
       ca-certificates openssl libatomic1 libdav1d7 && \
     rm -rf /var/lib/apt/lists/*
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
 COPY --from=video-tools /opt/pixb-media /opt/pixb-media
 
 # Set production environment

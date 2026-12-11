@@ -12,6 +12,7 @@ PixB is Copyright (c) 2026 Vulptik and licensed under [AGPL-3.0-only](LICENSE). 
 
 - JavaScript dependencies are listed in [package-lock.json](package-lock.json) and carry their own license terms.
 - Icons use Lucide and its Feather-derived artwork. [ISC and MIT notices](public/licenses/lucide-react.txt)
+- The app container runs on Debian with the Node.js runtime from the official Node.js image. Node.js and its bundled components keep their licenses, shipped at `/usr/local/share/doc/node/LICENSE`; Debian packages keep theirs under `/usr/share/doc`.
 - The app container builds a separate FFmpeg executable under the LGPL. The source archive, upstream license, and build configuration are under `/opt/pixb-media/share` in the image. The build recipe is in [docker/build-video-tools.sh](docker/build-video-tools.sh).
 - Sharp uses libvips, which has its own LGPL terms. The development toolchain also uses [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static) under GPL-3.0-or-later.
 - The companion database image is derived from the [official PostgreSQL image](https://hub.docker.com/_/postgres). PostgreSQL and packages inherited from Node.js, Debian, and Alpine retain their upstream licenses.
