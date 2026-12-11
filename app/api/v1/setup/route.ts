@@ -2,16 +2,8 @@ import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 
 import { prisma } from '@/lib/db/prisma';
-import {
-  buildSessionPayload,
-  generateUniqueSessionToken,
-  getClientIp,
-  getSessionExpiry,
-  getUserAgent,
-  hashToken,
-  signSessionToken,
-} from '@/lib/server/auth';
 import { setPixbSessionCookie } from '@/lib/server/cookies';
+import { startSession } from '@/lib/server/sessions';
 import { getSetupStatus } from '@/lib/server/instance';
 import { createInitialAdmin, SetupAlreadyCompletedError } from '@/lib/server/setup';
 import { validateUserCreate } from '@/lib/server/users/validation';
@@ -96,27 +88,13 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     throw error;
   }
 
-  const rawToken = await generateUniqueSessionToken();
-  const session = await prisma.session.create({
-    data: {
-      token: hashToken(rawToken),
-      user_id: user.id,
-      ip_address: await getClientIp(),
-      user_agent: await getUserAgent(),
-      country: null,
-      expires_at: getSessionExpiry(),
-    },
-  });
-
-  const payload = buildSessionPayload(session, rawToken);
-  const jwtToken = signSessionToken(payload);
-
-  await setPixbSessionCookie(jwtToken, session.expires_at, request);
+  const { token, expiresAt } = await startSession(user.id);
+  await setPixbSessionCookie(token, expiresAt, request);
 
   return NextResponse.json(
     {
-      token: jwtToken,
-      expires_at: session.expires_at.toISOString(),
+      token,
+      expires_at: expiresAt.toISOString(),
     },
     { status: 201 },
   );

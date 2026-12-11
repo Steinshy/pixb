@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
-import { clearPixbSessionCookie } from '@/lib/server/cookies';
+import { serverLogout } from '@/lib/actions/auth';
 
 export async function POST() {
-  await clearPixbSessionCookie();
+  await serverLogout();
 
   return NextResponse.json({ success: true });
 }

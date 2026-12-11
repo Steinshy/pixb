@@ -3,17 +3,9 @@ import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/db/prisma';
-import {
-  buildSessionPayload,
-  generateUniqueSessionToken,
-  getClientIp,
-  getSessionExpiry,
-  getUserAgent,
-  hashToken,
-  signSessionToken,
-} from '@/lib/server/auth';
 import { buildPagy } from '@/lib/server/pagy';
 import { setPixbSessionCookie } from '@/lib/server/cookies';
+import { startSession } from '@/lib/server/sessions';
 import { serializeSessions } from '@/lib/server/serializers/session';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import {
@@ -131,25 +123,11 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return jsonOk({ requires_totp: true, challenge });
   }
 
-  const rawToken = await generateUniqueSessionToken();
-  const session = await prisma.session.create({
-    data: {
-      token: hashToken(rawToken),
-      user_id: user.id,
-      ip_address: await getClientIp(),
-      user_agent: await getUserAgent(),
-      country: null,
-      expires_at: getSessionExpiry(),
-    },
-  });
-
-  const payload = buildSessionPayload(session, rawToken);
-  const jwtToken = signSessionToken(payload);
-
-  await setPixbSessionCookie(jwtToken, session.expires_at, request);
+  const { token, expiresAt } = await startSession(user.id);
+  await setPixbSessionCookie(token, expiresAt, request);
 
   return jsonOk({
-    token: jwtToken,
-    expires_at: session.expires_at.toISOString(),
+    token,
+    expires_at: expiresAt.toISOString(),
   });
 });

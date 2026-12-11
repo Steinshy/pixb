@@ -2,7 +2,6 @@ import { spawnSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { patchReactDevTiming } from './patch-react-dev-timing.mjs';
 mkdirSync('.local-rebuild', { recursive: true, mode: 0o700 });
 const configFile = resolve('.local-rebuild/config.json');
 if (!existsSync(configFile))
@@ -51,7 +50,6 @@ if (process.argv.includes('--exec')) {
   process.exit(0);
 }
 if (process.argv.includes('--prepare')) process.exit(0);
-patchReactDevTiming();
 const child = spawn(
   process.execPath,
   ['node_modules/next/dist/bin/next', 'dev', '--webpack', '-H', env.HOSTNAME, '-p', env.PORT],

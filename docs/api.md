@@ -105,6 +105,9 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `PUT`    | `/settings/smtp`           | admin   | Save SMTP settings                                                                    |
 | `POST`   | `/setup`                   | none    | Create the first administrator (only before one exists); sets the session cookie      |
 | `POST`   | `/sessions`                | none    | Sign in; sets the session cookie                                                      |
+| `POST`   | `/sessions/renew`          | none    | Keep an app signed in; returns a new token                                            |
+| `POST`   | `/sessions/app/code`       | session | Create a one-time code that signs in an app                                           |
+| `POST`   | `/sessions/app`            | none    | Swap that code for a new session                                                      |
 | `GET`    | `/health`                  | none    | Reports whether the app can reach its database                                        |
 
 ## Library
@@ -484,6 +487,38 @@ curl -c cookies.txt https://files.example.com/api/v1/sessions \
   -H 'Content-Type: application/json' \
   -d '{"user":{"login":"admin","password":"YOUR_PASSWORD"}}'
 ```
+
+The response also carries the session as `token`, with its `expires_at`. It lasts 7 days.
+
+### Stay signed in
+
+`POST /api/v1/sessions/renew`
+
+For apps that keep their own copy of the session token. Returns a new `token` and `expires_at`, 30 days from now; use the new token from then on. Once a day while the app is in use is enough.
+
+| Field              | Details | Description               |
+| ------------------ | ------- | ------------------------- |
+| `token` (required) | string  | The current session token |
+
+The token has to be in the body: the session cookie and API keys are not accepted. A session that has expired or been signed out returns HTTP 401, so ask for the password again.
+
+### Sign in an app through the browser
+
+Passkeys only work on your PixB's own address, so an app signs in through the browser:
+
+1. The app makes a random `verifier` (43 characters or more) and a random `state` (16 to 128 letters, digits, `-` or `_`), and keeps both.
+2. It opens `/login/app?challenge=CHALLENGE&state=STATE` in the phone's browser. The challenge is the SHA-256 of the verifier, in base64url without padding.
+3. After signing in and confirming, the browser opens `pixb://sign-in?code=CODE&state=STATE`. The app stops here if the state isn't the one it made.
+4. The app swaps the code for its session.
+
+`POST /api/v1/sessions/app`
+
+| Field                 | Details | Description                   |
+| --------------------- | ------- | ----------------------------- |
+| `code` (required)     | string  | The code from the opened link |
+| `verifier` (required) | string  | The secret the app kept       |
+
+Returns `token` and `expires_at`, like signing in. A code works once, for one minute; anything else returns HTTP 401.
 
 ### Health
 
