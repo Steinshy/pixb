@@ -1,0 +1,218 @@
+import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { useRouter } from 'next/navigation';
+import { useTranslations } from 'next-intl';
+import type { LibraryCollection, LibraryFile } from '@/types/library';
+import {
+  COLLECTION_DESCRIPTION_MAX_LENGTH,
+  COLLECTION_NAME_MAX_LENGTH,
+} from '@/lib/config/library';
+import { shelfApi, ShelfApiError } from '../api';
+import type { useShelfUploads } from '../ShelfUploads';
+import type { ErrorText } from './useErrorText';
+
+type Uploads = ReturnType<typeof useShelfUploads>;
+export type LibraryAction =
+  'rename' | 'delete' | 'organize' | 'editCollection' | 'deleteCollection' | null;
+
+// The rename, delete, organize and collection-edit dialog and what it does to the loaded files.
+export function useLibraryDialog({
+  collectionId,
+  activeCollection,
+  files,
+  setFiles,
+  selected,
+  setSelected,
+  viewed,
+  setViewed,
+  setCollection,
+  replace,
+  matchesResult,
+  busy,
+  setBusy,
+  uploads,
+  errorText,
+}: {
+  collectionId?: string;
+  activeCollection?: LibraryCollection;
+  files: LibraryFile[];
+  setFiles: Dispatch<SetStateAction<LibraryFile[]>>;
+  selected: string[];
+  setSelected: Dispatch<SetStateAction<string[]>>;
+  viewed: LibraryFile | null;
+  setViewed: Dispatch<SetStateAction<LibraryFile | null>>;
+  setCollection: Dispatch<SetStateAction<LibraryCollection | undefined>>;
+  replace: (file: LibraryFile) => void;
+  matchesResult: (file: LibraryFile) => boolean;
+  busy: boolean;
+  setBusy: (busy: boolean) => void;
+  uploads: Uploads;
+  errorText: ErrorText;
+}) {
+  const t = useTranslations('shelf');
+  const router = useRouter();
+  const [membershipRevision, setMembershipRevision] = useState(0),
+    [membershipPending, setMembershipPending] = useState<string | null>(null),
+    [deletionTargets, setDeletionTargets] = useState<LibraryFile[]>([]),
+    [action, setAction] = useState<LibraryAction>(null),
+    [name, setName] = useState(''),
+    [collectionDescription, setCollectionDescription] = useState(''),
+    [collectionName, setCollectionName] = useState(''),
+    [actionError, setActionError] = useState('');
+  const targetFiles =
+    action === 'delete'
+      ? deletionTargets
+      : viewed
+        ? [viewed]
+        : files.filter((f) => selected.includes(f.id));
+  const targets =
+    action === 'delete' ? deletionTargets.map((file) => file.id) : viewed ? [viewed.id] : selected;
+  function openAction(next: LibraryAction) {
+    if (next === 'delete') setDeletionTargets(targetFiles);
+    setActionError('');
+    setCollectionName('');
+    setName(next === 'editCollection' ? activeCollection?.name || '' : viewed?.name || '');
+    setCollectionDescription(next === 'editCollection' ? activeCollection?.description || '' : '');
+    setAction(next);
+  }
+  function closeAction() {
+    // The dialog and its close buttons are disabled while busy.
+    setAction(null);
+    if (
+      action === 'organize' &&
+      collectionId &&
+      targetFiles.some((file) => !file.collections.includes(collectionId))
+    ) {
+      if (viewed) setViewed(null);
+      uploads.refresh();
+    }
+  }
+  async function perform(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setActionError('');
+    try {
+      if (action === 'rename' && viewed) {
+        const { file } = await shelfApi<{ file: LibraryFile }>(`/api/v1/medias/${viewed.id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ name }),
+        });
+        replace(file);
+        if (!matchesResult(file)) uploads.refresh();
+      }
+      if (action === 'delete') {
+        const ids = [...targets];
+        for (const id of ids) {
+          await shelfApi(`/api/v1/medias/${id}`, { method: 'DELETE' });
+          setFiles((prev) => prev.filter((f) => f.id !== id));
+          setDeletionTargets((prev) => prev.filter((file) => file.id !== id));
+          setSelected((prev) => prev.filter((selectedId) => selectedId !== id));
+          setViewed((prev) => (prev?.id === id ? null : prev));
+        }
+        setViewed(null);
+        setSelected([]);
+        uploads.refresh();
+        uploads.notify(t('removed', { count: ids.length }));
+      }
+      if (action === 'editCollection' && collectionId) {
+        const { collection } = await shelfApi<{
+          collection: Pick<LibraryCollection, 'id' | 'name' | 'description'>;
+        }>(`/api/v1/collections/${collectionId}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ name, description: collectionDescription }),
+        });
+        setCollection((current) =>
+          current?.id === collection.id ? { ...current, ...collection } : current,
+        );
+        uploads.refresh();
+      }
+      if (action === 'deleteCollection' && collectionId) {
+        await shelfApi(`/api/v1/collections/${collectionId}`, { method: 'DELETE' });
+        router.push('/collections');
+        return;
+      }
+      setAction(null);
+    } catch (e) {
+      setActionError(
+        action === 'editCollection' && e instanceof ShelfApiError && e.code === 'invalidName'
+          ? t('invalidCollectionName', { max: COLLECTION_NAME_MAX_LENGTH })
+          : action === 'editCollection' && e instanceof ShelfApiError && e.code === 'invalidInput'
+            ? t('invalidCollectionDescription', { max: COLLECTION_DESCRIPTION_MAX_LENGTH })
+            : errorText(e),
+      );
+      if (action === 'delete') uploads.refresh();
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function membership(id: string, add: boolean) {
+    setBusy(true);
+    setMembershipPending(`${id}:${add}`);
+    setActionError('');
+    try {
+      await shelfApi(`/api/v1/collections/${id}/members`, {
+        method: add ? 'POST' : 'DELETE',
+        body: JSON.stringify({ ids: targets }),
+      });
+      const change = (f: LibraryFile) =>
+        targets.includes(f.id)
+          ? {
+              ...f,
+              collections: add
+                ? [...new Set([...f.collections, id])]
+                : f.collections.filter((c) => c !== id),
+            }
+          : f;
+      setFiles((prev) => prev.map(change));
+      setViewed((prev) => (prev ? change(prev) : prev));
+      uploads.notify(t('collectionUpdated'));
+    } catch (e) {
+      setActionError(errorText(e));
+    } finally {
+      setBusy(false);
+      setMembershipPending(null);
+    }
+  }
+  async function createMembershipCollection(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !collectionName.trim() || collectionName.length > COLLECTION_NAME_MAX_LENGTH)
+      return;
+    setBusy(true);
+    setActionError('');
+    try {
+      const { collection } = await shelfApi<{ collection: LibraryCollection }>(
+        '/api/v1/collections',
+        { method: 'POST', body: JSON.stringify({ name: collectionName }) },
+      );
+      setMembershipRevision((revision) => revision + 1);
+      setCollectionName('');
+      await membership(collection.id, true);
+    } catch (e) {
+      setActionError(
+        e instanceof ShelfApiError && e.code === 'invalidName'
+          ? t('invalidCollectionName', { max: COLLECTION_NAME_MAX_LENGTH })
+          : errorText(e),
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return {
+    action,
+    name,
+    setName,
+    collectionDescription,
+    setCollectionDescription,
+    collectionName,
+    setCollectionName,
+    actionError,
+    membershipPending,
+    membershipRevision,
+    targets,
+    targetFiles,
+    openAction,
+    closeAction,
+    perform,
+    membership,
+    createMembershipCollection,
+  };
+}

@@ -65,13 +65,10 @@ export function Collections({ initialCollections }: { initialCollections?: Colle
           <h1>{t('collections')}</h1>
           <p>{t('collectionsIntro')}</p>
         </div>
-        <button
-          className="button primary-button new-collection-button"
-          onClick={() => setOpen(true)}
-        >
+        <ActionButton primary className="new-collection-button" onClick={() => setOpen(true)}>
           <Plus size={16} aria-hidden="true" />
           <span>{t('newCollection')}</span>
-        </button>
+        </ActionButton>
       </section>
       <div className="library-heading collection-controls">
         <LibrarySearch scope="collections" value={query} onChange={setQuery} />
@@ -138,14 +135,12 @@ export function Collections({ initialCollections }: { initialCollections?: Colle
           description={t(noMatches ? 'noCollectionMatchesHint' : 'emptyCollectionsHint')}
         >
           {noMatches ? (
-            <button type="button" className="text-button" onClick={() => setQuery('')}>
-              {t('clearSearch')}
-            </button>
+            <TextButton onClick={() => setQuery('')}>{t('clearSearch')}</TextButton>
           ) : (
-            <button className="text-button new-collection-button" onClick={() => setOpen(true)}>
+            <TextButton className="new-collection-button" onClick={() => setOpen(true)}>
               <Plus size={16} aria-hidden="true" />
               <span>{t('newCollection')}</span>
-            </button>
+            </TextButton>
           )}
         </LibraryEmptyState>
       )}
@@ -177,14 +172,15 @@ export function Collections({ initialCollections }: { initialCollections?: Colle
               <Button isDisabled={busy} onPress={() => setOpen(false)}>
                 {tc('cancel')}
               </Button>
-              <button
+              <ActionButton
+                primary
+                type="submit"
                 disabled={busy || !name.trim() || name.length > COLLECTION_NAME_MAX_LENGTH}
                 aria-busy={busy || undefined}
-                className="button primary-button"
               >
                 {busy && <LoadingMark size={18} />}
                 {t('create')}
-              </button>
+              </ActionButton>
             </div>
           </form>
         </Dialog>
