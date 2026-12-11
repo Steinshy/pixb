@@ -1851,34 +1851,9 @@ img[data-priority] {
   margin: 0;
   opacity: 0;
 }
-.key-permission-check {
-  display: grid;
-  place-items: center;
-  flex: 0 0 20px;
-  width: 20px;
-  height: 20px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--raised);
-  color: var(--on-accent);
-  transition:
-    background-color var(--motion-fast) var(--motion-ease),
-    border-color var(--motion-fast) var(--motion-ease);
-}
-.key-permission-check svg {
-  opacity: 0;
-  transition: opacity var(--motion-fast) var(--motion-ease);
-}
 .key-permission:has(input:checked) {
   background: var(--tint);
   border-color: var(--accent-soft);
-}
-.key-permission input:checked + .key-permission-check {
-  background: var(--accent);
-  border-color: var(--accent-hover);
-}
-.key-permission input:checked + .key-permission-check svg {
-  opacity: 1;
 }
 .auth-shell {
   min-height: 100dvh;

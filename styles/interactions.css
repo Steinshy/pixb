@@ -144,14 +144,15 @@
       .theme-toggle,
       .upload-button[data-limited='true'],
       .pixb-slider-thumb,
-      .pixb-checkbox:not([data-state='checked']),
+      .pixb-checkbox:not([data-state='checked'], .key-permission *),
       .select-file:not(:has(input:checked))
     ):where(:not(:disabled, [aria-disabled='true'], :has(input:disabled))):hover,
   :where(.pixb-field-control):where(
       :has(> :is(input, textarea):enabled:not([readonly])),
       :has(> button[data-field-trigger]:enabled)
     ):hover,
-  :where(label:not(:has(:disabled))):hover .pixb-checkbox:not([data-state='checked']),
+  :where(label:not(:has(:disabled), .key-permission)):hover
+    .pixb-checkbox:not([data-state='checked']),
   :where(.settings-instance-option:not(:has(:disabled))):hover .settings-instance-radio-mark {
     --ring: var(--state-ring);
     border-color: transparent !important;
@@ -169,14 +170,15 @@
     .theme-toggle,
     .upload-button[data-limited='true'],
     .pixb-slider-thumb,
-    .pixb-checkbox:not([data-state='checked']),
+    .pixb-checkbox:not([data-state='checked'], .key-permission *),
     .select-file:not(:has(input:checked))
   ):where(:not(:disabled, [aria-disabled='true'], :has(input:disabled))):is(
     :active,
     [aria-haspopup][aria-expanded='true']
   ),
 :where(.picture):has(> .picture-open:active),
-:where(label:not(:has(:disabled))):active .pixb-checkbox:not([data-state='checked']),
+:where(label:not(:has(:disabled), .key-permission)):active
+  .pixb-checkbox:not([data-state='checked']),
 :where(.settings-instance-option:not(:has(:disabled))):active .settings-instance-radio-mark {
   --ring: var(--state-ring);
   border-color: transparent !important;
@@ -324,11 +326,13 @@
       [role^='menuitem'],
       [role='option'],
       .pixb-field-control > button[data-field-trigger],
-      .picture-open
+      .picture-open,
+      .key-permission .pixb-checkbox
     )
   ):focus-visible,
 :where(.pixb-field-control):has(> :is(input, textarea, button[data-field-trigger]):focus-visible),
 :where(.key-permission, .select-file):has(input:focus-visible),
+:where(.key-permission):has(.pixb-checkbox:focus-visible),
 :where(.picture):has(> .picture-open:focus-visible),
 :where(.settings-instance-option):has(input:focus-visible) .settings-instance-radio-mark {
   --ring: var(--state-ring);
@@ -431,6 +435,7 @@
   outline: none;
 }
 .key-permission input:focus,
+.key-permission .pixb-checkbox:focus,
 .select-file input:focus,
 .settings-instance-option input:focus,
 .picture-open:focus {
