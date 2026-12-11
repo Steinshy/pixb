@@ -253,7 +253,7 @@ describe('public setup, recovery, reset, and upload flows', () => {
     await screen.findByText('description');
     fireEvent.click(screen.getByText('resetPassword'));
     expect(screen.getAllByText('newPassword').length).toBeGreaterThan(0);
-    fireEvent.click(screen.getByRole('button', { name: 'generate', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'generate' }));
     fireEvent.click(screen.getByText('resetPassword'));
     await screen.findByText('success');
 

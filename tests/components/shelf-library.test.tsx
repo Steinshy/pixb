@@ -183,11 +183,10 @@ describe('new library interactions', () => {
       const { rerender } = render(tree());
       fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
       fireEvent.click(screen.getByRole('checkbox', { name: 'Select Second.png' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Delete files', exact: true }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete files' }));
       fireEvent.click(
         within(screen.getByRole('dialog')).getByRole('button', {
           name: 'Delete',
-          exact: true,
         }),
       );
       await screen.findByRole('alert');
@@ -212,7 +211,6 @@ describe('new library interactions', () => {
       fireEvent.click(
         within(dialog).getByRole('button', {
           name: 'Delete',
-          exact: true,
         }),
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -270,11 +268,11 @@ describe('new library interactions', () => {
     });
     await waitFor(() => expect(state.api).toHaveBeenCalledWith(expect.stringContaining('q=Quiet')));
     fireEvent.click(screen.getByRole('button', { name: 'Open Quiet afternoon.png' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'File name' }), {
       target: { value: 'Invoice.png' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByRole('button', { name: 'Open Invoice.png' })).not.toBeInTheDocument();
     expect(state.refresh).toHaveBeenCalled();
@@ -296,7 +294,7 @@ describe('new library interactions', () => {
     expect(screen.getByText('100B · image/png')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove from collection' }));
-    await screen.findByRole('button', { name: 'Add', exact: true });
+    await screen.findByRole('button', { name: 'Add' });
     fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Add to collection' })).getByRole('button', {
         name: 'Close',
@@ -335,11 +333,11 @@ describe('new library interactions', () => {
       screen.getByRole('button', { name: messages.shelf.view.replace('{name}', file.name) }),
     ).toBeInTheDocument();
     expect(state.api).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Videos', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Videos' }));
     await waitFor(() =>
       expect(state.api.mock.calls.some(([url]) => url.includes('type=video'))).toBe(true),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Everything', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Everything' }));
     await waitFor(() =>
       expect(state.api.mock.calls.some(([url]) => url.includes('type=all'))).toBe(true),
     );
@@ -407,10 +405,10 @@ describe('new library interactions', () => {
     render(tree());
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select Second.png' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete files', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete files' }));
     const dialog = await screen.findByRole('dialog', { name: 'Delete these files?' });
     expect(state.api.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(state.notify).toHaveBeenCalledWith('2 files deleted'));
   });
   it.each(['favorites', 'shared'] as const)(
@@ -422,13 +420,12 @@ describe('new library interactions', () => {
           : { files: [], page: 1, hasMore: false, total: 0 },
       );
       render(tree({ favorites: view === 'favorites' }));
-      const drop = screen.getByRole('button', { name: messages.shelf.drop, exact: true });
-      if (view === 'shared')
-        fireEvent.click(screen.getByRole('button', { name: 'Shared', exact: true }));
+      const drop = screen.getByRole('button', { name: messages.shelf.drop });
+      if (view === 'shared') fireEvent.click(screen.getByRole('button', { name: 'Shared' }));
       await screen.findByRole('heading', {
         name: messages.shelf.emptyState[view === 'favorites' ? 'favoritesTitle' : 'sharedTitle'],
       });
-      expect(screen.getByRole('button', { name: messages.shelf.drop, exact: true })).toBe(drop);
+      expect(screen.getByRole('button', { name: messages.shelf.drop })).toBe(drop);
       expect(drop).toHaveAccessibleDescription(
         expect.stringContaining(messages.shelf.dropDestinationLibrary),
       );
@@ -453,8 +450,8 @@ describe('new library interactions', () => {
     });
     render(tree());
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    fireEvent.click(screen.getByRole('button', { name: 'Shared', exact: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'Images', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shared' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Images' }));
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith(expect.stringMatching(/type=image.*shared=true/)),
     );
@@ -464,13 +461,8 @@ describe('new library interactions', () => {
         expect.stringMatching(/type=image.*page=2.*shared=true/),
       ),
     );
-    expect(screen.getByRole('button', { name: 'Shared', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(
-      screen.getByRole('button', { name: messages.shelf.drop, exact: true }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Shared' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: messages.shelf.drop })).toBeInTheDocument();
   });
   it('removes a revoked file from shared results, closes its viewer, and preserves it in the library', async () => {
     let shared = true;
@@ -488,7 +480,7 @@ describe('new library interactions', () => {
     render(tree());
     const open = await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
     expect(open).toHaveAccessibleDescription('Images · Shared');
-    fireEvent.click(screen.getByRole('button', { name: 'Shared', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shared' }));
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith(expect.stringContaining('shared=true')),
     );
@@ -499,15 +491,12 @@ describe('new library interactions', () => {
     expect(state.notify).toHaveBeenCalledWith(messages.shelf.sharingStopped);
     expect(state.refresh).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Shared', exact: true })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Shared' })).toHaveFocus();
     expect(screen.queryByText('0 files')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: messages.shelf.emptyState.showAll }));
     const privateFile = await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
     expect(privateFile).toHaveAccessibleDescription('Images');
-    expect(screen.getByRole('button', { name: 'Shared', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    expect(screen.getByRole('button', { name: 'Shared' })).toHaveAttribute('aria-pressed', 'false');
   });
   it('keeps shared files and their viewer available when revocation fails', async () => {
     state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
@@ -517,7 +506,7 @@ describe('new library interactions', () => {
     });
     render(tree());
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    fireEvent.click(screen.getByRole('button', { name: 'Shared', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shared' }));
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith(expect.stringContaining('shared=true')),
     );
@@ -538,23 +527,20 @@ describe('new library interactions', () => {
     });
     render(tree());
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    fireEvent.click(screen.getByRole('button', { name: 'Shared', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Shared' }));
     await screen.findByRole('heading', { name: messages.shelf.emptyState.sharedTitle });
-    fireEvent.click(screen.getByRole('button', { name: 'Images', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Images' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search files' }), {
       target: { value: 'missing' },
     });
     fireEvent.click(await screen.findByRole('button', { name: messages.shelf.emptyState.reset }));
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
     expect(screen.getByRole('searchbox', { name: 'Search files' })).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Everything', exact: true })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Everything' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    expect(screen.getByRole('button', { name: 'Shared', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
+    expect(screen.getByRole('button', { name: 'Shared' })).toHaveAttribute('aria-pressed', 'false');
   });
   it('keeps drag and drop discoverable in an empty library', async () => {
     state.api.mockImplementation(async (url: string) =>
@@ -563,32 +549,27 @@ describe('new library interactions', () => {
     render(tree());
     await screen.findByRole('heading', { name: messages.shelf.emptyState.libraryTitle });
     expect(screen.getByText(messages.shelf.emptyState.libraryHint)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: messages.shelf.drop, exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: messages.shelf.drop }));
     expect(state.choose).toHaveBeenCalledWith(undefined);
-    expect(screen.getAllByRole('button', { name: messages.shelf.drop, exact: true })).toHaveLength(
-      1,
-    );
+    expect(screen.getAllByRole('button', { name: messages.shelf.drop })).toHaveLength(1);
   });
   it('keeps the upload card available through type and search filters without changing the upload destination', async () => {
     const user = userEvent.setup();
     render(tree({ collectionId: '3' }));
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    const upload = screen.getByRole('button', { name: messages.shelf.drop, exact: true });
-    await user.click(screen.getByRole('button', { name: 'Images', exact: true }));
+    const upload = screen.getByRole('button', { name: messages.shelf.drop });
+    await user.click(screen.getByRole('button', { name: 'Images' }));
     await user.type(screen.getByRole('searchbox', { name: 'Search files' }), 'Quiet');
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith(
         expect.stringMatching(/q=Quiet.*type=image.*collection=3/),
       ),
     );
-    expect(screen.getByRole('button', { name: messages.shelf.drop, exact: true })).toBe(upload);
+    expect(screen.getByRole('button', { name: messages.shelf.drop })).toBe(upload);
     await user.click(upload);
     expect(state.choose).toHaveBeenCalledWith('3');
     expect(screen.getByRole('searchbox', { name: 'Search files' })).toHaveValue('Quiet');
-    expect(screen.getByRole('button', { name: 'Images', exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(screen.getByRole('button', { name: 'Images' })).toHaveAttribute('aria-pressed', 'true');
   });
   it('clears both search and file type from the no-matches action', async () => {
     const user = userEvent.setup();
@@ -600,28 +581,24 @@ describe('new library interactions', () => {
     });
     render(tree());
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    await user.click(screen.getByRole('button', { name: 'Audio', exact: true }));
+    await user.click(screen.getByRole('button', { name: 'Audio' }));
     await user.type(screen.getByRole('searchbox', { name: 'Search files' }), 'missing');
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith(expect.stringContaining('q=missing')),
     );
     await screen.findByRole('heading', { name: messages.shelf.emptyState.searchTitle });
-    expect(
-      screen.getByRole('button', { name: messages.shelf.drop, exact: true }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: messages.shelf.drop })).toBeInTheDocument();
     expect(
       screen.queryByRole('heading', { name: messages.shelf.emptyState.libraryTitle }),
     ).toBeNull();
     await user.click(await screen.findByRole('button', { name: messages.shelf.emptyState.reset }));
     expect(screen.getByRole('searchbox', { name: 'Search files' })).toHaveValue('');
-    expect(screen.getByRole('button', { name: 'Everything', exact: true })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Everything' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    expect(
-      screen.getByRole('button', { name: messages.shelf.drop, exact: true }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: messages.shelf.drop })).toBeInTheDocument();
   });
   it('keeps a visible collection-scoped drop zone when the collection is empty', async () => {
     state.api.mockImplementation(async (url: string) =>
@@ -631,11 +608,9 @@ describe('new library interactions', () => {
     );
     render(tree({ collectionId: '3' }));
     await screen.findByRole('heading', { name: messages.shelf.emptyState.collectionTitle });
-    fireEvent.click(screen.getByRole('button', { name: messages.shelf.drop, exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: messages.shelf.drop }));
     expect(state.choose).toHaveBeenCalledWith('3');
-    expect(screen.getAllByRole('button', { name: messages.shelf.drop, exact: true })).toHaveLength(
-      1,
-    );
+    expect(screen.getAllByRole('button', { name: messages.shelf.drop })).toHaveLength(1);
     expect(
       screen.getAllByRole('heading', { name: messages.shelf.emptyState.collectionTitle }),
     ).toHaveLength(1);
@@ -646,7 +621,7 @@ describe('new library interactions', () => {
   it('requests server-side favorites and file filters rather than filtering an all-files response', async () => {
     render(tree({ favorites: true }));
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    fireEvent.click(screen.getByRole('button', { name: 'Audio', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith(expect.stringMatching(/favorite=true/)),
     );
@@ -794,7 +769,7 @@ describe('new library interactions', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     await screen.findByRole('dialog', { name: 'Add to collection' });
-    fireEvent.click(screen.getByRole('button', { name: 'Add', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3/members', {
         method: 'POST',
@@ -831,10 +806,10 @@ describe('new library interactions', () => {
   it('requires confirmation before file deletion', async () => {
     render(tree());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     const dialog = screen.getByRole('dialog', { name: 'Delete this file?' });
     expect(state.api.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith('/api/v1/medias/1', { method: 'DELETE' }),
     );
@@ -847,7 +822,7 @@ describe('library recovery and editing', () => {
     async (action) => {
       render(tree());
       fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
-      fireEvent.click(screen.getByRole('button', { name: action, exact: true }));
+      fireEvent.click(screen.getByRole('button', { name: action }));
       const dialog = screen.getByRole('dialog');
       fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
       expect(screen.getByRole('heading', { name: file.name })).toBeInTheDocument();
@@ -857,11 +832,11 @@ describe('library recovery and editing', () => {
   it('renames a viewed file and preserves its viewer', async () => {
     render(tree());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'File name' }), {
       target: { value: 'Renamed.png' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     await screen.findByRole('heading', { name: 'Renamed.png' });
     expect(state.api).toHaveBeenCalledWith('/api/v1/medias/1', {
       method: 'PATCH',
@@ -875,8 +850,8 @@ describe('library recovery and editing', () => {
     );
     render(tree());
     fireEvent.click(await screen.findByRole('button', { name: 'Open Quiet afternoon.png' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
     fireEvent.click(
       within(screen.getByRole('dialog', { name: 'Rename file' })).getByRole('button', {
@@ -886,8 +861,8 @@ describe('library recovery and editing', () => {
     await waitFor(() =>
       expect(screen.queryByRole('dialog', { name: 'Rename file' })).not.toBeInTheDocument(),
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
     expect(state.refresh).toHaveBeenCalledOnce();
   });
@@ -1029,11 +1004,11 @@ describe('library recovery and editing', () => {
     expect(description).toHaveAttribute('rows', '8');
     fireEvent.change(field, { target: { value: 'New collection' } });
     fireEvent.change(description, { target: { value: 'A quiet note' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(
       /without slashes or control characters/,
     );
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Save', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(state.refresh).toHaveBeenCalled());
     expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3', {
       method: 'PATCH',
@@ -1050,7 +1025,7 @@ describe('library recovery and editing', () => {
     const hint = within(dialog).getByText('You can still find the files in your library.');
     expect(hint).toHaveTextContent('Quiet things');
     expect(hint.querySelector('br')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete', exact: true }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(state.push).toHaveBeenCalledWith('/collections'));
   });
   it('updates viewed file memberships without reloading the library when closing organization', async () => {
@@ -1060,9 +1035,9 @@ describe('library recovery and editing', () => {
     expect(screen.getByRole('list', { name: '1 file in this selection' })).toHaveTextContent(
       'Quiet afternoon.png',
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Add', exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('button', { name: 'Remove from collection' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Add', exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Add' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove from collection' }));
     await waitFor(() =>
       expect(
@@ -1094,9 +1069,9 @@ describe('library recovery and editing', () => {
     render(tree());
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add', exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
-    expect(screen.getByRole('button', { name: 'Add', exact: true })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
   });
   it('notifies on favorite or share failures and copies successfully on retry', async () => {
     const base = state.api.getMockImplementation()!;
@@ -1496,9 +1471,7 @@ it('connects mobile viewer navigation, favorite, sharing and management to libra
       within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove from favorites' }),
     ).toBeInTheDocument(),
   );
-  fireEvent.click(
-    within(screen.getByRole('dialog')).getByRole('button', { name: 'Share', exact: true }),
-  );
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Share' }));
   fireEvent.click(screen.getByRole('button', { name: 'Copy share link' }));
   await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://local/s/id'));
   fireEvent.click(screen.getByRole('button', { name: 'Stop sharing' }));
@@ -1605,7 +1578,7 @@ describe('inline organization collection creation', () => {
     expect(dialog.queryByRole('textbox', { name: /^Collection name/ })).not.toBeInTheDocument();
     refresh();
     expect(await dialog.findByText('New home')).toBeInTheDocument();
-    fireEvent.click(dialog.getByRole('button', { name: 'Add', exact: true }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Add' }));
     expect(await dialog.findByRole('button', { name: 'Remove from collection' })).toBeEnabled();
     expect(create).toHaveBeenCalledTimes(1);
     expect(members).toHaveBeenCalledTimes(2);
@@ -1630,9 +1603,7 @@ describe('inline organization collection creation', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Select Other.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     const row = (await screen.findByText('Quiet things')).closest('.membership-row')!;
-    expect(
-      within(row as HTMLElement).getByRole('button', { name: 'Add', exact: true }),
-    ).toBeEnabled();
+    expect(within(row as HTMLElement).getByRole('button', { name: 'Add' })).toBeEnabled();
     const remove = within(row as HTMLElement).getByRole('button', {
       name: 'Remove from collection',
     });
@@ -1827,7 +1798,7 @@ describe('library edge cases', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'Add', exact: true }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Add' }));
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(screen.getByRole('dialog', { name: 'Add to collection' })).toBeInTheDocument();
     await act(async () => finish({}));
@@ -1859,7 +1830,7 @@ describe('library edge cases', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
     const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
     fireEvent.click(await within(dialog).findByRole('button', { name: 'Remove from collection' }));
-    expect(await within(dialog).findByRole('button', { name: 'Add', exact: true })).toBeEnabled();
+    expect(await within(dialog).findByRole('button', { name: 'Add' })).toBeEnabled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(state.refresh).toHaveBeenCalled());
   });
@@ -1899,11 +1870,11 @@ describe('library edge cases', () => {
     await waitFor(() => expect(state.api).toHaveBeenCalledWith(expect.stringContaining('q=Quiet')));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
     fireEvent.click(screen.getByRole('button', { name: 'Open Quiet afternoon.png' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'File name' }), {
       target: { value: 'Invoice.png' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Rename' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.queryByRole('checkbox', { name: /Select/ })).toBeNull();
   });

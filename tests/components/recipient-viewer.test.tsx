@@ -74,7 +74,7 @@ function setup(item = file) {
   );
   if (item.kind === 'image') {
     act(() => resize());
-    const image = result.container.querySelector('.recipient-image-stage img')!;
+    const image = result.container.querySelector<HTMLImageElement>('.recipient-image-stage img')!;
     Object.defineProperties(image, {
       naturalWidth: { value: 2400 },
       naturalHeight: { value: 1200 },
@@ -90,7 +90,7 @@ it('fits a loaded image before the first ResizeObserver notification', () => {
       <Recipient file={file} />
     </NextIntlClientProvider>,
   );
-  const image = container.querySelector('.recipient-image-stage img')!;
+  const image = container.querySelector<HTMLImageElement>('.recipient-image-stage img')!;
   Object.defineProperties(image, { naturalWidth: { value: 2400 }, naturalHeight: { value: 1200 } });
   fireEvent.load(image);
   fireEvent.click(screen.getByRole('button', { name: 'Original size' }));
@@ -183,7 +183,7 @@ it('zooms and pans from the keyboard only once the image is ready', () => {
     </NextIntlClientProvider>,
   );
   const stage = container.querySelector('.recipient-image-stage')!;
-  const image = container.querySelector('.recipient-image-stage img')!;
+  const image = container.querySelector<HTMLImageElement>('.recipient-image-stage img')!;
   fireEvent.keyDown(stage, { key: 'Enter' });
   expect(stage).toHaveAttribute('aria-disabled', 'true');
   expect(image).not.toHaveStyle({ transform: 'translate(0px, 0px) scale(3)' });
@@ -250,7 +250,7 @@ it('does not zoom on click after a drag, before loading or after a failure', () 
     </NextIntlClientProvider>,
   );
   const stage = container.querySelector('.recipient-image-stage')!;
-  const image = container.querySelector('.recipient-image-stage img')!;
+  const image = container.querySelector<HTMLImageElement>('.recipient-image-stage img')!;
   fireEvent.load(image);
   fireEvent.click(stage);
   expect(image.style.transform).toContain('scale(1)');

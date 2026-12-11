@@ -10,7 +10,7 @@
     "postinstall": "prisma generate",
     "dev": "node scripts/dev-local.mjs",
     "build": "next build --webpack",
-    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "lint": "eslint . && stylelint \"styles/**/*.css\" \"components/**/*.css\" && node scripts/check-migrations.mjs",
     "start": "node .next/standalone/server.js",
     "format": "prettier . -w",

@@ -26,7 +26,8 @@
       "@/types": ["./types.ts"],
       "@/styles/*": ["./styles/*"],
       "@/i18n/*": ["./i18n/*"],
-      "@/types/*": ["./types/*"]
+      "@/types/*": ["./types/*"],
+      "@/*": ["./*"]
     },
     "target": "ES2022",
     "lib": ["dom", "dom.iterable", "esnext", "ES2022"]

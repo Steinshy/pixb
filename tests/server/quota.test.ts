@@ -93,7 +93,10 @@ describe('quota reservations', () => {
     prismaMock.media.create.mockResolvedValue({ id: 10n });
 
     const result = await finalizeWithUserQuota(user, 12, (tx) =>
-      tx.media.create({ data: { filename: 'file.png' } }),
+      // A partial row is enough: the transaction client is mocked.
+      tx.media.create({
+        data: { filename: 'file.png' } as Parameters<typeof tx.media.create>[0]['data'],
+      }),
     );
 
     expect(result).toMatchObject({ ok: true, data: { id: 10n } });

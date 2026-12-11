@@ -1,4 +1,4 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, type Mock } from 'vitest';
 
 import { GET, POST } from '@/app/api/v1/sessions/route';
 
@@ -209,7 +209,7 @@ describe('/api/v1/sessions', () => {
 
   it('rejects invalid login', async () => {
     prismaMock.user.findFirst.mockResolvedValue(null);
-    (bcrypt.compare as unknown as vi.Mock).mockResolvedValue(false);
+    (bcrypt.compare as unknown as Mock).mockResolvedValue(false);
 
     const response = await POST(
       new Request('http://localhost/api/v1/sessions', {
@@ -259,7 +259,7 @@ describe('/api/v1/sessions', () => {
       marked_for_deletion: false,
       avatar_data: null,
     });
-    (bcrypt.compare as unknown as vi.Mock).mockResolvedValue(true);
+    (bcrypt.compare as unknown as Mock).mockResolvedValue(true);
 
     prismaMock.session.create.mockResolvedValue({
       id: BigInt(10),

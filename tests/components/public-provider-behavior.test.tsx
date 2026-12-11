@@ -33,7 +33,7 @@ describe('password reset requests', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
   it('trims the address, prevents duplicate requests, and displays confirmation', async () => {
-    let resolve!: (value: { ok: boolean }) => void;
+    let resolve!: (value: Response) => void;
     vi.mocked(fetch).mockReturnValue(
       new Promise((done) => {
         resolve = done;
@@ -52,7 +52,7 @@ describe('password reset requests', () => {
         body: JSON.stringify({ email: 'person@example.com' }),
       }),
     );
-    resolve({ ok: true });
+    resolve({ ok: true } as Response);
     expect(await screen.findByText('sent')).toBeVisible();
     expect(screen.queryByLabelText('email')).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'backToLogin' })).toHaveAttribute('href', '/login');
@@ -70,12 +70,12 @@ describe('password reset requests', () => {
   });
 });
 
-const user = { id: '1', username: 'Ada' } as UserResponseType;
+const user = { id: '1', type: 'users', attributes: { username: 'Ada' } } as UserResponseType;
 function Consumer() {
   const context = useContext(UserContext);
   return (
     <>
-      <output>{context.isLogged() ? context.data?.username : 'signed out'}</output>
+      <output>{context.isLogged() ? context.data?.attributes.username : 'signed out'}</output>
       <button onClick={() => context.update(user)}>update</button>
       <button onClick={context.clear}>clear</button>
       <button onClick={context.logout}>logout</button>

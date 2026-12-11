@@ -35,7 +35,7 @@ describe('/api/v1/sessions/[id]', () => {
     const response = await DELETE(
       new Request('http://localhost/api/v1/sessions/1', { method: 'DELETE' }),
       {
-        params: { id: '1' },
+        params: Promise.resolve({ id: '1' }),
       },
     );
     expect(response.status).toBe(401);
@@ -47,7 +47,7 @@ describe('/api/v1/sessions/[id]', () => {
     const response = await DELETE(
       new Request('http://localhost/api/v1/sessions/1', { method: 'DELETE' }),
       {
-        params: { id: '1' },
+        params: Promise.resolve({ id: '1' }),
       },
     );
     expect(response.status).toBe(404);
@@ -59,7 +59,7 @@ describe('/api/v1/sessions/[id]', () => {
     const response = await DELETE(
       new Request('http://localhost/api/v1/sessions/2', { method: 'DELETE' }),
       {
-        params: { id: '2' },
+        params: Promise.resolve({ id: '2' }),
       },
     );
     expect(response.status).toBe(422);
@@ -72,7 +72,7 @@ describe('/api/v1/sessions/[id]', () => {
     const response = await DELETE(
       new Request('http://localhost/api/v1/sessions/3', { method: 'DELETE' }),
       {
-        params: { id: '3' },
+        params: Promise.resolve({ id: '3' }),
       },
     );
     expect(response.status).toBe(200);

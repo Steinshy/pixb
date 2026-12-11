@@ -57,7 +57,9 @@ const upload = (metadata: Record<string, string> = {}) =>
     size: 100,
     offset: 100,
     metadata: { filename: 'test.png', filetype: 'image/png', pixb_owner: '1', ...metadata },
-  }) as Upload;
+  }) as unknown as Upload;
+// Upload is a class with getters; tests pass plain objects shaped like it.
+const withUpload = (changes: Partial<Upload>) => ({ ...upload(), ...changes }) as Upload;
 async function boot() {
   await (await import('@/lib/server/tusServer')).getTusServer();
   return state.options!;
@@ -142,7 +144,7 @@ describe('resumable uploads for the new library', () => {
   it.each([0, NaN, 1.5])('rejects invalid declared upload size %s', async (size) => {
     const options = await boot();
     await expect(
-      options.onUploadCreate!(new Request('http://local'), { ...upload(), size }),
+      options.onUploadCreate!(new Request('http://local'), withUpload({ size })),
     ).rejects.toMatchObject({ status_code: 422 });
   });
   it('rejects invalid collections before querying them and normalizes missing metadata', async () => {
@@ -153,13 +155,15 @@ describe('resumable uploads for the new library', () => {
     expect(state.findCollection).not.toHaveBeenCalled();
     state.settings.mockResolvedValue({ maxUploadSize: 0 });
     expect(
-      await options.onUploadCreate!(new Request('http://local'), { ...upload(), metadata: {} }),
+      await options.onUploadCreate!(new Request('http://local'), withUpload({ metadata: {} })),
     ).toMatchObject({ metadata: { filename: 'upload', filetype: 'application/octet-stream' } });
     expect(
-      await options.onUploadCreate!(new Request('http://local'), {
-        ...upload(),
-        metadata: { name: 'photo.jpg', type: 'image/jpeg' },
-      }),
+      await options.onUploadCreate!(
+        new Request('http://local'),
+        withUpload({
+          metadata: { name: 'photo.jpg', type: 'image/jpeg' },
+        }),
+      ),
     ).toMatchObject({ metadata: { filename: 'photo.jpg', filetype: 'image/jpeg' } });
   });
   it('rejects finalization for a different owner, including an existing library entry', async () => {
@@ -177,11 +181,13 @@ describe('resumable uploads for the new library', () => {
   it('uses safe finalization defaults and tolerates cleanup failure', async () => {
     const options = await boot();
     state.unlink.mockRejectedValueOnce(new Error('already removed'));
-    await options.onUploadFinish!(new Request('http://local'), {
-      ...upload(),
-      size: undefined,
-      metadata: { pixb_owner: '1' },
-    });
+    await options.onUploadFinish!(
+      new Request('http://local'),
+      withUpload({
+        size: undefined,
+        metadata: { pixb_owner: '1' },
+      }),
+    );
     expect(state.create).toHaveBeenCalledWith(
       expect.anything(),
       expect.any(String),
@@ -216,7 +222,7 @@ describe('resumable uploads for the new library', () => {
     const options = await boot();
     const { assertStorageCapacity } = await import('@/lib/server/storageStatus');
     const chunks = [Buffer.alloc(10), Buffer.alloc(20), Buffer.alloc(1024 * 1024)];
-    const store = options.datastore as unknown as {
+    const store = (options as unknown as { datastore: unknown }).datastore as {
       write(stream: Readable, id: string, offset: number): Promise<number>;
     };
     expect(await store.write(Readable.from(chunks), 'up1', 5)).toBe(35 + 1024 * 1024);
@@ -229,7 +235,7 @@ describe('resumable uploads for the new library', () => {
     vi.mocked(assertStorageCapacity).mockRejectedValueOnce(
       Object.assign(new Error('failed'), { code }),
     );
-    const store = options.datastore as unknown as {
+    const store = (options as unknown as { datastore: unknown }).datastore as {
       write(stream: Readable, id: string, offset: number): Promise<number>;
     };
     await expect(
@@ -330,10 +336,12 @@ describe('resumable uploads for the new library', () => {
     const options = await boot();
     state.settings.mockResolvedValue({ maxUploadSize: 1, allowedFileTypes: '' });
     await expect(
-      options.onUploadCreate!(new Request('http://local/files'), {
-        ...upload(),
-        size: 2 * 1024 * 1024,
-      }),
+      options.onUploadCreate!(
+        new Request('http://local/files'),
+        withUpload({
+          size: 2 * 1024 * 1024,
+        }),
+      ),
     ).rejects.toMatchObject({ status_code: 413 });
   });
   it('ignores retired MIME restrictions when starting resumable uploads', async () => {
