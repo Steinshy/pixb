@@ -1,22 +1,15 @@
 'use client';
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import {
-  browserSupportsWebAuthnAutofill,
-  startAuthentication,
-  WebAuthnAbortService,
-} from '@simplewebauthn/browser';
 import { getApiErrorMessage, getApiFieldErrors } from '@/lib/utils/apiErrorMessages';
-import { USERNAME_MIN, USERNAME_MAX } from '@/lib/utils/validationPatterns';
 import { validateAccountForm } from '@/lib/utils/accountValidation';
-import { ArrowRight, Fingerprint, UserRound } from 'lucide-react';
+import { ArrowRight, Fingerprint } from 'lucide-react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
-import { PasswordField, PasswordFields } from '@/components/ui/PasswordField';
 import { FormError } from '@/components/ui/FormError';
-import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
-import { Input } from '@/components/ui/primitives';
+import { ActionButton } from '@/components/ui/ShelfButtons';
+import { AuthFields } from './AuthFields';
+import { useAuthPasskey, type AuthBusy } from './useAuthPasskey';
 export function AuthForm({
   setup = false,
   emailConfigured = false,
@@ -31,49 +24,20 @@ export function AuthForm({
     tc = useTranslations('common'),
     tv = useTranslations('validation'),
     router = useRouter();
-  const [busy, setBusy] = useState<'password' | 'passkey' | null>(null),
+  const [busy, setBusy] = useState<AuthBusy>(null),
     [error, setError] = useState(''),
     [challenge, setChallenge] = useState(''),
     [recovery, setRecovery] = useState(false),
     [fieldErrors, setFieldErrors] = useState<Record<string, string>>({}),
-    [attempt, setAttempt] = useState(0),
-    [autofillAttempt, setAutofillAttempt] = useState(0);
-  // Offer saved passkeys inside the login field's autofill menu. The pending request
-  // stays silent until a passkey is picked; the explicit button aborts and re-arms it.
-  useEffect(() => {
-    if (setup || challenge) return;
-    let active = true,
-      chosen = false;
-    (async () => {
-      if (!(await browserSupportsWebAuthnAutofill())) return;
-      const options = await fetch('/api/v1/sessions/passkey-options', { method: 'POST' });
-      if (!options.ok) return;
-      const optionsJSON = await options.json();
-      if (!active) return;
-      const response = await startAuthentication({ optionsJSON, useBrowserAutofill: true });
-      chosen = true;
-      setBusy('passkey');
-      setError('');
-      const result = await fetch('/api/v1/sessions/passkey-verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ response }),
-      });
-      if (!result.ok) throw new Error();
-      router.replace(destination);
-      router.refresh();
-    })().catch(() => {
-      // Aborts and unsupported setups stay quiet; only a picked passkey that fails is reported.
-      if (!active || !chosen) return;
-      setError(t('passkeyFailed'));
-      setBusy(null);
-      setAutofillAttempt((n) => n + 1);
-    });
-    return () => {
-      active = false;
-      if (!chosen) WebAuthnAbortService.cancelCeremony();
-    };
-  }, [setup, challenge, autofillAttempt, destination, router, t]);
+    [attempt, setAttempt] = useState(0);
+  const passkey = useAuthPasskey({
+    setup,
+    challenge,
+    destination,
+    setBusy,
+    setError,
+    bumpAttempt: () => setAttempt((value) => value + 1),
+  });
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setAttempt((value) => value + 1);
@@ -130,29 +94,6 @@ export function AuthForm({
       setBusy(null);
     }
   }
-  async function passkey() {
-    setAttempt((value) => value + 1);
-    setBusy('passkey');
-    setError('');
-    try {
-      const options = await fetch('/api/v1/sessions/passkey-options', { method: 'POST' });
-      if (!options.ok) throw new Error();
-      const response = await startAuthentication({ optionsJSON: await options.json() });
-      const result = await fetch('/api/v1/sessions/passkey-verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ response }),
-      });
-      if (!result.ok) throw new Error();
-      router.replace(destination);
-      router.refresh();
-    } catch {
-      setError(t('passkeyFailed'));
-      setAutofillAttempt((n) => n + 1);
-    } finally {
-      setBusy(null);
-    }
-  }
   return (
     <div className="auth-form-panel">
       <div className="auth-form-heading">
@@ -193,93 +134,22 @@ export function AuthForm({
             )}
           </FormError>
         )}
-        {challenge ? (
-          <>
-            <Input
-              label={t(recovery ? 'recoveryCode' : 'twoFactor')}
-              name="code"
-              required
-              autoComplete="one-time-code"
-              inputMode={recovery ? 'text' : 'numeric'}
-              autoFocus
-            />
-            <TextButton onClick={() => setRecovery((v) => !v)}>
-              {t(recovery ? 'useAuthenticator' : 'useRecoveryCode')}
-            </TextButton>
-          </>
-        ) : (
-          <>
-            {setup && (
-              <Input
-                className="auth-field"
-                id="auth-username"
-                label={t('username')}
-                name="username"
-                autoComplete="username"
-                required
-                minLength={USERNAME_MIN}
-                maxLength={USERNAME_MAX}
-                isInvalid={!!fieldErrors.username}
-                aria-describedby={fieldErrors.username ? 'auth-username-error' : undefined}
-              />
-            )}
-            {setup && fieldErrors.username && (
-              <span className="form-field-error" id="auth-username-error">
-                {fieldErrors.username}
-              </span>
-            )}
-            <Input
-              className="auth-field"
-              id={setup ? 'auth-email' : 'auth-login'}
-              label={t(setup ? 'email' : 'loginLabel')}
-              name={setup ? 'email' : 'login'}
-              type={setup ? 'email' : 'text'}
-              autoComplete={setup ? 'email' : 'username webauthn'}
-              required
-              startContent={!setup ? <UserRound size={16} aria-hidden="true" /> : undefined}
-              isInvalid={!!fieldErrors.email}
-              aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
-            />
-            {fieldErrors.email && (
-              <span className="form-field-error" id="auth-email-error">
-                {fieldErrors.email}
-              </span>
-            )}
-            {setup ? (
-              <PasswordFields
-                idPrefix="auth"
-                passwordLabel={t('password')}
-                confirmationLabel={t('confirmPassword')}
-                errors={fieldErrors}
-                disabled={!!busy}
-                onValuesChange={() => {
-                  const remaining = { ...fieldErrors };
-                  delete remaining.password;
-                  delete remaining.password_confirmation;
-                  setFieldErrors(remaining);
-                  if (!Object.keys(remaining).length) setError('');
-                }}
-              />
-            ) : (
-              <PasswordField
-                id="auth-password"
-                name="password"
-                label={t('password')}
-                autoComplete="current-password"
-                disabled={!!busy}
-                required
-                error={fieldErrors.password}
-                labelAction={
-                  emailConfigured ? (
-                    <Link className="text-button" href="/forgot-password">
-                      {t('recoverPassword')}
-                    </Link>
-                  ) : undefined
-                }
-              />
-            )}
-          </>
-        )}
+        <AuthFields
+          setup={setup}
+          challenge={challenge}
+          recovery={recovery}
+          onToggleRecovery={() => setRecovery((v) => !v)}
+          emailConfigured={emailConfigured}
+          busy={!!busy}
+          fieldErrors={fieldErrors}
+          onPasswordValuesChange={() => {
+            const remaining = { ...fieldErrors };
+            delete remaining.password;
+            delete remaining.password_confirmation;
+            setFieldErrors(remaining);
+            if (!Object.keys(remaining).length) setError('');
+          }}
+        />
         <ActionButton
           className="auth-submit"
           primary

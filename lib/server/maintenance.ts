@@ -105,6 +105,7 @@ async function execute(force: boolean): Promise<MaintenanceResult> {
     );
     locked = lock.rows[0]?.locked === true;
     if (!locked) return { ...result, status: 'busy' };
+    // eslint-disable-next-line pixb/bounded-find-many -- one row per maintenance job.
     const rows = await prisma.setting.findMany({
       where: { key: { in: (Object.keys(intervals) as Job[]).map(keyFor) } },
       select: { key: true, value: true },

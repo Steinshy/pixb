@@ -57,9 +57,12 @@ it.each([null, { email: 'other@example.test' }])(
   },
 );
 it('continues after individual file failures, batches deletes and cleans every related record', async () => {
-  state.files.mockResolvedValue(
-    Array.from({ length: 51 }, (_, id) => ({ file_data: `file-${id}` })),
-  );
+  const files = Array.from({ length: 51 }, (_, id) => ({
+    id: BigInt(id),
+    file_data: `file-${id}`,
+  }));
+  // Pages of 50 by id, so a large library is never loaded at once.
+  state.files.mockResolvedValueOnce(files.slice(0, 50)).mockResolvedValueOnce(files.slice(50));
   const error = new Error('permission denied');
   state.remove.mockRejectedValueOnce(error);
   state.rm.mockRejectedValueOnce(error);
@@ -77,6 +80,10 @@ it('continues after individual file failures, batches deletes and cleans every r
   expect(state.warn).toHaveBeenCalledWith(
     { err: error, file: 'file-0' },
     'Failed to delete media files',
+  );
+  expect(state.files).toHaveBeenCalledTimes(2);
+  expect(state.files).toHaveBeenLastCalledWith(
+    expect.objectContaining({ where: { user_id: 7n, id: { gt: 49n } }, take: 50 }),
   );
   expect(state.warn).toHaveBeenCalledWith(
     { err: error, dir: path.join('/storage', '7') },

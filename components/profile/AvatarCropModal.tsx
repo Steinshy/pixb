@@ -14,8 +14,12 @@ import {
   Slider,
 } from '@/components/ui/primitives';
 import { showToast } from '@/lib/utils/helpers';
-
-type Point = { x: number; y: number };
+import {
+  CROP_INSET_RATIO,
+  Point,
+  renderCrop,
+  useCropViewport,
+} from '@/components/profile/avatarCrop';
 
 type AvatarCropModalProps = {
   file: File | null;
@@ -23,45 +27,17 @@ type AvatarCropModalProps = {
   onConfirm: (file: File) => void;
 };
 
-const OUTPUT_SIZE = 512;
-const CROP_INSET_RATIO = 0.06;
-
 export default function AvatarCropModal({ file, onCancel, onConfirm }: AvatarCropModalProps) {
   const t = useTranslations('profile');
   const tc = useTranslations('common');
-  const viewportRef = useRef<HTMLDivElement>(null);
-  const [viewportElement, setViewportElement] = useState<HTMLDivElement | null>(null);
-  const [viewportSize, setViewportSize] = useState(320);
-  const attachViewport = useCallback((element: HTMLDivElement | null) => {
-    viewportRef.current = element;
-    setViewportElement(element);
-  }, []);
   const imageRef = useRef<HTMLImageElement>(null);
   const dragRef = useRef<{ pointer: Point; offset: Point } | null>(null);
+  const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
+  const { viewportRef, attachViewport, viewportSize } = useCropViewport(dragRef, setOffset);
   const [imageUrl, setImageUrl] = useState('');
   const [imageSize, setImageSize] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(1);
-  const [offset, setOffset] = useState<Point>({ x: 0, y: 0 });
   const [isSaving, setIsSaving] = useState(false);
-
-  useEffect(() => {
-    if (!viewportElement) return;
-    let previousSize = viewportElement.clientWidth || 320;
-    setViewportSize(previousSize);
-    const resize = () => {
-      const nextSize = viewportElement.clientWidth;
-      if (!nextSize || nextSize === previousSize) return;
-      const ratio = nextSize / previousSize;
-      previousSize = nextSize;
-      dragRef.current = null;
-      setViewportSize(nextSize);
-      setOffset((current) => ({ x: current.x * ratio, y: current.y * ratio }));
-    };
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(resize);
-    observer.observe(viewportElement);
-    return () => observer.disconnect();
-  }, [viewportElement]);
 
   useEffect(() => {
     if (!file) {
@@ -139,33 +115,7 @@ export default function AvatarCropModal({ file, onCancel, onConfirm }: AvatarCro
 
     setIsSaving(true);
     try {
-      const { viewportSize, cropSize, scale, width, height } = getGeometry();
-      const canvas = document.createElement('canvas');
-      canvas.width = OUTPUT_SIZE;
-      canvas.height = OUTPUT_SIZE;
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('Canvas is not available');
-
-      const cropInset = viewportSize * CROP_INSET_RATIO;
-      const outputScale = OUTPUT_SIZE / cropSize;
-      context.drawImage(
-        image,
-        (viewportSize / 2 - width / 2 + offset.x - cropInset) * outputScale,
-        (viewportSize / 2 - height / 2 + offset.y - cropInset) * outputScale,
-        imageSize.width * scale * outputScale,
-        imageSize.height * scale * outputScale,
-      );
-
-      const outputType = source.type === 'image/png' ? 'image/png' : 'image/jpeg';
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob(
-          (result) => (result ? resolve(result) : reject(new Error('Unable to crop image'))),
-          outputType,
-          0.92,
-        );
-      });
-      const extension = outputType === 'image/png' ? 'png' : 'jpg';
-      onConfirm(new File([blob], `avatar.${extension}`, { type: outputType }));
+      onConfirm(await renderCrop(image, source, getGeometry(), offset, imageSize));
     } catch {
       showToast(t('avatarCropFailed'), 'danger');
     } finally {
