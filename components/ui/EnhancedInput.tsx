@@ -17,18 +17,15 @@ import {
 
 // PixB UI
 import { Input as HeroInput } from '@/components/ui/primitives';
-import { IconButton } from '@/components/ui/ShelfButtons';
-import { useTranslations } from 'next-intl';
 
 // Icons
-import { Copy, Scissors, Clipboard, Eye, EyeOff, MousePointer, Shuffle, X } from 'lucide-react';
 
 // Components
 import ContextMenu from '@/components/ui/ContextMenu';
-import PasswordStrengthIndicator from '@/components/ui/PasswordStrengthIndicator';
+import EnhancedInputActions from '@/components/ui/EnhancedInputActions';
+import { useInputContextMenu } from '@/components/ui/useInputContextMenu';
 
 // Types
-import { ContextMenuSection } from '@/types';
 import { EnhancedInputProps } from '@/types';
 
 // Utils
@@ -56,7 +53,6 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
     },
     ref,
   ) => {
-    const tc = useTranslations('common');
     const inputRef = useRef<HTMLInputElement>(null);
     const [contextMenu, setContextMenu] = useState({ isOpen: false, x: 0, y: 0 });
     const [isRevealed, setIsRevealed] = useState(false);
@@ -99,7 +95,7 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
     );
 
     // The input is always rendered, so its ref is attached before any handler runs.
-    const getInput = () => inputRef.current as HTMLInputElement;
+    const getInput = useCallback(() => inputRef.current as HTMLInputElement, []);
 
     // Formik reads changes from a change event on the input itself.
     const emitChange = useCallback(
@@ -125,7 +121,7 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
       input.value = generatePassword();
       setPasswordValue(input.value);
       emitChange(input);
-    }, [onGenerate, emitChange]);
+    }, [onGenerate, emitChange, getInput]);
 
     const handleContextMenu = useCallback(
       (e: React.MouseEvent) => {
@@ -143,126 +139,21 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
       [showContextMenu],
     );
 
-    const handleSelectAll = useCallback(() => {
-      const input = getInput();
-      input.focus();
-      input.select();
-    }, []);
-
-    const selection = (input: HTMLInputElement) => {
-      const start = input.selectionStart || 0;
-      const end = input.selectionEnd || 0;
-      return { start, end, text: input.value.substring(start, end) };
-    };
-
-    const handleCopy = useCallback(async () => {
-      const { text } = selection(getInput());
-      if (!text) return;
-      try {
-        await navigator.clipboard.writeText(text);
-      } catch (error) {
-        console.warn('Copy failed:', error);
-      }
-    }, []);
-
-    const handleCut = useCallback(async () => {
-      const input = getInput();
-      const { start, end, text } = selection(input);
-      if (!text) return;
-      try {
-        await navigator.clipboard.writeText(text);
-        input.value = input.value.substring(0, start) + input.value.substring(end);
-        emitChange(input);
-        input.setSelectionRange(start, start);
-      } catch (error) {
-        console.warn('Cut failed:', error);
-      }
-    }, [emitChange]);
-
-    const handlePaste = useCallback(async () => {
-      const input = getInput();
-      input.focus();
-      try {
-        const text = await navigator.clipboard.readText();
-        if (!text) return;
-        const { start, end } = selection(input);
-        input.value = input.value.substring(0, start) + text + input.value.substring(end);
-        emitChange(input);
-        input.setSelectionRange(start + text.length, start + text.length);
-      } catch (error) {
-        console.warn('Paste failed:', error);
-      }
-    }, [emitChange]);
-
     const handleRevealToggle = useCallback(() => {
       const newRevealed = !isRevealed;
       setIsRevealed(newRevealed);
       onRevealToggle?.(newRevealed);
     }, [isRevealed, onRevealToggle]);
 
-    const contextMenuSections: ContextMenuSection[] = useMemo(() => {
-      const sections: ContextMenuSection[] = [];
-
-      // Text operations section
-      const textOperations = [
-        {
-          label: tc('selectAll'),
-          icon: <MousePointer size={16} />,
-          onClick: handleSelectAll,
-        },
-        {
-          label: tc('copy'),
-          icon: <Copy size={16} />,
-          onClick: handleCopy,
-        },
-      ];
-
-      // Only add Cut and Paste for editable fields
-      if (!isReadOnly) {
-        textOperations.push(
-          {
-            label: tc('cut'),
-            icon: <Scissors size={16} />,
-            onClick: handleCut,
-          },
-          {
-            label: tc('paste'),
-            icon: <Clipboard size={16} />,
-            onClick: handlePaste,
-          },
-        );
-      }
-
-      sections.push({
-        items: textOperations,
-      });
-
-      // Reveal toggle section (only for password inputs)
-      if (showRevealToggle && type === 'password') {
-        sections.push({
-          items: [
-            {
-              label: isRevealed ? tc('hide') : tc('reveal'),
-              icon: isRevealed ? <EyeOff size={16} /> : <Eye size={16} />,
-              onClick: handleRevealToggle,
-            },
-          ],
-        });
-      }
-
-      return sections;
-    }, [
-      handleSelectAll,
-      handleCopy,
-      handleCut,
-      handlePaste,
+    const contextMenuSections = useInputContextMenu({
+      getInput,
+      emitChange,
+      isReadOnly,
       showRevealToggle,
       type,
       isRevealed,
       handleRevealToggle,
-      isReadOnly,
-      tc,
-    ]);
+    });
 
     // Determine the actual input type
     const actualType = useMemo(() => {
@@ -281,7 +172,7 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
       emitChange(input);
       // Call the original onClear handler (for URL params, etc.)
       onClear?.();
-    }, [emitChange, onClear, type, showPasswordStrength]);
+    }, [emitChange, getInput, onClear, type, showPasswordStrength]);
 
     // Destructure isClearable, size, and variant from props to prevent them from being passed to PixB UI
     const { isClearable, size, variant, ...heroInputProps } = props;
@@ -313,54 +204,21 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
           onChange={handleChange}
           labelPlacement="outside"
           endContent={
-            <>
-              <div className="flex items-center gap-2">
-                {(showGenerateButton || onGenerate) && (
-                  <IconButton
-                    aria-label={tc('generate')}
-                    onClick={handleGeneratePassword}
-                    className="auth-password-toggle"
-                  >
-                    <Shuffle size={16} />
-                  </IconButton>
-                )}
-                {showPasswordStrength && (
-                  <PasswordStrengthIndicator
-                    password={(props.value as string) || passwordValue}
-                    passwordRules={defaultPasswordRules}
-                  />
-                )}
-                {isClearable && (props.value as string) !== '' && (
-                  <IconButton
-                    aria-label={tc('clear')}
-                    onClick={handleClear}
-                    className="auth-password-toggle"
-                  >
-                    <X size={16} />
-                  </IconButton>
-                )}
-                {showRevealToggle && type === 'password' && (
-                  <IconButton
-                    onClick={handleRevealToggle}
-                    className="auth-password-toggle"
-                    aria-label={tc(
-                      confirmation
-                        ? isRevealed
-                          ? 'hidePasswordConfirmation'
-                          : 'showPasswordConfirmation'
-                        : isRevealed
-                          ? 'hidePassword'
-                          : 'showPassword',
-                    )}
-                    aria-pressed={isRevealed}
-                    aria-controls={props.id || props.name}
-                  >
-                    {isRevealed ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </IconButton>
-                )}
-                {endContent}
-              </div>
-            </>
+            <EnhancedInputActions
+              showGenerate={Boolean(showGenerateButton || onGenerate)}
+              onGenerate={handleGeneratePassword}
+              showStrength={showPasswordStrength}
+              password={(props.value as string) || passwordValue}
+              passwordRules={defaultPasswordRules}
+              showClear={Boolean(isClearable) && (props.value as string) !== ''}
+              onClear={handleClear}
+              showReveal={showRevealToggle && type === 'password'}
+              confirmation={confirmation}
+              isRevealed={isRevealed}
+              onRevealToggle={handleRevealToggle}
+              controlsId={props.id || props.name}
+              endContent={endContent}
+            />
           }
           id={props['id'] || props['name']}
           {...heroInputProps}
