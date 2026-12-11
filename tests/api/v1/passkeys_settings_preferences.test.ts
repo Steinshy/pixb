@@ -16,7 +16,10 @@ const prismaMock = vi.hoisted(() => ({
   },
   user: {
     update: vi.fn(),
+    findUnique: vi.fn(),
   },
+  totpSecret: { findUnique: vi.fn() },
+  recoveryCode: { findMany: vi.fn(), update: vi.fn() },
   session: {
     create: vi.fn(),
   },
@@ -355,7 +358,8 @@ describe('passkey APIs', () => {
       { params: Promise.resolve({ id: '1' }) },
     );
     authMock.getAuthFromRequest.mockResolvedValue(auth());
-    const missingParams = await remove.DELETE(
+    // The route must survive a call without route params.
+    const missingParams = await (remove.DELETE as (request: Request) => Promise<Response>)(
       new Request('http://localhost/api/v1/user/passkeys/1', { method: 'DELETE' }),
     );
     const invalidId = await remove.DELETE(

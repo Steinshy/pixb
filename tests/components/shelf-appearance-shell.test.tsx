@@ -131,7 +131,7 @@ describe('shelf navigation', () => {
     expect(screen.getByText('content')).toBeVisible();
     expect(document.querySelector('.shelf')).toHaveAttribute('data-dragging', 'true');
     if (path === '/collections/42')
-      expect(screen.getByRole('button', { name: 'upload', exact: true })).toHaveAttribute(
+      expect(screen.getByRole('button', { name: 'upload' })).toHaveAttribute(
         'data-collection',
         '42',
       );

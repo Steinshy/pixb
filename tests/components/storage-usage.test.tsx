@@ -258,7 +258,7 @@ it('animates keyboard focus and shows an empty level for unused storage', () => 
   const { container } = render(tree());
   const upload = screen.getByRole('button', { name: 'Add files' });
   expect(container.querySelector('svg g g:nth-child(2)')).toHaveStyle({ opacity: '0' });
-  upload.matches = () => true;
+  vi.spyOn(upload, 'matches').mockReturnValue(true);
   fireEvent.focus(upload);
   expect(animate).toHaveBeenCalledWith(
     expect.any(Array),

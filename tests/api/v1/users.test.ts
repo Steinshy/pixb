@@ -274,7 +274,7 @@ describe('/api/v1/users', () => {
         method: 'PATCH',
         body: JSON.stringify({ user: { username: 'updated', email: 'updated@example.com' } }),
       }),
-      { params: { id: '3' } },
+      { params: Promise.resolve({ id: '3' }) },
     );
 
     expect(response.status).toBe(200);
@@ -290,7 +290,7 @@ describe('/api/v1/users', () => {
         method: 'PATCH',
         body: JSON.stringify({ user: { role: 0 } }),
       }),
-      { params: { id: '1' } },
+      { params: Promise.resolve({ id: '1' }) },
     );
 
     expect(response.status).toBe(409);
@@ -379,7 +379,7 @@ describe('/api/v1/users', () => {
         method: 'PATCH',
         body: JSON.stringify({ user: { username: 'updated' } }),
       }),
-      { params: { id: '3' } },
+      { params: Promise.resolve({ id: '3' }) },
     );
     expect(response.status).toBe(403);
   });
@@ -391,7 +391,7 @@ describe('/api/v1/users', () => {
     const response = await deleteUser(
       new Request('http://localhost/api/v1/users/3/delete', { method: 'DELETE' }),
       {
-        params: { id: '3' },
+        params: Promise.resolve({ id: '3' }),
       },
     );
     expect(response.status).toBe(200);
@@ -403,7 +403,7 @@ describe('/api/v1/users', () => {
     const response = await deleteUser(
       new Request('http://localhost/api/v1/users/1/delete', { method: 'DELETE' }),
       {
-        params: { id: '1' },
+        params: Promise.resolve({ id: '1' }),
       },
     );
     expect(response.status).toBe(409);
@@ -418,7 +418,7 @@ describe('/api/v1/users', () => {
     const response = await deleteUser(
       new Request('http://localhost/api/v1/users/2/delete', { method: 'DELETE' }),
       {
-        params: { id: '2' },
+        params: Promise.resolve({ id: '2' }),
       },
     );
     expect(response.status).toBe(409);

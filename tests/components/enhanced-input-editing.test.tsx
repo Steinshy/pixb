@@ -36,7 +36,7 @@ function open(input: HTMLInputElement) {
 }
 async function action(name: string) {
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name, exact: true }));
+    fireEvent.click(screen.getByRole('button', { name }));
   });
 }
 

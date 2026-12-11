@@ -4,6 +4,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import userContext from '@/lib/contexts/UserContext';
+import type { UserResponseType } from '@/types';
 
 const translationMock = vi.hoisted(() =>
   vi.fn((key: string, values?: Record<string, string | number>) =>
@@ -150,11 +151,12 @@ const wrapperWithUser = (update = vi.fn(), logout = vi.fn()) =>
             attributes: {
               username: 'sam',
               email: 'sam@example.com',
-              uploadVisibility: 'public',
             },
-          },
+          } as UserResponseType,
           update,
           logout,
+          clear: vi.fn(),
+          isLogged: () => true,
         }}
       >
         {children}
@@ -197,7 +199,7 @@ describe('profile management components', () => {
     profileRender.unmount();
 
     const passwordRender = render(<UpdatePassword />, { wrapper });
-    fireEvent.click(screen.getByRole('button', { name: 'generate', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'generate' }));
     submitForm(passwordRender.container);
     await waitFor(() => expect(profileActionsMock.updatePassword).toHaveBeenCalled());
     expect(helperMock.showToast).toHaveBeenCalledWith('passwordUpdated', 'success');
@@ -231,7 +233,7 @@ describe('profile management components', () => {
           target: { name: 'username', value: 'sam2' },
         });
       } else {
-        fireEvent.click(screen.getByRole('button', { name: 'generate', exact: true }));
+        fireEvent.click(screen.getByRole('button', { name: 'generate' }));
       }
       submitForm(container);
       await waitFor(() => expect(screen.getByRole('button', { name: 'updating' })).toBeDisabled());
@@ -288,7 +290,7 @@ describe('profile management components', () => {
     const { default: UpdatePassword } = await import('@/components/profile/UpdatePassword');
     profileActionsMock.updatePassword.mockResolvedValueOnce(result);
     const { container } = render(<UpdatePassword />, { wrapper: wrapperWithUser() });
-    fireEvent.click(screen.getByRole('button', { name: 'generate', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'generate' }));
     submitForm(container);
     await waitFor(() => expect(helperMock.showToast).toHaveBeenCalledWith(message, 'danger'));
     expect(screen.getByLabelText('newPassword')).toHaveValue('Valid123!');
@@ -309,8 +311,7 @@ describe('profile management components', () => {
       const { container } = render(kind === 'profile' ? <UpdateProfile /> : <UpdatePassword />, {
         wrapper: wrapperWithUser(),
       });
-      if (kind === 'password')
-        fireEvent.click(screen.getByRole('button', { name: 'generate', exact: true }));
+      if (kind === 'password') fireEvent.click(screen.getByRole('button', { name: 'generate' }));
       submitForm(container);
       expect(
         await screen.findByText((text) => text.startsWith(`fieldValidation.${field}.tooLong`)),

@@ -144,7 +144,7 @@ it('closes only the active sheet on Escape and restores viewer focus and scroll 
   const more = screen.getByRole('button', { name: 'More actions' });
   await user.click(more);
   expect(screen.getByRole('dialog', { name: 'More actions' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Delete', exact: true })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
   await user.keyboard('{Escape}');
   await waitFor(() =>
     expect(screen.queryByRole('dialog', { name: 'More actions' })).not.toBeInTheDocument(),
@@ -159,7 +159,7 @@ it('closes only the active sheet on Escape and restores viewer focus and scroll 
 it('requires the explicit copy action before creating a share link', async () => {
   const user = userEvent.setup();
   const { onCopy } = setup();
-  await user.click(screen.getByRole('button', { name: 'Share', exact: true }));
+  await user.click(screen.getByRole('button', { name: 'Share' }));
   expect(onCopy).not.toHaveBeenCalled();
   await user.click(
     within(screen.getByRole('dialog', { name: 'Share' })).getByRole('button', {
@@ -182,7 +182,7 @@ it('reveals complete metadata and routes management actions without performing t
     expect(screen.queryByRole('dialog', { name: 'File details' })).not.toBeInTheDocument(),
   );
   await user.click(screen.getByRole('button', { name: 'More actions' }));
-  await user.click(screen.getByRole('button', { name: 'Rename', exact: true }));
+  await user.click(screen.getByRole('button', { name: 'Rename' }));
   expect(onAction).toHaveBeenCalledWith('rename');
 });
 

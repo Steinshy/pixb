@@ -225,7 +225,7 @@ describe('/api/v1/api_keys', () => {
     const response = await deleteKey(
       new Request('http://localhost/api/v1/api_keys/1', { method: 'DELETE' }),
       {
-        params: { id: '1' },
+        params: Promise.resolve({ id: '1' }),
       },
     );
 

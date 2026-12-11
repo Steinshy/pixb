@@ -81,26 +81,30 @@ const file: LibraryFile = {
     poster: null,
   },
 };
-function setup(overrides: Partial<React.ComponentProps<typeof MobileLibraryViewer>> = {}) {
-  const props = {
-    file,
-    total: 3,
-    position: 1,
-    busy: false,
-    sharingOperation: null,
-    onClose: vi.fn(),
-    onNavigate: vi.fn(),
-    onFavorite: vi.fn(),
-    onCopy: vi.fn(),
-    onRevoke: vi.fn(),
-    onAction: vi.fn(),
-    ...overrides,
-  };
+const baseProps = () => ({
+  file,
+  total: 3,
+  position: 1,
+  busy: false,
+  sharingOperation: null as React.ComponentProps<typeof MobileLibraryViewer>['sharingOperation'],
+  onClose: vi.fn(),
+  onNavigate: vi.fn(),
+  onFavorite: vi.fn(),
+  onCopy: vi.fn(),
+  onRevoke: vi.fn(),
+  onAction: vi.fn(),
+});
+function setup(
+  overrides: Partial<
+    ReturnType<typeof baseProps> & React.ComponentProps<typeof MobileLibraryViewer>
+  > = {},
+) {
+  const props = { ...baseProps(), ...overrides };
   const view = render(<MobileLibraryViewer {...props} />);
   return {
     ...view,
     props,
-    rerenderViewer: (next: Partial<typeof props>) =>
+    rerenderViewer: (next: typeof overrides) =>
       view.rerender(<MobileLibraryViewer {...props} {...next} />),
   };
 }

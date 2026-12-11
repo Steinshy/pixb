@@ -481,7 +481,7 @@ describe('live storage usage and upload preflight', () => {
       ),
     );
     render(<Tree initialQuota={quota(100)} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(screen.getByTestId('usage').textContent).toBe('20'));
     await act(async () => {
       previous.resolve(response(user(quota(100))));
@@ -498,7 +498,7 @@ describe('live storage usage and upload preflight', () => {
     render(<Tree initialQuota={quota(100)} />);
     await waitFor(() => expect(screen.getByTestId('quota-error').textContent).toBe('true'));
     expect(screen.getByTestId('usage').textContent).toBe('100');
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh quota', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh quota' }));
     await waitFor(() => expect(screen.getByTestId('usage').textContent).toBe('150'));
     expect(screen.getByTestId('quota-error').textContent).toBe('false');
   });
@@ -729,8 +729,10 @@ it('uses one shared notification region for shelf feedback and detailed settings
   });
   const regions = document.querySelectorAll('.pixb-toast-viewport');
   expect(regions).toHaveLength(1);
-  const confirmation = screen.getByText('A file was updated').closest('.pixb-toast')!;
-  const failure = screen.getByText('Settings could not be saved').closest('.pixb-toast')!;
+  const confirmation = screen.getByText('A file was updated').closest<HTMLElement>('.pixb-toast')!;
+  const failure = screen
+    .getByText('Settings could not be saved')
+    .closest<HTMLElement>('.pixb-toast')!;
   expect(confirmation).toHaveAttribute('data-color', 'success');
   expect(failure).toHaveAttribute('data-color', 'danger');
   expect(failure).toHaveTextContent('Please try again.');
@@ -797,7 +799,7 @@ describe('upload edge cases', () => {
   });
 
   it('counts sizeless queued files as empty during a later preflight', async () => {
-    const fetcher = vi.fn(async (url: string) =>
+    const fetcher = vi.fn(async (url: string, _init?: RequestInit) =>
       url === '/api/v1/user/check_quota' ? response({ allowed: true }) : response(user(quota(0))),
     );
     vi.stubGlobal('fetch', fetcher);
@@ -809,7 +811,7 @@ describe('upload edge cases', () => {
     });
     await waitFor(() => expect(state.files).toHaveLength(2));
     const checks = fetcher.mock.calls.filter(([url]) => url === '/api/v1/user/check_quota');
-    expect(JSON.parse(String((checks.at(-1)?.[1] as RequestInit).body)).size).toBe(4);
+    expect(JSON.parse(String(checks.at(-1)?.[1]?.body)).size).toBe(4);
   });
 
   it('does not retry a file whose quota preflight is refused', async () => {

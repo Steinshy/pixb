@@ -70,16 +70,14 @@ it('opens a linked tab and restores it when navigating back from the mobile pick
       <ShelfSettings initialTab="security" />
     </NextIntlClientProvider>,
   );
-  expect(screen.getByRole('heading', { name: 'Security', exact: true })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Security' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Settings section' }));
-  await user.click(screen.getByRole('menuitemradio', { name: 'Account', exact: true }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Account' }));
   expect(window.location.search).toBe('?tab=account&source=menu');
   expect(window.location.hash).toBe('#settings');
-  expect(screen.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Account' })).toBeVisible();
   window.history.back();
-  await waitFor(() =>
-    expect(screen.getByRole('heading', { name: 'Security', exact: true })).toBeVisible(),
-  );
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Security' })).toBeVisible());
 });
 
 it.each(['instance', 'users', 'unknown'])('falls back to Account for unavailable tab %s', (tab) => {
@@ -90,7 +88,7 @@ it.each(['instance', 'users', 'unknown'])('falls back to Account for unavailable
       <ShelfSettings initialTab={tab} />
     </NextIntlClientProvider>,
   );
-  expect(screen.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Account' })).toBeVisible();
   expect(state.api).not.toHaveBeenCalled();
 });
 
@@ -123,7 +121,7 @@ it('requires modal confirmation to sign out a session and keeps failures retryab
     </NextIntlClientProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Settings section' }));
-  await user.click(screen.getByRole('menuitemradio', { name: 'Sessions', exact: true }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Sessions' }));
   const signOut = await screen.findByRole('button', { name: 'Sign out this session' });
   await user.click(screen.getByText('Device details'));
   expect(screen.getByText(/Last active/)).toBeInTheDocument();
@@ -161,17 +159,17 @@ it('submits the themed expiry picker and permission rows and resets them for the
     </NextIntlClientProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Settings section' }));
-  await user.click(screen.getByRole('menuitemradio', { name: 'API keys', exact: true }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'API keys' }));
   await user.click(await screen.findByRole('button', { name: 'Create API key' }));
   const dialog = screen.getByRole('dialog');
   expect(dialog).toHaveClass('mobile-sheet');
   await user.type(within(dialog).getByRole('textbox'), 'Desktop');
   await user.click(within(dialog).getByLabelText('Expires after'));
   expect(dialog).not.toContainElement(screen.getByRole('menu'));
-  await user.click(screen.getByRole('menuitemradio', { name: 'Never', exact: true }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Never' }));
   await user.click(within(dialog).getByRole('checkbox', { name: 'Read files' }));
   await user.click(within(dialog).getByRole('checkbox', { name: 'Delete files' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Create API key', exact: true }));
+  await user.click(within(dialog).getByRole('button', { name: 'Create API key' }));
   await waitFor(() =>
     expect(state.api).toHaveBeenCalledWith(
       '/api/v1/api_keys',
@@ -209,7 +207,7 @@ it('gives user creation password guidance, independent toggles, and specific ser
     </NextIntlClientProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Settings section' }));
-  await user.click(screen.getByRole('menuitemradio', { name: 'Users', exact: true }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Users' }));
   await user.click(await screen.findByRole('button', { name: 'Create user' }));
   const dialog = screen.getByRole('dialog');
   expect(within(dialog).getByRole('meter', { name: 'Password strength' })).toBeInTheDocument();
@@ -227,11 +225,11 @@ it('gives user creation password guidance, independent toggles, and specific ser
   await user.click(role);
   // Render above the dialog's scroll container so the options cannot be clipped.
   expect(dialog).not.toContainElement(screen.getByRole('menu'));
-  expect(screen.getByRole('menuitemradio', { name: 'User', exact: true })).toHaveAttribute(
+  expect(screen.getByRole('menuitemradio', { name: 'User' })).toHaveAttribute(
     'aria-checked',
     'true',
   );
-  await user.click(screen.getByRole('menuitemradio', { name: 'Admin', exact: true }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Admin' }));
   expect(role).toHaveTextContent('Admin');
   await user.click(role);
   await user.keyboard('{Escape}');
@@ -275,7 +273,7 @@ it('keeps the inherited installation address out of the editable override when s
     </NextIntlClientProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Settings section' }));
-  await user.click(screen.getByRole('menuitemradio', { name: 'Instance', exact: true }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Instance' }));
   expect(await screen.findByRole('link', { name: 'http://nas.local:3010' })).toHaveAttribute(
     'href',
     'http://nas.local:3010',
@@ -337,7 +335,7 @@ it('lets the mobile picker leave a pending section without trapping Account or S
   const choose = async (name: string) => {
     await user.click(picker);
     expect(screen.getAllByRole('menuitemradio')).toHaveLength(6);
-    await user.click(screen.getByRole('menuitemradio', { name, exact: true }));
+    await user.click(screen.getByRole('menuitemradio', { name }));
   };
   await choose('Users');
   expect(screen.getByRole('heading', { name: 'Users', level: 2 })).toBeTruthy();
@@ -362,11 +360,9 @@ it('supports keyboard selection, Escape and clicking outside the themed menu', a
   const picker = screen.getByRole('button', { name: 'Settings section' });
   picker.focus();
   await user.keyboard('{Enter}');
-  expect(
-    screen
-      .getByRole('menuitemradio', { name: 'Account', exact: true })
-      .getAttribute('aria-checked'),
-  ).toBe('true');
+  expect(screen.getByRole('menuitemradio', { name: 'Account' }).getAttribute('aria-checked')).toBe(
+    'true',
+  );
   await user.keyboard('{ArrowDown}{Enter}');
   expect(screen.getByRole('heading', { name: 'Security', level: 2 })).toBeTruthy();
   await user.click(picker);
@@ -387,7 +383,7 @@ it('requires a permission before creating a key and recovers when one is selecte
   state.api.mockReset();
   state.api.mockResolvedValue({ apiKeys: { data: [] }, pagy: { pages: 1 } });
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'API keys', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'API keys' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Create API key' }));
   const dialog = within(screen.getByRole('dialog'));
   fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Desktop' } });
@@ -429,12 +425,10 @@ it.each(['key', 'createUser', 'editUser'] as const)(
       pagy: { pages: 1 },
     }));
     render(settingsTree());
-    fireEvent.click(
-      screen.getByRole('button', { name: kind === 'key' ? 'API keys' : 'Users', exact: true }),
-    );
+    fireEvent.click(screen.getByRole('button', { name: kind === 'key' ? 'API keys' : 'Users' }));
     const triggerName =
       kind === 'key' ? 'Create API key' : kind === 'createUser' ? 'Create user' : 'Edit user';
-    fireEvent.click(await screen.findByRole('button', { name: triggerName, exact: true }));
+    fireEvent.click(await screen.findByRole('button', { name: triggerName }));
     const dialog = screen.getByRole('dialog');
     fireEvent.change(
       kind === 'key'
@@ -442,7 +436,7 @@ it.each(['key', 'createUser', 'editUser'] as const)(
         : within(dialog).getByLabelText('Username'),
       { target: { value: 'unsaved_name' } },
     );
-    const cancel = within(dialog).getByRole('button', { name: 'Cancel', exact: true });
+    const cancel = within(dialog).getByRole('button', { name: 'Cancel' });
     expect(cancel).toHaveAttribute('type', 'button');
     // The fields scroll; the actions stay in view below them.
     const actions = cancel.closest('.dialog-actions');
@@ -451,7 +445,7 @@ it.each(['key', 'createUser', 'editUser'] as const)(
     fireEvent.click(cancel);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: triggerName, exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: triggerName }));
     const reopened = screen.getByRole('dialog');
     const name =
       kind === 'key'
@@ -468,7 +462,7 @@ it('edits users without changing an empty password and creates a valid user', as
     options?.method ? {} : { users: { data: [member('1'), member('2', 10)] }, pagy: { pages: 1 } },
   );
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'Users', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Users' }));
   await screen.findByText('member_2');
   expect(screen.getAllByRole('button', { name: 'Delete user' })).toHaveLength(1);
   fireEvent.click(screen.getAllByRole('button', { name: 'Edit user' })[1]);
@@ -529,7 +523,7 @@ it('revokes dated and never-expiring keys with cancel and confirmation', async (
         },
   );
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'API keys', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'API keys' }));
   const buttons = await screen.findAllByRole('button', { name: 'Revoke key' });
   fireEvent.click(buttons[0]);
   fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
@@ -551,7 +545,7 @@ it('deletes another user after confirmation', async () => {
     options?.method ? {} : { users: { data: [member('2')] }, pagy: { pages: 1 } },
   );
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'Users', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Users' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Delete user' }));
   const dialog = screen.getByRole('dialog', { name: 'Delete this user?' });
   expect(dialog).toHaveTextContent('member_2');
@@ -567,7 +561,7 @@ it('paginates API keys and retries failed sections', async () => {
     .mockRejectedValueOnce(new Error('offline'))
     .mockResolvedValue({ apiKeys: { data: [] }, pagy: { pages: 2 } });
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'API keys', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'API keys' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
@@ -599,7 +593,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
     return { host: '', port: 587, user: '', from: '', secure: false };
   });
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'Instance', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Instance' }));
   expect(await screen.findByText('None', { exact: true })).toBeVisible();
   expect(screen.queryByText(window.location.origin, { exact: true })).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: 'Use a custom address' }));
@@ -667,7 +661,7 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
         : { host: 'smtp.example.com', port: 587, user: 'mailer', from: '', secure: false };
     });
     render(settingsTree());
-    fireEvent.click(screen.getByRole('button', { name: 'Instance', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: 'Instance' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);
@@ -717,7 +711,7 @@ it('returns to an existing page after revoking the final key on page two', async
     };
   });
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'API keys', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'API keys' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
   await screen.findByText('Last key');
   fireEvent.click(screen.getByRole('button', { name: 'Revoke key' }));
@@ -794,14 +788,14 @@ it.each([
       ),
   );
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name, exact: true }));
+  fireEvent.click(screen.getByRole('button', { name }));
   await waitFor(() => expect(settle.length).toBeGreaterThan(0));
-  fireEvent.click(screen.getByRole('button', { name: 'Account', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
   await act(async () => settle.forEach((done) => done(false)));
   const first = settle.length;
-  fireEvent.click(screen.getByRole('button', { name, exact: true }));
+  fireEvent.click(screen.getByRole('button', { name }));
   await waitFor(() => expect(settle.length).toBeGreaterThan(first));
-  fireEvent.click(screen.getByRole('button', { name: 'Account', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Account' }));
   await act(async () => settle.slice(first).forEach((done) => done(true)));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
@@ -814,7 +808,7 @@ it('loads an instance without an address override or stored mail fields', async 
       : {},
   );
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'Instance', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Instance' }));
   const host = await screen.findByRole('textbox', { name: messages.shelf.smtp_host });
   expect(host).toHaveValue('');
 });
@@ -823,14 +817,14 @@ it('restores Account for an unknown tab and ignores choosing the current section
   const user = userEvent.setup();
   render(settingsTree());
   await user.click(screen.getByRole('button', { name: 'Settings section' }));
-  await user.click(screen.getByRole('menuitemradio', { name: 'Account', exact: true }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Account' }));
   expect(window.location.search).toBe('');
-  fireEvent.click(screen.getByRole('button', { name: 'Security', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Security' }));
   window.history.pushState(null, '', '/settings?tab=missing');
   act(() => {
     window.dispatchEvent(new PopStateEvent('popstate'));
   });
-  expect(screen.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+  expect(screen.getByRole('heading', { name: 'Account' })).toBeVisible();
 });
 
 it('clears key field errors once corrected and closes the dialog with Escape', async () => {
@@ -844,7 +838,7 @@ it('clears key field errors once corrected and closes the dialog with Escape', a
     return { apiKeys: { data: [] }, pagy: { pages: 1 } };
   });
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'API keys', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'API keys' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Create API key' }));
   const dialog = within(screen.getByRole('dialog'));
   fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Desktop' } });
@@ -871,13 +865,13 @@ it('keeps other user errors when changing the role and closes the role menu on E
     return { users: { data: [] }, pagy: { pages: 1 } };
   });
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'Users', exact: true }));
+  fireEvent.click(screen.getByRole('button', { name: 'Users' }));
   await user.click(await screen.findByRole('button', { name: 'Create user' }));
   const dialog = within(screen.getByRole('dialog'));
   await user.type(dialog.getByLabelText('Username'), 'member');
   await user.type(dialog.getByLabelText('Email'), 'member@example.com');
   await user.click(dialog.getByRole('button', { name: messages.common.generate }));
-  await user.click(dialog.getByRole('button', { name: 'Create user', exact: true }));
+  await user.click(dialog.getByRole('button', { name: 'Create user' }));
   expect(await dialog.findByRole('alert')).toBeInTheDocument();
   await user.click(dialog.getByLabelText('Role'));
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
