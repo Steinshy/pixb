@@ -185,7 +185,9 @@
                       </tr>
                       <tr>
                         <td>Platform</td>
-                        <td>x86-64 (<code>linux/amd64</code>) only</td>
+                        <td>
+                          x86-64 (<code>linux/amd64</code>) or 64-bit ARM (<code>linux/arm64</code>)
+                        </td>
                       </tr>
                       <tr>
                         <td>Port</td>
@@ -262,8 +264,8 @@
                   <code>.env</code> before <code>up</code>:
                 </p>
                 <pre data-lang="env"><code>
-                  PIXB_IMAGE=docker.io/vulptik/pixb:1.2.0
-                  PIXB_DATABASE_IMAGE=docker.io/vulptik/pixb-postgres:1.2.0
+                  PIXB_IMAGE=docker.io/vulptik/pixb:1.3.0
+                  PIXB_DATABASE_IMAGE=docker.io/vulptik/pixb-postgres:1.3.0
                 </code></pre>
                 <p>
                   These names fix the version, so <code>PIXB_VERSION</code> and
@@ -337,7 +339,7 @@
                   <code>pixb-postgres:local</code>):
                 </p>
                 <pre data-lang="sh"><code>
-                  git clone --branch v1.2.0 https://github.com/Vulptik/pixb.git
+                  git clone --branch v1.3.0 https://github.com/Vulptik/pixb.git
                   cd pixb
                   cp .env.example .env
                 </code></pre>
@@ -912,7 +914,7 @@
                   <code>cron</code> example, as a user who can run Docker:
                 </p>
                 <pre data-lang="sh"><code>
-                  git clone --depth 1 --branch v1.2.0 \
+                  git clone --depth 1 --branch v1.3.0 \
                     https://github.com/Vulptik/pixb.git /opt/pixb-release
                   0 3 * * 0  cd /opt/pixb-release &amp;&amp; node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)
                 </code></pre>

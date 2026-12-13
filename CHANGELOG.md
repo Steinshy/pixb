@@ -2,6 +2,37 @@
 
 All notable changes to PixB are listed here. Upgrade steps and image digests are in each [GitHub release](https://github.com/Vulptik/pixb/releases).
 
+## [1.3.0](https://github.com/Vulptik/pixb/releases/tag/v1.3.0) - 2026-12-13
+
+PixB 1.3.0 runs on 64-bit ARM, shares whole collections by link, installs more cleanly as an app and ships a smaller image. The database update runs on its own when the app starts.
+
+### Added
+
+- Images for 64-bit ARM (`linux/arm64`), such as a Raspberry Pi 4 or 5 with a 64-bit system. The same tags work on both architectures.
+- Collection sharing: one link per collection, with an optional password, an expiration date and a switch for download buttons. Stopping sharing turns the link off.
+- Collection descriptions and covers ("Set as cover" on any file in the collection). Shared links show a preview when pasted into a chat.
+- A PixB page when the server can't be reached. Only that page is cached, never media or library data.
+
+### Fixed
+
+- Passkey sign-in sends less data to the browser.
+- The orphan file scan pages through the library, so large libraries no longer load it all at once.
+- Focus returns to the right place after the two-factor setup dialog and other dialogs close, and form errors get focus as soon as they appear.
+- A new collection's create form no longer reappears beside an error while the list loads.
+- API key permissions show a single focus ring.
+
+### Changed
+
+- Hover, focus and press look the same across the interface: one crisp focus ring per control, shown on returning focus only for keyboard users.
+- Installing PixB as an app has translated shortcuts and better Android and iPhone icons.
+- The app image runs on Debian slim with only the Node binary, leaves out unused Prisma tools and reinstalls current system security updates on every release.
+- Dependency updates, including Next.js.
+
+### Docs
+
+- API pages restructured with endpoint tables and JSON examples, including collection sharing, covers and paging.
+- Self-hosting pages list the Docker Hub images and their download sizes, and explain that installing as an app needs HTTPS.
+
 ## [1.2.0](https://github.com/Vulptik/pixb/releases/tag/v1.2.0) - 2026-12-07
 
 PixB 1.2.0 installs with a single `up` command: the separate `init-config` step is gone, and the Compose file is friendlier and safer by default.
