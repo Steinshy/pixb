@@ -1,9 +1,10 @@
 name: Publish
 
-# Runs when a draft made by the release workflow is published. It tags the images that were built
-# and checked for that release, as the version and latest, on GitHub Container Registry and Docker
-# Hub, attests them, and adds the image list to the release notes. If it fails, re-run it: every step
-# can run again, and image-digests.env is only removed once everything else succeeded.
+# Runs when a draft made by the release workflow is published. It copies the images that were built
+# and checked for that release from the private build-cache repository to the public image names,
+# as the version and latest, on GitHub Container Registry and Docker Hub, attests them, and adds the
+# image list to the release notes. If it fails, re-run it: every step can run again, and
+# image-digests.env is only removed once everything else succeeded.
 on:
   release:
     types: [published]
@@ -12,6 +13,7 @@ permissions:
   contents: read
 
 env:
+  STAGING_IMAGE: ghcr.io/vulptik/pixb-buildcache
   IMAGE_NAME: ghcr.io/vulptik/pixb
   DATABASE_IMAGE_NAME: ghcr.io/vulptik/pixb-postgres
   DOCKERHUB_IMAGE_NAME: docker.io/vulptik/pixb
@@ -21,7 +23,6 @@ jobs:
   publish:
     if: startsWith(github.event.release.tag_name, 'v')
     runs-on: ubuntu-latest
-    environment: release
     permissions:
       contents: write
       id-token: write
@@ -75,15 +76,15 @@ jobs:
             --tag "${DATABASE_IMAGE_NAME}:latest" \
             --tag "${DOCKERHUB_DATABASE_IMAGE_NAME}:${VERSION}" \
             --tag "${DOCKERHUB_DATABASE_IMAGE_NAME}:latest" \
-            "${DATABASE_IMAGE_NAME}@$(digest DATABASE_DIGEST_amd64)" \
-            "${DATABASE_IMAGE_NAME}@$(digest DATABASE_DIGEST_arm64)"
+            "${STAGING_IMAGE}@$(digest DATABASE_DIGEST_amd64)" \
+            "${STAGING_IMAGE}@$(digest DATABASE_DIGEST_arm64)"
           docker buildx imagetools create \
             --tag "${IMAGE_NAME}:${VERSION}" \
             --tag "${IMAGE_NAME}:latest" \
             --tag "${DOCKERHUB_IMAGE_NAME}:${VERSION}" \
             --tag "${DOCKERHUB_IMAGE_NAME}:latest" \
-            "${IMAGE_NAME}@$(digest APP_DIGEST_amd64)" \
-            "${IMAGE_NAME}@$(digest APP_DIGEST_arm64)"
+            "${STAGING_IMAGE}@$(digest APP_DIGEST_amd64)" \
+            "${STAGING_IMAGE}@$(digest APP_DIGEST_arm64)"
 
           digest_of() {
             docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest

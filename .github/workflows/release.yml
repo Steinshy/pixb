@@ -1,16 +1,15 @@
 name: Release
 
-# Push a tag such as v1.0.0 to prepare a release. The tag must match package.json. CI runs again on
-# the tag, both images are built natively for x86-64 and 64-bit ARM and checked on each
-# architecture, and a draft GitHub release is created. The images are pushed by digest only:
-# nothing is public until the draft is published, which runs the publish workflow.
+# Push a signed tag such as v1.0.0 to prepare a release. The tag must match package.json. CI runs
+# again on the tag, both images are built natively for x86-64 and 64-bit ARM and checked on each
+# architecture, and a draft GitHub release is created. The checked images wait in the private
+# build-cache repository: nothing reaches the public image names or Docker Hub until the draft is
+# published, which runs the publish workflow.
 #
 # To try the build and checks without a tag, run the Images workflow by hand.
 #
-# Only the maintainer can release: release tags are restricted to repository admins, and the jobs
-# that use the registry tokens run in the `release` environment, which waits for the maintainer's
-# approval and accepts only v* tags. The GHCR packages grant no write access to this repository's
-# workflows, so no other branch or workflow can publish.
+# Only the maintainer can release: release tags are restricted to repository admins, and the GHCR
+# packages grant no write access to this repository's workflows.
 on:
   push:
     tags:
@@ -47,6 +46,24 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
+      # GitHub marks a release as verified when its tag is an annotated tag signed with a key that
+      # is registered on the maintainer's account. Refuse to build anything else.
+      - name: Release tag is signed and verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          ref="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}")"
+          if [ "$(jq -r .object.type <<<"$ref")" != tag ]; then
+            echo "::error::$TAG is a lightweight tag. Create it with git tag -s so the release is verified."
+            exit 1
+          fi
+          verification="$(gh api "repos/${GITHUB_REPOSITORY}/git/tags/$(jq -r .object.sha <<<"$ref")" --jq .verification)"
+          if [ "$(jq -r .verified <<<"$verification")" != true ]; then
+            echo "::error::GitHub does not verify the signature on $TAG ($(jq -r .reason <<<"$verification")). Add the key to your account as a signing key."
+            exit 1
+          fi
+
   ci:
     needs: version
     uses: ./.github/workflows/ci.yml
@@ -55,7 +72,7 @@ jobs:
     needs: [version, ci]
     uses: ./.github/workflows/images.yml
     with:
-      publish: true
+      stage: true
     secrets: inherit
 
   # The digests of the checked images ride along on the draft as image-digests.env. Publishing the
@@ -103,7 +120,7 @@ jobs:
             --draft --verify-tag --title "PixB $VERSION" --notes "$(cat <<EOF
           Write the release notes for $VERSION here before publishing.
 
-          <!-- Publishing tags the checked images as $VERSION and latest. Keep the line below: the image list replaces it. -->
+          <!-- Publishing makes the checked images public as $VERSION and latest. Keep the attached image-digests.env and the line below: the image list replaces it. -->
           <!-- pixb-images -->
           EOF
           )"
