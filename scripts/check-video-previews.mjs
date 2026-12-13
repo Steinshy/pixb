@@ -1,11 +1,15 @@
 // Called by check-container-startup.mjs. Full host FFmpeg creates fixtures only;
 // the disposable app must decode them with its own minimal production binary.
+// PIXB_FIXTURE_FFMPEG replaces ffmpeg-static: its Linux x86-64 build (7.0.2) segfaults
+// whenever it reads an MPEG-TS file, so the release runners use Ubuntu's FFmpeg instead.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import ffmpeg from 'ffmpeg-static';
+import ffmpegStatic from 'ffmpeg-static';
 import sharp from 'sharp';
+
+const ffmpeg = process.env.PIXB_FIXTURE_FFMPEG || ffmpegStatic;
 
 export async function checkVideoPreviews(origin, cookie) {
   const root = path.resolve('.local-rebuild');
@@ -15,13 +19,16 @@ export async function checkVideoPreviews(origin, cookie) {
     throw new Error('Unsafe video-fixture cleanup path');
   }
   const run = (args) => {
-    assert.ok(ffmpeg, 'Install full host ffmpeg-static to create test fixtures');
+    assert.ok(ffmpeg, 'Install ffmpeg-static or set PIXB_FIXTURE_FFMPEG to create test fixtures');
     const result = spawnSync(ffmpeg, ['-hide_banner', '-loglevel', 'error', '-y', ...args], {
       encoding: 'utf8',
       timeout: 60_000,
       maxBuffer: 2 * 1024 ** 2,
     });
-    assert.equal(result.status, 0, result.error?.message || result.stderr);
+    // A crashed FFmpeg has no exit status and often no output: name the signal and the command.
+    const detail =
+      result.error?.message || result.stderr?.trim() || `FFmpeg was stopped by ${result.signal}`;
+    assert.equal(result.status, 0, `${detail}\nffmpeg ${args.join(' ')}`);
   };
   const source =
     'color=c=0xd7ac67:s=192x128:r=10,drawbox=x=96:y=0:w=96:h=128:color=0x426aaa:t=fill';

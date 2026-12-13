@@ -155,9 +155,18 @@ jobs:
             echo "APP_REF=pixb:dry-run" >> "$GITHUB_ENV"
           fi
 
+      # The video check makes its fixtures with this FFmpeg: ffmpeg-static's x86-64 Linux build
+      # crashes on MPEG-TS files.
+      - name: Install FFmpeg for the check fixtures
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends ffmpeg
+
       # Native binaries (Node, Sharp, FFmpeg, Prisma's migration engine, PostgreSQL), startup,
       # migrations and media previews, on this architecture.
       - name: Check the images on ${{ matrix.arch }}
+        env:
+          PIXB_FIXTURE_FFMPEG: /usr/bin/ffmpeg
         run: |
           if [ "$PUBLISH" = true ]; then
             docker pull "$APP_REF"
