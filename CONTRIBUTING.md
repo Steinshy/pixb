@@ -95,8 +95,10 @@ but the Debian base itself only gets security updates when its digest changes.
 Bump `version` in `package.json` and the `PIXB_VERSION` default in `compose.production.yml` (and
 `PIXB_DATABASE_VERSION` when the database image changed), then push a matching tag such as `v1.0.0`.
 Only the maintainer can push release tags. The release workflow checks the versions, runs CI, waits
-for the maintainer's approval, publishes both images to GitHub Container Registry and Docker Hub
-with build provenance, and opens a draft release with the install files attached.
+for the maintainer's approval, builds both images natively for `linux/amd64` and `linux/arm64`, runs
+the container startup and database image checks on each, waits for a second approval, publishes both
+images to GitHub Container Registry and Docker Hub as multi-architecture images with build
+provenance, and opens a draft release with the install files attached.
 
 ## License
 

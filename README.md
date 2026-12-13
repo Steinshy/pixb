@@ -23,7 +23,7 @@ Upload, organize and share files. From any device. No cloud account.
 
 Using TrueNAS? Find PixB in **Apps** and install it from the [Community catalog](https://apps.truenas.com/catalog/pixb_community/).
 
-On another server, you'll need Docker Compose on a Linux x86-64 machine. Each release publishes ready-made app and database images, so all you download is the Compose file and its settings:
+On another server, you'll need Docker Compose on a Linux machine, x86-64 or 64-bit ARM. Each release publishes ready-made app and database images, so all you download is the Compose file and its settings:
 
 ```sh
 mkdir pixb && cd pixb
