@@ -9,9 +9,9 @@ PixB 1.3.0 runs on 64-bit ARM, shares whole collections by link, installs more c
 ### Added
 
 - Images for 64-bit ARM (`linux/arm64`), such as a Raspberry Pi 4 or 5 with a 64-bit system. The same tags work on both architectures.
-- Collection sharing: one link per collection, with an optional password, an expiration date and a switch for download buttons. Stopping sharing turns the link off.
-- Collection descriptions and covers ("Set as cover" on any file in the collection). Shared links show a preview when pasted into a chat.
-- A PixB page when the server can't be reached. Only that page is cached, never media or library data.
+- Collection sharing: share a whole collection with a single link, optionally protected by a password, with an expiration date, and with or without download buttons. When you stop sharing, the old link stops working; sharing again creates a new one.
+- Collections can have a description and a cover, chosen with "Set as cover" on any of their files. A shared collection link pasted into a chat or social app shows the collection's name, description and a preview image.
+- When the server can't be reached, PixB shows its own page instead of the browser's error. Only that page is stored on the device, never your files or library.
 
 ### Fixed
 
