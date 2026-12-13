@@ -7,7 +7,8 @@ import styles from './StorageUsage.module.css';
 import { ActionButton, IconButton } from '@/components/ui/ShelfButtons';
 import { StorageDisclosure } from './storage-usage/StorageDisclosure';
 import { useStorageUsage } from './storage-usage/useStorageUsage';
-import { useStorageWave } from './storage-usage/useStorageWave';
+import { RESTING_PATH } from './storage-usage/liquidSurface';
+import { useLiquidSurface } from './storage-usage/useLiquidSurface';
 
 /** The header disclosure keeps exact usage reachable without crowding the mobile navigation. */
 export function StorageUploadControl({
@@ -22,12 +23,19 @@ export function StorageUploadControl({
   const { quota, total, used, ratio, pendingBytes } = usage;
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
-  const { wave, hoverWave, interaction, moveWave } = useStorageWave(used, pendingBytes);
+  const level = Math.min(ratio, 1);
+  const projectedLevel = total === null ? 0 : Math.min((used + pendingBytes) / total, 1);
+  const liquid = useLiquidSurface({
+    limited: !header && total !== null,
+    level,
+    projected: projectedLevel,
+    dragging: usage.dragging,
+  });
 
   if (header && !quota) return null;
   const liquidStyle = {
-    '--liquid-y': `${44 - Math.min(ratio, 1) * 44}px`,
-    '--projected-y': `${44 - (total === null ? 0 : Math.min((used + pendingBytes) / total, 1)) * 44}px`,
+    '--liquid-y': `${44 - level * 44}px`,
+    '--projected-y': `${44 - projectedLevel * 44}px`,
   } as CSSProperties;
 
   return (
@@ -40,24 +48,7 @@ export function StorageUploadControl({
           title={shelf('upload')}
           aria-describedby={quota ? `${id}-summary` : undefined}
           onClick={() => usage.choose(collection)}
-          onPointerEnter={(event) => {
-            if (event.pointerType !== 'mouse') return;
-            interaction.current.hover = true;
-            moveWave();
-          }}
-          onPointerLeave={() => {
-            interaction.current.hover = false;
-            moveWave();
-          }}
-          onFocus={(event) => {
-            if (!event.currentTarget.matches(':focus-visible')) return;
-            interaction.current.focus = true;
-            moveWave();
-          }}
-          onBlur={() => {
-            interaction.current.focus = false;
-            moveWave();
-          }}
+          {...liquid.handlers}
           style={liquidStyle}
         >
           {total !== null && (
@@ -68,15 +59,12 @@ export function StorageUploadControl({
               aria-hidden="true"
               focusable="false"
             >
-              <g ref={hoverWave} className={styles.hoverWave}>
-                <g className={styles.projected} style={{ opacity: pendingBytes ? 1 : 0 }}>
-                  <path d="M-20 1Q0-3 20 1T60 1T100 1T140 1T180 1V60H-20Z" />
-                </g>
-                <g className={styles.level} style={{ opacity: used ? 1 : 0 }}>
-                  <g ref={wave}>
-                    <path d="M-20 1Q0-3 20 1T60 1T100 1T140 1T180 1V60H-20Z" />
-                  </g>
-                </g>
+              <g className={styles.projected} style={{ opacity: pendingBytes ? 1 : 0 }}>
+                <path ref={liquid.projected} d={RESTING_PATH} />
+              </g>
+              <g className={styles.level} style={{ opacity: used ? 1 : 0 }}>
+                <path ref={liquid.back} className={styles.depth} d={RESTING_PATH} />
+                <path ref={liquid.front} d={RESTING_PATH} />
               </g>
             </svg>
           )}

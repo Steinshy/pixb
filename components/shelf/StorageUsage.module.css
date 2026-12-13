@@ -43,8 +43,9 @@
   transform: translateY(var(--liquid-y));
   fill: color-mix(in srgb, var(--accent) 34%, transparent);
 }
-.hoverWave {
-  transform: translateX(0);
+/* The slower back layer gives the liquid depth behind the front surface. */
+.depth {
+  opacity: 0.55;
 }
 .projected {
   transform: translateY(var(--projected-y));

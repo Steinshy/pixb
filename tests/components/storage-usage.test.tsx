@@ -39,8 +39,49 @@ function tree(props: React.ComponentProps<typeof StorageUploadControl> = {}, loc
 }
 let reduced = false;
 let changed: (() => void) | undefined;
-const cancel = vi.fn();
-const animate = vi.fn(() => ({ cancel }));
+let now = 0;
+let frameId = 0;
+const frames = new Map<number, FrameRequestCallback>();
+/** Runs `count` 16ms animation frames. */
+function step(count: number) {
+  for (let i = 0; i < count; i++) {
+    now += 16;
+    const due = [...frames.values()];
+    frames.clear();
+    act(() => due.forEach((callback) => callback(now)));
+  }
+}
+const liquidPaths = (container: HTMLElement) =>
+  container.querySelectorAll<SVGPathElement>('svg[viewBox="0 0 140 44"] path');
+/** The front surface's height (SVG y, so smaller is higher) at its left and right thirds. */
+function edges(container: HTMLElement) {
+  const points = (liquidPaths(container)[2].getAttribute('d') ?? '')
+    .match(/[ML](-?[\d.]+) (-?[\d.]+)/g)!
+    .map((point) => point.slice(1).split(' ').map(Number));
+  const mean = (from: number, to: number) => {
+    const ys = points.filter(([x]) => x >= from && x <= to).map(([, y]) => y);
+    return ys.reduce((sum, y) => sum + y, 0) / ys.length;
+  };
+  return { left: mean(0, 40), right: mean(100, 140), all: mean(0, 140) };
+}
+/** Renders the limited button, applies `act` to it, and runs a second of animation. */
+function liquidAfter(interact: (upload: HTMLElement, rerender: () => void) => void = () => {}) {
+  const view = render(tree());
+  const upload = screen.getByRole('button', { name: 'Add files' });
+  upload.getBoundingClientRect = () => ({ left: 0, width: 140 }) as DOMRect;
+  step(2);
+  interact(upload, () => view.rerender(tree()));
+  step(60);
+  const result = edges(view.container);
+  cleanup();
+  now = 0;
+  return result;
+}
+const mousePointer = (type: string, clientX: number) => {
+  const event = new MouseEvent(type, { bubbles: true, clientX });
+  Object.defineProperty(event, 'pointerType', { value: 'mouse' });
+  return event;
+};
 beforeEach(() => {
   vi.clearAllMocks();
   Object.assign(state, {
@@ -65,12 +106,21 @@ beforeEach(() => {
       removeEventListener: vi.fn(),
     })),
   );
-  vi.stubGlobal('Animation', class {});
-  Object.defineProperty(Element.prototype, 'animate', { configurable: true, value: animate });
+  now = 0;
+  frames.clear();
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frames.set(++frameId, callback);
+    return frameId;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => frames.delete(id));
+  vi.spyOn(performance, 'now').mockImplementation(() => now);
+  // A fixed start keeps the surface identical between compared renders.
+  vi.spyOn(Math, 'random').mockReturnValue(0);
 });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 it('keeps upload usable before quota loads and hides an empty header control', () => {
@@ -208,62 +258,153 @@ it('prioritizes and dismisses an oversized selection warning', () => {
   expect(state.dismissQuotaIssue).toHaveBeenCalledOnce();
 });
 
-it('animates pointer, focus and quota updates, and cancels motion when reduced motion changes', () => {
-  const view = render(tree());
-  const upload = screen.getByRole('button', { name: 'Add files' });
-  fireEvent(upload, new MouseEvent('pointerover', { bubbles: true }));
-  expect(animate).not.toHaveBeenCalled();
-  const pointer = new MouseEvent('pointerover', { bubbles: true });
-  Object.defineProperty(pointer, 'pointerType', { value: 'mouse' });
-  fireEvent(upload, pointer);
-  expect(animate).toHaveBeenCalledWith(
-    expect.any(Array),
-    expect.objectContaining({ iterations: Infinity }),
-  );
-  fireEvent.pointerLeave(upload);
-  expect(animate).toHaveBeenLastCalledWith(
-    expect.any(Array),
-    expect.objectContaining({ duration: 600 }),
-  );
-  fireEvent.focus(upload);
-  fireEvent.blur(upload);
-  state.quota = quota(512);
-  view.rerender(tree());
-  expect(animate).toHaveBeenCalledWith(
-    expect.any(Array),
-    expect.objectContaining({ duration: 900 }),
-  );
+it('keeps the liquid moving on its own', () => {
+  const { container } = render(tree());
+  const front = liquidPaths(container)[2];
+  const first = front.getAttribute('d');
+  step(1);
+  const drawn = front.getAttribute('d');
+  step(30);
+  expect(drawn).not.toBe(first);
+  expect(front.getAttribute('d')).not.toBe(drawn);
+});
+
+it('tips the surface toward a hovering mouse and follows it across the button', () => {
+  const still = liquidAfter();
+  const right = liquidAfter((upload) => fireEvent(upload, mousePointer('pointerover', 130)));
+  // Water rises (smaller y) on the cursor's side and falls on the other.
+  expect(right.right).toBeLessThan(still.right - 1);
+  expect(right.left).toBeGreaterThan(still.left + 1);
+  const left = liquidAfter((upload) => {
+    fireEvent(upload, mousePointer('pointerover', 130));
+    step(30);
+    fireEvent(upload, mousePointer('pointermove', 10));
+  });
+  expect(left.left).toBeLessThan(left.right);
+  // Touch has no hover: the surface stays as it was.
+  const touch = liquidAfter((upload) => {
+    fireEvent(upload, new MouseEvent('pointerover', { bubbles: true, clientX: 130 }));
+    fireEvent(upload, new MouseEvent('pointermove', { bubbles: true, clientX: 10 }));
+  });
+  expect(touch).toEqual(still);
+});
+
+it('settles after the mouse leaves', () => {
+  const left = liquidAfter((upload) => {
+    fireEvent(upload, mousePointer('pointerover', 130));
+    step(30);
+    fireEvent(upload, mousePointer('pointerout', 130));
+    step(300);
+  });
+  const untouched = liquidAfter(() => step(330));
+  expect(Math.abs(left.left - untouched.left)).toBeLessThan(0.2);
+  expect(Math.abs(left.right - untouched.right)).toBeLessThan(0.2);
+});
+
+it('splashes on press and keyboard activation, and swells under keyboard focus', () => {
+  const still = liquidAfter();
+  const pressed = liquidAfter((upload) => fireEvent.pointerDown(upload, { clientX: 70 }));
+  expect(pressed).not.toEqual(still);
+  const keyed = liquidAfter((upload) => fireEvent.keyDown(upload, { key: 'Enter' }));
+  expect(keyed).not.toEqual(still);
+  const otherKey = liquidAfter((upload) => fireEvent.keyDown(upload, { key: 'a' }));
+  expect(otherKey).toEqual(still);
+  const clicked = liquidAfter((upload) => {
+    // A mouse focus has no visible ring, so it doesn't swell the water.
+    fireEvent.focus(upload);
+  });
+  expect(clicked).toEqual(still);
+  const focused = liquidAfter((upload) => {
+    vi.spyOn(upload, 'matches').mockReturnValue(true);
+    fireEvent.focus(upload);
+  });
+  expect(focused).not.toEqual(still);
+  const blurred = liquidAfter((upload) => {
+    vi.spyOn(upload, 'matches').mockReturnValue(true);
+    fireEvent.focus(upload);
+    fireEvent.blur(upload);
+    step(200);
+  });
+  const blurredTwin = liquidAfter(() => step(200));
+  expect(Math.abs(blurred.all - blurredTwin.all)).toBeLessThan(0.05);
+});
+
+it('lifts and stirs the surface while files are dragged over the page', () => {
+  const still = liquidAfter();
+  const dragged = liquidAfter((_upload, rerender) => {
+    state.dragging = true;
+    rerender();
+  });
+  expect(dragged.all).toBeLessThan(still.all - 2);
+});
+
+it('sloshes when the stored or queued level changes, but not on the first quota load', () => {
+  const still = liquidAfter();
+  const grown = liquidAfter((_upload, rerender) => {
+    state.quota = quota(512);
+    rerender();
+  });
+  expect(Math.abs(grown.left - grown.right - (still.left - still.right))).toBeGreaterThan(1);
+  const queued = liquidAfter((_upload, rerender) => {
+    state.pendingBytes = 256;
+    rerender();
+  });
+  expect(queued).not.toEqual(still);
+  // A quota arriving after the page loads isn't a change the user made.
+  const fresh = render(tree());
+  step(60);
+  const loadedAtOnce = edges(fresh.container);
+  cleanup();
+  now = 0;
+  state.quota = null;
+  const late = render(tree());
+  step(2);
+  state.quota = quota(256);
+  late.rerender(tree());
+  step(60);
+  expect(edges(late.container)).toEqual(loadedAtOnce);
+});
+
+it('holds a still surface under reduced motion and resumes when it is turned off', () => {
+  reduced = true;
+  const { container } = render(tree());
+  const front = liquidPaths(container)[2];
+  expect(frames.size).toBe(0);
+  const still = front.getAttribute('d');
+  fireEvent(screen.getByRole('button', { name: 'Add files' }), mousePointer('pointerover', 130));
+  step(30);
+  expect(front.getAttribute('d')).toBe(still);
+  reduced = false;
+  act(() => changed?.());
+  step(30);
+  expect(front.getAttribute('d')).not.toBe(still);
   reduced = true;
   act(() => changed?.());
-  expect(cancel).toHaveBeenCalled();
-  animate.mockClear();
-  state.pendingBytes = 100;
-  view.rerender(tree());
-  fireEvent.pointerLeave(upload);
-  expect(animate).not.toHaveBeenCalled();
+  expect(frames.size).toBe(0);
+  const frozen = front.getAttribute('d');
+  step(30);
+  expect(front.getAttribute('d')).toBe(frozen);
 });
 
-it('keeps unlimited storage still and ignores reduced motion being turned off', () => {
+it('keeps unlimited storage free of liquid and animation', () => {
   state.quota = quota(0, null);
-  render(tree());
-  const upload = screen.getByRole('button', { name: 'Add files' });
-  fireEvent.pointerLeave(upload);
-  expect(animate).not.toHaveBeenCalled();
-  act(() => changed?.());
-  expect(cancel).not.toHaveBeenCalled();
+  const { container } = render(tree());
+  expect(liquidPaths(container)).toHaveLength(0);
+  expect(frames.size).toBe(0);
 });
 
-it('animates keyboard focus and shows an empty level for unused storage', () => {
+it('stops animating when the control goes away', () => {
+  const view = render(tree());
+  step(2);
+  expect(frames.size).toBe(1);
+  view.unmount();
+  expect(frames.size).toBe(0);
+});
+
+it('shows an empty level for unused storage', () => {
   state.quota = quota(0);
   const { container } = render(tree());
-  const upload = screen.getByRole('button', { name: 'Add files' });
-  expect(container.querySelector('svg g g:nth-child(2)')).toHaveStyle({ opacity: '0' });
-  vi.spyOn(upload, 'matches').mockReturnValue(true);
-  fireEvent.focus(upload);
-  expect(animate).toHaveBeenCalledWith(
-    expect.any(Array),
-    expect.objectContaining({ iterations: Infinity }),
-  );
+  expect(liquidPaths(container)[2].parentElement).toHaveStyle({ opacity: '0' });
 });
 
 it('tolerates its quota disappearing while the details are open', () => {
