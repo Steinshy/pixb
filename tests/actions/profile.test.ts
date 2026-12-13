@@ -9,6 +9,7 @@ const validationMock = vi.hoisted(() => ({ validateUserUpdate: vi.fn() }));
 const prismaMock = vi.hoisted(() => ({
   user: { findFirst: vi.fn(), update: vi.fn() },
   session: { deleteMany: vi.fn() },
+  $transaction: vi.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
 }));
 
 vi.mock('@/lib/server/auth', () => ({ getAuthFromRequest: authMock }));
@@ -103,12 +104,15 @@ describe('profile actions', () => {
     await expect(updatePassword({ password: 'x', password_confirmation: 'x' })).resolves.toEqual({
       error: { message: 'Unauthorized', status: 401 },
     });
-    validationMock.validateUserUpdate.mockReturnValueOnce({ password: ['is required'] });
-    await expect(updatePassword(null as never)).resolves.toMatchObject({ error: { status: 422 } });
+    // The validator itself is mocked to pass: the action must still refuse a missing password.
+    await expect(updatePassword(null as never)).resolves.toMatchObject({
+      error: { status: 422, items: { password: ['is invalid'] } },
+    });
     expect(validationMock.validateUserUpdate).toHaveBeenLastCalledWith({
-      password: undefined,
+      password: '',
       password_confirmation: undefined,
     });
+    expect(bcrypt.hash).not.toHaveBeenCalled();
     expect(prismaMock.user.update).not.toHaveBeenCalled();
   });
 });

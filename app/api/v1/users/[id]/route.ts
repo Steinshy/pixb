@@ -6,6 +6,7 @@ import { getAppUrl } from '@/lib/server/appUrl';
 import { parseRoleValue } from '@/lib/server/roles';
 import { validateUserUpdate } from '@/lib/server/users/validation';
 import { isLastAdminDemotion } from '@/lib/server/users/adminInvariant';
+import { addTakenIdentityErrors } from '@/lib/server/users/account';
 import { serializeUser } from '@/lib/server/serializers/user';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import {
@@ -38,31 +39,14 @@ export const PATCH = withAppRouteLogger(
       return jsonError('Invalid user id', 400);
     }
 
-    if (input.username) {
-      const existing = await prisma.user.findFirst({
-        where: {
-          username: { equals: String(input.username), mode: 'insensitive' },
-          id: { not: userId },
-        },
-        select: { id: true },
-      });
-      if (existing) {
-        errors.username = ['has already been taken'];
-      }
-    }
-
-    if (input.email) {
-      const existing = await prisma.user.findFirst({
-        where: {
-          email: { equals: String(input.email), mode: 'insensitive' },
-          id: { not: userId },
-        },
-        select: { id: true },
-      });
-      if (existing) {
-        errors.email = ['has already been taken'];
-      }
-    }
+    await addTakenIdentityErrors(
+      errors,
+      {
+        username: input.username ? String(input.username) : undefined,
+        email: input.email ? String(input.email) : undefined,
+      },
+      userId,
+    );
     if (Object.keys(errors).length > 0) {
       return validationError(errors);
     }

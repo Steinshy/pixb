@@ -101,6 +101,8 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `GET`    | `/api_keys`                | session | List your unexpired keys, 10 per page; the secret is never shown                      |
 | `POST`   | `/api_keys`                | session | Create a key; the secret is returned once as encoded_token (HTTP 201)                 |
 | `DELETE` | `/api_keys/:id`            | session | Revoke a key                                                                          |
+| `PATCH`  | `/user`                    | session | Change your own username or email; a new email needs current_password                 |
+| `PATCH`  | `/user/password`           | session | Change your own password; signs out your other sessions                               |
 | `GET`    | `/settings/smtp`           | admin   | SMTP settings; never includes the password                                            |
 | `PUT`    | `/settings/smtp`           | admin   | Save SMTP settings                                                                    |
 | `POST`   | `/setup`                   | none    | Create the first administrator (only before one exists); sets the session cookie      |
@@ -318,6 +320,25 @@ These routes need a signed-in session; an API key, even an administrator’s, ge
 
 ```json
 { "message": "Unauthorized", "code": "unauthorized" }
+```
+
+### Your account
+
+Both return your user, the same as `GET /user`. A name or email in use gives HTTP 422 with `has already been taken`. A new email or password needs `current_password`: HTTP 403 when it is wrong, and five tries per account every 15 minutes, shared by both.
+
+| Endpoint                 | What it does                                                                                               |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| `PATCH` `/user`          | Changes `user.username` or `user.email`; empty fields are kept. A new email also needs `current_password`. |
+| `PATCH` `/user/password` | Needs `current_password`, `password` and `password_confirmation`. Signs out your other sessions.           |
+
+Request (`PATCH /user/password`):
+
+```json
+{
+  "current_password": "OLD_PASSWORD",
+  "password": "NEW_PASSWORD",
+  "password_confirmation": "NEW_PASSWORD"
+}
 ```
 
 ### Instance settings

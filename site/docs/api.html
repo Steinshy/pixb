@@ -749,6 +749,60 @@
                       "example": null
                     },
                     {
+                      "id": "update-profile",
+                      "method": "PATCH",
+                      "path": "/user",
+                      "scope": "session",
+                      "group": "Account and instance",
+                      "summary": "Change your own username or email; a new email needs current_password",
+                      "anchor": "your-account",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "user.username",
+                          "type": "string",
+                          "required": false,
+                          "note": "3 to 14 letters, digits or _"
+                        },
+                        { "name": "user.email", "type": "string", "required": false, "note": "" },
+                        {
+                          "name": "current_password",
+                          "type": "string",
+                          "required": false,
+                          "note": "Required for a new email; HTTP 403 when wrong"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "change-password",
+                      "method": "PATCH",
+                      "path": "/user/password",
+                      "scope": "session",
+                      "group": "Account and instance",
+                      "summary": "Change your own password; signs out your other sessions",
+                      "anchor": "your-account",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "current_password",
+                          "type": "string",
+                          "required": true,
+                          "note": "HTTP 403 when wrong"
+                        },
+                        { "name": "password", "type": "string", "required": true, "note": "" },
+                        {
+                          "name": "password_confirmation",
+                          "type": "string",
+                          "required": true,
+                          "note": ""
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
                       "id": "get-smtp",
                       "method": "GET",
                       "path": "/settings/smtp",
@@ -1388,6 +1442,42 @@
                 <pre data-lang="json" data-title="Response · HTTP 401"><code>
                   { "message": "Unauthorized", "code": "unauthorized" }
                 </code></pre>
+                <h3 id="your-account">Your account</h3>
+                <p>
+                  Both return your user, the same as <code>GET /user</code>. A name or email in use
+                  gives HTTP 422 with <code>has already been taken</code>. A new email or password
+                  needs <code>current_password</code>: HTTP 403 when it is wrong, and five tries per
+                  account every 15 minutes, shared by both.
+                </p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Endpoint</th>
+                        <th>What it does</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td><code>PATCH</code> <code>/user</code></td>
+                        <td>
+                          Changes <code>user.username</code> or <code>user.email</code>; empty
+                          fields are kept. A new email also needs <code>current_password</code>.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><code>PATCH</code> <code>/user/password</code></td>
+                        <td>
+                          Needs <code>current_password</code>, <code>password</code> and
+                          <code>password_confirmation</code>. Signs out your other sessions.
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <pre data-lang="json" data-title="Request · PATCH /user/password"><code>
+                  { "current_password": "OLD_PASSWORD", "password": "NEW_PASSWORD", "password_confirmation": "NEW_PASSWORD" }
+                </code></pre>
                 <h3 id="instance-settings">Instance settings</h3>
                 <p>Both return the fields below, wrapped in <code>{settings}</code>.</p>
                 <div class="table-wrap">
@@ -1889,6 +1979,7 @@
               ><a href="#collection-members" class="docs-link" data-depth="3">Change members</a
               ><a href="#account-and-instance" class="docs-link" data-depth="2"
                 >Account and instance</a
+              ><a href="#your-account" class="docs-link" data-depth="3">Your account</a
               ><a href="#instance-settings" class="docs-link" data-depth="3">Instance settings</a
               ><a href="#smtp-settings" class="docs-link" data-depth="3">SMTP settings</a
               ><a href="#api-keys" class="docs-link" data-depth="2">API keys</a
