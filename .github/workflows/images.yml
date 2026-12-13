@@ -1,0 +1,189 @@
+name: Images
+
+# Builds both images natively for x86-64 and 64-bit ARM and checks them on each architecture.
+#
+# Dry run: start it by hand from the Actions tab, on any branch. It builds and checks both
+# architectures, pushes nothing and needs no secrets or approval.
+#
+# The release workflow calls it with publish: true. Then it runs in the `release` environment and
+# pushes the images by digest only: no tag points at them until the release is published.
+on:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      publish:
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: ghcr.io/vulptik/pixb
+  DATABASE_IMAGE_NAME: ghcr.io/vulptik/pixb-postgres
+  CACHE_IMAGE: ghcr.io/vulptik/pixb-buildcache
+  DOCKERHUB_IMAGE_NAME: docker.io/vulptik/pixb
+  DOCKERHUB_DATABASE_IMAGE_NAME: docker.io/vulptik/pixb-postgres
+
+jobs:
+  # Each architecture builds on its own native runner: emulating ARM would make the FFmpeg and
+  # Next.js builds several times slower.
+  images:
+    name: ${{ matrix.arch }}
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+            node-arch: x64
+            app-cache: main
+            database-cache: postgres
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            node-arch: arm64
+            app-cache: main-arm64
+            database-cache: postgres-arm64
+    runs-on: ${{ matrix.runner }}
+    environment: ${{ inputs.publish && 'release' || '' }}
+    permissions:
+      contents: read
+    env:
+      PLATFORM: linux/${{ matrix.arch }}
+      PUBLISH: ${{ inputs.publish && 'true' || 'false' }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 1
+
+      # The container checks make their test media with the host's Sharp and FFmpeg.
+      - name: Set up Node.js
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version-file: '.node-version'
+          cache: npm
+
+      - name: Set up npm
+        run: npm install --global npm@12.2.1
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Version
+        run: echo "VERSION=$(node -p "require('./package.json').version")" >> "$GITHUB_ENV"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        if: inputs.publish
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Log in to Docker Hub
+        if: inputs.publish
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # A dry run loads the image into the runner's Docker. A release pushes it by digest, using
+      # and updating the registry build cache, and the checks then pull that exact image.
+      - name: Build the database image
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            output=(
+              --cache-from type=registry,ref="${CACHE_IMAGE}:${{ matrix.database-cache }}"
+              --cache-to type=registry,ref="${CACHE_IMAGE}:${{ matrix.database-cache }}",mode=max
+              --output "type=image,\"name=${DATABASE_IMAGE_NAME},${DOCKERHUB_DATABASE_IMAGE_NAME}\",push-by-digest=true,name-canonical=true,push=true"
+            )
+          else
+            output=(--load --tag pixb-postgres:dry-run)
+          fi
+          docker buildx build \
+            --file docker/postgres.Dockerfile \
+            --platform "$PLATFORM" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=${VERSION}" \
+            "${output[@]}" \
+            --metadata-file database-metadata.json \
+            .
+          if [ "$PUBLISH" = true ]; then
+            DATABASE_DIGEST="$(jq -r '."containerimage.digest"' database-metadata.json)"
+            echo "DATABASE_DIGEST=$DATABASE_DIGEST" >> "$GITHUB_ENV"
+            echo "DATABASE_REF=${DATABASE_IMAGE_NAME}@${DATABASE_DIGEST}" >> "$GITHUB_ENV"
+          else
+            echo "DATABASE_REF=pixb-postgres:dry-run" >> "$GITHUB_ENV"
+          fi
+
+      # The runner stage is never cached, so every build installs the current Debian security
+      # updates for its system packages. The other stages still come from the cache.
+      - name: Build the app image
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            output=(
+              --cache-from type=registry,ref="${CACHE_IMAGE}:${{ matrix.app-cache }}"
+              --cache-to type=registry,ref="${CACHE_IMAGE}:${{ matrix.app-cache }}",mode=max
+              --output "type=image,\"name=${IMAGE_NAME},${DOCKERHUB_IMAGE_NAME}\",push-by-digest=true,name-canonical=true,push=true"
+            )
+          else
+            output=(--load --tag pixb:dry-run)
+          fi
+          docker buildx build \
+            --target runner \
+            --no-cache-filter runner \
+            --platform "$PLATFORM" \
+            --label "org.opencontainers.image.source=${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --label "org.opencontainers.image.revision=${GITHUB_SHA}" \
+            --label "org.opencontainers.image.version=${VERSION}" \
+            --label 'org.opencontainers.image.licenses=AGPL-3.0-only' \
+            "${output[@]}" \
+            --metadata-file app-metadata.json \
+            .
+          if [ "$PUBLISH" = true ]; then
+            APP_DIGEST="$(jq -r '."containerimage.digest"' app-metadata.json)"
+            echo "APP_DIGEST=$APP_DIGEST" >> "$GITHUB_ENV"
+            echo "APP_REF=${IMAGE_NAME}@${APP_DIGEST}" >> "$GITHUB_ENV"
+          else
+            echo "APP_REF=pixb:dry-run" >> "$GITHUB_ENV"
+          fi
+
+      # Native binaries (Node, Sharp, FFmpeg, Prisma's migration engine, PostgreSQL), startup,
+      # migrations and media previews, on this architecture.
+      - name: Check the images on ${{ matrix.arch }}
+        run: |
+          if [ "$PUBLISH" = true ]; then
+            docker pull "$APP_REF"
+            docker pull "$DATABASE_REF"
+          fi
+          ARCH="$(docker run --rm --entrypoint node "$APP_REF" -p process.arch)"
+          if [ "$ARCH" != "${{ matrix.node-arch }}" ]; then
+            echo "::error::The ${{ matrix.arch }} app image runs Node for $ARCH"
+            exit 1
+          fi
+          node scripts/check-postgres-image.mjs "$DATABASE_REF"
+          node scripts/check-container-startup.mjs "$APP_REF" "$DATABASE_REF"
+
+      - name: Save the digests
+        if: inputs.publish
+        run: |
+          mkdir -p digests
+          printf 'APP_DIGEST_%s=%s\nDATABASE_DIGEST_%s=%s\n' \
+            "${{ matrix.arch }}" "$APP_DIGEST" "${{ matrix.arch }}" "$DATABASE_DIGEST" \
+            > "digests/${{ matrix.arch }}.env"
+
+      - name: Upload the digests
+        if: inputs.publish
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.arch }}
+          path: digests/${{ matrix.arch }}.env
+          if-no-files-found: error
+          retention-days: 1

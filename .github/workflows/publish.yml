@@ -1,0 +1,162 @@
+name: Publish
+
+# Runs when a draft made by the release workflow is published. It tags the images that were built
+# and checked for that release, as the version and latest, on GitHub Container Registry and Docker
+# Hub, attests them, and adds the image list to the release notes. If it fails, re-run it: every step
+# can run again, and image-digests.env is only removed once everything else succeeded.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_NAME: ghcr.io/vulptik/pixb
+  DATABASE_IMAGE_NAME: ghcr.io/vulptik/pixb-postgres
+  DOCKERHUB_IMAGE_NAME: docker.io/vulptik/pixb
+  DOCKERHUB_DATABASE_IMAGE_NAME: docker.io/vulptik/pixb-postgres
+
+jobs:
+  publish:
+    if: startsWith(github.event.release.tag_name, 'v')
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.event.release.tag_name }}
+
+    steps:
+      - name: Version
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::$TAG is not a release tag"
+            exit 1
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+
+      - name: Read the checked digests
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern image-digests.env
+          for key in APP_DIGEST_amd64 DATABASE_DIGEST_amd64 APP_DIGEST_arm64 DATABASE_DIGEST_arm64; do
+            if ! grep -qE "^${key}=sha256:[0-9a-f]{64}$" image-digests.env; then
+              echo "::error::image-digests.env has no valid $key"
+              exit 1
+            fi
+          done
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GHCR_TOKEN }}
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: docker.io
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      # One tag per image covers both architectures; Docker pulls the one that matches the server.
+      - name: Tag the multi-architecture images
+        run: |
+          digest() { sed -n "s/^$1=//p" image-digests.env; }
+          docker buildx imagetools create \
+            --tag "${DATABASE_IMAGE_NAME}:${VERSION}" \
+            --tag "${DATABASE_IMAGE_NAME}:latest" \
+            --tag "${DOCKERHUB_DATABASE_IMAGE_NAME}:${VERSION}" \
+            --tag "${DOCKERHUB_DATABASE_IMAGE_NAME}:latest" \
+            "${DATABASE_IMAGE_NAME}@$(digest DATABASE_DIGEST_amd64)" \
+            "${DATABASE_IMAGE_NAME}@$(digest DATABASE_DIGEST_arm64)"
+          docker buildx imagetools create \
+            --tag "${IMAGE_NAME}:${VERSION}" \
+            --tag "${IMAGE_NAME}:latest" \
+            --tag "${DOCKERHUB_IMAGE_NAME}:${VERSION}" \
+            --tag "${DOCKERHUB_IMAGE_NAME}:latest" \
+            "${IMAGE_NAME}@$(digest APP_DIGEST_amd64)" \
+            "${IMAGE_NAME}@$(digest APP_DIGEST_arm64)"
+
+          digest_of() {
+            docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' | jq -r .digest
+          }
+          platforms_of() {
+            docker buildx imagetools inspect "$1" --format '{{json .Manifest}}' \
+              | jq -r '[.manifests[].platform | select(.os == "linux") | "\(.os)/\(.architecture)"] | sort | unique | join(",")'
+          }
+          APP_DIGEST="$(digest_of "${IMAGE_NAME}:${VERSION}")"
+          DATABASE_DIGEST="$(digest_of "${DATABASE_IMAGE_NAME}:${VERSION}")"
+          for pair in "${DOCKERHUB_IMAGE_NAME}:${VERSION}=$APP_DIGEST" \
+                      "${DOCKERHUB_DATABASE_IMAGE_NAME}:${VERSION}=$DATABASE_DIGEST"; do
+            if [ "$(digest_of "${pair%%=*}")" != "${pair#*=}" ]; then
+              echo "::error::${pair%%=*} does not match its GitHub Container Registry image"
+              exit 1
+            fi
+          done
+          for image in "${IMAGE_NAME}:${VERSION}" "${DATABASE_IMAGE_NAME}:${VERSION}"; do
+            if [ "$(platforms_of "$image")" != "linux/amd64,linux/arm64" ]; then
+              echo "::error::$image covers $(platforms_of "$image"), not linux/amd64 and linux/arm64"
+              exit 1
+            fi
+          done
+          echo "APP_DIGEST=$APP_DIGEST" >> "$GITHUB_ENV"
+          echo "DATABASE_DIGEST=$DATABASE_DIGEST" >> "$GITHUB_ENV"
+
+      - name: Attest where the database image was built
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.DATABASE_IMAGE_NAME }}
+          subject-digest: ${{ env.DATABASE_DIGEST }}
+          push-to-registry: true
+
+      - name: Attest where the app image was built
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.IMAGE_NAME }}
+          subject-digest: ${{ env.APP_DIGEST }}
+          push-to-registry: true
+
+      - name: Attest where the Docker Hub database image was built
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.DOCKERHUB_DATABASE_IMAGE_NAME }}
+          subject-digest: ${{ env.DATABASE_DIGEST }}
+          push-to-registry: true
+
+      - name: Attest where the Docker Hub app image was built
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-name: ${{ env.DOCKERHUB_IMAGE_NAME }}
+          subject-digest: ${{ env.APP_DIGEST }}
+          push-to-registry: true
+
+      # The image list replaces the draft's marker line, or goes at the end if it was removed.
+      # image-digests.env is removed last, so a failed run can simply be re-run.
+      - name: Add the images to the release notes
+        run: |
+          marker='<!-- pixb-images -->'
+          images="$(cat <<EOF
+          Images for x86-64 (\`linux/amd64\`) and 64-bit ARM (\`linux/arm64\`):
+          - \`${IMAGE_NAME}:${VERSION}\` (\`${APP_DIGEST}\`)
+          - \`vulptik/pixb:${VERSION}\` on Docker Hub (\`${APP_DIGEST}\`)
+          - \`${DATABASE_IMAGE_NAME}:${VERSION}\` (\`${DATABASE_DIGEST}\`)
+          - \`vulptik/pixb-postgres:${VERSION}\` on Docker Hub (\`${DATABASE_DIGEST}\`)
+          EOF
+          )"
+          body="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body)"
+          if [[ "$body" == *"$marker"* ]]; then
+            body="${body/"$marker"/"$images"}"
+          elif [[ "$body" != *"${APP_DIGEST}"* ]]; then
+            body="${body}"$'\n\n'"${images}"
+          fi
+          printf '%s\n' "$body" > notes.md
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
+          gh release delete-asset "$TAG" image-digests.env --repo "$GITHUB_REPOSITORY" --yes
