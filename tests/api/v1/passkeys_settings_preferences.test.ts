@@ -135,7 +135,6 @@ describe('passkey APIs', () => {
   });
 
   it('starts passkey login by creating an auth challenge', async () => {
-    prismaMock.passkeyCredential.findMany.mockResolvedValue([{ credential_id: Buffer.from('id') }]);
     webauthnMock.generatePasskeyAuthenticationOptions.mockResolvedValue({ challenge: 'challenge' });
     const { POST } = await import('@/app/api/v1/sessions/passkey-options/route');
 

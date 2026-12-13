@@ -113,13 +113,13 @@ describe('webauthn', () => {
   });
 
   describe('generatePasskeyAuthenticationOptions', () => {
-    it('maps credential IDs to base64url', async () => {
+    it('lists no credential IDs so the authenticator picks the account', async () => {
       const { generatePasskeyAuthenticationOptions } = await import('@/lib/server/webauthn');
-      const cred = new Uint8Array([1, 2, 3]);
-      await generatePasskeyAuthenticationOptions({ rpId: 'example.com', credentialIds: [cred] });
+      await generatePasskeyAuthenticationOptions({ rpId: 'example.com' });
       expect(webauthnMock.generateAuthenticationOptions).toHaveBeenCalledWith(
         expect.objectContaining({
           rpID: 'example.com',
+          allowCredentials: [],
           userVerification: 'preferred',
         }),
       );
@@ -148,15 +148,10 @@ describe('webauthn', () => {
   });
 });
 
-it('offers every credential when no existing or allowed ids are given', async () => {
-  const { generatePasskeyAuthenticationOptions, generatePasskeyRegistrationOptions } =
-    await import('@/lib/server/webauthn');
+it('excludes no credentials when registering without existing ids', async () => {
+  const { generatePasskeyRegistrationOptions } = await import('@/lib/server/webauthn');
   await generatePasskeyRegistrationOptions({ userId: '1', userName: 'alice', rpId: 'pixb.test' });
-  await generatePasskeyAuthenticationOptions({ rpId: 'pixb.test' });
   expect(webauthnMock.generateRegistrationOptions).toHaveBeenLastCalledWith(
     expect.objectContaining({ excludeCredentials: [] }),
-  );
-  expect(webauthnMock.generateAuthenticationOptions).toHaveBeenLastCalledWith(
-    expect.objectContaining({ allowCredentials: [] }),
   );
 });

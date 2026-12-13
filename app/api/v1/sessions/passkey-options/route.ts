@@ -7,17 +7,7 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export const POST = withAppRouteLogger(async (request: Request) => {
-  const rpId = getRpId(request);
-
-  // Get all passkey credential IDs (no user filter — discoverable credentials)
-  const passkeys = await prisma.passkeyCredential.findMany({
-    select: { credential_id: true },
-  });
-
-  const options = await generatePasskeyAuthenticationOptions({
-    rpId,
-    credentialIds: passkeys.map((p) => new Uint8Array(p.credential_id)),
-  });
+  const options = await generatePasskeyAuthenticationOptions({ rpId: getRpId(request) });
 
   await prisma.authChallenge.create({
     data: {

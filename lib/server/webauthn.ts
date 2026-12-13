@@ -82,15 +82,12 @@ export async function verifyPasskeyRegistration(opts: {
   });
 }
 
-export async function generatePasskeyAuthenticationOptions(opts: {
-  rpId: string;
-  credentialIds?: Uint8Array[];
-}) {
+// Sign-in uses discoverable credentials: the authenticator picks the account, so the
+// options never list credential IDs. Listing them would hand every user's IDs to anyone.
+export async function generatePasskeyAuthenticationOptions(opts: { rpId: string }) {
   return generateAuthenticationOptions({
     rpID: opts.rpId,
-    allowCredentials: (opts.credentialIds || []).map((id) => ({
-      id: Buffer.from(id).toString('base64url'),
-    })),
+    allowCredentials: [],
     userVerification: 'preferred',
   });
 }
