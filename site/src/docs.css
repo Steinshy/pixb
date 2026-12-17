@@ -1792,6 +1792,12 @@ pre {
   border-top: 1px dashed var(--border);
   padding-top: 1.75rem;
 }
+/* The "#" centres on the whole box, so shift it by half the divider's padding and border to
+   keep it on the text line. */
+.prose > section > h3:not(h2 + h3) .heading-anchor,
+.prose > section > [data-config-builder] > h3:first-child .heading-anchor {
+  top: calc(50% + 0.875rem + 0.5px);
+}
 .code-block .line.is-gap {
   display: inline-block;
   padding-top: 0.9em;

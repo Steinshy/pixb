@@ -51,13 +51,13 @@ These names fix the version, so `PIXB_VERSION` and `PIXB_DATABASE_VERSION` no lo
 
 PixB is in the TrueNAS Community catalog: open Apps, find PixB and install it, or see [its catalog page](https://apps.truenas.com/catalog/pixb_community/). The install form asks for:
 
-| Field                        | Notes                                                                                 |
-| ---------------------------- | ------------------------------------------------------------------------------------- |
-| Public URL (required)        | Your NAS IP and port (`http://192.168.1.20:30641`) or your HTTPS domain. No `/setup`. |
-| Database Password (required) | Choose a strong password.                                                             |
-| Postgres image               | Postgres 18 by default. Keep it: a newer choice upgrades the database one way.        |
-| WebUI Port                   | `30641` by default.                                                                   |
-| User ID and Group ID         | `568` by default.                                                                     |
+| Field                        | Notes                                                                          |
+| ---------------------------- | ------------------------------------------------------------------------------ |
+| Public URL (required)        | Your NAS IP and port (`http://192.168.1.20:30641`) or your HTTPS domain.       |
+| Database Password (required) | Choose a strong password.                                                      |
+| Postgres image               | Postgres 18 by default. Keep it: a newer choice upgrades the database one way. |
+| WebUI Port                   | `30641` by default.                                                            |
+| User ID and Group ID         | `568` by default.                                                              |
 
 Then open `/setup` on that address to create the first administrator. The rest of this page assumes Docker Compose; on TrueNAS, use the app’s own storage and backup tools.
 
