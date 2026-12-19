@@ -23,7 +23,7 @@
       "@/lib/utils/*": ["./lib/utils/*"],
       "@/assets/*": ["./assets/*"],
       "@/components/*": ["./components/*"],
-      "@/types": ["./types.ts"],
+      "@/types": ["./types/index.ts"],
       "@/styles/*": ["./styles/*"],
       "@/i18n/*": ["./i18n/*"],
       "@/types/*": ["./types/*"],
