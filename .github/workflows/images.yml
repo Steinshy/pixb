@@ -113,7 +113,7 @@ jobs:
             echo "DATABASE_REF=pixb-postgres:dry-run" >> "$GITHUB_ENV"
           fi
 
-      # The runner stage is never cached, so every build installs the current Debian security
+      # The runner stage is never cached, so every build installs the current Wolfi security
       # updates for its system packages. The other stages still come from the cache.
       - name: Build the app image
         run: |

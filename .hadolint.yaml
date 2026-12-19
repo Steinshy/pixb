@@ -1,5 +1,7 @@
 failure-threshold: warning
 
-# Debian packages track the explicitly versioned base image and are refreshed with it.
+# Debian (database image) and Wolfi (app image) packages are not version-pinned: each image
+# build installs the current packages, and the container checks run on every image build.
 ignored:
   - DL3008
+  - DL3018
