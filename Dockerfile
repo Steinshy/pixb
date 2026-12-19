@@ -4,8 +4,9 @@
 FROM node:26.13.0-slim AS node
 
 # The runner and the FFmpeg build share this OS, so FFmpeg links against the same libraries.
-# Rebase deliberately, together with the Node image, and rerun the container checks.
-FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS os
+# Wolfi is glibc-based like the Node build stages and has no version tags: rebase deliberately by
+# updating the digest, together with the Node image, and rerun the container checks.
+FROM cgr.dev/chainguard/wolfi-base@sha256:a3d83c66a74e1b56efd55040a69a92e1f7b6d23176636e404379be291b7902f2 AS os
 
 # Stage 1: Base for the build stages
 FROM node AS base
@@ -24,10 +25,9 @@ COPY package.json package-lock.json ./
 # Frame extraction tools, built independently of application compilation and dependencies.
 # Build dependencies and full FFmpeg static libraries stay in this stage.
 FROM os AS video-tools
-RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      build-essential nasm pkg-config ca-certificates curl xz-utils libdav1d-dev zlib1g-dev && \
-    rm -rf /var/lib/apt/lists/*
+# coreutils: BusyBox sha256sum lacks the --check option the build script uses.
+RUN apk add --no-cache \
+      build-base coreutils nasm pkgconf ca-certificates curl xz dav1d-dev zlib-dev
 COPY docker/build-video-tools.sh /tmp/build-video-tools.sh
 RUN sh /tmp/build-video-tools.sh
 
@@ -79,12 +79,12 @@ FROM os AS runner
 
 WORKDIR /app
 
-# libatomic1 and libstdc++ are Node's runtime libraries; openssl is used by Prisma's
-# platform detection; libdav1d is the only decoder outside the custom FFmpeg executable.
-RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      ca-certificates openssl libatomic1 libdav1d7 && \
-    rm -rf /var/lib/apt/lists/*
+# libatomic, libstdc++ and libgcc are Node's runtime libraries; openssl is used by Prisma's
+# platform detection and libssl3/libcrypto3 by its schema engine; dav1d is the only decoder
+# outside the custom FFmpeg executable. GNU tar: docker/backup.js restores with options BusyBox
+# tar lacks (--keep-old-files).
+RUN apk add --no-cache \
+      ca-certificates openssl libssl3 libcrypto3 libstdc++ libgcc libatomic dav1d gnutar
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
 COPY --from=video-tools /opt/pixb-media /opt/pixb-media
@@ -99,9 +99,8 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0
 
 # Create a non-root user
-RUN groupadd --system --gid 1001 pixb && \
-    useradd --system --uid 1001 --gid pixb --no-create-home --home-dir /nonexistent \
-      --shell /usr/sbin/nologin pixb
+RUN addgroup -S -g 1001 pixb && \
+    adduser -S -D -H -u 1001 -G pixb -h /nonexistent -s /sbin/nologin pixb
 
 # Standalone includes the app plus traced startup/migration dependencies.
 COPY --from=runtime --chown=pixb:pixb /app/.next/standalone ./

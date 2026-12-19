@@ -1,5 +1,7 @@
 failure-threshold: warning
 
-# Debian packages track the explicitly versioned base image and are refreshed with it.
+# Debian (database image) and Wolfi (app image) packages track the digest-pinned base image and
+# are refreshed with it.
 ignored:
   - DL3008
+  - DL3018
