@@ -108,6 +108,7 @@ COPY --from=runtime --chown=pixb:pixb /app/.next/standalone ./
 COPY --from=builder --chown=pixb:pixb /app/.next/static ./.next/static
 COPY --from=builder --chown=pixb:pixb /app/public ./public
 COPY --chown=pixb:pixb LICENSE NOTICE.md ./
+COPY --chown=pixb:pixb LICENSES ./LICENSES
 
 # Prisma CLI and its native migration engine are traced in the runtime stage.
 # Migrations are applied only after the read-only startup preflight.
