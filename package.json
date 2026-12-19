@@ -116,5 +116,13 @@
     "esbuild@0.28.2": true,
     "prisma@7.10.1": true,
     "@parcel/watcher@2.6.0": true
-  }
+  },
+  "browserslist": [
+    "chrome >= 91",
+    "firefox >= 90",
+    "safari >= 14",
+    "edge >= 91",
+    "not IE 11",
+    "not IE_Mob 11"
+  ]
 }
