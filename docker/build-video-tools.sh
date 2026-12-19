@@ -1,8 +1,8 @@
 #!/bin/sh
 set -eu
 
-# Keep the maintained 5.1 branch used by the previous Debian image. Updating
-# either value requires rerunning the real codec/rotation/short-clip checks.
+# Keep the maintained 5.1 branch. Updating either value requires rerunning the real
+# codec/rotation/short-clip checks.
 version=5.1.10
 sha256=392306d6fc45dab0e9e0ea55381e071842e83a2fb31d320aeda40477a7766293
 archive="/tmp/ffmpeg-${version}.tar.xz"

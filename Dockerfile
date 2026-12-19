@@ -80,11 +80,13 @@ FROM os AS runner
 WORKDIR /app
 
 # libatomic, libstdc++ and libgcc are Node's runtime libraries; openssl is used by Prisma's
-# platform detection and libssl3/libcrypto3 by its schema engine; dav1d is the only decoder
-# outside the custom FFmpeg executable. GNU tar: docker/backup.js restores with options BusyBox
-# tar lacks (--keep-old-files).
+# platform detection and libssl3/libcrypto3 by its schema engine. Beyond glibc, the custom FFmpeg
+# executable links only libdav1d and zlib. libdav1d is requested by soname: Wolfi is a rolling
+# repository, so a soname change fails this build instead of the cached FFmpeg at runtime.
+# GNU tar: docker/backup.js restores with options BusyBox tar lacks (--keep-old-files).
 RUN apk add --no-cache \
-      ca-certificates openssl libssl3 libcrypto3 libstdc++ libgcc libatomic dav1d gnutar
+      ca-certificates openssl libssl3 libcrypto3 libstdc++ libgcc libatomic \
+      so:libdav1d.so.7 zlib gnutar
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
 COPY --from=video-tools /opt/pixb-media /opt/pixb-media
