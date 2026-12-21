@@ -287,9 +287,11 @@ describe('auth helpers', () => {
     await expect(getUserAgent()).resolves.toBe('Agent');
 
     headersMock.headers.mockResolvedValue({
-      get: (name: string) => ({ 'cf-connecting-ip': 'cf-ip', 'user-agent': 'UA' })[name] ?? null,
+      get: (name: string) =>
+        ({ 'cf-connecting-ip': '198.51.100.4', 'user-agent': 'UA' })[name] ?? null,
     });
-    await expect(getClientIp()).resolves.toBe('cf-ip');
+    // A visitor can send CF-Connecting-IP too, so it is never believed; the sign-in list stays valid.
+    await expect(getClientIp()).resolves.toBe('0.0.0.0');
     await expect(getUserAgent()).resolves.toBe('UA');
   });
 });

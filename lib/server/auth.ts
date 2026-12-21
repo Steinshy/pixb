@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { cookies, headers } from 'next/headers';
 
 import { prisma } from '@/lib/db/prisma';
+import { clientIpFrom } from '@/lib/server/clientIp';
 
 export function hashToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
@@ -118,14 +119,9 @@ export function verifyApiKeyToken(token: string): ApiKeyJwtPayload | null {
   }
 }
 
+/** The visitor’s address for the sign-in list; always a valid IP, as the database requires. */
 export async function getClientIp(): Promise<string> {
-  const headerStore = await headers();
-  const forwardedFor = headerStore.get('x-forwarded-for');
-  if (forwardedFor) {
-    return forwardedFor.split(',')[0].trim();
-  }
-
-  return headerStore.get('cf-connecting-ip') || headerStore.get('x-real-ip') || '0.0.0.0';
+  return clientIpFrom(await headers()) ?? '0.0.0.0';
 }
 
 export async function getUserAgent(): Promise<string> {

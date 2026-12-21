@@ -55,6 +55,8 @@ services:
       RECOVERY_MODE: ${RECOVERY_MODE:-}
       # Only for a public demo: the shared account visitors open. Empty keeps it off.
       DEMO_ACCOUNT: ${DEMO_ACCOUNT:-}
+      # Public proxies in front of PixB (addresses or ranges); local ones are trusted already.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       # A demo is browse-only; DEMO_UPLOADS=true lets its visitors upload too.
       DEMO_UPLOADS: ${DEMO_UPLOADS:-}
     volumes:

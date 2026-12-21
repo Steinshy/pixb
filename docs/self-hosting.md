@@ -96,6 +96,7 @@ Administrators can override the public address under Settings → Instance → A
 | `PIXB_CPUS`, `PIXB_MEMORY` | Optional app limits, e.g. `2` and `2g`; none by default.                         |
 | `PIXB_DATABASE_CPUS`       | Database CPU limit, e.g. `2`; none by default.                                   |
 | `PIXB_DATABASE_MEMORY`     | Database memory limit, e.g. `2g`; none by default.                               |
+| `TRUSTED_PROXIES`          | Public proxies in front of PixB, as comma-separated addresses or ranges.         |
 | `DEMO_ACCOUNT`             | Only for a [public demo](#public-demo). Leave it unset.                          |
 | `DEMO_UPLOADS`             | `true` lets demo visitors upload. Default: browse-only.                          |
 
@@ -176,7 +177,9 @@ Keep the default `127.0.0.1` binding, run the proxy on the same host, and set `P
 
 HTTPS also lets you install PixB as an app: open it on your phone and choose **Install app** or **Add to Home Screen** in the browser menu.
 
-Links always use `PUBLIC_URL`. The proxy must **overwrite** `X-Forwarded-Host` and `X-Forwarded-Proto` (cookies, passkeys) and `X-Forwarded-For` (rate limits); nothing else may reach the app directly.
+Links always use `PUBLIC_URL`. The proxy must **overwrite** `X-Forwarded-Host` and `X-Forwarded-Proto` (cookies, passkeys); nothing else may reach the app directly.
+
+For rate limits, PixB reads the visitor from the end of `X-Forwarded-For` and skips proxies on your own network, so whatever a visitor adds to the header is ignored. A proxy that appends to it, like Cloudflare, works as well as one that replaces it. If a proxy with a public address sits in front of yours, such as Cloudflare without a tunnel, list its ranges in `TRUSTED_PROXIES`.
 
 Don’t cap the request body (API clients send whole files; PixB enforces its own [limit](api.md#account-and-instance)) and allow a long read timeout. Adapt these examples to your setup.
 

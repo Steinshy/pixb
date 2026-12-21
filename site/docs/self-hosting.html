@@ -434,6 +434,12 @@
                         <td><code>PIXB_DATABASE_MEMORY</code></td>
                         <td>Database memory limit, e.g. <code>2g</code>; none by default.</td>
                       </tr>
+                      <tr>
+                        <td><code>TRUSTED_PROXIES</code></td>
+                        <td>
+                          Public proxies in front of PixB, as comma-separated addresses or ranges.
+                        </td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -710,9 +716,17 @@
                 <p>
                   Links always use <code>PUBLIC_URL</code>. The proxy must
                   <strong>overwrite</strong> <code>X-Forwarded-Host</code> and
-                  <code>X-Forwarded-Proto</code> (cookies, passkeys) and
-                  <code>X-Forwarded-For</code> (rate limits); nothing else may reach the app
+                  <code>X-Forwarded-Proto</code> (cookies, passkeys); nothing else may reach the app
                   directly.
+                </p>
+
+                <p>
+                  For rate limits, PixB reads the visitor from the end of
+                  <code>X-Forwarded-For</code> and skips proxies on your own network, so whatever a
+                  visitor adds to the header is ignored. A proxy that appends to it, like
+                  Cloudflare, works as well as one that replaces it. If a proxy with a public
+                  address sits in front of yours, such as Cloudflare without a tunnel, list its
+                  ranges in <code>TRUSTED_PROXIES</code>.
                 </p>
 
                 <p>

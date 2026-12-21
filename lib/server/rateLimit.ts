@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { clientIpFrom } from '@/lib/server/clientIp';
 
 const isDev = process.env.NODE_ENV === 'development';
 
@@ -52,10 +53,7 @@ export function rateLimitResponse() {
   );
 }
 
+/** The visitor’s address, which they can’t choose: see clientIp.ts. */
 export function getClientIp(request: Request): string {
-  const forwarded = request.headers.get('x-forwarded-for');
-  if (forwarded) return forwarded.split(',')[0].trim();
-  const real = request.headers.get('x-real-ip');
-  if (real) return real;
-  return 'unknown';
+  return clientIpFrom(request.headers) ?? 'unknown';
 }
