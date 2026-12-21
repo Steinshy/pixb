@@ -13,8 +13,10 @@ import { getInstanceSettings } from '@/lib/server/instance';
 import { parseMultipartUpload, MultipartUploadError } from '@/lib/server/uploads/multipart';
 import { getAppUrl } from '@/lib/server/appUrl';
 import { checkRateLimit } from '@/lib/server/rateLimit';
+import { demoUploadsLocked } from '@/lib/server/demo';
 export const POST = libraryRoute(async (request) => {
   const user = await libraryAuth(request, 'write');
+  if (demoUploadsLocked(user)) throw new LibraryError('forbidden', 403);
   if (!checkRateLimit(`upload:${user.id}`, { maxAttempts: 30, windowMs: 15 * 60 * 1000 }))
     throw new LibraryError('rateLimited', 429);
   if (!request.headers.get('content-type')?.includes('multipart/form-data'))

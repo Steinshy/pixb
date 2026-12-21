@@ -281,6 +281,35 @@ describe('resumable uploads for the new library', () => {
       options.onUploadCreate!(new Request('http://local/files'), upload()),
     ).rejects.toMatchObject({ status_code: 401 });
   });
+  it('refuses a browse-only demo visitor before any bytes arrive, but not its administrator', async () => {
+    const options = await boot();
+    process.env.DEMO_ACCOUNT = 'demo';
+    try {
+      state.auth.mockResolvedValue({
+        user: { id: 1n, role: 0, quota: 1, cached_quota_used: 0n },
+        session: { id: 2n },
+      });
+      await expect(
+        options.onUploadCreate!(new Request('http://local/files'), upload()),
+      ).rejects.toEqual({ status_code: 403, body: 'Uploads are off in the demo' });
+      expect(state.quota).not.toHaveBeenCalled();
+      process.env.DEMO_UPLOADS = 'true';
+      await expect(
+        options.onUploadCreate!(new Request('http://local/files'), upload()),
+      ).resolves.toMatchObject({ metadata: { pixb_owner: '1' } });
+      delete process.env.DEMO_UPLOADS;
+      state.auth.mockResolvedValue({
+        user: { id: 1n, role: 1, quota: 1, cached_quota_used: 0n },
+        session: { id: 2n },
+      });
+      await expect(
+        options.onUploadCreate!(new Request('http://local/files'), upload()),
+      ).resolves.toMatchObject({ metadata: { pixb_owner: '1' } });
+    } finally {
+      delete process.env.DEMO_ACCOUNT;
+      delete process.env.DEMO_UPLOADS;
+    }
+  });
   it('handles concealed FileStore write errors without masking unrelated failures', async () => {
     const options = await boot();
     const { ERRORS } = await import('@tus/server');

@@ -24,6 +24,7 @@ export function LibraryGallery({
   search,
   type,
   onReset,
+  uploads = true,
 }: {
   files: LibraryFile[];
   selected: string[];
@@ -39,6 +40,8 @@ export function LibraryGallery({
   search: string;
   type: string;
   onReset: () => void;
+  /** Whether files can be added here, which decides how an empty library is explained. */
+  uploads?: boolean;
 }) {
   const t = useTranslations('shelf');
   const emptyVariant = filtered
@@ -88,7 +91,12 @@ export function LibraryGallery({
         <LibraryEmptyState
           variant={emptyVariant}
           title={t(`emptyState.${emptyVariant}Title`)}
-          description={t(`emptyState.${emptyVariant}Hint`, { action: t('organize') })}
+          description={t(
+            !uploads && (emptyVariant === 'library' || emptyVariant === 'collection')
+              ? `emptyState.${emptyVariant}HintBrowse`
+              : `emptyState.${emptyVariant}Hint`,
+            { action: t('organize') },
+          )}
         >
           {filtered || sharedOnly ? (
             <TextButton onClick={onReset}>

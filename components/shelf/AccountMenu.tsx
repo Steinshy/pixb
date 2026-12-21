@@ -12,7 +12,14 @@ import { showToast } from '@/lib/utils/helpers';
 import { shelfApi } from './api';
 import { AccountPreferences } from './Preferences';
 
-export function AccountMenu({ username }: { username: string }) {
+export function AccountMenu({
+  username,
+  demo = false,
+}: {
+  username: string;
+  /** A shared demo account: only its preferences, which phones keep in this menu. */
+  demo?: boolean;
+}) {
   const t = useTranslations('shelf');
   const router = useRouter();
   const { data } = useContext(UserContext);
@@ -23,7 +30,12 @@ export function AccountMenu({ username }: { username: string }) {
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
-        <button type="button" className="avatar account-trigger" aria-label={t('account')}>
+        <button
+          type="button"
+          className="avatar account-trigger"
+          aria-label={t('account')}
+          data-demo={demo || undefined}
+        >
           {avatar && failedAvatar !== avatar ? (
             // Signed avatar URLs use the existing local avatar endpoint.
             // eslint-disable-next-line @next/next/no-img-element
@@ -41,34 +53,38 @@ export function AccountMenu({ username }: { username: string }) {
           collisionPadding={12}
         >
           <AccountPreferences />
-          <DropdownMenu.Item asChild>
-            <Link href="/settings" className="library-sort-option">
-              <span className="menu-option-label">
-                <Settings size={15} aria-hidden="true" />
-                <span className="menu-option-text">{t('settings')}</span>
-              </span>
-            </Link>
-          </DropdownMenu.Item>
-          <DropdownMenu.Item asChild>
-            <button
-              className="library-sort-option"
-              onClick={async () => {
-                try {
-                  await shelfApi('/auth/logout', { method: 'POST' });
-                } catch {
-                  showToast(t('requestFailed'), 'danger');
-                  return;
-                }
-                router.replace('/login');
-                router.refresh();
-              }}
-            >
-              <span className="menu-option-label">
-                <LogOut size={15} aria-hidden="true" />
-                <span className="menu-option-text">{t('logout')}</span>
-              </span>
-            </button>
-          </DropdownMenu.Item>
+          {!demo && (
+            <DropdownMenu.Item asChild>
+              <Link href="/settings" className="library-sort-option">
+                <span className="menu-option-label">
+                  <Settings size={15} aria-hidden="true" />
+                  <span className="menu-option-text">{t('settings')}</span>
+                </span>
+              </Link>
+            </DropdownMenu.Item>
+          )}
+          {!demo && (
+            <DropdownMenu.Item asChild>
+              <button
+                className="library-sort-option"
+                onClick={async () => {
+                  try {
+                    await shelfApi('/auth/logout', { method: 'POST' });
+                  } catch {
+                    showToast(t('requestFailed'), 'danger');
+                    return;
+                  }
+                  router.replace('/login');
+                  router.refresh();
+                }}
+              >
+                <span className="menu-option-label">
+                  <LogOut size={15} aria-hidden="true" />
+                  <span className="menu-option-text">{t('logout')}</span>
+                </span>
+              </button>
+            </DropdownMenu.Item>
+          )}
         </MenuContent>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

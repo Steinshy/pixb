@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db/prisma';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import { parseBigInt } from '@/lib/utils/parseBigInt';
 import { jsonError, jsonNoContent, notFound, requireApiAuth } from '@/lib/server/api';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,7 @@ export const DELETE = withAppRouteLogger(
   async (request: NextRequest | Request, context: { params: Promise<{ id: string }> }) => {
     const auth = await requireApiAuth(request);
     if (auth instanceof Response) return auth;
+    if (isDemoLocked(auth.user)) return demoLockedResponse();
 
     if (!context?.params) {
       return jsonError('Invalid route parameters', 400);

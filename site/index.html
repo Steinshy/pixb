@@ -22,7 +22,13 @@
       content="Upload, organize and share files from any device. PixB runs on your own server."
     />
     <meta property="og:url" content="https://vulptik.github.io/pixb/" />
-    <meta property="og:image" content="https://vulptik.github.io/pixb/assets/library.webp" />
+    <meta property="og:image" content="https://vulptik.github.io/pixb/assets/social-card.png" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="640" />
+    <meta
+      property="og:image:alt"
+      content="PixB: your files, on your server. A self-hosted library with previews, collections and share links."
+    />
     <meta name="twitter:card" content="summary_large_image" />
     <script>
       try {
@@ -60,6 +66,9 @@
         </span>
       </a>
       <div class="flex items-center gap-5">
+        <a href="https://pixb-demo.vulptik.dev" class="nav-link text-sm font-semibold text-heading"
+          >Demo</a
+        >
         <a href="docs/index.html" class="nav-link text-sm font-semibold text-heading">Docs</a>
         <a
           href="https://github.com/Vulptik/pixb"
@@ -136,7 +145,10 @@
               <span class="block">From any device. No cloud account.</span>
             </p>
             <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
-              <a href="#install" class="button button-primary">Install PixB</a>
+              <a href="https://pixb-demo.vulptik.dev" class="button button-primary"
+                >Try the live demo</a
+              >
+              <a href="#install" class="button button-quiet">Install PixB</a>
               <a href="https://github.com/Vulptik/pixb" class="button button-quiet">
                 <svg
                   width="16"
@@ -225,8 +237,8 @@
               <li class="border-t border-line pt-4">
                 <h3 class="font-semibold text-heading">Revocable share links</h3>
                 <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
-                  Share one file at a time. Turn a link off and the old address stops working for
-                  good.
+                  Share a file or a whole collection. Turn a link off and the old address stops
+                  working for good.
                 </p>
               </li>
               <li class="border-t border-line pt-4">
@@ -341,7 +353,45 @@
         </div>
       </section>
 
-      <section id="install" class="scroll-mt-6 border-b border-line bg-panel/60">
+      <section class="border-b border-line bg-panel/60">
+        <div class="mx-auto w-full max-w-6xl px-6 py-20 sm:py-28">
+          <div class="reveal">
+            <h2 class="font-display text-4xl tracking-[-0.035em] text-heading sm:text-5xl">
+              Small on purpose<span class="text-accent">.</span>
+            </h2>
+            <p class="mt-5 max-w-2xl text-lg leading-relaxed text-muted">
+              Most self-hosted file apps try to be a whole cloud. PixB keeps to one job: a calm,
+              private place to keep, find and share your files.
+            </p>
+          </div>
+          <div class="reveal mt-12" style="--reveal-delay: 0.1s">
+            <ul class="grid gap-x-8 gap-y-10 md:grid-cols-3">
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">Find, don't file</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  No folder trees to keep tidy. Search, filters, favorites and collections do the
+                  sorting.
+                </p>
+              </li>
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">Light to run</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  One app and its database, on x86-64 or 64-bit ARM. Or one click on TrueNAS.
+                </p>
+              </li>
+              <li class="border-t border-line pt-4">
+                <h3 class="font-semibold text-heading">Plays well with others</h3>
+                <p class="mt-1.5 text-[15px] leading-relaxed text-muted">
+                  Need desktop sync or office files? Nextcloud and Seafile do that. Phone photo
+                  backup? Immich. PixB sits happily beside them.
+                </p>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section id="install" class="scroll-mt-6 border-b border-line">
         <div class="mx-auto w-full max-w-6xl px-6 py-20 sm:py-28">
           <div class="reveal">
             <h2 class="font-display text-4xl tracking-[-0.035em] text-heading sm:text-5xl">
@@ -464,7 +514,7 @@
         </div>
       </section>
 
-      <section>
+      <section class="bg-panel/60">
         <div
           class="reveal mx-auto flex max-w-3xl flex-col items-center px-6 py-20 text-center sm:py-28"
         >

@@ -119,3 +119,19 @@ it.each([
   await signOut();
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login'));
 });
+
+it('offers a shared demo account no settings and no sign-out, only its preferences', async () => {
+  const user = userEvent.setup();
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <AccountMenu username="demo" demo />
+    </NextIntlClientProvider>,
+  );
+  const trigger = screen.getByRole('button', { name: 'Account menu' });
+  // Wider screens hide this trigger, since the top bar already holds the preferences.
+  expect(trigger).toHaveAttribute('data-demo', 'true');
+  await user.click(trigger);
+  expect(screen.queryByRole('menuitem', { name: 'Settings' })).toBeNull();
+  expect(screen.queryByRole('menuitem', { name: messages.shelf.logout })).toBeNull();
+  expect(screen.getByRole('group', { name: messages.shelf.preferences })).toBeTruthy();
+});

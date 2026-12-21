@@ -12,6 +12,7 @@ import type {
   ProfileValuesType,
   UserResponseType,
 } from '@/types';
+import { isDemoLocked } from '@/lib/server/demo';
 
 type ActionResult = { data?: UserResponseType; error?: ErrorObjType };
 
@@ -36,6 +37,8 @@ export const updateProfile = async (profileData: ProfileValuesType): Promise<Act
   if (!auth?.user || !auth?.session) {
     return { error: { message: 'Unauthorized', status: 401 } };
   }
+  if (isDemoLocked(auth.user))
+    return { error: { message: 'Not available in the demo', status: 403 } };
   return toActionResult(await updateOwnProfile(auth.user.id, profileData));
 };
 
@@ -44,5 +47,7 @@ export const updatePassword = async (passwordData: PasswordValuesType): Promise<
   if (!auth?.user || !auth?.session) {
     return { error: { message: 'Unauthorized', status: 401 } };
   }
+  if (isDemoLocked(auth.user))
+    return { error: { message: 'Not available in the demo', status: 403 } };
   return toActionResult(await changeOwnPassword(auth.user.id, auth.session.id, passwordData));
 };

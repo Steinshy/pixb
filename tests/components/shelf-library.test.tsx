@@ -9,6 +9,7 @@ import messages from '@/messages/en.json';
 import type { CollectionPage, LibraryCollection, LibraryFile } from '@/types/library';
 const state = vi.hoisted(() => ({
   api: vi.fn(),
+  readOnly: false,
   choose: vi.fn(),
   notify: vi.fn(),
   refresh: vi.fn(),
@@ -35,6 +36,7 @@ vi.mock('@/components/shelf/api', () => ({
 vi.mock('@/components/shelf/ShelfUploads', () => ({
   useShelfUploads: () => ({
     revision: state.revision,
+    readOnly: state.readOnly,
     choose: state.choose,
     notify: state.notify,
     refresh: state.refresh,
@@ -99,6 +101,7 @@ function hydrate(element: React.ReactElement) {
 }
 beforeEach(() => {
   vi.clearAllMocks();
+  state.readOnly = false;
   state.revision = 0;
   state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
     if (isCollectionList(url)) return collectionPage([collection]);
@@ -552,6 +555,30 @@ describe('new library interactions', () => {
     fireEvent.click(screen.getByRole('button', { name: messages.shelf.drop }));
     expect(state.choose).toHaveBeenCalledWith(undefined);
     expect(screen.getAllByRole('button', { name: messages.shelf.drop })).toHaveLength(1);
+  });
+  it('explains an empty browse-only library and collection without offering uploads', async () => {
+    state.readOnly = true;
+    state.api.mockImplementation(async (url: string) =>
+      url === '/api/v1/collections/3'
+        ? { collection }
+        : isCollectionList(url)
+          ? collectionPage([])
+          : { files: [], page: 1, hasMore: false, total: 0 },
+    );
+    const view = render(tree());
+    await screen.findByRole('heading', { name: messages.shelf.emptyState.libraryTitle });
+    expect(screen.getByText(messages.shelf.emptyState.libraryHintBrowse)).toBeInTheDocument();
+    expect(screen.queryByText(messages.shelf.emptyState.libraryHint)).toBeNull();
+    expect(screen.queryByRole('button', { name: messages.shelf.drop })).toBeNull();
+    view.unmount();
+    render(tree({ collectionId: '3' }));
+    await screen.findByRole('heading', { name: messages.shelf.emptyState.collectionTitle });
+    expect(
+      screen.getByText(
+        messages.shelf.emptyState.collectionHintBrowse.replace('{action}', messages.shelf.organize),
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.shelf.drop })).toBeNull();
   });
   it('keeps the upload card available through type and search filters without changing the upload destination', async () => {
     const user = userEvent.setup();

@@ -8,6 +8,7 @@ import {
   generateRecoveryCodes,
   hashRecoveryCode,
 } from '@/lib/server/totp';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   if (!auth?.user) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
+  if (isDemoLocked(auth.user)) return demoLockedResponse();
   const user = auth.user;
 
   const body = await request.json().catch(() => null);

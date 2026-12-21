@@ -4,6 +4,7 @@ import { withAppRouteLogger } from '@/lib/server/logger';
 import { jsonOk, parseJsonBody, requireApiAuth, validationError } from '@/lib/server/api';
 import { changeOwnPassword } from '@/lib/server/users/account';
 import { refuseWithoutCurrentPassword } from '@/lib/server/users/currentPassword';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -17,6 +18,7 @@ type PasswordChangeBody = {
 export const PATCH = withAppRouteLogger(async (request: Request) => {
   const auth = await requireApiAuth(request);
   if (auth instanceof Response) return auth;
+  if (isDemoLocked(auth.user)) return demoLockedResponse();
 
   const body = await parseJsonBody<PasswordChangeBody>(request);
   const refusal = await refuseWithoutCurrentPassword(auth.user, body?.current_password);

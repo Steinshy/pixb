@@ -1,3 +1,4 @@
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
 import { getAuthFromRequest } from '@/lib/server/auth';
@@ -12,6 +13,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   if (!auth?.user) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
+  if (isDemoLocked(auth.user)) return demoLockedResponse();
 
   // eslint-disable-next-line pixb/bounded-find-many -- one account's passkeys, a handful per user.
   const existingPasskeys = await prisma.passkeyCredential.findMany({

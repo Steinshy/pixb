@@ -466,7 +466,9 @@
       "favoritesTitle": "Pas encore de favoris",
       "favoritesHint": "Cliquez sur le cœur d’un fichier pour le retrouver ici parmi vos favoris.",
       "collectionTitle": "Cette collection est vide",
-      "collectionHint": "Ajoutez des fichiers ici ou sélectionnez-en dans votre bibliothèque, puis choisissez « {action} »."
+      "collectionHint": "Ajoutez des fichiers ici ou sélectionnez-en dans votre bibliothèque, puis choisissez « {action} ».",
+      "libraryHintBrowse": "Rien ici pour le moment. La démo est remise à zéro régulièrement, revenez bientôt.",
+      "collectionHintBrowse": "Sélectionnez des fichiers dans votre bibliothèque, puis choisissez « {action} »."
     },
     "favorite": "Ajouter aux favoris",
     "unfavorite": "Retirer des favoris",
@@ -745,6 +747,7 @@
     "recoverPassword": "Mot de passe oublié ?",
     "twoFactor": "Code de vérification",
     "signInPasskey": "Utiliser une clé d’accès",
+    "demoNotice": "Vous êtes dans la démo de PixB. Cette bibliothèque est partagée par tous, alors gardez vos fichiers privés pour vous. Elle est remise à zéro régulièrement.",
     "useRecoveryCode": "Utiliser un code de récupération",
     "useAuthenticator": "Utiliser l’application d’authentification",
     "verify": "Vérifier",

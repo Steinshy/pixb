@@ -6,6 +6,7 @@ import { getAppUrl } from '@/lib/server/appUrl';
 import { serializeUser } from '@/lib/server/serializers/user';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import { locales } from '@/i18n/config';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,6 +16,7 @@ export const PATCH = withAppRouteLogger(async (request: Request) => {
   if (!auth?.user || !auth?.session) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
+  if (isDemoLocked(auth.user)) return demoLockedResponse();
 
   const body = await request.json().catch(() => null);
   const locale = body?.locale;

@@ -4,7 +4,7 @@ const CACHE = 'pixb-offline';
 const PAGE = '/offline';
 // Files and downloads go straight to the network, so this worker never sits in their way.
 const NOT_PAGES =
-  /^\/(?:(?:api|app\.webmanifest|auth|avatar|cover|dl|files|og|preview|raw|thumb)(?:\/|$)|c\/[^/]+\/.)/;
+  /^\/(?:(?:api|app\.webmanifest|auth|avatar|cover|demo|dl|files|og|preview|raw|thumb)(?:\/|$)|c\/[^/]+\/.)/;
 // What a reverse proxy answers while PixB itself is down or restarting.
 const SERVER_DOWN = [502, 503, 504];
 

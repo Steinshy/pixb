@@ -14,6 +14,7 @@ import {
   getClientIp as getRateLimitIp,
 } from '@/lib/server/rateLimit';
 import { jsonError, jsonOk, parseJsonBody, requireApiAuth } from '@/lib/server/api';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,7 @@ const SESSIONS_LIMIT = 10;
 export const GET = withAppRouteLogger(async (request: Request) => {
   const auth = await requireApiAuth(request);
   if (auth instanceof Response) return auth;
+  if (isDemoLocked(auth.user)) return demoLockedResponse();
 
   const { searchParams } = new URL(request.url);
   const page = Number(searchParams.get('page') || 1);

@@ -7,6 +7,7 @@ import { withAppRouteLogger } from '@/lib/server/logger';
 import { jsonOk, parseJsonBody, requireApiAuth, validationError } from '@/lib/server/api';
 import { updateOwnProfile } from '@/lib/server/users/account';
 import { refuseWithoutCurrentPassword } from '@/lib/server/users/currentPassword';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,6 +24,7 @@ export const GET = withAppRouteLogger(async (request: Request) => {
 export const PATCH = withAppRouteLogger(async (request: Request) => {
   const auth = await requireApiAuth(request);
   if (auth instanceof Response) return auth;
+  if (isDemoLocked(auth.user)) return demoLockedResponse();
 
   const body = await parseJsonBody<{
     user?: { username?: unknown; email?: unknown };

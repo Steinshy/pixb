@@ -14,6 +14,8 @@ import { useUppyInstance } from './uploads/useUppyInstance';
 const UPLOAD_QUEUE_DISMISS_MS = 2000;
 
 type UploadContext = {
+  /** True when this account may not add files, such as a browse-only demo. */
+  readOnly: boolean;
   dragging: boolean;
   choose: (collection?: string) => void;
   revision: number;
@@ -33,7 +35,13 @@ export function useShelfUploads() {
   if (!value) throw new Error('ShelfUploads is required');
   return value;
 }
-export function ShelfUploads({ children }: { children: React.ReactNode }) {
+export function ShelfUploads({
+  children,
+  readOnly = false,
+}: {
+  children: React.ReactNode;
+  readOnly?: boolean;
+}) {
   const t = useTranslations('shelf');
   const user = useContext(UserContext);
   const userId = user.data?.id;
@@ -98,7 +106,7 @@ export function ShelfUploads({ children }: { children: React.ReactNode }) {
     notify,
     setQuotaIssue,
   });
-  const dragging = useUploadDrop(add);
+  const dragging = useUploadDrop(add, !readOnly);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -133,8 +141,10 @@ export function ShelfUploads({ children }: { children: React.ReactNode }) {
   return (
     <Context.Provider
       value={{
+        readOnly,
         dragging,
         choose: (id) => {
+          if (readOnly) return;
           collection.current = id;
           input.current?.click();
         },
@@ -151,16 +161,18 @@ export function ShelfUploads({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
-      <input
-        hidden
-        ref={input}
-        type="file"
-        multiple
-        onChange={(e) => {
-          void add(Array.from(e.target.files || []), collection.current);
-          e.target.value = '';
-        }}
-      />
+      {!readOnly && (
+        <input
+          hidden
+          ref={input}
+          type="file"
+          multiple
+          onChange={(e) => {
+            void add(Array.from(e.target.files || []), collection.current);
+            e.target.value = '';
+          }}
+        />
+      )}
       <span className="sr-only" role="status">
         {dragging ? t('releaseToUpload') : ''}
       </span>

@@ -37,7 +37,9 @@ vi.mock('@/components/shelf/StorageUsage', () => ({
 vi.mock('@/components/shelf/Brand', () => ({ Brand: () => <span>PixB</span> }));
 vi.mock('@/components/shelf/SiteFooter', () => ({ SiteFooter: () => <footer>footer</footer> }));
 vi.mock('@/components/shelf/AccountMenu', () => ({
-  AccountMenu: ({ username }: { username: string }) => <span>{username}</span>,
+  AccountMenu: ({ username, demo }: { username: string; demo?: boolean }) => (
+    <span data-demo={String(demo)}>{username}</span>
+  ),
 }));
 beforeEach(() => {
   state.theme = 'dark';
@@ -139,6 +141,18 @@ describe('shelf navigation', () => {
   it('marks the shell as dragging only while files are dragged over it', () => {
     render(<ShelfShell username="Ada">content</ShelfShell>);
     expect(document.querySelector('.shelf')).not.toHaveAttribute('data-dragging');
+  });
+  it('tells demo visitors where they are and offers no settings', () => {
+    const { rerender } = render(<ShelfShell username="Ada">content</ShelfShell>);
+    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(screen.getByText('Ada')).toHaveAttribute('data-demo', 'false');
+    rerender(
+      <ShelfShell username="demo" demo>
+        content
+      </ShelfShell>,
+    );
+    expect(screen.getByRole('note')).toHaveTextContent('demoNotice');
+    expect(screen.getByText('demo')).toHaveAttribute('data-demo', 'true');
   });
   it('shows welcome content without the main shell', () => {
     state.path = '/welcome';

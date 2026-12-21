@@ -2054,6 +2054,17 @@ img[data-priority] {
   flex: 1;
   background: var(--border);
 }
+.demo-notice {
+  margin: 24px 0 0;
+  font-size: var(--text-small);
+  line-height: 1.6;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .demo-notice {
+    animation: workspace-enter var(--motion-surface) var(--motion-ease) both;
+  }
+}
 .form-error {
   display: flex;
   align-items: flex-start;

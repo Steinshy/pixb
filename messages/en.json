@@ -466,7 +466,9 @@
       "favoritesTitle": "No favorites yet",
       "favoritesHint": "Tap the heart on a file to keep it close. Your favorites will appear here.",
       "collectionTitle": "This collection is empty",
-      "collectionHint": "Add files here, or select files in your library and choose “{action}”."
+      "collectionHint": "Add files here, or select files in your library and choose “{action}”.",
+      "libraryHintBrowse": "Nothing here right now. The demo resets regularly, so check back soon.",
+      "collectionHintBrowse": "Select files in your library and choose “{action}”."
     },
     "favorite": "Add to favorites",
     "unfavorite": "Remove from favorites",
@@ -745,6 +747,7 @@
     "recoverPassword": "Forgot your password?",
     "twoFactor": "Verification code",
     "signInPasskey": "Use a passkey",
+    "demoNotice": "You’re in the PixB demo. Everyone shares this library, so keep private files out. It resets regularly.",
     "useRecoveryCode": "Use a recovery code",
     "useAuthenticator": "Use authenticator code",
     "verify": "Verify",

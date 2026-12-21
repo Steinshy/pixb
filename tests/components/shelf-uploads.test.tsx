@@ -81,6 +81,7 @@ function Consumer() {
   return (
     <>
       <span data-testid="revision">{uploads.revision}</span>
+      <span data-testid="read-only">{String(uploads.readOnly)}</span>
       <span data-testid="dragging">{String(uploads.dragging)}</span>
       <span data-testid="usage">{uploads.quota?.used ?? 'unknown'}</span>
       <span data-testid="pending">{uploads.pendingBytes}</span>
@@ -122,7 +123,15 @@ const user = (quota: QuotaType): UserResponseType => ({
     locale: 'en',
   },
 });
-function Tree({ welcome = false, initialQuota }: { welcome?: boolean; initialQuota?: QuotaType }) {
+function Tree({
+  welcome = false,
+  initialQuota,
+  readOnly,
+}: {
+  welcome?: boolean;
+  initialQuota?: QuotaType;
+  readOnly?: boolean;
+}) {
   return (
     <NextIntlClientProvider locale="en" messages={messages}>
       <UserContext.Provider
@@ -134,7 +143,7 @@ function Tree({ welcome = false, initialQuota }: { welcome?: boolean; initialQuo
           logout: vi.fn(),
         }}
       >
-        <ShelfUploads>{welcome ? <Welcome /> : <Consumer />}</ShelfUploads>
+        <ShelfUploads readOnly={readOnly}>{welcome ? <Welcome /> : <Consumer />}</ShelfUploads>
       </UserContext.Provider>
     </NextIntlClientProvider>
   );
@@ -159,6 +168,34 @@ async function selectFile(container: HTMLElement) {
   await waitFor(() => expect(state.files).toHaveLength(1));
 }
 describe('persistent shelf upload queue', () => {
+  it('accepts files by default', () => {
+    const view = render(<Tree />);
+    expect(screen.getByTestId('read-only').textContent).toBe('false');
+    expect(view.container.querySelector('input[type=file]')).not.toBeNull();
+  });
+  it('takes no files at all when read-only, and leaves drops and pastes to the browser', async () => {
+    state.path = '/collections/3';
+    const view = render(<Tree readOnly />);
+    expect(screen.getByTestId('read-only').textContent).toBe('true');
+    expect(view.container.querySelector('input[type=file]')).toBeNull();
+    fireEvent.click(screen.getByText('Choose'));
+    fireEvent.dragEnter(document.body, { dataTransfer: { types: ['Files'] } });
+    expect(screen.getByTestId('dragging').textContent).toBe('false');
+    const file = new File(['bytes'], 'drop.png', { type: 'image/png' });
+    expect(fireEvent.dragOver(document.body, { dataTransfer: { types: ['Files'] } })).toBe(true);
+    expect(fireEvent.drop(document.body, { dataTransfer: { files: [file] } })).toBe(true);
+    expect(fireEvent.paste(document.body, { clipboardData: { files: [file] } })).toBe(true);
+    await act(async () => {});
+    expect(state.created).not.toHaveBeenCalled();
+    expect(state.files).toEqual([]);
+  });
+  it('welcomes a read-only visitor without offering an upload', () => {
+    state.path = '/welcome';
+    render(<Tree welcome readOnly />);
+    expect(screen.queryByRole('button', { name: messages.shelf.welcomeUpload })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: messages.shelf.welcomeExplore }));
+    expect(state.replace).toHaveBeenCalledWith('/');
+  });
   it('keeps the welcome file picker mounted through navigation and accepts the resulting selection', async () => {
     state.path = '/welcome';
     const view = render(<Tree welcome />);

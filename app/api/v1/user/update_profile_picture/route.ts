@@ -14,6 +14,7 @@ import {
 } from '@/lib/server/avatars/storage';
 import { logger, withAppRouteLogger } from '@/lib/server/logger';
 import { AVATAR_MAX_BYTES } from '@/lib/utils/avatar';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -37,6 +38,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     if (!auth?.user || !auth?.session) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
+    if (isDemoLocked(auth.user)) return demoLockedResponse();
 
     const contentType = request.headers.get('content-type') || '';
     assertAvatarRequestSize(request, contentType);

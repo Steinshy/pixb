@@ -1,8 +1,9 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { cache } from 'react';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { prisma } from '@/lib/db/prisma';
+import { demoEntry, shareLinksOpen } from '@/lib/server/demo';
 import { libraryFile } from '@/lib/server/library';
 import { getAppUrlFromHeaders } from '@/lib/server/appUrl';
 import { mediaUidFromPath } from '@/lib/server/medias/urls';
@@ -14,6 +15,8 @@ type SharedFileProps = { params: Promise<{ id: string }> };
 
 // Metadata and the viewer must use the same public-only access check, even for owners.
 const sharedMedia = cache(async (id: string) => {
+  // A demo's links open inside the demo: a signed-out visitor enters it, then comes back here.
+  if (!(await shareLinksOpen())) redirect(demoEntry(`/s/${id}`));
   const uid = mediaUidFromPath(id);
   if (!uid) notFound();
   const media = await prisma.media.findFirst({ where: { uid, is_shared: true } });

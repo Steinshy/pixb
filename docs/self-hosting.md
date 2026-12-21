@@ -96,6 +96,8 @@ Administrators can override the public address under Settings → Instance → A
 | `PIXB_CPUS`, `PIXB_MEMORY` | Optional app limits, e.g. `2` and `2g`; none by default.                         |
 | `PIXB_DATABASE_CPUS`       | Database CPU limit, e.g. `2`; none by default.                                   |
 | `PIXB_DATABASE_MEMORY`     | Database memory limit, e.g. `2g`; none by default.                               |
+| `DEMO_ACCOUNT`             | Only for a [public demo](#public-demo). Leave it unset.                          |
+| `DEMO_UPLOADS`             | `true` lets demo visitors upload. Default: browse-only.                          |
 
 To generate your `.env` in the browser, use the .env builder on the [website version of this page](https://vulptik.github.io/pixb/docs/self-hosting.html#config-builder).
 
@@ -444,6 +446,23 @@ This resets the first administrator’s password; their authenticator app and pa
 
 2. Open `/recover` and set the new password. It works once.
 3. Remove the `RECOVERY_MODE` line from `.env` and run the last command again.
+
+## Public demo
+
+Demo mode turns an instance into a sandbox that anyone can try with one click. Run it on its own server, never on an instance with real files.
+
+1. Finish setup and create your administrator account first.
+2. Add `DEMO_ACCOUNT=demo` to `.env` and restart the app. The first visit to the site creates this regular account, with a random password nobody needs to know and a 1 GB quota. To use an account you already have, put its username or email instead.
+3. Add the sample files and collections visitors will see. Turn on `DEMO_UPLOADS=true` for a moment and upload them from the demo, then turn it off again.
+
+Visitors then go straight into that account's library, with no sign-in page; as administrator, sign in at `/login`. Every visitor shares that one account, so in demo mode:
+
+- The demo is browse-only: visitors can search, open, favorite, organize and delete files, but not upload. To let them upload, add `DEMO_UPLOADS=true`, and give the account a small storage quota and a small per-file limit first: everything one visitor uploads, every other visitor sees until the next reset.
+- Visitors can't change its profile, password, passkeys, two-factor sign-in, API keys or devices, and Settings and Sign out are hidden. Administrators keep everything.
+- A share link opens the demo first, so it can't be used to host files for people outside it.
+- Theme and language choices stay in each visitor's browser.
+
+Demo mode never resets anything itself. Restore a clean [backup](#backup-and-restore) on a schedule, for example every hour.
 
 ## Security
 

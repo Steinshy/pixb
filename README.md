@@ -8,16 +8,30 @@
 
 Upload, organize and share files. From any device. No cloud account.
 
+**[Try the live demo](https://pixb-demo.vulptik.dev)**: no sign-up, it opens straight into a sample library.
+
 [![CI](https://github.com/Vulptik/pixb/actions/workflows/ci.yml/badge.svg)](https://github.com/Vulptik/pixb/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/Vulptik/pixb)](https://github.com/Vulptik/pixb/releases/latest)
 [![Available in TrueNAS Apps](https://img.shields.io/badge/TrueNAS_Apps-available-0095D5?logo=truenas&logoColor=white)](https://apps.truenas.com/catalog/pixb_community/)
 [![License: AGPL-3.0](https://img.shields.io/github/license/Vulptik/pixb?cacheSeconds=86400)](LICENSE)
 
-[Install](#install) · [Features](#features) · [Privacy](#privacy) · [Develop](#develop) · [License](#license)
+[Live demo](https://pixb-demo.vulptik.dev) · [Why PixB](#why-pixb) · [Install](#install) · [Features](#features) · [Privacy](#privacy) · [Develop](#develop) · [License](#license)
 
 </div>
 
-![PixB's light-theme library with photo previews, favorites, and collections](site/assets/library.webp)
+![A short tour of PixB: favoriting a photo in the library, opening it in the viewer, then browsing collections](site/assets/demo.gif)
+
+## Why PixB
+
+Most self-hosted file apps try to be a whole cloud. PixB is small on purpose: a calm, private place to keep, find and share your files.
+
+- **Find, don't file.** No folder trees to keep tidy. Search, filters, favorites and collections do the sorting.
+- **Look before you download.** Photos, videos, audio and PDFs open right in the browser, on desktop and phone.
+- **Share on your terms.** One file, or a whole collection with an optional password and expiry date. Stop sharing and the link is gone for good.
+- **Light to run.** One app and its database, on x86-64 or 64-bit ARM. Or one click on TrueNAS.
+- **Nothing phones home.** No telemetry, no outside services, no cloud account.
+
+Need desktop sync or office files? Nextcloud and Seafile do that. Phone photo backup? Immich. PixB sits happily beside them.
 
 ## Install
 
@@ -50,7 +64,7 @@ Library, Favorites and Collections keep everything easy to find.
 - **Private libraries.** Every account gets its own library. Drop files in, search by name and filter by type, favorites or shared files.
 - **Favorites and collections.** Put a file in as many collections as you like, without copies and without sharing it.
 - **Previews in the browser.** Photos, videos, audio and PDFs open right there. The original is always a click away.
-- **Revocable share links.** Share one file at a time. Turn a link off and the old address stops working for good.
+- **Revocable share links.** Share a file or a whole collection, with an optional password and expiry date for collections. Turn a link off and the old address stops working for good.
 - **Resumable uploads.** Big file, shaky connection? Interrupted uploads carry on from where they stopped.
 - **Passkeys and two-factor.** Sign in with a passkey, or add authenticator codes on top of your password.
 - **Simple administration.** Set storage quotas and a per-file size limit for your accounts.

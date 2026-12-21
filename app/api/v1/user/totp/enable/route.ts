@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db/prisma';
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import { generateTotpSecret, generateTotpUri, encryptTotpSecret } from '@/lib/server/totp';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -12,6 +13,7 @@ export const POST = withAppRouteLogger(async () => {
   if (!auth?.user) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
+  if (isDemoLocked(auth.user)) return demoLockedResponse();
 
   const existing = await prisma.totpSecret.findUnique({ where: { user_id: auth.user.id } });
   if (existing?.enabled) {

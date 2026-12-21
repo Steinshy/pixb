@@ -94,7 +94,7 @@ export function Library({
             />
           )}
         </div>
-        <LibraryUploadCard collectionId={collectionId} />
+        {!uploads.readOnly && <LibraryUploadCard collectionId={collectionId} />}
         <SelectionBar
           count={selected.length}
           onSelectLoaded={() => setSelected(files.map((f) => f.id))}
@@ -131,6 +131,7 @@ export function Library({
           filtered={filtered}
           search={search}
           type={type}
+          uploads={!uploads.readOnly}
           onReset={() => {
             setQuery('');
             setSearch('');

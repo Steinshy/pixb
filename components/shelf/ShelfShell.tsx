@@ -19,9 +19,12 @@ const destinations = [
 export function ShelfShell({
   children,
   username,
+  demo = false,
 }: {
   children: React.ReactNode;
   username: string;
+  /** A shared demo account: say so, and leave out the settings it cannot change. */
+  demo?: boolean;
 }) {
   const t = useTranslations('shelf'),
     path = usePathname();
@@ -42,7 +45,7 @@ export function ShelfShell({
         <LocaleToggle />
         <ThemeToggle />
         <StorageUploadControl header />
-        <AccountMenu username={username} />
+        <AccountMenu username={username} demo={demo} />
       </header>
       <main className="content">
         <nav className="toolbar" aria-label={t('navigation')}>
@@ -67,6 +70,11 @@ export function ShelfShell({
           </div>
           <StorageUploadControl collection={collection} />
         </nav>
+        {demo && (
+          <p className="demo-notice" role="note">
+            {t('demoNotice')}
+          </p>
+        )}
         <StorageNotice />
         <div className="shelf-view" key={path}>
           {children}

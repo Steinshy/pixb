@@ -10,6 +10,9 @@ vi.mock('@/components/shelf/Collections', () => ({ Collections: () => null }));
 vi.mock('@/components/shelf/ShelfSettings', () => ({ ShelfSettings: () => null }));
 vi.mock('@/components/shelf/AuthShell', () => ({ AuthShell: () => null }));
 vi.mock('@/components/shelf/Welcome', () => ({ Welcome: () => null }));
+vi.mock('@/lib/server/pageAuth', () => ({
+  getPageAuth: async () => ({ user: { id: 1n, role: 1 }, session: { id: 1n } }),
+}));
 beforeEach(() => {
   vi.clearAllMocks();
   data.library.mockResolvedValue({ page: 1 });

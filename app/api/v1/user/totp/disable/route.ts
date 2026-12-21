@@ -8,6 +8,7 @@ import {
   rateLimitResponse,
   getClientIp as getRateLimitIp,
 } from '@/lib/server/rateLimit';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,6 +23,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   if (!auth?.user) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
+  if (isDemoLocked(auth.user)) return demoLockedResponse();
 
   const body = await request.json().catch(() => null);
   const token = body?.token?.toString() || '';

@@ -3,6 +3,7 @@ import type { Media, Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/db/prisma';
 import { IMAGE_MEDIA_WHERE, LibraryError } from '@/lib/server/library';
+import { shareLinksOpen } from '@/lib/server/demo';
 import { fileKind } from '@/lib/server/serializers/library';
 import { mediaUrlExtension } from '@/lib/server/medias/urls';
 import type { PublicCollection, PublicCollectionFile } from '@/types/library';
@@ -293,7 +294,7 @@ function coverImage(file: PublicCollectionFile): string | null {
 }
 
 async function findCollectionShareGate(uid: string): Promise<CollectionShareGate | null> {
-  if (!/^[A-Za-z0-9_-]{22}$/.test(uid)) return null;
+  if (!/^[A-Za-z0-9_-]{22}$/.test(uid) || !(await shareLinksOpen())) return null;
   return prisma.collectionShare.findUnique({
     where: { uid },
     select: {
@@ -418,7 +419,7 @@ export async function canAccessCollectionMedia(
   download: boolean,
   unlockToken?: string | null,
 ): Promise<boolean> {
-  if (!/^[A-Za-z0-9_-]{22}$/.test(shareUid)) return false;
+  if (!/^[A-Za-z0-9_-]{22}$/.test(shareUid) || !(await shareLinksOpen())) return false;
   const share = await prisma.collectionShare.findFirst({
     where: {
       uid: shareUid,

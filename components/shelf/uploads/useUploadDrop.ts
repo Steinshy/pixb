@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
-export function useUploadDrop(add: (files: File[], target?: string) => Promise<void> | undefined) {
+export function useUploadDrop(
+  add: (files: File[], target?: string) => Promise<void> | undefined,
+  enabled = true,
+) {
   const path = usePathname();
   const pathRef = useRef(path);
   const dragDepth = useRef(0);
@@ -10,6 +13,8 @@ export function useUploadDrop(add: (files: File[], target?: string) => Promise<v
     pathRef.current = path;
   }, [path]);
   useEffect(() => {
+    // Without uploads, a dropped file falls through to the browser as on any other page.
+    if (!enabled) return;
     const activeCollection = () => /^\/collections\/(\d+)$/.exec(pathRef.current)?.[1];
     const internalDragType = 'application/x-pixb-internal-drag';
     const isInternalDrag = (e: DragEvent) => e.dataTransfer?.types?.includes(internalDragType);
@@ -71,6 +76,6 @@ export function useUploadDrop(add: (files: File[], target?: string) => Promise<v
       window.removeEventListener('blur', resetDrag);
       document.removeEventListener('paste', paste);
     };
-  }, [add]);
+  }, [add, enabled]);
   return dragging;
 }

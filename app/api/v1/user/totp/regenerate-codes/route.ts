@@ -11,6 +11,7 @@ import {
   verifyTotpToken,
   decryptTotpSecret,
 } from '@/lib/server/totp';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -20,6 +21,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   if (!auth?.user) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
+  if (isDemoLocked(auth.user)) return demoLockedResponse();
 
   const ip = getClientIp(request);
   if (!checkRateLimit(`regenerate-codes:${ip}`, { maxAttempts: 3, windowMs: 15 * 60 * 1000 })) {

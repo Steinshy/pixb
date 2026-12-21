@@ -32,7 +32,7 @@ export function StorageUploadControl({
     dragging: usage.dragging,
   });
 
-  if (header && !quota) return null;
+  if (usage.readOnly || (header && !quota)) return null;
   const liquidStyle = {
     '--liquid-y': `${44 - level * 44}px`,
     '--projected-y': `${44 - projectedLevel * 44}px`,

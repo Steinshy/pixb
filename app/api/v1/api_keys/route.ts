@@ -1,3 +1,4 @@
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 
@@ -54,6 +55,7 @@ export const GET = withAppRouteLogger(async (request: Request) => {
 export const POST = withAppRouteLogger(async (request: Request) => {
   const auth = await requireApiAuth(request);
   if (auth instanceof Response) return auth;
+  if (isDemoLocked(auth.user)) return demoLockedResponse();
 
   const body = await parseJsonBody<{ api_key?: Record<string, unknown> }>(request);
   const input = body?.api_key || {};

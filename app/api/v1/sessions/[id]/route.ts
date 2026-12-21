@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { logger, withAppRouteLogger } from '@/lib/server/logger';
+import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,6 +14,7 @@ export const DELETE = withAppRouteLogger(
     if (!auth?.user || !auth?.session) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
+    if (isDemoLocked(auth.user)) return demoLockedResponse();
 
     if (!context?.params) {
       return NextResponse.json({ message: 'Invalid route parameters' }, { status: 400 });

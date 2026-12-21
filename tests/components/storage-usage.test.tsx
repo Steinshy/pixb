@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   choose: vi.fn(),
   refreshQuota: vi.fn(),
   dismissQuotaIssue: vi.fn(),
+  readOnly: false,
 }));
 vi.mock('@/components/shelf/ShelfUploads', () => ({ useShelfUploads: () => state }));
 import { StorageNotice, StorageUploadControl } from '@/components/shelf/StorageUsage';
@@ -131,6 +132,19 @@ it('keeps upload usable before quota loads and hides an empty header control', (
   expect(screen.queryByRole('region')).not.toBeInTheDocument();
   view.rerender(tree({ header: true }));
   expect(view.container).toBeEmptyDOMElement();
+});
+
+it('leaves out the upload button and storage details when files cannot be added', () => {
+  state.quota = quota(100, 1000);
+  state.readOnly = true;
+  try {
+    const view = render(tree({ collection: 'summer' }));
+    expect(view.container).toBeEmptyDOMElement();
+    view.rerender(tree({ header: true }));
+    expect(view.container).toBeEmptyDOMElement();
+  } finally {
+    state.readOnly = false;
+  }
 });
 
 it('shows a compact upload summary alongside usage and quota refresh controls', () => {

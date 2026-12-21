@@ -53,6 +53,10 @@ services:
       POSTGRES_PASSWORD_FILE: /run/pixb-database/postgres-password
       # Set RECOVERY_MODE=true in .env only while completing /recover; empty keeps it off.
       RECOVERY_MODE: ${RECOVERY_MODE:-}
+      # Only for a public demo: the shared account visitors open. Empty keeps it off.
+      DEMO_ACCOUNT: ${DEMO_ACCOUNT:-}
+      # A demo is browse-only; DEMO_UPLOADS=true lets its visitors upload too.
+      DEMO_UPLOADS: ${DEMO_UPLOADS:-}
     volumes:
       - config:/app/config
       - files:/app/storage
