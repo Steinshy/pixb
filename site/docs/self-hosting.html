@@ -440,6 +440,14 @@
                           Public proxies in front of PixB, as comma-separated addresses or ranges.
                         </td>
                       </tr>
+                      <tr>
+                        <td><code>DEMO_ACCOUNT</code></td>
+                        <td>Only for a <a href="#public-demo">public demo</a>. Leave it unset.</td>
+                      </tr>
+                      <tr>
+                        <td><code>DEMO_UPLOADS</code></td>
+                        <td><code>true</code> lets demo visitors upload. Default: browse-only.</td>
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -1214,6 +1222,55 @@
                   </li>
                 </ol>
               </section>
+              <section aria-labelledby="public-demo">
+                <h2 id="public-demo">Public demo</h2>
+                <p>
+                  Demo mode turns an instance into a sandbox that anyone can try with one click. Run
+                  it on its own server, never on an instance with real files.
+                </p>
+                <ol>
+                  <li>Finish setup and create your administrator account first.</li>
+                  <li>
+                    Add <code>DEMO_ACCOUNT=demo</code> to <code>.env</code> and restart the app. The
+                    first visit to the site creates this regular account, with a random password
+                    nobody needs to know and a 1 GB quota. To use an account you already have, put
+                    its username or email instead.
+                  </li>
+                  <li>
+                    Add the sample files and collections visitors will see. Turn on
+                    <code>DEMO_UPLOADS=true</code> for a moment and upload them from the demo, then
+                    turn it off again.
+                  </li>
+                </ol>
+                <p>
+                  Visitors then go straight into that account’s library, with no sign-in page; as
+                  administrator, sign in at <code>/login</code>. Every visitor shares that one
+                  account, so in demo mode:
+                </p>
+                <ul>
+                  <li>
+                    The demo is browse-only: visitors can search, open, favorite, organize and
+                    delete files, but not upload. To let them upload, add
+                    <code>DEMO_UPLOADS=true</code>, and give the account a small storage quota and a
+                    small per-file limit first: everything one visitor uploads, every other visitor
+                    sees until the next reset.
+                  </li>
+                  <li>
+                    Visitors can’t change its profile, password, passkeys, two-factor sign-in, API
+                    keys or devices, and Settings and Sign out are hidden. Administrators keep
+                    everything.
+                  </li>
+                  <li>
+                    A share link opens the demo first, so it can’t be used to host files for people
+                    outside it.
+                  </li>
+                  <li>Theme and language choices stay in each visitor’s browser.</li>
+                </ul>
+                <p>
+                  Demo mode never resets anything itself. Restore a clean
+                  <a href="#back-up">backup</a> on a schedule, for example every hour.
+                </p>
+              </section>
               <section aria-labelledby="security-checklist">
                 <h2 id="security-checklist">Security</h2>
                 <ul>
@@ -1325,6 +1382,7 @@
               ><a href="#storage-errors" class="docs-link" data-depth="3">Storage errors</a
               ><a href="#recover-the-administrator-password" class="docs-link" data-depth="3"
                 >Password recovery</a
+              ><a href="#public-demo" class="docs-link" data-depth="2">Public demo</a
               ><a href="#security-checklist" class="docs-link" data-depth="2">Security</a
               ><a href="#stop-and-uninstall" class="docs-link" data-depth="2">Stop and uninstall</a>
             </nav>
