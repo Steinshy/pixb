@@ -19,6 +19,8 @@ type Props = {
   position: number;
   total: number;
   busy?: boolean;
+  /** Deleting is switched off, as in a browse-only demo. */
+  deleteLocked?: boolean;
   sharingOperation?: 'copy' | 'revoke' | null;
   canNavigatePrevious?: boolean;
   canNavigateNext?: boolean;
@@ -42,6 +44,7 @@ export function MobileLibraryViewer({
   position,
   total,
   busy = false,
+  deleteLocked = false,
   sharingOperation = null,
   canNavigatePrevious = true,
   canNavigateNext = true,
@@ -180,6 +183,7 @@ export function MobileLibraryViewer({
           cover={cover}
           onCopy={onCopy}
           onRevoke={onRevoke}
+          deleteLocked={deleteLocked}
           onManage={manage}
           onClose={() => setSheet(null)}
         />

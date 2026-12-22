@@ -880,3 +880,38 @@ it('keeps other user errors when changing the role and closes the role menu on E
   await user.click(screen.getByRole('menuitemradio', { name: messages.shelf.role_admin }));
   expect(dialog.getByRole('alert')).toBeInTheDocument();
 });
+
+it('lets a demo visitor browse every section without changing anything', async () => {
+  const user = userEvent.setup();
+  state.role = 'user';
+  state.api.mockReset();
+  state.api.mockResolvedValue({
+    apiKeys: {
+      data: [
+        { id: '9', attributes: { name: 'Desktop', scopes: ['read'], expiresAt: '2027-01-01' } },
+      ],
+    },
+    pagy: { pages: 2 },
+  });
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <ShelfSettings readOnly />
+    </NextIntlClientProvider>,
+  );
+  for (const section of ['Instance', 'Users'] as const)
+    expect(screen.getByRole('button', { name: section })).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: 'API keys' }));
+  const create = await screen.findByRole('button', { name: 'Create API key' });
+  expect(create).toBeDisabled();
+  for (const button of within(create.closest('fieldset')!).getAllByRole('button'))
+    expect(button).toBeDisabled();
+  await user.click(create);
+  expect(screen.queryByRole('dialog')).toBeNull();
+  // Looking around still works: help opens and pages turn. (user-event skips everything in a
+  // disabled fieldset, while browsers only disable its form controls.)
+  fireEvent.click(screen.getByText(messages.shelf.uploaderInstructions));
+  expect(screen.getByText(messages.shelf.uploaderExample)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: messages.shelf.nextPage }));
+  await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/api_keys?page=2'));
+  expect(state.api.mock.calls.every(([, options]) => !options)).toBe(true);
+});

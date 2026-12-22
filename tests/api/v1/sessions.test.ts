@@ -91,6 +91,43 @@ describe('/api/v1/sessions', () => {
     authMock.getAuthFromRequest.mockResolvedValue({ user: { id: 1n }, session: { token: '' } });
     expect((await GET(new Request('http://local/api/v1/sessions'))).status).toBe(200);
   });
+  it('shows demo visitors made-up devices and never a real address', async () => {
+    vi.stubEnv('DEMO_ACCOUNT', 'demo');
+    try {
+      prismaMock.session.count.mockResolvedValue(0);
+      prismaMock.session.findMany.mockResolvedValue([]);
+      const list = async (role: number) => {
+        authMock.getAuthFromRequest.mockResolvedValue({
+          user: { id: 7n, role },
+          session: { id: 42n, token: 'real', ip_address: '8.8.4.4', user_agent: 'Real browser' },
+        });
+        const response = await GET(new Request('http://local/api/v1/sessions?query=8.8&page=2'));
+        return response.json();
+      };
+      const body = await list(0);
+      expect(prismaMock.session.findMany).not.toHaveBeenCalled();
+      expect(JSON.stringify(body)).not.toMatch(/8\.8\.4\.4|Real browser/);
+      expect(body.pagy.pages).toBe(1);
+      const devices = body.sessions.data.map(
+        (item: { attributes: { ipAddress: string; isCurrent: boolean } }) => item.attributes,
+      );
+      expect(devices.map((device: { isCurrent: boolean }) => device.isCurrent)).toEqual([
+        true,
+        false,
+        false,
+      ]);
+      // Only addresses reserved for documentation.
+      for (const { ipAddress } of devices)
+        expect(ipAddress).toMatch(/^(192\.0\.2|198\.51\.100|203\.0\.113)\.\d+$/);
+      // Administrators, and accounts outside a demo, still see their real devices.
+      expect((await list(1)).sessions.data).toEqual([]);
+      vi.stubEnv('DEMO_ACCOUNT', '');
+      expect((await list(0)).sessions.data).toEqual([]);
+      expect(prismaMock.session.findMany).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
   it.each([[['current', 'other']], [['other', 'current']]])(
     'keeps the current session first for listing order %j',
     async (tokens) => {

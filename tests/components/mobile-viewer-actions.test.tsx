@@ -53,6 +53,7 @@ vi.mock('@/components/shelf/FilePreview', () => ({
     <div>
       <video />
       <audio />
+      <div role="slider" aria-label="Progress" aria-valuenow={0} tabIndex={0} />
       <object />
       <a href="/file">native link</a>
       <button>native control</button>
@@ -204,7 +205,7 @@ it('does not navigate a single image or show existing-link actions on an unshare
   expect(screen.queryByText('stopSharing')).toBeNull();
   expect(screen.queryByText('preview')).toBeNull();
 });
-it('swipes non-image media in both directions and ignores native controls, cancelled, vertical, slow and multitouch gestures', () => {
+it('swipes non-image media in both directions and ignores playback controls, cancelled, vertical, slow and multitouch gestures', () => {
   const { container, props } = setup({ file: { ...file, kind: 'video', mime: 'video/mp4' } });
   const stage = container.querySelector('.mobile-viewer-other-media')!;
   const down = (x = 100, y = 100, id = 1, target: Element = stage, button = 0) =>
@@ -220,7 +221,7 @@ it('swipes non-image media in both directions and ignores native controls, cance
   props.onNavigate.mockClear();
   down(100, 100, 1, stage, 2);
   up(0);
-  for (const tag of ['video', 'audio', 'object', 'a', 'button', 'input']) {
+  for (const tag of ['video', 'audio', 'object', 'a', 'button', 'input', '[role=slider]']) {
     down(100, 100, 1, stage.querySelector(tag)!);
     up(0);
   }

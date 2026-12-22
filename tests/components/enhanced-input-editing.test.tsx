@@ -41,6 +41,18 @@ async function action(name: string) {
 }
 
 describe('enhanced input text editing', () => {
+  it('offers no editing menu on a field that is switched off', () => {
+    const { rerender } = render(<EnhancedInput aria-label="Text" defaultValue="abc" isDisabled />);
+    open(screen.getByLabelText('Text') as HTMLInputElement);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    rerender(
+      <fieldset disabled>
+        <EnhancedInput aria-label="Text" defaultValue="abc" />
+      </fieldset>,
+    );
+    open(screen.getByLabelText('Text') as HTMLInputElement);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
   it('selects all, copies, cuts and pastes over a selection and reports the new value', async () => {
     const changes: string[] = [];
     render(

@@ -85,6 +85,7 @@ export function Library({
             <CollectionTools
               shared={Boolean(activeCollection?.shared)}
               busy={Boolean(collectionSharingOperation)}
+              deleteLocked={uploads.readOnly}
               triggerRef={shareTrigger}
               onCopy={() => void sharing.copyCollectionShare()}
               onSettings={() => setShareOpen(true)}
@@ -94,9 +95,10 @@ export function Library({
             />
           )}
         </div>
-        {!uploads.readOnly && <LibraryUploadCard collectionId={collectionId} />}
+        <LibraryUploadCard collectionId={collectionId} />
         <SelectionBar
           count={selected.length}
+          deleteLocked={uploads.readOnly}
           onSelectLoaded={() => setSelected(files.map((f) => f.id))}
           onOrganize={() => {
             setViewed(null);
@@ -154,6 +156,7 @@ export function Library({
           mobile={mobile}
           action={action}
           busy={busy}
+          deleteLocked={uploads.readOnly}
           sharingOperation={fileActions.sharingOperation}
           savingCover={fileActions.savingCover}
           coverTarget={fileActions.coverTarget}

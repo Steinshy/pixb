@@ -134,14 +134,18 @@ it('keeps upload usable before quota loads and hides an empty header control', (
   expect(view.container).toBeEmptyDOMElement();
 });
 
-it('leaves out the upload button and storage details when files cannot be added', () => {
+it('switches the upload button off but keeps storage details when files cannot be added', () => {
   state.quota = quota(100, 1000);
   state.readOnly = true;
   try {
     const view = render(tree({ collection: 'summer' }));
-    expect(view.container).toBeEmptyDOMElement();
+    const upload = screen.getByRole('button', { name: messages.shelf.upload });
+    expect(upload).toBeDisabled();
+    fireEvent.click(upload);
+    expect(state.choose).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: /Your storage: / })).toBeEnabled();
     view.rerender(tree({ header: true }));
-    expect(view.container).toBeEmptyDOMElement();
+    expect(screen.getByRole('button', { name: /Your storage: / })).toBeEnabled();
   } finally {
     state.readOnly = false;
   }

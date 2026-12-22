@@ -291,7 +291,7 @@
       transform: translate(calc(var(--photo-x) * 1.22), calc(var(--photo-y) - 4%))
         rotate(calc(var(--photo-angle) * 1.15));
     }
-    .drop-card:hover .drop-icon {
+    .drop-card:enabled:hover .drop-icon {
       transform: rotate(-3deg) translateY(-2px);
     }
     .drop-icon {

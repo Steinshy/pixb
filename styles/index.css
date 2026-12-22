@@ -12,6 +12,7 @@
 @import './fonts.css';
 @import './mobile-navigation.css';
 @import './mobile-viewer.css';
+@import './media-player.css';
 @source '../app/**/*.{ts,tsx}';
 @source '../components/**/*.{ts,tsx}';
 @source '../lib/**/*.{ts,tsx}';

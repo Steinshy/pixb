@@ -460,8 +460,8 @@ Demo mode turns an instance into a sandbox that anyone can try with one click. R
 
 Visitors then go straight into that account's library, with no sign-in page; as administrator, sign in at `/login`. Every visitor shares that one account, so in demo mode:
 
-- The demo is browse-only: visitors can search, open, favorite, organize and delete files, but not upload. To let them upload, add `DEMO_UPLOADS=true`, and give the account a small storage quota and a small per-file limit first: everything one visitor uploads, every other visitor sees until the next reset.
-- Visitors can't change its profile, password, passkeys, two-factor sign-in, API keys or devices, and Settings and Sign out are hidden. Administrators keep everything.
+- The demo is browse-only: visitors can search, open, favorite, organize and share files, but not upload or delete them. To let them do both, add `DEMO_UPLOADS=true`, and give the account a small storage quota and a small per-file limit first: everything one visitor uploads, every other visitor sees until the next reset.
+- Visitors can't change its profile, password, passkeys, two-factor sign-in, API keys or devices. They see every setting, administration included, but greyed out, with made-up devices, users and mail server. Sign out is off too. Administrators keep everything.
 - A share link opens the demo first, so it can't be used to host files for people outside it.
 - Theme and language choices stay in each visitor's browser.
 

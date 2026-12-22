@@ -77,7 +77,8 @@ function RecipientViewer({ file }: { file: LibraryFile }) {
               <div className="recipient-stage">
                 <FilePreview file={file} onReady={ready} />
               </div>
-              {canFullscreen && (
+              {/* Videos bring their own fullscreen button, and music has nothing to enlarge. */}
+              {canFullscreen && file.kind !== 'video' && file.kind !== 'audio' && (
                 <div className="recipient-tools recipient-tools-end">{fullscreenControl}</div>
               )}
             </>

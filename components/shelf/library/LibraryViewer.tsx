@@ -26,6 +26,7 @@ export function LibraryViewer({
   mobile,
   action,
   busy,
+  deleteLocked,
   sharingOperation,
   savingCover,
   coverTarget,
@@ -41,6 +42,8 @@ export function LibraryViewer({
   mobile: boolean;
   action: LibraryAction;
   busy: boolean;
+  /** Deleting is switched off, as in a browse-only demo. */
+  deleteLocked: boolean;
   sharingOperation: 'copy' | 'revoke' | null;
   savingCover: boolean;
   coverTarget: { collection: LibraryCollection; file: LibraryFile; isCover: boolean } | null;
@@ -74,6 +77,7 @@ export function LibraryViewer({
   if (mobile)
     return (
       <MobileLibraryViewer
+        deleteLocked={deleteLocked}
         inactive={!!action}
         file={viewed}
         previousFile={files[(index - 1 + files.length) % files.length]}
@@ -159,7 +163,7 @@ export function LibraryViewer({
               </TextButton>
             </>
           )}
-          <TextButton onClick={() => onAction('delete')}>
+          <TextButton disabled={deleteLocked} onClick={() => onAction('delete')}>
             <Trash2 size={14} />
             {tc('delete')}
           </TextButton>

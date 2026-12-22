@@ -125,7 +125,8 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
 
     const handleContextMenu = useCallback(
       (e: React.MouseEvent) => {
-        if (!showContextMenu) return;
+        // A field switched off, by itself or by its form, must not be cut from or pasted into.
+        if (!showContextMenu || inputRef.current?.matches(':disabled')) return;
 
         e.preventDefault();
         e.stopPropagation();

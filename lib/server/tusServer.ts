@@ -13,7 +13,7 @@ import { getTusUploadPath, ensureTusUploadDir } from '@/lib/server/tusStorage';
 import { createMediaFromPath } from '@/lib/server/medias/create';
 import { checkUserQuotaSnapshot } from '@/lib/server/medias/quota';
 import { assertStorageCapacity, storageFailure } from '@/lib/server/storageStatus';
-import { demoUploadsLocked } from '@/lib/server/demo';
+import { demoBrowseOnly } from '@/lib/server/demo';
 type TusRequest = Parameters<NonNullable<ServerOptions['onUploadCreate']>>[0];
 // FileStore's default writer replaces filesystem errors with a generic error.
 // Preserve the actual cause so disk-full/permission failures remain actionable,
@@ -141,7 +141,7 @@ export async function getTusServer(): Promise<Server> {
     onUploadCreate: async (req, upload) => {
       const user = await owner(req),
         settings = await getInstanceSettings();
-      if (demoUploadsLocked(user)) throw { status_code: 403, body: 'Uploads are off in the demo' };
+      if (demoBrowseOnly(user)) throw { status_code: 403, body: 'Uploads are off in the demo' };
       if (!upload.size || !Number.isSafeInteger(upload.size))
         throw { status_code: 422, body: 'Invalid file size' };
       if (settings.maxUploadSize > 0 && upload.size > settings.maxUploadSize * 1024 * 1024)

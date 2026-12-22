@@ -5,12 +5,15 @@ import { ActionButton, IconButton, TextButton } from '@/components/ui/ShelfButto
 
 export function SelectionBar({
   count,
+  deleteLocked,
   onSelectLoaded,
   onOrganize,
   onDelete,
   onClear,
 }: {
   count: number;
+  /** Deleting is switched off, as in a browse-only demo. */
+  deleteLocked: boolean;
   onSelectLoaded: () => void;
   onOrganize: () => void;
   onDelete: () => void;
@@ -26,7 +29,7 @@ export function SelectionBar({
           <Layers size={15} />
           {t('organize')}
         </ActionButton>
-        <ActionButton onClick={onDelete}>
+        <ActionButton disabled={deleteLocked} onClick={onDelete}>
           <Trash2 size={15} />
           {t('deleteFiles', { count })}
         </ActionButton>

@@ -2,6 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import { BookOpen, Star } from 'lucide-react';
+import { REPOSITORY_URL } from '@/lib/utils/links';
 import { PixbMark } from './Brand';
 
 export function SiteFooter({ className = '' }: { className?: string }) {
@@ -9,12 +10,7 @@ export function SiteFooter({ className = '' }: { className?: string }) {
   return (
     <footer className={`site-footer ${className}`}>
       <nav className="footer-links" aria-label={t('footerLinks')}>
-        <a
-          href="https://github.com/Vulptik/pixb"
-          target="_blank"
-          rel="noreferrer"
-          title={t('starOnGitHubTitle')}
-        >
+        <a href={REPOSITORY_URL} target="_blank" rel="noreferrer" title={t('starOnGitHubTitle')}>
           <Star size={14} aria-hidden="true" />
           <span>{t('starOnGitHub')}</span>
         </a>

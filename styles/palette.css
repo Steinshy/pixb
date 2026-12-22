@@ -40,6 +40,11 @@
   --toast: #403528;
   --flower: #c7ad7f;
   --raised: #fffcf6;
+  --track: #d3cbbc;
+  --track-loaded: #c0b49f;
+  /* The same line drawn on a panel instead of a raised surface. */
+  --track-on-panel: #cdc3b1;
+  --track-loaded-on-panel: #b5a88f;
   --glass: #fffcf2ed;
   --drop-overlay: #f5f2ebf5;
   --on-accent: #fffaf1;
@@ -65,6 +70,10 @@
   --toast: #f2c077;
   --flower: #695333;
   --raised: #24211c;
+  --track: #4a443a;
+  --track-loaded: #62594b;
+  --track-on-panel: #3f3a32;
+  --track-loaded-on-panel: #5d5548;
   --glass: #1d1b17ed;
   --drop-overlay: #151310f5;
   --on-accent: #272015;

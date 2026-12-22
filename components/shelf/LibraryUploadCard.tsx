@@ -16,6 +16,7 @@ export function LibraryUploadCard({ collectionId }: { collectionId?: string }) {
       className="drop-card library-drop-zone"
       aria-label={t(uploads.dragging ? 'releaseToUpload' : 'drop')}
       aria-describedby={hintId}
+      disabled={uploads.readOnly}
       onClick={() => uploads.choose(collectionId)}
     >
       <span className="drop-icon" aria-hidden="true">

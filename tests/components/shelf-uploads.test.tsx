@@ -189,10 +189,10 @@ describe('persistent shelf upload queue', () => {
     expect(state.created).not.toHaveBeenCalled();
     expect(state.files).toEqual([]);
   });
-  it('welcomes a read-only visitor without offering an upload', () => {
+  it('welcomes a read-only visitor with uploading switched off', () => {
     state.path = '/welcome';
     render(<Tree welcome readOnly />);
-    expect(screen.queryByRole('button', { name: messages.shelf.welcomeUpload })).toBeNull();
+    expect(screen.getByRole('button', { name: messages.shelf.welcomeUpload })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: messages.shelf.welcomeExplore }));
     expect(state.replace).toHaveBeenCalledWith('/');
   });

@@ -29,7 +29,7 @@ import {
   demoLockedResponse,
   findDemoUser,
   isDemoLocked,
-  demoUploadsLocked,
+  demoBrowseOnly,
   shareLinksOpen,
 } from '@/lib/server/demo';
 import { Prisma } from '@prisma/client';
@@ -75,18 +75,18 @@ describe('demo configuration', () => {
 
   it('keeps a demo browse-only unless DEMO_UPLOADS is exactly true', () => {
     process.env.DEMO_UPLOADS = 'false';
-    expect(demoUploadsLocked({ role: 0 })).toBe(false);
+    expect(demoBrowseOnly({ role: 0 })).toBe(false);
     process.env.DEMO_ACCOUNT = 'demo';
     delete process.env.DEMO_UPLOADS;
-    expect(demoUploadsLocked({ role: 0 })).toBe(true);
+    expect(demoBrowseOnly({ role: 0 })).toBe(true);
     for (const value of ['', 'false', 'yes', 'TRUE', '1']) {
       process.env.DEMO_UPLOADS = value;
-      expect(demoUploadsLocked({ role: 0 })).toBe(true);
+      expect(demoBrowseOnly({ role: 0 })).toBe(true);
     }
     process.env.DEMO_UPLOADS = 'true';
-    expect(demoUploadsLocked({ role: 0 })).toBe(false);
+    expect(demoBrowseOnly({ role: 0 })).toBe(false);
     delete process.env.DEMO_UPLOADS;
-    expect(demoUploadsLocked({ role: 1 })).toBe(false);
+    expect(demoBrowseOnly({ role: 1 })).toBe(false);
   });
 
   it('answers a locked change with a plain forbidden error', async () => {

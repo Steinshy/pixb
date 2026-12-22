@@ -8,6 +8,7 @@ import {
   apiKeyHasScope,
   type ApiKeyScope,
 } from '@/lib/server/auth';
+import { demoBrowseOnly } from '@/lib/server/demo';
 import { deleteMediaFiles } from '@/lib/server/medias/storage';
 import { generateUniqueMediaUid } from '@/lib/server/medias/uid';
 import { rebuildUserCache } from '@/lib/server/medias/cache';
@@ -25,6 +26,11 @@ export class LibraryError extends Error {
   }
 }
 export async function libraryAuth(request: Request, scope: ApiKeyScope = 'read') {
+  const user = await libraryUser(request, scope);
+  if (scope === 'delete' && demoBrowseOnly(user)) throw new LibraryError('forbidden', 403);
+  return user;
+}
+async function libraryUser(request: Request, scope: ApiKeyScope) {
   if (request.headers.has('authorization')) {
     const key = await getApiKeyFromRequest(request);
     if (!key?.user || !key.apiKey) throw new LibraryError('unauthorized', 401);

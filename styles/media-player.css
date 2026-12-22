@@ -1,0 +1,403 @@
+/* The player for videos and music. Hover, focus and press feedback comes from interactions.css;
+   the rules here only reveal and move things. */
+.media-player {
+  --player-button: 2rem;
+  --player-inset: 0.75rem;
+  position: relative;
+  min-width: 0;
+}
+.media-player-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-compact);
+  width: 100%;
+  padding: var(--space-compact) 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: var(--space-surface);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-small);
+}
+.media-player .icon-button {
+  position: relative;
+  flex: none;
+  width: var(--player-button);
+  height: var(--player-button);
+  /* Touch screens get an invisible area around it instead of a bigger button. */
+  min-width: 0;
+  min-height: 0;
+  color: inherit;
+}
+.media-player .icon-button > svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  overflow: visible;
+}
+
+/* Video: the bar floats over the picture and leaves while it plays. */
+.media-player-video {
+  display: flex;
+  justify-content: center;
+  width: fit-content;
+  min-width: min(20rem, 100%);
+  max-width: 100%;
+}
+.media-player-video > video {
+  display: block;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.media-player-dock {
+  position: absolute;
+  inset: auto var(--player-inset) var(--player-inset);
+  max-width: 60rem;
+  margin-inline: auto;
+  container: player / inline-size;
+}
+.media-player-video[data-resting],
+.media-player-video[data-resting] > video {
+  cursor: none;
+}
+.media-player-video[data-resting]
+  > .media-player-dock:not(:hover):not(:has(:focus-visible, [data-dragging])) {
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+}
+.media-player-note {
+  position: absolute;
+  inset: var(--player-inset) var(--player-inset) auto;
+  width: fit-content;
+  margin-inline: auto;
+  padding: var(--space-compact) var(--space-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--field-radius);
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-small);
+}
+.media-player-video:fullscreen {
+  width: 100%;
+  height: 100%;
+}
+.media-player-video:fullscreen > video {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+}
+
+/* Music has nothing to look at, so its panel is the player: one flat line, no card inside. */
+.audio-preview {
+  width: 100%;
+  padding: 1.75rem 1.5rem;
+}
+.file-preview:has(> .audio-preview),
+.viewer-media-stage:has(.audio-preview) {
+  min-height: 0;
+}
+/* The arrows to the other files sit at both ends of the panel. */
+.viewer-media-stage .audio-preview {
+  padding-inline: 4.5rem;
+}
+.recipient-stage:has(.audio-preview) {
+  height: auto;
+}
+.media-player-audio {
+  --track: var(--track-on-panel);
+  --track-loaded: var(--track-loaded-on-panel);
+  container: player / inline-size;
+}
+.media-player-audio > .media-player-bar {
+  --player-play: 3rem;
+  --player-play-icon: 1rem;
+  gap: 0.875rem;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.media-player-line {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+}
+/* The volume button pads its icon: pull it back so the icon ends where the line does. */
+.media-player-line > .media-volume {
+  margin-inline: -4px -7px;
+}
+/* Phones: a play button for the thumb, with the line under it. */
+@container player (max-width: 30rem) {
+  .media-player-audio > .media-player-bar {
+    --player-play: 4.5rem;
+    --player-play-icon: 1.625rem;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+  .media-player-line {
+    width: 100%;
+  }
+}
+
+/* Play and pause trade places; a thin arc turns around them while waiting for data. */
+.media-play {
+  position: relative;
+  flex: none;
+}
+.media-player .media-play > .icon-button {
+  width: var(--player-play, var(--player-button));
+  height: var(--player-play, var(--player-button));
+  border-radius: 50%;
+  background: var(--tint);
+  color: var(--accent);
+}
+.media-player .media-play svg {
+  grid-area: 1 / 1;
+  width: var(--player-play-icon, 0.8125rem);
+  height: var(--player-play-icon, 0.8125rem);
+  fill: currentColor;
+}
+.media-play .lucide-pause,
+.media-play [data-playing] .lucide-play {
+  opacity: 0;
+  transform: scale(0.6);
+}
+.media-play [data-playing] .lucide-pause {
+  opacity: 1;
+  transform: none;
+}
+.media-play-waiting {
+  position: absolute;
+  inset: -1px;
+  border: 2px solid transparent;
+  border-top-color: var(--accent);
+  border-right-color: var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+.media-play-waiting[data-waiting] {
+  opacity: 1;
+}
+
+.media-player-audio .media-play > .icon-button {
+  background: var(--raised);
+}
+
+/* The line to drag. */
+.media-slider {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 1.375rem;
+  border-radius: 6px;
+  cursor: pointer;
+  touch-action: none;
+}
+.media-progress {
+  flex: 1;
+  min-width: 2.5rem;
+}
+.media-player-video .media-progress {
+  margin-inline: 0.375rem;
+}
+.media-slider-line {
+  position: relative;
+  width: 100%;
+  height: 3px;
+  border-radius: 3px;
+  background: var(--track);
+}
+.media-slider:is(:hover, [data-dragging]) > .media-slider-line {
+  height: 5px;
+}
+.media-slider-loaded,
+.media-slider-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+}
+.media-slider-loaded {
+  width: calc(var(--loaded) * 100%);
+  background: var(--track-loaded);
+}
+.media-slider-fill {
+  width: calc(var(--value) * 100%);
+  background: var(--accent);
+}
+.media-slider-knob {
+  position: absolute;
+  top: 50%;
+  left: calc(var(--value) * 100%);
+  width: 0.75rem;
+  height: 0.75rem;
+  margin: -0.375rem;
+  border-radius: 50%;
+  background: var(--accent);
+  transform: scale(0);
+}
+.media-slider:is(:hover, :focus-visible, [data-dragging]) .media-slider-knob {
+  transform: none;
+}
+.media-slider-label {
+  position: absolute;
+  bottom: calc(50% + 1.6875rem);
+  left: calc(var(--spot) * 100%);
+  padding: 2px 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--heading);
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  pointer-events: none;
+}
+.media-player-audio .media-slider-label {
+  bottom: calc(50% + 0.75rem);
+}
+.media-slider:is(:focus-visible, [data-dragging]) .media-slider-label {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (hover: hover) {
+  .media-slider:hover .media-slider-label,
+  .media-volume:hover .media-slider-label {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+.media-time {
+  flex: none;
+  margin-block: calc(-1 * var(--space-compact));
+  padding: var(--space-compact);
+  border-radius: 6px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+@container player (max-width: 26rem) {
+  .media-time-total {
+    display: none;
+  }
+}
+
+/* Volume: the slider unfolds to the left, so the button never moves under the pointer. */
+.media-volume {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: center;
+}
+.media-volume svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.media-volume-slider {
+  width: 0;
+  opacity: 0;
+}
+.media-volume:is(:hover, :has(:focus-visible, [data-dragging])) > .media-volume-slider {
+  width: 5rem;
+  margin-left: 2px;
+  padding-inline: 0.5rem;
+  opacity: 1;
+}
+.media-volume-off {
+  transform: scale(0.6);
+  transform-origin: 18.5px 12px;
+  opacity: 0;
+}
+[data-level='off'] > .media-volume-off {
+  transform: none;
+  opacity: 1;
+}
+[data-level='off'] > .media-volume-near,
+:is([data-level='off'], [data-level='low']) > .media-volume-far {
+  opacity: 0;
+}
+
+/* Touch: phones have volume buttons, and fingers need more room than the drawing shows. */
+@media (hover: none) and (pointer: coarse) {
+  .media-volume {
+    display: none;
+  }
+  .media-player .icon-button::after,
+  .media-progress::before {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+  .media-progress::before {
+    inset: -11px 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .media-player-dock {
+    transition:
+      opacity var(--motion-disclosure) var(--motion-ease),
+      transform var(--motion-disclosure) var(--motion-ease);
+  }
+  .media-play svg,
+  .media-volume path {
+    transition:
+      opacity var(--motion-surface) var(--motion-ease),
+      transform var(--motion-disclosure) var(--motion-ease);
+  }
+  .media-slider-line {
+    transition: height var(--motion-surface) var(--motion-ease);
+  }
+  .media-slider-loaded {
+    transition: width var(--motion-disclosure) var(--motion-ease);
+  }
+  .media-slider-knob,
+  .media-slider-label {
+    transition:
+      opacity var(--motion-surface) var(--motion-ease),
+      transform var(--motion-surface) var(--motion-ease);
+  }
+  .media-volume-slider {
+    transition:
+      width var(--motion-viewer) var(--motion-ease),
+      margin var(--motion-viewer) var(--motion-ease),
+      padding var(--motion-viewer) var(--motion-ease),
+      opacity var(--motion-surface) var(--motion-ease),
+      var(--state-transition);
+  }
+  /* A wheel notch or key press glides; a drag stays under the pointer. */
+  .media-volume-slider:not([data-dragging])
+    :is(.media-slider-fill, .media-slider-knob, .media-slider-label) {
+    transition:
+      width var(--motion-surface) var(--motion-ease),
+      left var(--motion-surface) var(--motion-ease),
+      opacity var(--motion-surface) var(--motion-ease),
+      transform var(--motion-surface) var(--motion-ease);
+  }
+  /* The delay hides hiccups too short to matter. */
+  .media-play-waiting {
+    transition: opacity var(--motion-surface) var(--motion-ease);
+  }
+  .media-play-waiting[data-waiting] {
+    transition-delay: var(--motion-disclosure);
+    animation: media-play-turn 1.1s linear infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .media-play-waiting[data-waiting] {
+    animation: pixb-loader-calm 2.8s ease-in-out infinite;
+  }
+}
+@keyframes media-play-turn {
+  to {
+    transform: rotate(1turn);
+  }
+}

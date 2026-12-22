@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { usePlayback } from '@/lib/hooks/usePlayback';
 import type { MediaDisplayFile } from '@/types/library';
 import { FileIcon } from './FileThumbnail';
+import { AudioPlayer, VideoPlayer } from './player/MediaPlayer';
 
 export { FileIcon, FileThumbnail, PreviewThumbnail } from './FileThumbnail';
 export function FilePreview({
@@ -73,7 +74,8 @@ function FilePreviewContent({
   const busy = loading && !waiting;
   return (
     <div className="file-preview" aria-busy={busy} data-loading={busy || undefined}>
-      {busy && (
+      {/* Music shows it is loading on its own play button. */}
+      {busy && file.kind !== 'audio' && (
         <div className="media-loading" role="status" aria-label={t('loading')}>
           <LoadingMark size={32} />
         </div>
@@ -111,11 +113,9 @@ function FilePreviewContent({
             />
           </div>
         ) : (
-          <video
-            ref={video}
-            controls
-            preload="metadata"
-            playsInline
+          <VideoPlayer
+            media={video}
+            name={file.name}
             poster={file.links.poster || undefined}
             src={videoSource ?? undefined}
             onLoadedMetadata={(event) =>
@@ -124,31 +124,25 @@ function FilePreviewContent({
                 height: event.currentTarget.videoHeight,
               })
             }
-            onLoadedData={() => setLoading(false)}
-            onWaiting={() => setLoading(true)}
-            onPlaying={() => setLoading(false)}
-            onCanPlay={() => setLoading(false)}
+            onReady={() => setLoading(false)}
             onError={fail}
           >
             {t('playbackFallback')}
-          </video>
+          </VideoPlayer>
         )
       ) : !failed && file.kind === 'audio' ? (
         <div className="audio-preview">
-          <FileIcon kind="audio" size={55} />
-          <audio
-            ref={audio}
-            controls
-            preload="metadata"
+          <AudioPlayer
+            media={audio}
+            name={file.name}
             src={file.links.original}
+            loading={loading}
             onLoadedMetadata={() => ready()}
-            onWaiting={() => setLoading(true)}
-            onPlaying={() => setLoading(false)}
-            onCanPlay={() => setLoading(false)}
+            onReady={() => setLoading(false)}
             onError={fail}
           >
             {t('playbackFallback')}
-          </audio>
+          </AudioPlayer>
         </div>
       ) : file.links.preview && !failed ? (
         <div className="pdf-preview">

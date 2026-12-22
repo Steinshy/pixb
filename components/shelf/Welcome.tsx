@@ -30,20 +30,19 @@ export function Welcome() {
       </h1>
       <p className="welcome-intro">{t('welcomeHint')}</p>
       <div className="welcome-actions">
-        {!uploads.readOnly && (
-          <ActionButton
-            primary
-            onClick={() => {
-              // Keep the native picker inside the click gesture. The upload provider
-              // and its input survive navigation between these authenticated pages.
-              uploads.choose();
-              router.replace('/');
-            }}
-          >
-            <Plus size={17} />
-            {t('welcomeUpload')}
-          </ActionButton>
-        )}
+        <ActionButton
+          primary
+          disabled={uploads.readOnly}
+          onClick={() => {
+            // Keep the native picker inside the click gesture. The upload provider
+            // and its input survive navigation between these authenticated pages.
+            uploads.choose();
+            router.replace('/');
+          }}
+        >
+          <Plus size={17} />
+          {t('welcomeUpload')}
+        </ActionButton>
         <TextButton onClick={() => router.replace('/')}>
           {t('welcomeExplore')}
           <ArrowRight size={16} />

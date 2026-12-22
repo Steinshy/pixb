@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import type { MediaDisplayFile } from '@/types/library';
 import { FilePreview } from '../FilePreview';
 
-/** Leave native playback and document gestures to their own controls. */
+/** Leave playback and document gestures to their own controls. */
 export function SwipeMedia({
   file,
   onNavigate,
@@ -18,7 +18,10 @@ export function SwipeMedia({
       className="mobile-viewer-other-media"
       onPointerDown={(event) => {
         if (event.button !== 0) return;
-        if ((event.target as HTMLElement).closest('button,a,video,audio,object,input')) return;
+        if (
+          (event.target as HTMLElement).closest('button,a,video,audio,object,input,[role="slider"]')
+        )
+          return;
         if (start.current) {
           start.current = null;
           return;

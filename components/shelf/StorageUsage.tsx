@@ -32,7 +32,7 @@ export function StorageUploadControl({
     dragging: usage.dragging,
   });
 
-  if (usage.readOnly || (header && !quota)) return null;
+  if (header && !quota) return null;
   const liquidStyle = {
     '--liquid-y': `${44 - level * 44}px`,
     '--projected-y': `${44 - projectedLevel * 44}px`,
@@ -47,6 +47,7 @@ export function StorageUploadControl({
           aria-label={shelf('upload')}
           title={shelf('upload')}
           aria-describedby={quota ? `${id}-summary` : undefined}
+          disabled={usage.readOnly}
           onClick={() => usage.choose(collection)}
           {...liquid.handlers}
           style={liquidStyle}

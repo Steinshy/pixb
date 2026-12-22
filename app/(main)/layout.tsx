@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { headers } from 'next/headers';
 import { getPageAuth } from '@/lib/server/pageAuth';
-import { demoAccount, demoEntry, demoUploadsLocked, isDemoLocked } from '@/lib/server/demo';
+import { demoAccount, demoEntry, demoBrowseOnly, isDemoLocked } from '@/lib/server/demo';
 import { getInitialCollections, getInitialLibraryData } from '@/lib/server/libraryInitialData';
 import { serializeUser } from '@/lib/server/serializers/user';
 import UserProvider from '@/components/providers/UserProvider';
@@ -28,7 +28,7 @@ export default async function MainLayout({ children }: { children: React.ReactNo
     <UserProvider initialUser={serializeUser(auth.user, '')}>
       <ThemeProvider initialTheme={auth.user.theme} persist>
         <OfflineSupport />
-        <ShelfUploads readOnly={demoUploadsLocked(auth.user)}>
+        <ShelfUploads readOnly={demoBrowseOnly(auth.user)}>
           <ShelfShell username={auth.user.username} demo={isDemoLocked(auth.user)}>
             {children}
           </ShelfShell>

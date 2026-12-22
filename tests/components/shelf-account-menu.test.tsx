@@ -120,18 +120,20 @@ it.each([
   await waitFor(() => expect(router.replace).toHaveBeenCalledWith('/login'));
 });
 
-it('offers a shared demo account no settings and no sign-out, only its preferences', async () => {
+it('offers a shared demo account its settings, with sign-out switched off', async () => {
   const user = userEvent.setup();
   render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <AccountMenu username="demo" demo />
     </NextIntlClientProvider>,
   );
-  const trigger = screen.getByRole('button', { name: 'Account menu' });
-  // Wider screens hide this trigger, since the top bar already holds the preferences.
-  expect(trigger).toHaveAttribute('data-demo', 'true');
-  await user.click(trigger);
-  expect(screen.queryByRole('menuitem', { name: 'Settings' })).toBeNull();
-  expect(screen.queryByRole('menuitem', { name: messages.shelf.logout })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Account menu' }));
+  expect(screen.getByRole('menuitem', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+  const fetchMock = vi.fn();
+  vi.stubGlobal('fetch', fetchMock);
+  const signOut = screen.getByRole('menuitem', { name: messages.shelf.logout });
+  expect(signOut).toBeDisabled();
+  fireEvent.click(signOut);
+  expect(fetchMock).not.toHaveBeenCalled();
   expect(screen.getByRole('group', { name: messages.shelf.preferences })).toBeTruthy();
 });

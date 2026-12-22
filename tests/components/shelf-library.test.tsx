@@ -556,7 +556,7 @@ describe('new library interactions', () => {
     expect(state.choose).toHaveBeenCalledWith(undefined);
     expect(screen.getAllByRole('button', { name: messages.shelf.drop })).toHaveLength(1);
   });
-  it('explains an empty browse-only library and collection without offering uploads', async () => {
+  it('explains an empty browse-only library and collection, with uploads switched off', async () => {
     state.readOnly = true;
     state.api.mockImplementation(async (url: string) =>
       url === '/api/v1/collections/3'
@@ -569,7 +569,7 @@ describe('new library interactions', () => {
     await screen.findByRole('heading', { name: messages.shelf.emptyState.libraryTitle });
     expect(screen.getByText(messages.shelf.emptyState.libraryHintBrowse)).toBeInTheDocument();
     expect(screen.queryByText(messages.shelf.emptyState.libraryHint)).toBeNull();
-    expect(screen.queryByRole('button', { name: messages.shelf.drop })).toBeNull();
+    expect(screen.getByRole('button', { name: messages.shelf.drop })).toBeDisabled();
     view.unmount();
     render(tree({ collectionId: '3' }));
     await screen.findByRole('heading', { name: messages.shelf.emptyState.collectionTitle });
@@ -578,7 +578,7 @@ describe('new library interactions', () => {
         messages.shelf.emptyState.collectionHintBrowse.replace('{action}', messages.shelf.organize),
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: messages.shelf.drop })).toBeNull();
+    expect(screen.getByRole('button', { name: messages.shelf.drop })).toBeDisabled();
   });
   it('keeps the upload card available through type and search filters without changing the upload destination', async () => {
     const user = userEvent.setup();
@@ -829,6 +829,19 @@ describe('new library interactions', () => {
     expect(state.refresh).not.toHaveBeenCalled();
     expect(first).toBeChecked();
     expect(second).toBeChecked();
+  });
+  it('switches every delete button off in a browse-only library, and nothing else', async () => {
+    state.readOnly = true;
+    render(tree({ collectionId: '3' }));
+    await screen.findByRole('heading', { name: 'Quiet things' });
+    expect(screen.getByRole('button', { name: 'Delete collection' })).toBeDisabled();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
+    expect(screen.getByRole('button', { name: 'Delete file' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Quiet afternoon.png' }));
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Rename' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(state.api.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
   });
   it('requires confirmation before file deletion', async () => {
     render(tree());

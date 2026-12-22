@@ -1249,16 +1249,17 @@
                 </p>
                 <ul>
                   <li>
-                    The demo is browse-only: visitors can search, open, favorite, organize and
-                    delete files, but not upload. To let them upload, add
+                    The demo is browse-only: visitors can search, open, favorite, organize and share
+                    files, but not upload or delete them. To let them do both, add
                     <code>DEMO_UPLOADS=true</code>, and give the account a small storage quota and a
                     small per-file limit first: everything one visitor uploads, every other visitor
                     sees until the next reset.
                   </li>
                   <li>
                     Visitors can’t change its profile, password, passkeys, two-factor sign-in, API
-                    keys or devices, and Settings and Sign out are hidden. Administrators keep
-                    everything.
+                    keys or devices. They see every setting, administration included, but greyed
+                    out, with made-up devices, users and mail server. Sign out is off too.
+                    Administrators keep everything.
                   </li>
                   <li>
                     A share link opens the demo first, so it can’t be used to host files for people

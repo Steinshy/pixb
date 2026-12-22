@@ -21,12 +21,20 @@ import { ACCOUNT_SECTIONS, ADMIN_SECTIONS } from './settings/types';
 import { useSettingsData } from './settings/useSettingsData';
 import { useSettingsForm } from './settings/useSettingsForm';
 
-export function ShelfSettings({ initialTab }: { initialTab?: string }) {
+export function ShelfSettings({
+  initialTab,
+  readOnly = false,
+}: {
+  initialTab?: string;
+  /** Every setting can be seen, administration included, but none changed, as in a demo. */
+  readOnly?: boolean;
+}) {
   const t = useTranslations('shelf'),
     user = useContext(UserContext),
     router = useRouter(),
     uploads = useShelfUploads();
-  const sections = user?.data?.attributes.role === 'admin' ? ADMIN_SECTIONS : ACCOUNT_SECTIONS;
+  const sections =
+    readOnly || user?.data?.attributes.role === 'admin' ? ADMIN_SECTIONS : ACCOUNT_SECTIONS;
   const data = useSettingsData(initialTab, sections);
   const { section, page, pages, setPage, error, setError, reload } = data;
   const { busy, setBusy, submit } = useSettingsForm(setError);
@@ -59,55 +67,57 @@ export function ShelfSettings({ initialTab }: { initialTab?: string }) {
             <LoadingState />
           ) : !data.loadFailed ? (
             <div className="settings-section-content" key={`${section}:${page}`}>
-              {section === 'account' && (
-                <div className="settings-list settings-account">
-                  <UpdateProfilePicture />
-                  <UpdateProfile />
-                </div>
-              )}
-              {section === 'security' && (
-                <div className="settings-list">
-                  <section className="settings-security-section">
-                    <div className="settings-group-heading">
-                      <h3>{t('password')}</h3>
-                      <p>{t('passwordHint')}</p>
-                    </div>
-                    <UpdatePassword />
-                  </section>
-                  <SecuritySettings />
-                </div>
-              )}
-              {section === 'api' && (
-                <ApiKeysSection
-                  keys={data.keys}
-                  busy={busy}
-                  removing={removal.removing}
-                  onCreate={() => openDialog({ kind: 'key' })}
-                  onRemove={removal.remove}
-                />
-              )}
-              {section === 'sessions' && (
-                <SessionsSection
-                  sessions={data.sessions}
-                  busy={busy}
-                  removing={removal.removing}
-                  onRemove={removal.remove}
-                />
-              )}
-              {section === 'users' && (
-                <UsersSection
-                  users={data.users}
-                  currentUserId={user?.data?.id}
-                  busy={busy}
-                  removing={removal.removing}
-                  onCreate={() => openDialog({ kind: 'user', editing: null })}
-                  onEdit={(editing) => openDialog({ kind: 'user', editing })}
-                  onRemove={removal.remove}
-                />
-              )}
-              {section === 'instance' && data.instance && (
-                <InstanceSection data={data.instance} busy={busy} submit={submit} />
-              )}
+              <fieldset className="settings-fields" disabled={readOnly}>
+                {section === 'account' && (
+                  <div className="settings-list settings-account">
+                    <UpdateProfilePicture />
+                    <UpdateProfile />
+                  </div>
+                )}
+                {section === 'security' && (
+                  <div className="settings-list">
+                    <section className="settings-security-section">
+                      <div className="settings-group-heading">
+                        <h3>{t('password')}</h3>
+                        <p>{t('passwordHint')}</p>
+                      </div>
+                      <UpdatePassword />
+                    </section>
+                    <SecuritySettings />
+                  </div>
+                )}
+                {section === 'api' && (
+                  <ApiKeysSection
+                    keys={data.keys}
+                    busy={busy}
+                    removing={removal.removing}
+                    onCreate={() => openDialog({ kind: 'key' })}
+                    onRemove={removal.remove}
+                  />
+                )}
+                {section === 'sessions' && (
+                  <SessionsSection
+                    sessions={data.sessions}
+                    busy={busy}
+                    removing={removal.removing}
+                    onRemove={removal.remove}
+                  />
+                )}
+                {section === 'users' && (
+                  <UsersSection
+                    users={data.users}
+                    currentUserId={user?.data?.id}
+                    busy={busy}
+                    removing={removal.removing}
+                    onCreate={() => openDialog({ kind: 'user', editing: null })}
+                    onEdit={(editing) => openDialog({ kind: 'user', editing })}
+                    onRemove={removal.remove}
+                  />
+                )}
+                {section === 'instance' && data.instance && (
+                  <InstanceSection data={data.instance} busy={busy} submit={submit} />
+                )}
+              </fieldset>
               {pages > 1 && (
                 <div className="settings-row">
                   <ActionButton disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>

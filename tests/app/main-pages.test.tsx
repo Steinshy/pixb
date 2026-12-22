@@ -48,11 +48,11 @@ it('loads collections and renders Settings and Welcome with their metadata', asy
     searchParams: Promise.resolve({ tab: 'instance' }),
   });
   expect(settingsPage.type).toBe((await import('@/components/shelf/ShelfSettings')).ShelfSettings);
-  expect(settingsPage.props).toEqual({ initialTab: 'instance' });
+  expect(settingsPage.props).toEqual({ initialTab: 'instance', readOnly: false });
   const repeatedTab = await settings.default({
     searchParams: Promise.resolve({ tab: ['security', 'instance'] }),
   });
-  expect(repeatedTab.props).toEqual({ initialTab: 'security' });
+  expect(repeatedTab.props).toEqual({ initialTab: 'security', readOnly: false });
   expect(welcome.default().type).toBe((await import('@/components/shelf/AuthShell')).AuthShell);
   expect(welcome.default().props.children.type).toBe(
     (await import('@/components/shelf/Welcome')).Welcome,

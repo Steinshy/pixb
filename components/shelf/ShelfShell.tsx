@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { Images, Heart, Layers } from 'lucide-react';
 import { useShelfUploads } from './ShelfUploads';
 import { Brand } from './Brand';
+import { DemoBanner } from './DemoBanner';
 import { SiteFooter } from './SiteFooter';
 import { AccountMenu } from './AccountMenu';
 import { ThemeToggle, LocaleToggle } from './AppearanceControls';
@@ -23,7 +24,7 @@ export function ShelfShell({
 }: {
   children: React.ReactNode;
   username: string;
-  /** A shared demo account: say so, and leave out the settings it cannot change. */
+  /** A shared demo account: say so, and switch off signing out. */
   demo?: boolean;
 }) {
   const t = useTranslations('shelf'),
@@ -70,11 +71,7 @@ export function ShelfShell({
           </div>
           <StorageUploadControl collection={collection} />
         </nav>
-        {demo && (
-          <p className="demo-notice" role="note">
-            {t('demoNotice')}
-          </p>
-        )}
+        {demo && <DemoBanner />}
         <StorageNotice />
         <div className="shelf-view" key={path}>
           {children}

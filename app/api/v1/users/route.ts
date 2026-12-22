@@ -4,6 +4,8 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { getAppUrl } from '@/lib/server/appUrl';
 import { buildPagy } from '@/lib/server/pagy';
+import { isDemoVisitor } from '@/lib/server/demo';
+import { DEMO_USERS } from '@/lib/server/demoSamples';
 import { serializeUsers, serializeUser } from '@/lib/server/serializers/user';
 import { parseRoleValue } from '@/lib/server/roles';
 import { validateUserCreate } from '@/lib/server/users/validation';
@@ -16,6 +18,12 @@ export const dynamic = 'force-dynamic';
 const USERS_LIMIT = 10;
 
 export const GET = withAppRouteLogger(async (request: Request) => {
+  if (await isDemoVisitor(request)) {
+    return jsonOk({
+      pagy: buildPagy(DEMO_USERS.length, 1, USERS_LIMIT),
+      users: { data: DEMO_USERS },
+    });
+  }
   const auth = await requireApiAdmin(request);
   if (auth instanceof Response) return auth;
 

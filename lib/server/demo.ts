@@ -26,11 +26,18 @@ export function isDemoLocked(user: { role: number }): boolean {
 }
 
 /**
- * Whether this user may not add files. A public demo is browse-only unless DEMO_UPLOADS=true,
- * since anything one visitor uploads is shown to every other visitor until the next reset.
+ * Whether this user may neither add nor delete files. A public demo is browse-only unless
+ * DEMO_UPLOADS=true, since every visitor sees what another one adds or removes.
  */
-export function demoUploadsLocked(user: { role: number }): boolean {
+export function demoBrowseOnly(user: { role: number }): boolean {
   return isDemoLocked(user) && process.env.DEMO_UPLOADS !== 'true';
+}
+
+/** Whether a demo visitor is asking, who gets samples where an administrator gets real data. */
+export async function isDemoVisitor(request?: Request): Promise<boolean> {
+  if (!demoAccount()) return false;
+  const auth = await getAuthFromRequest(request).catch(() => null);
+  return Boolean(auth?.user && auth.session && isDemoLocked(auth.user));
 }
 
 export function demoLockedResponse(): Response {

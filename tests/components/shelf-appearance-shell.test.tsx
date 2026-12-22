@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   locale: 'en',
   path: '/',
   dragging: false,
+  readOnly: true,
   refresh: vi.fn(),
   setTheme: vi.fn(),
 }));
@@ -26,7 +27,7 @@ vi.mock('@/lib/contexts/ThemeContext', () => ({
   useTheme: () => ({ themeMode: state.theme, setTheme: state.setTheme }),
 }));
 vi.mock('@/components/shelf/ShelfUploads', () => ({
-  useShelfUploads: () => ({ dragging: state.dragging }),
+  useShelfUploads: () => ({ dragging: state.dragging, readOnly: state.readOnly }),
 }));
 vi.mock('@/components/shelf/StorageUsage', () => ({
   StorageNotice: () => <aside>quota notice</aside>,
@@ -142,16 +143,30 @@ describe('shelf navigation', () => {
     render(<ShelfShell username="Ada">content</ShelfShell>);
     expect(document.querySelector('.shelf')).not.toHaveAttribute('data-dragging');
   });
-  it('tells demo visitors where they are and offers no settings', () => {
+  it('tells demo visitors where they are and passes the demo on to the account menu', () => {
     const { rerender } = render(<ShelfShell username="Ada">content</ShelfShell>);
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
+    expect(screen.queryByText('demoTitle')).not.toBeInTheDocument();
     expect(screen.getByText('Ada')).toHaveAttribute('data-demo', 'false');
     rerender(
       <ShelfShell username="demo" demo>
         content
       </ShelfShell>,
     );
-    expect(screen.getByRole('note')).toHaveTextContent('demoNotice');
+    const banner = screen.getByRole('complementary', { name: 'demoTitle' });
+    expect(banner).toHaveTextContent(/demoNotice(?!Uploads)/);
+    expect(screen.getByRole('link', { name: 'demoGetPixb' })).toHaveAttribute(
+      'href',
+      'https://github.com/Vulptik/pixb',
+    );
+    // Only a demo that takes uploads warns about private files.
+    state.readOnly = false;
+    rerender(
+      <ShelfShell username="demo" demo>
+        content
+      </ShelfShell>,
+    );
+    expect(banner).toHaveTextContent('demoNoticeUploads');
+    state.readOnly = true;
     expect(screen.getByText('demo')).toHaveAttribute('data-demo', 'true');
   });
   it('shows welcome content without the main shell', () => {

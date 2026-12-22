@@ -14,7 +14,7 @@ import { useUppyInstance } from './uploads/useUppyInstance';
 const UPLOAD_QUEUE_DISMISS_MS = 2000;
 
 type UploadContext = {
-  /** True when this account may not add files, such as a browse-only demo. */
+  /** True when this account may neither add nor delete files, such as a browse-only demo. */
   readOnly: boolean;
   dragging: boolean;
   choose: (collection?: string) => void;

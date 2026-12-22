@@ -111,7 +111,6 @@ const guarded: [string, () => Promise<Handler>, string][] = [
     async () => (await import('@/app/api/v1/api_keys/[id]/route')).DELETE as Handler,
     'DELETE',
   ],
-  ['device list', async () => (await import('@/app/api/v1/sessions/route')).GET, 'GET'],
   [
     'device sign-out',
     async () => (await import('@/app/api/v1/sessions/[id]/route')).DELETE as Handler,
@@ -245,6 +244,60 @@ describe('what a demo visitor cannot change', () => {
     delete process.env.DEMO_UPLOADS;
     state.auth = admin;
     expect((await POST(upload(), params)).status).toBe(422);
+  });
+
+  it.each([
+    ['instance', async () => import('@/app/api/v1/instance/route')],
+    ['mail', async () => import('@/app/api/v1/settings/smtp/route')],
+    ['users', async () => import('@/app/api/v1/users/route')],
+  ])('%s settings are samples, read from nowhere and never saved', async (_name, load) => {
+    const route = await load();
+    const seen = await route.GET(request('GET'));
+    expect(seen.status).toBe(200);
+    const body = JSON.stringify(await seen.json());
+    // Only example addresses, never a real account or mail server.
+    for (const [address] of body.matchAll(/[\w.]+@[\w.]+/g))
+      expect(address).toMatch(/@example\.com$/);
+    expect(state.touched.filter((use) => use !== 'setting.findMany')).toEqual([]);
+    const { PATCH, PUT, POST } = route as Partial<Record<string, Handler>>;
+    const refused = await (PATCH ?? PUT ?? POST)!(request('POST'), params);
+    expect([401, 403]).toContain(refused.status);
+    // An administrator still gets the real thing.
+    state.auth = admin;
+    const real = await route.GET(request('GET')).catch(() => null);
+    if (real) expect(JSON.stringify(await real.json())).not.toBe(body);
+  });
+
+  it('administration stays closed to regular accounts outside a demo, and to signed-out visitors', async () => {
+    const users = await import('@/app/api/v1/users/route');
+    delete process.env.DEMO_ACCOUNT;
+    expect((await users.GET(request('GET'))).status).toBe(403);
+    process.env.DEMO_ACCOUNT = 'demo';
+    state.auth = null;
+    expect((await users.GET(request('GET'))).status).toBe(401);
+  });
+
+  it.each([
+    ['files', async () => import('@/app/api/v1/medias/[id]/route')],
+    ['collections', async () => import('@/app/api/v1/collections/[id]/route')],
+  ])('%s cannot be deleted, unless the demo allows uploads', async (_name, load) => {
+    const remove = (await load()).DELETE as Handler;
+    const refused = await remove(request('DELETE'), params);
+    expect(refused.status).toBe(403);
+    expect(state.touched).toEqual([]);
+    // Past the guard, the route fails on the stubbed database instead.
+    const allowed = async () => {
+      const response = await remove(request('DELETE'), params).catch(() => null);
+      expect(response?.status).not.toBe(403);
+    };
+    process.env.DEMO_UPLOADS = 'true';
+    await allowed();
+    delete process.env.DEMO_UPLOADS;
+    state.auth = admin;
+    await allowed();
+    delete process.env.DEMO_ACCOUNT;
+    state.auth = member;
+    await allowed();
   });
 
   it('profile and password changes from forms are refused too', async () => {

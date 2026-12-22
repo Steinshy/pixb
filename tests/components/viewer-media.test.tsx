@@ -84,7 +84,7 @@ it('holds the previous media height until the next image is ready', () => {
   expect(stage.style.height).toBe('260px');
 });
 
-it('takes the next picture\'s shape at once when its size is known, before it loads', () => {
+it("takes the next picture's shape at once when its size is known, before it loads", () => {
   let height = 500;
   vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height);
   vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
@@ -158,7 +158,7 @@ it('does not leave cached images in a perpetual loading state', () => {
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
 });
 
-it('shows media loading for metadata and buffering, then restores native playback', () => {
+it('shows media loading for metadata and buffering, then recovers', () => {
   const { container } = render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <FilePreview file={{ ...file, kind: 'video', mime: 'video/mp4' }} />
@@ -214,7 +214,7 @@ it('shows thumbnail feedback until the image arrives and a fallback if it fails'
   expect(container.querySelector('.file-placeholder')).toBeInTheDocument();
 });
 
-it('handles audio metadata, buffering and recovery with native playback controls', () => {
+it('handles audio metadata, buffering and recovery', () => {
   const ready = vi.fn();
   const { container } = render(
     <NextIntlClientProvider locale="en" messages={messages}>
@@ -222,7 +222,10 @@ it('handles audio metadata, buffering and recovery with native playback controls
     </NextIntlClientProvider>,
   );
   const audio = container.querySelector('audio')!;
-  expect(audio).toHaveAttribute('controls');
+  // Loading shows on the play button, not on top of the player; the name is the viewer's to show.
+  expect(screen.getByRole('status', { name: 'Loading…' })).toHaveClass('media-play-waiting');
+  expect(container.querySelector('.media-loading')).not.toBeInTheDocument();
+  expect(screen.queryByText(file.name)).not.toBeInTheDocument();
   fireEvent.loadedMetadata(audio);
   expect(ready).toHaveBeenCalledWith(undefined);
   expect(screen.queryByRole('status')).not.toBeInTheDocument();

@@ -100,16 +100,17 @@ describe('demo pages', () => {
     expect(await readOnly()).toBe(false);
   });
 
-  it('sends demo visitors from Settings back to the library, but not administrators', async () => {
+  it('shows demo visitors view-only settings, but not administrators', async () => {
     const { default: SettingsPage } = await import('@/app/(main)/settings/page');
-    const search = { searchParams: Promise.resolve({ tab: 'security' }) };
+    const settings = async () =>
+      (await SettingsPage({ searchParams: Promise.resolve({ tab: 'security' }) })).props;
     state.auth = member;
-    await expect(SettingsPage(search)).rejects.toThrow('redirect:/');
+    expect(await settings()).toEqual({ initialTab: 'security', readOnly: true });
     state.auth = admin;
-    expect(await SettingsPage(search)).toBeTruthy();
+    expect(await settings()).toEqual({ initialTab: 'security', readOnly: false });
     delete process.env.DEMO_ACCOUNT;
     state.auth = member;
-    expect(await SettingsPage(search)).toBeTruthy();
+    expect(await settings()).toEqual({ initialTab: 'security', readOnly: false });
   });
 
   it('opens a shared link for a signed-out visitor by entering the demo first', async () => {

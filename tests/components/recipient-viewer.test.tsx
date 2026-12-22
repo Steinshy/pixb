@@ -156,7 +156,7 @@ it('keeps a download available if the image fails', () => {
   expect(screen.getByRole('link', { name: 'Download original' })).toBeInTheDocument();
 });
 
-it('resolves video loading, reports dimensions, and preserves native inline controls', () => {
+it('resolves video loading, reports dimensions, and plays inline in the shared player', () => {
   const { container } = setup({ ...file, kind: 'video', mime: 'video/mp4' });
   expect(screen.getByRole('status', { name: 'Loading…' })).toBeInTheDocument();
   const video = container.querySelector('video')!;
@@ -166,7 +166,7 @@ it('resolves video loading, reports dimensions, and preserves native inline cont
   fireEvent.loadedData(video);
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
   expect(screen.getByText('MP4 · 1920 × 1080 · 2 MB')).toBeInTheDocument();
-  expect(video).toHaveAttribute('controls');
+  expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
   expect(video).toHaveAttribute('playsinline');
 });
 
@@ -234,10 +234,34 @@ it('reports a refused fullscreen request for non-image files', async () => {
     configurable: true,
     value: vi.fn().mockRejectedValue(new Error('denied')),
   });
-  const { container } = setup({ ...file, kind: 'video', mime: 'video/mp4' });
+  const { container } = setup({ ...file, kind: 'document', mime: 'application/pdf' });
   expect(container.querySelector('.recipient-tools-end')).toBeInTheDocument();
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Enter fullscreen' })));
   expect(screen.getByText(messages.shelf.viewerFullscreenFailed)).toHaveAttribute('role', 'status');
+});
+
+it('offers a single fullscreen button for a video: the one in its player', () => {
+  vi.spyOn(document, 'fullscreenEnabled', 'get').mockReturnValue(true);
+  Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+    configurable: true,
+    value: vi.fn(),
+  });
+  const { container } = setup({ ...file, kind: 'video', mime: 'video/mp4' });
+  expect(container.querySelector('.media-player')).toContainElement(
+    screen.getByRole('button', { name: 'Enter fullscreen' }),
+  );
+  expect(container.querySelector('.recipient-tools')).not.toBeInTheDocument();
+});
+
+it('offers no fullscreen for music', () => {
+  vi.spyOn(document, 'fullscreenEnabled', 'get').mockReturnValue(true);
+  Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+    configurable: true,
+    value: vi.fn(),
+  });
+  setup({ ...file, kind: 'audio', mime: 'audio/ogg' });
+  expect(screen.getByRole('button', { name: 'Play' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Enter fullscreen' })).not.toBeInTheDocument();
 });
 
 it('describes files of an unknown type and ignores readiness without dimensions', () => {

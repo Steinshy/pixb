@@ -7,6 +7,7 @@ import { CollectionShareMenu } from '../CollectionShareMenu';
 export function CollectionTools({
   shared,
   busy,
+  deleteLocked,
   triggerRef,
   onCopy,
   onSettings,
@@ -16,6 +17,8 @@ export function CollectionTools({
 }: {
   shared: boolean;
   busy: boolean;
+  /** Deleting is switched off, as in a browse-only demo. */
+  deleteLocked: boolean;
   triggerRef: RefObject<HTMLButtonElement | null>;
   onCopy: () => void;
   onSettings: () => void;
@@ -37,7 +40,7 @@ export function CollectionTools({
       <IconButton aria-label={t('editCollection')} onClick={onEdit}>
         <Pencil size={15} aria-hidden="true" />
       </IconButton>
-      <IconButton aria-label={t('deleteCollection')} onClick={onDelete}>
+      <IconButton aria-label={t('deleteCollection')} disabled={deleteLocked} onClick={onDelete}>
         <Trash2 size={15} aria-hidden="true" />
       </IconButton>
     </div>

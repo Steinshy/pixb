@@ -22,6 +22,7 @@ export function MobileViewerSheet({
   file,
   dimensions,
   busy,
+  deleteLocked,
   sharingOperation,
   cover,
   onCopy,
@@ -33,6 +34,7 @@ export function MobileViewerSheet({
   file: MediaDisplayFile;
   dimensions: (MediaDimensions & { id: string }) | null;
   busy: boolean;
+  deleteLocked: boolean;
   sharingOperation: 'copy' | 'revoke' | null;
   cover?: { isCover: boolean; onToggle: () => void };
   onCopy?: () => void;
@@ -103,7 +105,11 @@ export function MobileViewerSheet({
                 {t(cover.isCover ? 'removeCover' : 'setAsCover')}
               </button>
             )}
-            <button className="mobile-viewer-danger" onClick={() => onManage('delete')}>
+            <button
+              className="mobile-viewer-danger"
+              disabled={deleteLocked}
+              onClick={() => onManage('delete')}
+            >
               <Trash2 size={18} />
               {tc('delete')}
             </button>
