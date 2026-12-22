@@ -11,7 +11,9 @@ const targets = {
 };
 const args = targets[process.platform];
 if (!args || process.arch !== 'x64') {
-  console.error(`No media tools build for ${process.platform}-${process.arch}; dev keeps ffmpeg-static.`);
+  console.error(
+    `No media tools build for ${process.platform}-${process.arch}; dev keeps ffmpeg-static.`,
+  );
   process.exit(1);
 }
 const dest = mediaToolsDir();
