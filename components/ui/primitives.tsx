@@ -111,10 +111,10 @@ export const useDisclosure = (initialOpen = false) => {
   };
 };
 
-export { Button, type ButtonProps } from './PrimitiveButton';
-export { Input, type InputProps, type TextInputProps } from './PrimitiveInput';
+export { Button } from './PrimitiveButton';
+export { Input, type InputProps } from './PrimitiveInput';
 export { Checkbox, Slider } from './PrimitiveChecks';
 export { Modal, ModalContent } from './PrimitiveModal';
 export { ModalBody, ModalFooter, ModalHeader } from './PrimitiveModalParts';
 export { addToast, ToastProvider } from './PrimitiveToast';
-export type { ToastColor, ToastOptions } from './primitiveToastTypes';
+export type { ToastColor } from './primitiveToastTypes';

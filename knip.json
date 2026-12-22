@@ -11,5 +11,6 @@
   "project": ["**/*.{js,mjs,ts,tsx}"],
   "ignoreExportsUsedInFile": true,
   "ignoreUnresolved": ["./maintenance.mjs"],
-  "prisma": false
+  "prisma": false,
+  "ignoreDependencies": ["@prisma/engines", "@prisma/fetch-engine"]
 }
