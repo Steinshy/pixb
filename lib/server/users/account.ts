@@ -1,6 +1,6 @@
-import bcrypt from 'bcryptjs';
 import { Prisma, type User } from '@prisma/client';
 
+import { hashPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { validateUserUpdate } from '@/lib/server/users/validation';
 
@@ -82,7 +82,7 @@ export async function changeOwnPassword(
   if (!password) errors.password = ['is invalid'];
   if (Object.keys(errors).length > 0) return { errors };
 
-  const passwordDigest = await bcrypt.hash(password, 12);
+  const passwordDigest = await hashPassword(password, 12);
   const [user] = await prisma.$transaction([
     prisma.user.update({ where: { id: userId }, data: { password_digest: passwordDigest } }),
     prisma.session.deleteMany({ where: { user_id: userId, id: { not: keepSessionId } } }),

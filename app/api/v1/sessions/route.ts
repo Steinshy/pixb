@@ -1,7 +1,7 @@
-import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 
+import { verifyPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { buildPagy } from '@/lib/server/pagy';
 import { setPixbSessionCookie } from '@/lib/server/cookies';
@@ -107,7 +107,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return jsonError('Invalid credentials.', 401);
   }
 
-  const isValid = await bcrypt.compare(password, user.password_digest);
+  const isValid = await verifyPassword(password, user.password_digest);
   if (!isValid) {
     return jsonError('Invalid credentials.', 401);
   }

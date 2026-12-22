@@ -25,7 +25,7 @@ describe('explaining a failed upload', () => {
     ['a full disk', refused(507, 'storageFull'), 'storageFull'],
     ['unwritable storage', refused(503, 'storageUnavailable'), 'storageUnavailable'],
     ['the account quota', refused(400, 'Quota exceeded'), 'quotaExceeded'],
-    ['the instance upload limit', refused(413, 'File exceeds upload limit'), 'fileTooLarge'],
+    ['the server upload limit', refused(413, 'File exceeds upload limit'), 'fileTooLarge'],
     ['an ended session', refused(401, 'Unauthorized'), 'unauthorized'],
     ['uploads switched off', refused(403, 'Uploads are off in the demo'), 'forbidden'],
     ['a collection deleted meanwhile', refused(404, 'Collection not found'), 'collectionNotFound'],

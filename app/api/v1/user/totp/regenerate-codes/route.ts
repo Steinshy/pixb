@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
 
+import { verifyPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { withAppRouteLogger } from '@/lib/server/logger';
@@ -47,7 +47,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   let verified = false;
 
   if (password) {
-    verified = await bcrypt.compare(password, user.password_digest);
+    verified = await verifyPassword(password, user.password_digest);
   }
 
   if (!verified && totpCode) {

@@ -285,6 +285,28 @@ describe('PATCH /api/v1/user/password', () => {
     });
   });
 
+  it('takes spaces and accents, in the current password and the new one', async () => {
+    const current = 'Mon \u00e9t\u00e9 4 pattes!';
+    const next = 'my Pug sleeps 14 hours \u00e0 la mer!';
+    authMock.getAuthFromRequest.mockResolvedValue({
+      user: buildUser({ password_digest: bcrypt.hashSync(current, 4) }),
+      session: { id: BigInt(7) },
+    });
+    prismaMock.user.update.mockImplementationOnce(async ({ data }) =>
+      buildUser({ password_digest: data.password_digest }),
+    );
+    const response = await changePassword(
+      jsonRequest('/user/password', {
+        current_password: current.normalize('NFD'),
+        password: next,
+        password_confirmation: next,
+      }),
+    );
+    expect(response.status).toBe(200);
+    const savedDigest = prismaMock.user.update.mock.calls[0][0].data.password_digest as string;
+    expect(bcrypt.compareSync(next, savedDigest)).toBe(true);
+  });
+
   it.each([
     ['a wrong current password', { ...validBody, current_password: 'Wrong123!' }],
     ['a missing current password', { password: NEW_PASSWORD, password_confirmation: NEW_PASSWORD }],

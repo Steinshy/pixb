@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
 
+import { hashPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { setPixbSessionCookie } from '@/lib/server/cookies';
 import { startSession } from '@/lib/server/sessions';
@@ -67,7 +67,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return NextResponse.json({ message: 'Validation failed', items: errors }, { status: 422 });
   }
 
-  const passwordDigest = await bcrypt.hash(input.password, 12);
+  const passwordDigest = await hashPassword(input.password, 12);
   let user;
   try {
     user = await createInitialAdmin(

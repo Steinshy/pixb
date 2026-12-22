@@ -213,7 +213,7 @@ A private upload has a null `shareUrl`, and its `rawUrl` needs your key.
 ### Limits
 
 - **File type:** there is no allowlist. Content validation still applies.
-- **Upload size:** an administrator can set a maximum in MB (`0` for unlimited) under Settings → Instance → Advanced. A larger file gets HTTP 413 (below).
+- **Upload size:** an administrator can set a maximum in MB (`0` for unlimited) under Settings → Server. A larger file gets HTTP 413 (below).
 - **Quota:** an administrator can give each user a storage quota in GB; `0` means unlimited, the default.
 
 ```json

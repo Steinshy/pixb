@@ -1,21 +1,32 @@
+const UPPERCASE = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const LOWERCASE = 'abcdefghijklmnopqrstuvwxyz';
+const NUMBERS = '0123456789';
+const SPECIAL = '!@#$%^&*()_+-=[]{}|;:,.<>?';
+
+/**
+ * An unpredictable whole number from 0 up to, but not including, `limit` (at most 256).
+ * getRandomValues also works over plain HTTP, where many home servers run.
+ */
+function randomBelow(limit: number): number {
+  // Bytes past the last full multiple are drawn again, so every result is equally likely.
+  const usable = 256 - (256 % limit);
+  const byte = new Uint8Array(1);
+  do crypto.getRandomValues(byte);
+  while (byte[0] >= usable);
+  return byte[0] % limit;
+}
+
+const pick = (characters: string) => characters[randomBelow(characters.length)];
+
 /** Kept separate from toast/upload helpers so password fields load no menu UI. */
 export const generatePassword = (length: number = 16): string => {
-  const uppercase = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
-  const lowercase = 'abcdefghijklmnopqrstuvwxyz';
-  const numbers = '0123456789';
-  const special = '!@#$%^&*()_+-=[]{}|;:,.<>?';
-
-  let password = '';
-  password += uppercase[Math.floor(Math.random() * uppercase.length)];
-  password += lowercase[Math.floor(Math.random() * lowercase.length)];
-  password += numbers[Math.floor(Math.random() * numbers.length)];
-  password += special[Math.floor(Math.random() * special.length)];
-
-  const allChars = uppercase + lowercase + numbers + special;
-  for (let i = 4; i < length; i++)
-    password += allChars[Math.floor(Math.random() * allChars.length)];
-  return password
-    .split('')
-    .sort(() => Math.random() - 0.5)
-    .join('');
+  const characters = [UPPERCASE, LOWERCASE, NUMBERS, SPECIAL].map(pick);
+  const all = UPPERCASE + LOWERCASE + NUMBERS + SPECIAL;
+  while (characters.length < length) characters.push(pick(all));
+  // Fisher–Yates, so the four guaranteed kinds can land anywhere.
+  for (let i = characters.length - 1; i > 0; i--) {
+    const j = randomBelow(i + 1);
+    [characters[i], characters[j]] = [characters[j], characters[i]];
+  }
+  return characters.join('');
 };

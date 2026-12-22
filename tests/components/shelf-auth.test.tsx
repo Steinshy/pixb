@@ -81,10 +81,9 @@ describe('minimal authentication forms', () => {
   }
   it('shows live password requirements and independently reveals confirmation', () => {
     render(tree(true));
-    const meter = screen.getByRole('meter', { name: 'Password strength' });
-    expect(meter).toHaveAttribute('aria-valuenow', '0');
+    expect(screen.getByText('0 of 5 requirements met')).toBeInTheDocument();
     fillSetup();
-    expect(meter).toHaveAttribute('aria-valuenow', '5');
+    expect(screen.getByText('5 of 5 requirements met')).toBeInTheDocument();
     const password = screen.getByLabelText('Password'),
       confirmation = screen.getByLabelText('Confirm password');
     fireEvent.click(screen.getByRole('button', { name: 'Show password confirmation' }));
@@ -93,9 +92,8 @@ describe('minimal authentication forms', () => {
     expect(password).toHaveAttribute('type', 'password');
     fireEvent.click(screen.getByRole('button', { name: 'Hide password confirmation' }));
     expect(confirmation).toHaveAttribute('type', 'password');
-    fireEvent.change(password, { target: { value: 'Valid123! with spaces' } });
-    expect(meter).toHaveAttribute('aria-valuemax', '6');
-    expect(meter).toHaveAttribute('aria-valuenow', '5');
+    fireEvent.change(password, { target: { value: 'Été à 4 pattes!' } });
+    expect(screen.getByText('5 of 5 requirements met')).toBeInTheDocument();
   });
   it('explains local failures beside the fields, focuses the summary, and links to corrections', async () => {
     render(tree(true));
@@ -152,10 +150,7 @@ describe('minimal authentication forms', () => {
     expect(
       screen.getByRole('button', { name: french.common.showPasswordConfirmation }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('meter', { name: french.common.passwordStrength })).toHaveAttribute(
-      'aria-valuenow',
-      '0',
-    );
+    expect(screen.getByText(french.common.passwordRuleSymbolShort)).toBeInTheDocument();
     expect(state.fetch).not.toHaveBeenCalled();
   });
   it('keeps one sign-in heading and toggles password visibility without changing the value', () => {

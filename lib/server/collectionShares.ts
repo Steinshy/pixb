@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { Media, Prisma } from '@prisma/client';
-import bcrypt from 'bcryptjs';
+import { hashPassword, verifyPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { shareLinksOpen } from '@/lib/server/demo';
 import { IMAGE_MEDIA_WHERE, LibraryError } from '@/lib/server/library';
@@ -207,7 +207,7 @@ export async function updateCollectionShare(
       input.password.length > 0 &&
       input.password.length <= COLLECTION_PASSWORD_MAX_LENGTH
     )
-      passwordDigest = await bcrypt.hash(input.password, 10);
+      passwordDigest = await hashPassword(input.password, 10);
     else throw new LibraryError('invalidInput', 422);
   }
   return prisma.$transaction(async (tx) => {
@@ -413,7 +413,7 @@ export async function unlockCollection(
   const gate = await findCollectionShareGate(uid);
   if (!gate) return { state: 'notFound' };
   if (isExpired(gate.expires_at)) return { state: 'expired' };
-  if (!gate.password_digest || !(await bcrypt.compare(password, gate.password_digest)))
+  if (!gate.password_digest || !(await verifyPassword(password, gate.password_digest)))
     return { state: 'invalid' };
   const maximum = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
   const expiresAt = gate.expires_at && gate.expires_at < maximum ? gate.expires_at : maximum;

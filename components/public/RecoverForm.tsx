@@ -46,7 +46,7 @@ const RecoverForm: FC = (): JSX.Element => {
     setFieldErrors({});
     setError('');
 
-    const issues = validateNewPassword(password, confirmPassword, tv, false);
+    const issues = validateNewPassword(password, confirmPassword, tv);
     const errors = { password: issues.password, confirm: issues.password_confirmation };
     if (errors.password || errors.confirm) {
       setFieldErrors(errors);

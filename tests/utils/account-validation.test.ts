@@ -39,13 +39,16 @@ it('matches the server username limit and supports editing without changing a pa
     validateAccountForm({ ...values, password_confirmation: 'something' }, t, false),
   ).toHaveProperty('password');
 });
-it('preserves the reset/recovery endpoints minimum-only policy while explaining missing and mismatched values', () => {
-  expect(validateNewPassword('long-enough', 'long-enough', t, false)).toEqual({});
-  expect(validateNewPassword('short', 'different', t, false)).toEqual({
+it('asks every new password for the same rules while explaining missing and mismatched values', () => {
+  expect(validateNewPassword('Été à 4 pattes!', 'Été à 4 pattes!', t)).toEqual({});
+  expect(validateNewPassword('long-enough', 'long-enough', t)).toEqual({
+    password: 'passwordFormat',
+  });
+  expect(validateNewPassword('short', 'different', t)).toEqual({
     password: 'passwordMin',
     password_confirmation: 'passwordsMustMatch',
   });
-  expect(validateNewPassword('', '', t, false)).toEqual({
+  expect(validateNewPassword('', '', t)).toEqual({
     password: 'passwordRequired',
     password_confirmation: 'passwordConfirmRequired',
   });

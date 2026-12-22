@@ -1,21 +1,17 @@
 /**
- * Trailing controls of EnhancedInput: generate, strength, clear and reveal
+ * Trailing controls of EnhancedInput: generate, clear and reveal
  */
 
 'use client';
 
-import type { ComponentProps, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Eye, EyeOff, Shuffle, X } from 'lucide-react';
 import { IconButton } from '@/components/ui/ShelfButtons';
-import PasswordStrengthIndicator from '@/components/ui/PasswordStrengthIndicator';
 
 type Props = {
   showGenerate: boolean;
   onGenerate: () => void;
-  showStrength: boolean;
-  password: string;
-  passwordRules: ComponentProps<typeof PasswordStrengthIndicator>['passwordRules'];
   showClear: boolean;
   onClear: () => void;
   showReveal: boolean;
@@ -29,9 +25,6 @@ type Props = {
 const EnhancedInputActions = ({
   showGenerate,
   onGenerate,
-  showStrength,
-  password,
-  passwordRules,
   showClear,
   onClear,
   showReveal,
@@ -52,9 +45,6 @@ const EnhancedInputActions = ({
         >
           <Shuffle size={16} />
         </IconButton>
-      )}
-      {showStrength && (
-        <PasswordStrengthIndicator password={password} passwordRules={passwordRules} />
       )}
       {showClear && (
         <IconButton aria-label={tc('clear')} onClick={onClear} className="auth-password-toggle">

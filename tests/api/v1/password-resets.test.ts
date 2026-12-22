@@ -154,14 +154,19 @@ describe('password-resets API', () => {
 
   describe('POST /password-resets/confirm', () => {
     it('returns 400 for missing token', async () => {
-      const res = await confirmReset(makeRequest({ password: 'newpass123' }));
+      const res = await confirmReset(makeRequest({ password: 'Newpass123!' }));
       expect(res.status).toBe(400);
     });
 
-    it('returns 400 for short password', async () => {
-      const res = await confirmReset(makeRequest({ token: 'abc', password: 'short' }));
-      expect(res.status).toBe(400);
-    });
+    it.each(['', 'short', 'aaaaaaaa', 'NoSymbol123'])(
+      'refuses the password "%s" and keeps the reset link usable',
+      async (password) => {
+        const res = await confirmReset(makeRequest({ token: 'abc', password }));
+        expect(res.status).toBe(422);
+        expect((await res.json()).items).toEqual({ password: ['is invalid'] });
+        expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      },
+    );
 
     it('returns 400 for expired token', async () => {
       prismaMock.passwordReset.findUnique.mockResolvedValue({
@@ -172,7 +177,7 @@ describe('password-resets API', () => {
         user_id: BigInt(1),
       });
 
-      const res = await confirmReset(makeRequest({ token: 'validtoken', password: 'newpass123' }));
+      const res = await confirmReset(makeRequest({ token: 'validtoken', password: 'Newpass123!' }));
       expect(res.status).toBe(400);
     });
 
@@ -185,7 +190,7 @@ describe('password-resets API', () => {
         user_id: BigInt(1),
       });
 
-      const res = await confirmReset(makeRequest({ token: 'validtoken', password: 'newpass123' }));
+      const res = await confirmReset(makeRequest({ token: 'validtoken', password: 'Newpass123!' }));
       expect(res.status).toBe(400);
     });
 
@@ -201,7 +206,7 @@ describe('password-resets API', () => {
       prismaMock.session.deleteMany.mockResolvedValue({});
       prismaMock.passwordReset.update.mockResolvedValue({});
 
-      const res = await confirmReset(makeRequest({ token: 'validtoken', password: 'newpass123' }));
+      const res = await confirmReset(makeRequest({ token: 'validtoken', password: 'Newpass123!' }));
       expect(res.status).toBe(200);
       expect(prismaMock.$transaction).toHaveBeenCalled();
     });
@@ -221,7 +226,7 @@ describe('password-resets API', () => {
     ])('rate limits repeated %s attempts before touching the database', async (_name, handler) => {
       vi.mocked(checkRateLimit).mockReturnValueOnce(false);
       const res = await handler(
-        makeRequest({ email: 'a@b.c', token: 't', password: 'newpass123' }),
+        makeRequest({ email: 'a@b.c', token: 't', password: 'Newpass123!' }),
       );
       expect(res.status).toBe(429);
       expect(prismaMock.user.findFirst).not.toHaveBeenCalled();

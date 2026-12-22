@@ -129,7 +129,6 @@ describe('enhanced input text editing', () => {
       <EnhancedInput
         aria-label="Password"
         type="password"
-        showPasswordStrength
         showGenerateButton
         showRevealToggle
         isClearable

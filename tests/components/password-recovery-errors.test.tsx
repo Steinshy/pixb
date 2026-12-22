@@ -17,10 +17,10 @@ afterEach(() => {
 });
 function fill() {
   fireEvent.change(screen.getByLabelText('newPassword'), {
-    target: { value: 'strong-enough-password' },
+    target: { value: 'Strong-enough1' },
   });
   fireEvent.change(screen.getByLabelText('confirmPassword'), {
-    target: { value: 'strong-enough-password' },
+    target: { value: 'Strong-enough1' },
   });
 }
 describe.each(['reset', 'recover'] as const)('%s password failure handling', (mode) => {
@@ -43,6 +43,16 @@ describe.each(['reset', 'recover'] as const)('%s password failure handling', (mo
     fill();
     fireEvent.click(screen.getByText('resetPassword'));
     expect(await screen.findByText('success')).toBeVisible();
+  });
+  it('refuses a password that misses a rule without sending it', async () => {
+    await mount();
+    vi.mocked(fetch).mockClear();
+    for (const label of ['newPassword', 'confirmPassword'])
+      fireEvent.change(screen.getByLabelText(label), { target: { value: 'aaaaaaaa' } });
+    fireEvent.click(screen.getByText('resetPassword'));
+    expect(screen.getByText('passwordFormat')).toBeVisible();
+    expect(screen.getByLabelText('newPassword')).toHaveAttribute('aria-invalid', 'true');
+    expect(fetch).not.toHaveBeenCalled();
   });
   it.each(['json', 'invalid-json', 'network'] as const)(
     'survives a %s failure and permits retry',

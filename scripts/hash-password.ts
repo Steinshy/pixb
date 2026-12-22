@@ -1,4 +1,4 @@
-import bcrypt from 'bcryptjs';
+import { hashPassword } from '../lib/server/passwords';
 
 async function main() {
   const password = process.argv.slice(2).join(' ');
@@ -7,7 +7,7 @@ async function main() {
     process.exit(1);
   }
 
-  const hash = await bcrypt.hash(password, 12);
+  const hash = await hashPassword(password, 12);
   console.log(hash);
 }
 

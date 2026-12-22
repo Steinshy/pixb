@@ -81,7 +81,7 @@ Start as above, without `pull`.
 
 ## Configuration
 
-Administrators can override the public address under Settings → Instance → Advanced.
+Administrators can override the public address under Settings → Server.
 
 | Setting                    | What it does                                                                     |
 | -------------------------- | -------------------------------------------------------------------------------- |
@@ -104,7 +104,7 @@ To generate your `.env` in the browser, use the .env builder on the [website ver
 
 ### Email (SMTP)
 
-Optional, only for password-reset links (without it, use [administrator recovery](#password-recovery)). Set it under Settings → Instance → Password recovery email:
+Optional, only for password-reset links (without it, use [administrator recovery](#password-recovery)). Set it under Settings → Server → Password recovery email:
 
 | Field          | Notes                                         |
 | -------------- | --------------------------------------------- |
@@ -137,7 +137,7 @@ docker compose -f compose.production.yml logs app db
 1. Add people under Settings → Users (administrators only).
 2. Upload from the Library in the web app.
 3. For scripts, create an API key under Settings → API keys, then follow the [API quick start](api.md#api-quick-start).
-4. Optional: a custom address and upload limit (Settings → Instance → Advanced), and [email for password resets](#email-smtp).
+4. Optional: a custom address and upload limit (Settings → Server), and [email for password resets](#email-smtp).
 5. Take a first [backup](#backup-and-restore) and check it with `verify`.
 
 ## Remote access

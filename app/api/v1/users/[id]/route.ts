@@ -1,6 +1,6 @@
 import type { NextRequest } from 'next/server';
-import bcrypt from 'bcryptjs';
 
+import { hashPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { getAppUrl } from '@/lib/server/appUrl';
 import { parseRoleValue } from '@/lib/server/roles';
@@ -65,7 +65,7 @@ export const PATCH = withAppRouteLogger(
     }
     if (input.quota !== undefined) updates.quota = Number(input.quota);
     if (input.password) {
-      updates.password_digest = await bcrypt.hash(String(input.password), 12);
+      updates.password_digest = await hashPassword(String(input.password), 12);
     }
 
     const user = await prisma.user.update({

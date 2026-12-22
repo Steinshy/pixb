@@ -76,7 +76,6 @@ describe('retained enhanced input', () => {
         onChange={onChange}
         onClear={onClear}
         showRevealToggle
-        showPasswordStrength
         showGenerateButton
         isClearable
         onGenerate={onGenerate}

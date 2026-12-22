@@ -29,12 +29,20 @@ describe('shared password fields', () => {
       );
       const password = screen.getByLabelText(messages.shelf.password) as HTMLInputElement;
       const confirmation = screen.getByLabelText(messages.shelf.confirmPassword);
-      const meter = screen.getByRole('meter', { name: messages.common.passwordStrength });
-      expect(meter).toHaveAttribute('aria-valuenow', '0');
+      const help = document.getElementById(`${password.id}-help`) as HTMLElement;
+      const ticked = () => help.querySelectorAll('[data-met="true"]').length;
+      expect(password).toHaveAccessibleDescription(
+        expect.stringContaining(messages.common.passwordRuleLowercase),
+      );
+      expect(screen.getByText(messages.common.passwordRuleLowercaseShort)).toBeInTheDocument();
+      expect(ticked()).toBe(0);
+      fireEvent.change(password, { target: { value: 'aB' } });
+      expect(ticked()).toBe(2);
+      expect(password).toHaveAccessibleDescription(expect.stringMatching(/2\D+5/));
       fireEvent.click(screen.getByRole('button', { name: messages.common.generate }));
       expect(password.value).toMatch(PASSWORD_REGEX);
       expect(confirmation).toHaveValue(password.value);
-      expect(meter).toHaveAttribute('aria-valuenow', '5');
+      expect(ticked()).toBe(5);
       expect(new FormData(container.querySelector('form')!).get('password_confirmation')).toBe(
         password.value,
       );
@@ -44,7 +52,7 @@ describe('shared password fields', () => {
       fireEvent.click(screen.getByRole('button', { name: messages.common.hidePassword }));
       expect(password).toHaveAttribute('type', 'password');
       fireEvent.change(password, { target: { value: '' } });
-      expect(meter).toHaveAttribute('aria-valuenow', '0');
+      expect(ticked()).toBe(0);
       expect(confirmation).not.toHaveValue('');
     });
   }
@@ -60,13 +68,13 @@ describe('shared password fields', () => {
     for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled();
   });
 
-  it('keeps existing-password entry free of generation and strength requirements', () => {
+  it('keeps existing-password entry free of generation and password rules', () => {
     render(
       <NextIntlClientProvider locale="en" messages={english}>
         <PasswordField label="Password" autoComplete="current-password" />
       </NextIntlClientProvider>,
     );
-    expect(screen.queryByRole('meter')).toBeNull();
+    expect(screen.queryByRole('list')).toBeNull();
     expect(screen.queryByRole('button', { name: english.common.generate })).toBeNull();
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'existing' } });
     fireEvent.click(screen.getByRole('button', { name: english.common.showPassword }));
@@ -75,15 +83,14 @@ describe('shared password fields', () => {
   });
 });
 
-it('rates what is typed into an uncontrolled password field', () => {
+it('ticks what is typed into an uncontrolled password field', () => {
   render(
     <NextIntlClientProvider locale="en" messages={english}>
-      <PasswordField label="Password" showStrength />
+      <PasswordField label="Password" showRules />
     </NextIntlClientProvider>,
   );
   const input = screen.getByLabelText('Password');
-  const strength = document.getElementById(`${input.id}-help`) as HTMLElement;
-  const before = strength.innerHTML;
+  const help = document.getElementById(`${input.id}-help`) as HTMLElement;
   fireEvent.change(input, { target: { value: 'Valid123!Strong' } });
-  expect(strength.innerHTML).not.toBe(before);
+  expect(help.querySelectorAll('[data-met="true"]')).toHaveLength(5);
 });

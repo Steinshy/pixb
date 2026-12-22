@@ -2,7 +2,7 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { Eye, EyeOff, Lock, Shuffle } from 'lucide-react';
-import PasswordStrengthIndicator from './PasswordStrengthIndicator';
+import { PasswordRules } from './PasswordRules';
 import { Input } from './primitives';
 import { IconButton } from './ShelfButtons';
 import { generatePassword } from '@/lib/utils/password';
@@ -13,7 +13,7 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'color' | 'siz
   labelAction?: ReactNode;
   error?: string;
   confirmation?: boolean;
-  showStrength?: boolean;
+  showRules?: boolean;
   onGenerate?: () => void;
 };
 export function PasswordField({
@@ -21,7 +21,7 @@ export function PasswordField({
   labelAction,
   error,
   confirmation = false,
-  showStrength = false,
+  showRules = false,
   onGenerate,
   id,
   onChange,
@@ -84,14 +84,14 @@ export function PasswordField({
           onChange?.(event);
         }}
         aria-describedby={
-          [props['aria-describedby'], showStrength ? helpId : '', error ? errorId : '']
+          [props['aria-describedby'], showRules ? helpId : '', error ? errorId : '']
             .filter(Boolean)
             .join(' ') || undefined
         }
       />
-      {showStrength && (
+      {showRules && (
         <div id={helpId}>
-          <PasswordStrengthIndicator password={String(props.value ?? typed)} showRequirements />
+          <PasswordRules password={String(props.value ?? typed)} />
         </div>
       )}
       {error && (
@@ -149,7 +149,7 @@ export function PasswordFields({
         disabled={disabled}
         value={current.password}
         error={errors?.password}
-        showStrength
+        showRules
         onChange={(event) => change({ ...current, password: event.target.value })}
         onGenerate={() => {
           const password = generatePassword();

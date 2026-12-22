@@ -211,7 +211,7 @@ it('gives user creation password guidance, independent toggles, and specific ser
   await user.click(screen.getByRole('menuitemradio', { name: 'Users' }));
   await user.click(await screen.findByRole('button', { name: 'Create user' }));
   const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getByRole('meter', { name: 'Password strength' })).toBeInTheDocument();
+  expect(within(dialog).getByText('0 of 5 requirements met')).toBeInTheDocument();
   await user.type(within(dialog).getByLabelText('Username'), 'new_owner');
   await user.type(within(dialog).getByLabelText('Email'), 'owner@example.com');
   await user.click(within(dialog).getByRole('button', { name: messages.common.generate }));
@@ -274,7 +274,7 @@ it('keeps the inherited installation address out of the editable override when s
     </NextIntlClientProvider>,
   );
   await user.click(screen.getByRole('button', { name: 'Settings section' }));
-  await user.click(screen.getByRole('menuitemradio', { name: 'Instance' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'Server' }));
   expect(await screen.findByRole('link', { name: 'http://nas.local:3010' })).toHaveAttribute(
     'href',
     'http://nas.local:3010',
@@ -594,7 +594,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
     return { host: '', port: 587, user: '', from: '', secure: false };
   });
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'Instance' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Server' }));
   expect(await screen.findByText('None', { exact: true })).toBeVisible();
   expect(screen.queryByText(window.location.origin, { exact: true })).toBeNull();
   fireEvent.click(screen.getByRole('radio', { name: 'Use a custom address' }));
@@ -662,7 +662,7 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
         : { host: 'smtp.example.com', port: 587, user: 'mailer', from: '', secure: false };
     });
     render(settingsTree());
-    fireEvent.click(screen.getByRole('button', { name: 'Instance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Server' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
     expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);
@@ -766,7 +766,7 @@ it('explains when there are no sessions to list', async () => {
 
 it.each([
   ['Sessions', '/api/v1/sessions'],
-  ['Instance', '/api/v1/instance'],
+  ['Server', '/api/v1/instance'],
 ])('ignores a %s load that settles after leaving the section', async (name, path) => {
   const settle: Array<(fail: boolean) => void> = [];
   state.api.mockReset();
@@ -809,7 +809,7 @@ it('loads an instance without an address override or stored mail fields', async 
       : {},
   );
   render(settingsTree());
-  fireEvent.click(screen.getByRole('button', { name: 'Instance' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Server' }));
   const host = await screen.findByRole('textbox', { name: messages.shelf.smtp_host });
   expect(host).toHaveValue('');
 });
@@ -882,6 +882,35 @@ it('keeps other user errors when changing the role and closes the role menu on E
   expect(dialog.getByRole('alert')).toBeInTheDocument();
 });
 
+it('keeps what administrators change for everyone apart from their own settings', async () => {
+  const user = userEvent.setup();
+  const show = () =>
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ShelfSettings />
+      </NextIntlClientProvider>,
+    );
+  const own = ['Account', 'Security', 'Sessions', 'API keys'];
+  const names = (items: HTMLElement[]) => items.map((item) => item.textContent);
+  show();
+  const nav = within(screen.getByRole('navigation', { name: 'Settings' }));
+  expect(names(nav.getAllByRole('button'))).toEqual([...own, 'Server', 'Users']);
+  const group = within(nav.getByRole('group', { name: 'Administration' }));
+  expect(names(group.getAllByRole('button'))).toEqual(['Server', 'Users']);
+  await user.click(screen.getByRole('button', { name: 'Settings section' }));
+  expect(names(screen.getAllByRole('menuitemradio'))).toEqual([...own, 'Server', 'Users']);
+  expect(within(screen.getByRole('menu')).getByText('Administration')).toBeVisible();
+  cleanup();
+
+  // Everyone else only has their own, so there is nothing to tell apart.
+  state.role = 'user';
+  show();
+  expect(names(within(screen.getByRole('navigation')).getAllByRole('button'))).toEqual(own);
+  await user.click(screen.getByRole('button', { name: 'Settings section' }));
+  expect(names(screen.getAllByRole('menuitemradio'))).toEqual(own);
+  expect(screen.queryByText('Administration')).not.toBeInTheDocument();
+});
+
 it('lets a demo visitor browse every section without changing anything', async () => {
   const user = userEvent.setup();
   state.role = 'user';
@@ -899,7 +928,7 @@ it('lets a demo visitor browse every section without changing anything', async (
       <ShelfSettings readOnly />
     </NextIntlClientProvider>,
   );
-  for (const section of ['Instance', 'Users'] as const)
+  for (const section of ['Server', 'Users'] as const)
     expect(screen.getByRole('button', { name: section })).toBeEnabled();
   await user.click(screen.getByRole('button', { name: 'API keys' }));
   const create = await screen.findByRole('button', { name: 'Create API key' });

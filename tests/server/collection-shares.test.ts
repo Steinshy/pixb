@@ -493,4 +493,13 @@ describe('public collection capability', () => {
       token: createCollectionUnlockToken(uid, digest),
     });
   });
+
+  it('opens with either form of an accented password', async () => {
+    const digest = await bcrypt.hash('caf\u00e9 tranquille', 4);
+    db.collectionShare.findUnique.mockResolvedValue({ ...share, password_digest: digest });
+    expect(await unlockCollection(uid, 'cafe\u0301 tranquille')).toMatchObject({
+      state: 'unlocked',
+    });
+    expect(await unlockCollection(uid, 'cafe tranquille')).toEqual({ state: 'invalid' });
+  });
 });

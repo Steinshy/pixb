@@ -1,6 +1,6 @@
-import bcrypt from 'bcryptjs';
 import type { User } from '@prisma/client';
 
+import { verifyPassword } from '@/lib/server/passwords';
 import { jsonError } from '@/lib/server/api';
 import { checkRateLimit, rateLimitResponse } from '@/lib/server/rateLimit';
 
@@ -21,6 +21,6 @@ export async function refuseWithoutCurrentPassword(
   const verified =
     typeof candidate === 'string' &&
     candidate.length > 0 &&
-    (await bcrypt.compare(candidate, user.password_digest));
+    (await verifyPassword(candidate, user.password_digest));
   return verified ? null : jsonError('Invalid credentials.', 403);
 }

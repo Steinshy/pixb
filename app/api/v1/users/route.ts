@@ -1,6 +1,6 @@
-import bcrypt from 'bcryptjs';
 import { Prisma } from '@prisma/client';
 
+import { hashPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { getAppUrl } from '@/lib/server/appUrl';
 import { buildPagy } from '@/lib/server/pagy';
@@ -82,7 +82,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return validationError(errors);
   }
 
-  const passwordDigest = await bcrypt.hash(String(input.password), 12);
+  const passwordDigest = await hashPassword(String(input.password), 12);
   const roleValue = parseRoleValue(input.role) ?? 0;
 
   const user = await prisma.user.create({

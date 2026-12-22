@@ -1097,6 +1097,41 @@ img[data-priority] {
   gap: 8px;
   border-bottom: 1px solid var(--border);
 }
+/* What an administrator changes for everyone, set apart from their own settings. */
+.settings-administration {
+  display: flex;
+  gap: 8px;
+  margin-left: 8px;
+  padding-left: 16px;
+  border-left: 1px solid var(--border);
+}
+.settings-nav .settings-administration > span,
+.settings-section-menu .settings-administration > div:first-child {
+  color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+.settings-nav .settings-administration > span {
+  align-self: center;
+}
+/* Between a phone and a small tablet, one row has no room for the label: the line stays. */
+@media (max-width: 860px) {
+  .settings-nav .settings-administration > span {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+}
+.settings-section-menu .settings-administration {
+  flex-direction: column;
+  gap: 0;
+  margin: 6px 0 0;
+  padding: 6px 0 0;
+  border-top: 1px solid var(--border);
+  border-left: 0;
+}
+.settings-section-menu .settings-administration > div:first-child {
+  padding: 8px 10px 4px;
+}
 .settings-mobile-nav {
   display: none;
 }
@@ -1149,6 +1184,18 @@ img[data-priority] {
   }
   .settings-nav button {
     border-radius: 9px;
+  }
+  .settings-nav .settings-administration {
+    flex-direction: column;
+    gap: 6px;
+    margin: 14px 0 0;
+    padding: 20px 0 0;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+  .settings-nav .settings-administration > span {
+    align-self: auto;
+    padding: 0 16px 2px;
   }
   .settings-nav button[aria-current='true'] {
     background: var(--tint);
@@ -1485,10 +1532,17 @@ img[data-priority] {
   line-height: 1.6;
   max-width: 35ch;
 }
+/* A flat section under a line. It reaches past the text so the row's hover tint has room. */
 .settings-disclosure {
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  margin-top: 24px;
+  --disclosure-bleed: 14px;
+  margin: 24px calc(-1 * var(--disclosure-bleed)) 0;
+}
+.settings-disclosure::before {
+  content: '';
+  display: block;
+  height: 1px;
+  margin: 0 var(--disclosure-bleed) 6px;
+  background: var(--border);
 }
 .settings-list > .settings-disclosure {
   margin-top: 0;
@@ -1500,7 +1554,7 @@ img[data-priority] {
   gap: 20px;
   cursor: pointer;
   list-style: none;
-  padding: 20px;
+  padding: var(--disclosure-bleed);
   border-radius: 14px;
 }
 .settings-disclosure > summary::-webkit-details-marker {
@@ -1520,7 +1574,7 @@ img[data-priority] {
   transform: rotate(180deg);
 }
 .settings-panel .settings-disclosure-body {
-  padding: 16px 20px 22px;
+  padding: 8px var(--disclosure-bleed) 0;
   max-width: none;
 }
 .settings-disclosure-body > p {
@@ -1611,6 +1665,9 @@ img[data-priority] {
   padding: 20px 0;
   border: 0;
   border-bottom: 1px solid var(--border);
+}
+.settings-instance-row:first-child {
+  padding-top: 0;
 }
 .settings-instance-copy p {
   margin: 4px 0 0;
@@ -1726,6 +1783,12 @@ img[data-priority] {
   gap: 8px;
   max-width: 11rem;
 }
+/* The touch-size steppers take more of the field, so it widens to keep the number readable. */
+@media (max-width: 700px), (pointer: coarse) {
+  .settings-instance-size {
+    max-width: 15rem;
+  }
+}
 .settings-instance-size > input {
   min-width: 0;
 }
@@ -1778,12 +1841,6 @@ img[data-priority] {
   }
   .settings-session-card > :is(.settings-badge, button) {
     margin-left: 0;
-  }
-  .settings-disclosure > summary {
-    padding: 18px;
-  }
-  .settings-panel .settings-disclosure-body {
-    padding: 16px 18px 18px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2174,63 +2231,39 @@ img[data-priority] {
   font-weight: 500;
   line-height: 1.5;
 }
-.password-strength {
+.password-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-small);
+  line-height: 1.5;
+  color: var(--muted);
+}
+.password-rules li {
+  position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
 }
-.password-strength:has(.password-requirements) {
-  align-items: flex-start;
-  flex-direction: column;
-  gap: 10px;
-}
-.password-strength-bars {
-  display: flex;
-  gap: 3px;
-  flex-shrink: 0;
-}
-.password-strength-bars > span {
-  display: block;
-  width: 4px;
-  height: 12px;
-  border-radius: 3px;
-  background: var(--border);
-}
-.password-strength[data-level='weak'] span[data-active='true'] {
-  background: var(--danger);
-}
-.password-strength[data-level='partial'] span[data-active='true'] {
-  background: var(--warning);
-}
-.password-strength[data-level='complete'] span[data-active='true'] {
-  background: var(--success);
-}
-.password-requirements {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px 12px;
-  padding: 0;
-  margin: 0;
-  list-style: none;
-  width: 100%;
-  font-size: 13px;
-  color: var(--muted);
-  line-height: 1.5;
-}
-.password-requirements li {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-.password-requirements svg {
-  flex-shrink: 0;
-  align-self: center;
-}
-.password-requirements [data-met='true'] {
+.password-rules [data-met='true'] {
   color: var(--success);
 }
-.password-requirements li:last-child:nth-child(even) {
-  grid-column: 1 / -1;
+/* The dot and the tick share one slot, so ticking a rule moves nothing. */
+.password-rule-mark {
+  display: grid;
+  place-items: center;
+  flex: 0 0 13px;
+  height: 13px;
+}
+.password-rule-mark:empty::before {
+  content: '';
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
 }
 @media (prefers-reduced-motion: no-preference) {
   .auth-form-panel {

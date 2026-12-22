@@ -1,9 +1,11 @@
 import { NextResponse } from 'next/server';
-import bcrypt from 'bcryptjs';
 
+import { validationError } from '@/lib/server/api';
+import { hashPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import { checkRateLimit, rateLimitResponse, getClientIp } from '@/lib/server/rateLimit';
+import { PASSWORD_REGEX } from '@/lib/utils/validationPatterns';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -61,12 +63,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   const body = await request.json().catch(() => null);
   const password = body?.password?.toString() || '';
 
-  if (!password || password.length < 8) {
-    return NextResponse.json(
-      { message: 'Password must be at least 8 characters.' },
-      { status: 400 },
-    );
-  }
+  if (!PASSWORD_REGEX.test(password)) return validationError({ password: ['is invalid'] });
 
   const admin = await prisma.user.findFirst({
     where: { role: ADMIN_ROLE },
@@ -78,7 +75,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return NextResponse.json({ message: 'No admin account found.' }, { status: 404 });
   }
 
-  const passwordDigest = await bcrypt.hash(password, 10);
+  const passwordDigest = await hashPassword(password, 10);
 
   const recovered = await prisma.$transaction(async (tx) => {
     // Claim once under a row lock. A concurrent reset must not overwrite the

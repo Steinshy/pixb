@@ -88,7 +88,7 @@ describe('recover API', () => {
     it('refuses an unarmed recovery even when the environment toggle is enabled', async () => {
       process.env.RECOVERY_MODE = 'true';
       prismaMock.setting.findUnique.mockResolvedValue(null);
-      expect((await POST(makeRequest({ password: 'newpassword123' }))).status).toBe(403);
+      expect((await POST(makeRequest({ password: 'Newpassword123!' }))).status).toBe(403);
       expect(prismaMock.user.update).not.toHaveBeenCalled();
     });
 
@@ -97,22 +97,26 @@ describe('recover API', () => {
       prismaMock.setting.findUnique.mockResolvedValue({ value: 'false' });
       prismaMock.user.findFirst.mockResolvedValue({ id: 1n });
       prismaMock.setting.updateMany.mockResolvedValue({ count: 0 });
-      expect((await POST(makeRequest({ password: 'newpassword123' }))).status).toBe(403);
+      expect((await POST(makeRequest({ password: 'Newpassword123!' }))).status).toBe(403);
       expect(prismaMock.user.update).not.toHaveBeenCalled();
       expect(prismaMock.session.deleteMany).not.toHaveBeenCalled();
     });
     it('returns 403 when recovery mode not available', async () => {
-      const res = await POST(makeRequest({ password: 'newpassword123' }));
+      const res = await POST(makeRequest({ password: 'Newpassword123!' }));
       expect(res.status).toBe(403);
     });
 
-    it('returns 400 when password too short', async () => {
-      process.env.RECOVERY_MODE = 'true';
-      prismaMock.setting.findUnique.mockResolvedValue({ value: 'false' });
-
-      const res = await POST(makeRequest({ password: 'short' }));
-      expect(res.status).toBe(400);
-    });
+    it.each(['short', 'aaaaaaaa', 'NoSymbol123'])(
+      'refuses the password "%s" and keeps recovery available',
+      async (password) => {
+        process.env.RECOVERY_MODE = 'true';
+        prismaMock.setting.findUnique.mockResolvedValue({ value: 'false' });
+        const res = await POST(makeRequest({ password }));
+        expect(res.status).toBe(422);
+        expect((await res.json()).items).toEqual({ password: ['is invalid'] });
+        expect(prismaMock.$transaction).not.toHaveBeenCalled();
+      },
+    );
 
     it('resets admin password successfully', async () => {
       process.env.RECOVERY_MODE = 'true';
@@ -121,7 +125,7 @@ describe('recover API', () => {
       prismaMock.user.update.mockResolvedValue({});
       prismaMock.session.deleteMany.mockResolvedValue({});
 
-      const res = await POST(makeRequest({ password: 'newpassword123' }));
+      const res = await POST(makeRequest({ password: 'Newpassword123!' }));
       expect(res.status).toBe(200);
 
       const data = await res.json();
@@ -139,7 +143,7 @@ describe('recover API', () => {
     it('reports recovery unavailable when no admin account exists', async () => {
       prismaMock.user.findFirst.mockResolvedValue(null);
       expect(await (await GET(makeRequest())).json()).toEqual({ available: false });
-      const res = await POST(makeRequest({ password: 'longenough' }));
+      const res = await POST(makeRequest({ password: 'Long-enough1' }));
       expect(res.status).toBe(404);
       expect(prismaMock.$transaction).not.toHaveBeenCalled();
     });
@@ -157,16 +161,16 @@ describe('recover API', () => {
 
     it('rate limits repeated recovery attempts', async () => {
       vi.mocked(checkRateLimit).mockReturnValueOnce(false);
-      const res = await POST(makeRequest({ password: 'longenough' }));
+      const res = await POST(makeRequest({ password: 'Long-enough1' }));
       expect(res.status).toBe(429);
       expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
     });
 
-    it('rejects a malformed recovery body as a short password', async () => {
+    it('rejects a malformed recovery body as a missing password', async () => {
       const res = await POST(
         new Request('http://localhost/api/v1/recover', { method: 'POST', body: '{' }),
       );
-      expect(res.status).toBe(400);
+      expect(res.status).toBe(422);
       expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
     });
   });

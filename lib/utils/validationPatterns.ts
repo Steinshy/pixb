@@ -5,17 +5,19 @@
 
 export const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const PASSWORD_REGEX = new RegExp(
-  String.raw`^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?~` +
-    '`' +
-    String.raw`])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?~` +
-    '`' +
-    String.raw`]{8,}$`,
-);
 
 const PASSWORD_SYMBOLS = String.raw`!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?~` + '`';
 export const PASSWORD_SPECIAL_REGEX = new RegExp(`[${PASSWORD_SYMBOLS}]`);
-export const PASSWORD_ALLOWED_REGEX = new RegExp(`^[A-Za-z\\d${PASSWORD_SYMBOLS}]+$`);
+/** A letter of any alphabet counts, so "É" is an uppercase letter. */
+export const PASSWORD_LOWERCASE_REGEX = /\p{Ll}/u;
+export const PASSWORD_UPPERCASE_REGEX = /\p{Lu}/u;
+/** Any character is welcome, spaces and accents included, once these four kinds are present. */
+export const PASSWORD_REGEX = new RegExp(
+  `^(?=.*\\p{Ll})(?=.*\\p{Lu})(?=.*\\d)(?=.*[${PASSWORD_SYMBOLS}]).{8,}$`,
+  'su',
+);
+/** Counts characters the way PASSWORD_REGEX does: an emoji is one. */
+export const passwordLength = (password: string): number => Array.from(password).length;
 
 export const USERNAME_MIN = 3;
 export const USERNAME_MAX = 14;

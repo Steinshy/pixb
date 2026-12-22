@@ -5,15 +5,7 @@
 'use client';
 
 // React
-import {
-  forwardRef,
-  useImperativeHandle,
-  useRef,
-  useState,
-  useCallback,
-  useMemo,
-  useEffect,
-} from 'react';
+import { forwardRef, useImperativeHandle, useRef, useState, useCallback, useMemo } from 'react';
 
 // PixB UI
 import { Input as HeroInput } from '@/components/ui/primitives';
@@ -39,10 +31,8 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
       showRevealToggle = false,
       confirmation = false,
       onRevealToggle,
-      showPasswordStrength = false,
       showGenerateButton = false,
       onGenerate,
-      passwordRules,
       className,
       type,
       endContent,
@@ -56,43 +46,10 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
     const inputRef = useRef<HTMLInputElement>(null);
     const [contextMenu, setContextMenu] = useState({ isOpen: false, x: 0, y: 0 });
     const [isRevealed, setIsRevealed] = useState(false);
-    const [passwordValue, setPasswordValue] = useState('');
 
     useImperativeHandle(ref, () => inputRef.current!);
 
-    // Sync password value with input value from props (for Formik integration)
-    useEffect(() => {
-      if (type === 'password' && showPasswordStrength) {
-        setPasswordValue((props.value as string) || '');
-      }
-    }, [props.value, type, showPasswordStrength]);
-
     const classNames = getInputClasses();
-
-    // Default password rules matching generatePassword function
-    const defaultPasswordRules = useMemo(
-      () => ({
-        uppercase: true,
-        lowercase: true,
-        number: true,
-        special: true,
-        minimum: 8,
-        ...passwordRules,
-      }),
-      [passwordRules],
-    );
-
-    // Combined onChange handler that tracks password value and calls original onChange
-    const handleChange = useCallback(
-      (e: React.ChangeEvent<HTMLInputElement>) => {
-        // Always track password value for password inputs when strength indicator is enabled
-        if (type === 'password' && showPasswordStrength) {
-          setPasswordValue(e.target.value);
-        }
-        onChange?.(e);
-      },
-      [onChange, type, showPasswordStrength],
-    );
 
     // The input is always rendered, so its ref is attached before any handler runs.
     const getInput = useCallback(() => inputRef.current as HTMLInputElement, []);
@@ -119,7 +76,6 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
       // Default generation if no custom handler provided
       const input = getInput();
       input.value = generatePassword();
-      setPasswordValue(input.value);
       emitChange(input);
     }, [onGenerate, emitChange, getInput]);
 
@@ -168,12 +124,10 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
     const handleClear = useCallback(() => {
       const input = getInput();
       input.value = '';
-      // Clear password value state if showing strength indicator
-      if (type === 'password' && showPasswordStrength) setPasswordValue('');
       emitChange(input);
       // Call the original onClear handler (for URL params, etc.)
       onClear?.();
-    }, [emitChange, getInput, onClear, type, showPasswordStrength]);
+    }, [emitChange, getInput, onClear]);
 
     // Destructure isClearable, size, and variant from props to prevent them from being passed to PixB UI
     const { isClearable, size, variant, ...heroInputProps } = props;
@@ -202,15 +156,12 @@ const EnhancedInput = forwardRef<HTMLInputElement, EnhancedInputProps>(
           className={`enhanced-input ${className || ''}`}
           type={actualType}
           onContextMenu={handleContextMenu}
-          onChange={handleChange}
+          onChange={onChange}
           labelPlacement="outside"
           endContent={
             <EnhancedInputActions
               showGenerate={Boolean(showGenerateButton || onGenerate)}
               onGenerate={handleGeneratePassword}
-              showStrength={showPasswordStrength}
-              password={(props.value as string) || passwordValue}
-              passwordRules={defaultPasswordRules}
               showClear={Boolean(isClearable) && (props.value as string) !== ''}
               onClear={handleClear}
               showReveal={showRevealToggle && type === 'password'}

@@ -1,26 +1,19 @@
 import {
   EMAIL_REGEX,
-  PASSWORD_ALLOWED_REGEX,
   PASSWORD_MIN,
   PASSWORD_REGEX,
+  passwordLength,
   USERNAME_MAX,
   USERNAME_MIN,
   USERNAME_REGEX,
 } from './validationPatterns';
 type Translator = (key: string, values?: Record<string, string | number>) => string;
-export function validateNewPassword(
-  password: string,
-  confirmation: string,
-  t: Translator,
-  requireComplexity = true,
-) {
+export function validateNewPassword(password: string, confirmation: string, t: Translator) {
   const errors: Record<string, string> = {};
   if (!password) errors.password = t('passwordRequired');
-  else if (password.length < PASSWORD_MIN)
+  else if (passwordLength(password) < PASSWORD_MIN)
     errors.password = t('passwordMin', { min: PASSWORD_MIN });
-  else if (requireComplexity && !PASSWORD_ALLOWED_REGEX.test(password))
-    errors.password = t('passwordCharacters');
-  else if (requireComplexity && !PASSWORD_REGEX.test(password))
+  else if (!PASSWORD_REGEX.test(password))
     errors.password = t('passwordFormat', { min: PASSWORD_MIN });
   if (!confirmation) errors.password_confirmation = t('passwordConfirmRequired');
   else if (password !== confirmation) errors.password_confirmation = t('passwordsMustMatch');

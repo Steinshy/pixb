@@ -1,13 +1,7 @@
 import { parseRoleValue } from '@/lib/server/roles';
+import { PASSWORD_REGEX } from '@/lib/utils/validationPatterns';
 
 const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
-const PASSWORD_REGEX = new RegExp(
-  String.raw`^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?~` +
-    '`' +
-    String.raw`])[A-Za-z\d!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?~` +
-    '`' +
-    String.raw`]{8,}$`,
-);
 
 export type UserInput = {
   username?: string;

@@ -78,16 +78,8 @@ export type EnhancedInputProps = {
   showRevealToggle?: boolean;
   confirmation?: boolean;
   onRevealToggle?: (isRevealed: boolean) => void;
-  showPasswordStrength?: boolean;
   showGenerateButton?: boolean;
   onGenerate?: () => void;
-  passwordRules?: {
-    uppercase?: boolean;
-    lowercase?: boolean;
-    number?: boolean;
-    special?: boolean;
-    minimum?: number;
-  };
 } & InputProps;
 
 export interface InputProps extends Omit<HeroInputProps, 'variant' | 'size'> {
@@ -95,37 +87,11 @@ export interface InputProps extends Omit<HeroInputProps, 'variant' | 'size'> {
   variant?: 'default' | 'outline' | 'filled';
   size?: SizeType;
   className?: string;
-  showPasswordStrength?: boolean;
   showPasswordToggle?: boolean;
   onGenerate?: () => void;
-  passwordStrengthLevels?: {
-    weak: number;
-    medium: number;
-    strong: number;
-  };
-  passwordRules?: {
-    uppercase?: boolean;
-    lowercase?: boolean;
-    number?: boolean;
-    special?: boolean;
-    minimum?: number;
-  };
 }
 
 export type SizeType = 'sm' | 'md' | 'lg' | 'xl' | 'full';
-
-export interface PasswordStrengthIndicatorProps {
-  password: string;
-  showRequirements?: boolean;
-  className?: string;
-  passwordRules?: {
-    uppercase?: boolean;
-    lowercase?: boolean;
-    number?: boolean;
-    special?: boolean;
-    minimum?: number;
-  };
-}
 
 export type ErrorObjType = {
   message: string;
