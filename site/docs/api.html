@@ -649,6 +649,64 @@
                       "example": null
                     },
                     {
+                      "id": "share-collection",
+                      "method": "POST",
+                      "path": "/collections/:id/share",
+                      "scope": "write",
+                      "group": "Collections",
+                      "summary": "Share a collection; returns {collection, shareUrl}; repeating keeps the link",
+                      "anchor": "collections",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "update-collection-share",
+                      "method": "PATCH",
+                      "path": "/collections/:id/share",
+                      "scope": "write",
+                      "group": "Collections",
+                      "summary": "Change a shared collection's password, expiry or downloads",
+                      "anchor": "collections",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "password",
+                          "type": "string | null",
+                          "required": false,
+                          "note": "1–128 characters; null removes it"
+                        },
+                        {
+                          "name": "expiresAt",
+                          "type": "string | null",
+                          "required": false,
+                          "note": "Future ISO 8601 date; null never expires"
+                        },
+                        {
+                          "name": "allowDownload",
+                          "type": "boolean",
+                          "required": false,
+                          "note": "Whether visitors can download files"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "unshare-collection",
+                      "method": "DELETE",
+                      "path": "/collections/:id/share",
+                      "scope": "write",
+                      "group": "Collections",
+                      "summary": "Stop sharing a collection",
+                      "anchor": "collections",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
                       "id": "get-instance",
                       "method": "GET",
                       "path": "/instance",
@@ -1444,6 +1502,70 @@
                 <pre data-lang="json" data-title="Request · POST /collections/7/members"><code>
                   { "ids": ["12", "34", "56"] }
                 </code></pre>
+                <h3 id="collection-share">Share a collection</h3>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Endpoint</th>
+                        <th>Scope</th>
+                        <th>What it does</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="POST">POST</span>
+                          <code
+                            >/collections<wbr />/<span class="param">:id</span><wbr />/share</code
+                          >
+                        </td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Enables sharing; repeating it returns the same link.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="PATCH">PATCH</span>
+                          <code
+                            >/collections<wbr />/<span class="param">:id</span><wbr />/share</code
+                          >
+                        </td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Changes the password, expiry or downloads.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="DELETE">DELETE</span>
+                          <code
+                            >/collections<wbr />/<span class="param">:id</span><wbr />/share</code
+                          >
+                        </td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Disables sharing; the old link stops working.</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          All three return <code>{collection, shareUrl}</code>;
+                          <code>shareUrl</code> is <code>null</code> after <code>DELETE</code>.
+                          <code>PATCH</code> takes any of <code>password</code>,
+                          <code>expiresAt</code> and <code>allowDownload</code>, and returns 404 if
+                          the collection is not shared.
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <pre data-lang="json" data-title="Request · PATCH /collections/7/share"><code>
+  { "password": "a long passphrase", "expiresAt": "2027-01-31T00:00:00Z", "allowDownload": false }
+</code></pre>
+                <pre data-lang="json" data-title="Response (shortened)"><code>
+{
+  "collection": { "id": "7", "name": "Trips", "shared": true, "passwordProtected": true },
+  "shareUrl": "https://files.example.com/c/…"
+}
+</code></pre>
               </section>
               <section aria-labelledby="account-and-instance">
                 <h2 id="account-and-instance">Account and instance</h2>
@@ -2022,6 +2144,7 @@
               ><a href="#collections" class="docs-link" data-depth="2">Collections</a
               ><a href="#collection-cover" class="docs-link" data-depth="3">Cover</a
               ><a href="#collection-members" class="docs-link" data-depth="3">Change members</a
+              ><a href="#collection-share" class="docs-link" data-depth="3">Share a collection</a
               ><a href="#account-and-instance" class="docs-link" data-depth="2"
                 >Account and instance</a
               ><a href="#your-account" class="docs-link" data-depth="3">Your account</a
