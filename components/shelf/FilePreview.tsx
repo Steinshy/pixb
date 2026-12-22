@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { useTranslations } from 'next-intl';
+import { usePlayback } from '@/lib/hooks/usePlayback';
 import type { MediaDisplayFile } from '@/types/library';
 import { FileIcon } from './FileThumbnail';
 
@@ -34,6 +35,9 @@ function FilePreviewContent({
   const [loading, setLoading] = useState(
     ['image', 'video', 'audio'].includes(file.kind) || Boolean(file.links.preview),
   );
+  // A video plays its playable copy (the preview) once made; until then the viewer says so.
+  const videoSource = file.kind === 'video' ? (file.links.preview ?? file.links.original) : null;
+  const playback = usePlayback(file.kind === 'video' ? file.links.preview : null);
   const image = useRef<HTMLImageElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
@@ -65,9 +69,11 @@ function FilePreviewContent({
       if (video.current.readyState >= 2) setLoading(false);
     } else if (audio.current && audio.current.readyState > 0) ready();
   }, [ready, fail, onReady]);
+  const waiting = playback.state === 'pending';
+  const busy = loading && !waiting;
   return (
-    <div className="file-preview" aria-busy={loading} data-loading={loading || undefined}>
-      {loading && (
+    <div className="file-preview" aria-busy={busy} data-loading={busy || undefined}>
+      {busy && (
         <div className="media-loading" role="status" aria-label={t('loading')}>
           <LoadingMark size={32} />
         </div>
@@ -75,7 +81,10 @@ function FilePreviewContent({
       {!failed && file.kind === 'image' ? (
         <img
           ref={image}
-          src={file.links.original}
+          src={file.links.preview ?? file.links.original}
+          // A known size reserves the picture's shape while it loads, so the viewer settles once.
+          width={file.dimensions?.width}
+          height={file.dimensions?.height}
           alt={file.name}
           draggable={false}
           onLoad={(event) =>
@@ -87,27 +96,43 @@ function FilePreviewContent({
           onError={fail}
         />
       ) : !failed && file.kind === 'video' ? (
-        <video
-          ref={video}
-          controls
-          preload="metadata"
-          playsInline
-          poster={file.links.poster || undefined}
-          src={file.links.original}
-          onLoadedMetadata={(event) =>
-            onReady?.({
-              width: event.currentTarget.videoWidth,
-              height: event.currentTarget.videoHeight,
-            })
-          }
-          onLoadedData={() => setLoading(false)}
-          onWaiting={() => setLoading(true)}
-          onPlaying={() => setLoading(false)}
-          onCanPlay={() => setLoading(false)}
-          onError={fail}
-        >
-          {t('playbackFallback')}
-        </video>
+        playback.state === 'checking' ? null : waiting ? (
+          <div className="download-preview playback-pending" role="status">
+            <FileIcon kind="video" size={55} />
+            <p>
+              {playback.progress === null
+                ? t('playbackPreparing')
+                : t('playbackPreparingProgress', { percent: playback.progress })}
+            </p>
+            <progress
+              max={100}
+              value={playback.progress ?? 0}
+              aria-label={t('playbackPreparing')}
+            />
+          </div>
+        ) : (
+          <video
+            ref={video}
+            controls
+            preload="metadata"
+            playsInline
+            poster={file.links.poster || undefined}
+            src={videoSource ?? undefined}
+            onLoadedMetadata={(event) =>
+              onReady?.({
+                width: event.currentTarget.videoWidth,
+                height: event.currentTarget.videoHeight,
+              })
+            }
+            onLoadedData={() => setLoading(false)}
+            onWaiting={() => setLoading(true)}
+            onPlaying={() => setLoading(false)}
+            onCanPlay={() => setLoading(false)}
+            onError={fail}
+          >
+            {t('playbackFallback')}
+          </video>
+        )
       ) : !failed && file.kind === 'audio' ? (
         <div className="audio-preview">
           <FileIcon kind="audio" size={55} />
@@ -141,7 +166,11 @@ function FilePreviewContent({
       ) : (
         <div className="download-preview">
           <FileIcon kind={file.kind} size={55} />
-          <p>{t('previewFallback')}</p>
+          <p>
+            {file.kind === 'video' || file.kind === 'audio'
+              ? t('playbackFallback')
+              : t('previewFallback')}
+          </p>
         </div>
       )}
     </div>

@@ -19,8 +19,9 @@ export function ViewerMedia({ file, children }: { file: MediaDisplayFile; childr
     const contentElement = content.current as HTMLDivElement;
     const image = contentElement.querySelector('img');
     const video = contentElement.querySelector('video');
-    // A new file's unloaded placeholder must not collapse the previous stage.
-    if (image && !image.complete) return;
+    // A new file's unloaded placeholder must not collapse the previous stage; a picture of known
+    // size already holds its final shape.
+    if (image && !image.complete && !image.hasAttribute('width')) return;
     if (video && video.readyState === 0) return;
     const height = contentElement.offsetHeight;
     if (height > 0) stageElement.style.height = `${height}px`;

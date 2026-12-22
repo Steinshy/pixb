@@ -19,19 +19,38 @@ const fsMock = vi.hoisted(() => ({
 }));
 
 const randomBytesMock = vi.hoisted(() => vi.fn(() => Buffer.alloc(16, 1)));
+// ffprobe answers with `probe.transfer` and `probe.dolby`; `probe.ffmpegFailures` makes that many FFmpeg runs fail.
+const probe = vi.hoisted(() => ({ transfer: '', dolby: 0, ffmpegFailures: 0 }));
 const spawnMock = vi.hoisted(() =>
-  vi.fn((_command: string, _args: string[]) => {
-    const child: EventEmitter & { kill: ReturnType<typeof vi.fn> } = Object.assign(
-      new EventEmitter(),
-      { kill: vi.fn() },
-    );
-    setImmediate(() => child.emit('close', 0));
+  vi.fn((command: string, _args: string[]) => {
+    const stdout = new EventEmitter();
+    const child: EventEmitter & { kill: ReturnType<typeof vi.fn>; stdout: EventEmitter } =
+      Object.assign(new EventEmitter(), { kill: vi.fn(), stdout });
+    const isProbe = /ffprobe/.test(command);
+    const fail = !isProbe && probe.ffmpegFailures > 0 && probe.ffmpegFailures--;
+    setImmediate(() => {
+      if (isProbe)
+        stdout.emit(
+          'data',
+          JSON.stringify({
+            streams: [
+              {
+                ...(probe.transfer && { color_transfer: probe.transfer }),
+                ...(probe.dolby && { side_data_list: [{ dv_profile: probe.dolby }] }),
+              },
+            ],
+          }),
+        );
+      child.emit('close', fail ? 1 : 0);
+    });
     return child;
   }),
 );
+const ffmpegCalls = () => spawnMock.mock.calls.filter(([command]) => !/ffprobe/.test(command));
 
 const sharpInstance = {
   metadata: vi.fn(),
+  autoOrient: vi.fn().mockReturnThis(),
   resize: vi.fn().mockReturnThis(),
   toFormat: vi.fn().mockReturnThis(),
   toFile: vi.fn(),
@@ -70,6 +89,9 @@ describe('media storage helpers', () => {
     });
     fsMock.stat.mockResolvedValue({ size: 999 });
     fileTypeMock.mockResolvedValue(null);
+    probe.transfer = '';
+    probe.dolby = 0;
+    probe.ffmpegFailures = 0;
   });
 
   afterEach(() => {
@@ -132,11 +154,15 @@ describe('media storage helpers', () => {
 
     await generateMediaPreview('/tmp/clip.mp4', 'video/mp4');
 
-    expect(spawnMock).toHaveBeenCalledTimes(1);
+    expect(ffmpegCalls()).toHaveLength(1);
     expect(sharpInstance.toFile).toHaveBeenCalledWith(path.join('/tmp', 'thumbnails', 'clip.webp'));
     expect(sharpInstance.toFile).toHaveBeenCalledWith(path.join('/tmp', 'covers', 'clip.webp'));
     expect(sharpInstance.resize).toHaveBeenCalledWith(200, 200, expect.any(Object));
-    expect(sharpInstance.resize).toHaveBeenCalledWith(1280, 720, expect.any(Object));
+    // The poster keeps the video's shape (no crop, no enlarging); the thumbnail is a square crop.
+    expect(sharpInstance.resize).toHaveBeenCalledWith(1280, 1280, {
+      fit: 'inside',
+      withoutEnlargement: true,
+    });
     expect(fsMock.rm).toHaveBeenCalledWith(expect.stringContaining('.frame-'), { force: true });
   });
 
@@ -150,18 +176,12 @@ describe('media storage helpers', () => {
       storage.ensureMediaThumbnail('/tmp/clip.mp4', 'video/mp4'),
       storage.ensureMediaCover('/tmp/clip.mp4', 'video/mp4'),
     ]);
-    expect(spawnMock).toHaveBeenCalledTimes(1);
+    expect(ffmpegCalls()).toHaveLength(1);
     expect(sharpInstance.toFile).toHaveBeenCalledTimes(2);
   });
 
   it('cleans up a failed frame extraction and permits a later retry', async () => {
-    for (let i = 0; i < 2; i++) {
-      spawnMock.mockImplementationOnce(() => {
-        const child = Object.assign(new EventEmitter(), { kill: vi.fn() });
-        setImmediate(() => child.emit('close', 1));
-        return child;
-      });
-    }
+    probe.ffmpegFailures = 2;
     const storage = await import('@/lib/server/medias/storage');
     await expect(storage.generateMediaPreview('/tmp/clip.mp4', 'video/mp4')).rejects.toThrow(
       'ffmpeg exited with code 1',
@@ -169,7 +189,7 @@ describe('media storage helpers', () => {
     expect(sharpMock).not.toHaveBeenCalled();
     expect(fsMock.rm).toHaveBeenCalledWith(expect.stringContaining('.frame-'), { force: true });
     await storage.generateMediaPreview('/tmp/clip.mp4', 'video/mp4');
-    expect(spawnMock).toHaveBeenCalledTimes(3);
+    expect(ffmpegCalls()).toHaveLength(3);
     expect(sharpInstance.toFile).toHaveBeenCalledTimes(2);
   });
 
@@ -311,5 +331,169 @@ describe('media storage helpers', () => {
     expect(fsMock.rm).toHaveBeenCalledWith(thumbPath, { force: true });
     const coverPath = path.join('storage', 'test-uploads', '4', 'media', 'covers', 'file.webp');
     expect(fsMock.rm).toHaveBeenCalledWith(coverPath, { force: true });
+    const previewPath = path.join('storage', 'test-uploads', '4', 'media', 'previews', 'file.webp');
+    expect(fsMock.rm).toHaveBeenCalledWith(previewPath, { force: true });
+  });
+
+  describe('HDR video posters', () => {
+    const filters = () =>
+      ffmpegCalls().map(([, args]) => (args as string[])[(args as string[]).indexOf('-vf') + 1]);
+
+    it.each(['arib-std-b67', 'smpte2084'])(
+      'tone-maps a %s video to SDR so its poster keeps its colors',
+      async (transfer) => {
+        probe.transfer = transfer;
+        const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+        await generateMediaPreview('/tmp/hdr.mov', 'video/quicktime');
+        expect(filters()).toHaveLength(1);
+        expect(filters()[0]).toMatch(
+          /^scale=.*,setsar=1,zscale=t=linear:npl=203,.*tonemap=tonemap=mobius:param=0.5/,
+        );
+        const probeCall = spawnMock.mock.calls.find(([command]) => /ffprobe/.test(command))!;
+        expect(probeCall[1]).toEqual(
+          expect.arrayContaining(['-protocol_whitelist', 'file', '/tmp/hdr.mov']),
+        );
+      },
+    );
+
+    it('gives a Dolby Vision profile 5 poster its real colors', async () => {
+      probe.dolby = 5;
+      const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+      await generateMediaPreview('/tmp/film.mp4', 'video/mp4');
+      expect(filters()).toEqual([expect.stringMatching(/mergeplanes=.*colorchannelmixer=/)]);
+    });
+
+    it.each(['bt709', ''])('leaves an SDR (%s) video untouched', async (transfer) => {
+      probe.transfer = transfer;
+      const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+      await generateMediaPreview('/tmp/sdr.mp4', 'video/mp4');
+      expect(filters()).toEqual([expect.not.stringContaining('tonemap')]);
+    });
+
+    it('skips probing with an FFmpeg that has no ffprobe beside it', async () => {
+      probe.transfer = 'arib-std-b67';
+      fsMock.stat.mockImplementation(async (file) => {
+        if (/ffprobe/.test(String(file))) throw new Error('missing');
+        return { size: 999 };
+      });
+      const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+      await generateMediaPreview('/tmp/hdr.mov', 'video/quicktime');
+      expect(spawnMock.mock.calls.some(([command]) => /ffprobe/.test(command))).toBe(false);
+      expect(filters()).toEqual([expect.not.stringContaining('tonemap')]);
+    });
+
+    it('falls back to an untonemapped poster when the FFmpeg cannot tone-map', async () => {
+      probe.transfer = 'arib-std-b67';
+      probe.ffmpegFailures = 2; // the tone-mapped attempt at 1 s and at the first frame
+      const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+      await generateMediaPreview('/tmp/hdr.mov', 'video/quicktime');
+      expect(filters()).toEqual([
+        expect.stringContaining('tonemap'),
+        expect.stringContaining('tonemap'),
+        expect.not.stringContaining('tonemap'),
+      ]);
+      expect(sharpInstance.toFile).toHaveBeenCalledTimes(2);
+    });
+
+    it('treats a failed probe as SDR', async () => {
+      probe.transfer = 'arib-std-b67';
+      spawnMock.mockImplementationOnce(() => {
+        const child = Object.assign(new EventEmitter(), {
+          kill: vi.fn(),
+          stdout: new EventEmitter(),
+        });
+        setImmediate(() => child.emit('close', 1));
+        return child;
+      });
+      const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+      await generateMediaPreview('/tmp/hdr.mov', 'video/quicktime');
+      expect(filters()).toEqual([expect.not.stringContaining('tonemap')]);
+    });
+  });
+
+  describe('HEIC/HEIF originals', () => {
+    const thumb = path.join('/tmp', 'thumbnails', 'IMG_0001.webp');
+    const preview = path.join('/tmp', 'previews', 'IMG_0001.webp');
+
+    it('decodes once with FFmpeg into a thumbnail and a browser preview', async () => {
+      fsMock.stat.mockImplementation(async (file) => ({
+        size: String(file).endsWith('.webp') ? 0 : 999,
+      }));
+      const { ensureMediaThumbnail } = await import('@/lib/server/medias/storage');
+
+      await expect(ensureMediaThumbnail('/tmp/IMG_0001.heic', 'image/heic')).resolves.toBe(thumb);
+
+      expect(spawnMock).toHaveBeenCalledTimes(1);
+      const args = spawnMock.mock.calls[0][1];
+      expect(args).toEqual(expect.arrayContaining(['-i', '/tmp/IMG_0001.heic', '-c:v', 'png']));
+      expect(args).not.toContain('-ss');
+      // Regression: FFmpeg refuses -vf on a tile-grid image, whose tiles it joins in its own
+      // complex filtergraph, so gridded iPhone photos got no thumbnail or preview.
+      expect(args).not.toContain('-vf');
+      // The decoded PNG, not the HEIC Sharp can't read, is what gets resized.
+      expect(sharpMock).not.toHaveBeenCalledWith('/tmp/IMG_0001.heic');
+      expect(sharpMock).toHaveBeenCalledWith(expect.stringContaining('.raster-'));
+      expect(sharpInstance.resize).toHaveBeenCalledWith(200, 200, expect.any(Object));
+      expect(sharpInstance.resize).toHaveBeenCalledWith(2048, 2048, {
+        fit: 'inside',
+        withoutEnlargement: true,
+      });
+      expect(sharpInstance.toFile).toHaveBeenCalledWith(thumb);
+      expect(sharpInstance.toFile).toHaveBeenCalledWith(preview);
+      expect(fsMock.rm).toHaveBeenCalledWith(expect.stringContaining('.raster-'), { force: true });
+    });
+
+    it('shares one decode between upload work and concurrent thumbnail and preview requests', async () => {
+      fsMock.stat.mockImplementation(async (file) => ({
+        size: String(file).endsWith('.webp') ? 0 : 999,
+      }));
+      const storage = await import('@/lib/server/medias/storage');
+      const [, thumbPath, previewPath] = await Promise.all([
+        storage.generateMediaPreview('/tmp/IMG_0001.heic', 'image/heic'),
+        storage.ensureMediaThumbnail('/tmp/IMG_0001.heic', 'image/heic'),
+        storage.ensureMediaPreview('/tmp/IMG_0001.heic', 'image/heic'),
+      ]);
+      expect(thumbPath).toBe(thumb);
+      expect(previewPath).toBe(preview);
+      expect(spawnMock).toHaveBeenCalledTimes(1);
+      expect(sharpInstance.toFile).toHaveBeenCalledTimes(2);
+    });
+
+    it('returns an existing preview without decoding again', async () => {
+      const { ensureMediaPreview } = await import('@/lib/server/medias/storage');
+      await expect(ensureMediaPreview('/tmp/IMG_0001.heif', 'image/heif')).resolves.toBe(preview);
+      expect(spawnMock).not.toHaveBeenCalled();
+    });
+
+    it('makes no preview for images browsers already display', async () => {
+      const { ensureMediaPreview } = await import('@/lib/server/medias/storage');
+      await expect(ensureMediaPreview('/tmp/photo.jpg', 'image/jpeg')).resolves.toBeNull();
+      expect(spawnMock).not.toHaveBeenCalled();
+    });
+
+    it('cleans up a failed decode, never touches the original, and allows a retry', async () => {
+      fsMock.stat.mockImplementation(async (file) => ({
+        size: String(file).endsWith('.webp') ? 0 : 999,
+      }));
+      spawnMock.mockImplementationOnce(() => {
+        const child = Object.assign(new EventEmitter(), {
+          kill: vi.fn(),
+          stdout: new EventEmitter(),
+        });
+        setImmediate(() => child.emit('close', 1));
+        return child;
+      });
+      const storage = await import('@/lib/server/medias/storage');
+      await expect(storage.ensureMediaPreview('/tmp/IMG_0001.heic', 'image/heic')).rejects.toThrow(
+        'ffmpeg exited with code 1',
+      );
+      expect(sharpMock).not.toHaveBeenCalled();
+      expect(fsMock.rm).toHaveBeenCalledWith(expect.stringContaining('.raster-'), { force: true });
+      expect(fsMock.rm).not.toHaveBeenCalledWith('/tmp/IMG_0001.heic', expect.anything());
+      await expect(storage.ensureMediaPreview('/tmp/IMG_0001.heic', 'image/heic')).resolves.toBe(
+        preview,
+      );
+      expect(spawnMock).toHaveBeenCalledTimes(2);
+    });
   });
 });

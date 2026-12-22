@@ -121,7 +121,7 @@ Your own files: list them, read one, rename or favorite it, delete it.
 | ------------ | ----------------------------------------------------- | -------------------------------- |
 | `q`          | text                                                  | Case-insensitive filename search |
 | `type`       | `all`, `image`, `video`, `audio`, `document`, `other` | Filter by file kind              |
-| `order`      | `newest`, `oldest`                                    | Sort by upload date              |
+| `order`      | `newest`, `oldest`                                    | Sort by date taken, else upload  |
 | `favorite`   | `true`                                                | Include only favorites           |
 | `shared`     | `true`                                                | Only shared files                |
 | `collection` | collection ID                                         | Owner collection ID              |
@@ -144,6 +144,7 @@ Every file has the same shape. IDs and sizes are strings.
   "size": "17",
   "createdAt": "2026-12-02T17:42:44.559Z",
   "kind": "document",
+  "dimensions": null,
   "favorite": false,
   "shared": false,
   "collections": [],
@@ -157,6 +158,8 @@ Every file has the same shape. IDs and sizes are strings.
   }
 }
 ```
+
+`dimensions` is `{ "width": 4032, "height": 3024 }` for a photo or video, as it is shown (after rotation), or `null` when unknown or not a picture.
 
 ### Paginate
 
@@ -253,7 +256,7 @@ Disabling gives the file a new link ID, so sharing again creates new links. Coll
 | Anyone with the link | The shared file                                              |
 | Everyone else        | HTTP 404 for private files, previews and thumbnails included |
 
-Media supports byte ranges; `/preview/:uid` works for PDFs only.
+Media supports byte ranges. `/preview/:uid` serves what a browser can show: a PDF as itself, a WebP for HEIC images, and for a video its playable H.264 copy, or the original until one exists. For videos, the `X-PixB-Playback` header says which: `ready`, `pending` (with `X-PixB-Playback-Progress` in percent once known) or `original`.
 
 ## Collections
 

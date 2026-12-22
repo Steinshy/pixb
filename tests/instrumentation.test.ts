@@ -7,6 +7,11 @@ const maintenance = vi.hoisted(() => ({
   stopMaintenanceSchedule: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/server/maintenance', () => maintenance);
+const jobs = vi.hoisted(() => ({
+  startMediaJobs: vi.fn(),
+  stopMediaJobs: vi.fn(async () => {}),
+}));
+vi.mock('@/lib/server/medias/jobs', () => jobs);
 
 describe('instrumentation register', () => {
   it('validates short secrets and accepts complete fallback database fields', async () => {
@@ -101,10 +106,12 @@ describe('instrumentation register', () => {
     expect(processOnSpy).toHaveBeenCalledWith('SIGTERM', expect.any(Function));
     expect(processOnSpy).toHaveBeenCalledWith('SIGINT', expect.any(Function));
     expect(maintenance.startMaintenanceSchedule).toHaveBeenCalledOnce();
+    expect(jobs.startMediaJobs).toHaveBeenCalledOnce();
 
     const shutdown = processOnSpy.mock.calls.find(([signal]) => signal === 'SIGTERM')?.[1];
     shutdown?.('SIGTERM');
     expect(maintenance.stopMaintenanceSchedule).toHaveBeenCalledOnce();
+    expect(jobs.stopMediaJobs).toHaveBeenCalledOnce();
   });
 
   it('does not start background jobs during a production build', async () => {
@@ -118,6 +125,7 @@ describe('instrumentation register', () => {
     await register();
 
     expect(maintenance.startMaintenanceSchedule).not.toHaveBeenCalled();
+    expect(jobs.startMediaJobs).not.toHaveBeenCalled();
   });
 
   it('exits production when storage is unusable instead of retaining a failed HTTP server', async () => {

@@ -590,6 +590,14 @@ img[data-priority] {
 .download-preview p {
   font-size: var(--text-small);
 }
+.playback-pending {
+  gap: 16px;
+}
+.playback-pending progress {
+  width: min(240px, 70%);
+  height: 3px;
+  accent-color: var(--accent);
+}
 .pdf-preview {
   width: 100%;
 }
@@ -1079,6 +1087,15 @@ img[data-priority] {
   height: 3px;
   accent-color: var(--accent);
   margin-top: 8px;
+}
+.queue-item[data-failed='true'] small {
+  color: var(--danger);
+}
+.queue-item[data-failed='true'] progress {
+  height: 0;
+  margin-top: 0;
+  opacity: 0;
+  visibility: hidden;
 }
 .recipient .file-preview {
   min-height: 330px;

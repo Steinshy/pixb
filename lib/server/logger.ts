@@ -37,7 +37,7 @@ const redactConfig = {
   censor: '[REDACTED]',
 };
 
-const pinoBase = {
+export const pinoBase = {
   level,
   base: {
     service: 'pixb',
@@ -45,6 +45,9 @@ const pinoBase = {
   },
   timestamp: pino.stdTimeFunctions.isoTime,
   redact: redactConfig,
+  // Callers log failures as `{ error }`; pino only serializes `err` by itself, and an Error's own
+  // fields are not enumerable, so without this every such entry read `"error":{}`.
+  serializers: { err: pino.stdSerializers.err, error: pino.stdSerializers.err },
 };
 
 function buildLogger() {

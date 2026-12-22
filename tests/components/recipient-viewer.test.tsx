@@ -84,6 +84,21 @@ function setup(item = file) {
   return result;
 }
 
+it('shows the browser preview of a HEIC photo instead of the original browsers cannot decode', () => {
+  const heic = {
+    ...file,
+    name: 'IMG_0001.HEIC',
+    mime: 'image/heic',
+    links: { ...file.links, preview: '/preview/test' },
+  };
+  const { container } = setup(heic);
+  expect(container.querySelector('.recipient-image-stage img')).toHaveAttribute(
+    'src',
+    '/preview/test',
+  );
+  expect(screen.queryByText(messages.shelf.previewFallback)).not.toBeInTheDocument();
+});
+
 it('fits a loaded image before the first ResizeObserver notification', () => {
   const { container } = render(
     <NextIntlClientProvider locale="en" messages={messages}>

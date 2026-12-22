@@ -22,7 +22,7 @@ import { removeProfilePicture } from '@/lib/actions/avatars';
 
 // Utils
 import { showToast } from '@/lib/utils/helpers';
-import { IMAGE_TYPES } from '@/lib/utils/mimeTypes';
+import { AVATAR_IMAGE_TYPES } from '@/lib/utils/avatar';
 import { getApiErrorMessage } from '@/lib/utils/apiErrorMessages';
 import AvatarCropModal from '@/components/profile/AvatarCropModal';
 import {
@@ -146,7 +146,7 @@ const UpdateProfilePicture: FC = (): JSX.Element | null => {
 
           <input
             type="file"
-            accept={IMAGE_TYPES.join(', ')}
+            accept={AVATAR_IMAGE_TYPES.join(', ')}
             ref={fileInputRef}
             onChange={handleFileChange}
             hidden

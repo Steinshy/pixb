@@ -15,8 +15,13 @@ export async function register() {
     }
     const { startMaintenanceSchedule, stopMaintenanceSchedule } =
       await import('@/lib/server/maintenance');
-    if (process.env.NEXT_PHASE !== 'phase-production-build') startMaintenanceSchedule();
-    setupGracefulShutdown(stopMaintenanceSchedule);
+    const { startMediaJobs, stopMediaJobs } = await import('@/lib/server/medias/jobs');
+    if (process.env.NEXT_PHASE !== 'phase-production-build') {
+      startMaintenanceSchedule();
+      // Picks up any media work left pending by the previous run.
+      startMediaJobs();
+    }
+    setupGracefulShutdown(() => Promise.all([stopMaintenanceSchedule(), stopMediaJobs()]));
   }
 }
 
@@ -59,7 +64,7 @@ function validateEnv() {
   }
 }
 
-function setupGracefulShutdown(stopMaintenance: () => Promise<void>) {
+function setupGracefulShutdown(stopMaintenance: () => Promise<unknown>) {
   let shuttingDown = false;
 
   const shutdown = (signal: string) => {

@@ -111,7 +111,8 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
     prisma.media.count({ where }),
     prisma.media.findMany({
       where,
-      orderBy: [{ created_at: direction }, { id: direction }],
+      // The timeline: when a photo or video was taken, else when the file was uploaded.
+      orderBy: [{ timeline_at: direction }, { id: direction }],
       skip: (page - 1) * size,
       take: size,
       include: { collections: { select: { collection_id: true } } },

@@ -92,18 +92,49 @@ model Media {
   updated_at  DateTime @updatedAt
   is_shared   Boolean  @default(false)
   is_favorite Boolean  @default(false)
+  // When the photo or video was taken, from its own metadata; the upload time when it has none.
+  // NULL until the file has been read (scheduled maintenance fills it in).
+  captured_at DateTime?
+  // Library order: COALESCE(captured_at, created_at), a generated column; never written by the app.
+  timeline_at DateTime @default(dbgenerated())
+  // Displayed size of a photo or video, after rotation; both NULL when unknown or not visual.
+  width       Int?
+  height      Int?
 
   user        User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
   collections CollectionMedia[]
+  jobs        MediaJob[]
 
   @@unique([uid])
   // Compound uniqueness lets membership foreign keys enforce a common owner.
   @@unique([id, user_id])
-  @@index([user_id, created_at, id])
-  @@index([user_id, is_favorite, created_at, id])
-  @@index([user_id, is_shared, created_at, id])
+  @@index([user_id, timeline_at, id])
+  @@index([user_id, is_favorite, timeline_at, id])
+  @@index([user_id, is_shared, timeline_at, id])
   @@index([filename(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("medias")
+}
+
+// Pending background work for one media file (lib/server/medias/jobs.ts). Finishing deletes the
+// row; `lease_id` + `locked_until` mark a claim that lapses if its worker dies.
+model MediaJob {
+  id           BigInt    @id @default(autoincrement()) @db.BigInt
+  media_id     BigInt    @db.BigInt
+  kind         String    @db.VarChar(32)
+  attempts     Int       @default(0)
+  run_after    DateTime  @default(now())
+  lease_id     String?   @db.Uuid
+  locked_until DateTime?
+  last_error   String?   @db.VarChar(500)
+  progress     Int?      @db.SmallInt
+  failed_at    DateTime?
+  created_at   DateTime  @default(now())
+
+  media Media @relation(fields: [media_id], references: [id], onDelete: Cascade)
+
+  @@unique([media_id, kind])
+  @@index([run_after, id])
+  @@map("media_jobs")
 }
 
 model Collection {

@@ -274,7 +274,15 @@
   .queue-item small {
     transition: color var(--motion-fast);
   }
-  .queue-item progress::-webkit-progress-value {
+  .queue-item progress {
+    transition:
+      height var(--motion-surface) var(--motion-ease),
+      margin-top var(--motion-surface) var(--motion-ease),
+      opacity var(--motion-surface) var(--motion-ease),
+      visibility var(--motion-surface);
+  }
+  .queue-item progress::-webkit-progress-value,
+  .playback-pending progress::-webkit-progress-value {
     transition: width 180ms linear;
   }
 

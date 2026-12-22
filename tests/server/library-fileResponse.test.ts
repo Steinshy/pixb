@@ -1,16 +1,20 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdir, mkdtemp, writeFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-const db = vi.hoisted(() => ({ media: { findFirst: vi.fn() } }));
+const db = vi.hoisted(() => ({ media: { findFirst: vi.fn() }, mediaJob: { findUnique: vi.fn() } }));
 const access = vi.hoisted(() => vi.fn());
-const storage = vi.hoisted(() => ({ root: '', thumb: vi.fn(), cover: vi.fn() }));
+const storage = vi.hoisted(() => ({ root: '', thumb: vi.fn(), cover: vi.fn(), preview: vi.fn() }));
 vi.mock('@/lib/db/prisma', () => ({ prisma: db }));
 vi.mock('@/lib/server/medias/accessKey', () => ({ authorizeMediaRequestAccess: access }));
-vi.mock('@/lib/server/storagePaths', () => ({ getMediaStorageDir: async () => storage.root }));
+vi.mock('@/lib/server/storagePaths', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/server/storagePaths')>()),
+  getMediaStorageDir: async () => storage.root,
+}));
 vi.mock('@/lib/server/medias/storage', () => ({
   ensureMediaThumbnail: storage.thumb,
   ensureMediaCover: storage.cover,
+  ensureMediaPreview: storage.preview,
 }));
 import { serveFile } from '@/lib/server/fileProxy';
 let filePath: string;
@@ -37,6 +41,7 @@ beforeEach(() => {
   access.mockResolvedValue({ ok: true, owns: true });
   storage.thumb.mockResolvedValue(filePath);
   storage.cover.mockResolvedValue(filePath);
+  storage.preview.mockResolvedValue(filePath);
 });
 describe('authorized file responses', () => {
   it.each([false, true])(
@@ -68,7 +73,7 @@ describe('authorized file responses', () => {
     db.media.findFirst.mockResolvedValue(null);
     expect((await serveFile({ virtualPath: 'old-uid.jpg', variant: 'original' })).status).toBe(404);
   });
-  it.each(['original', 'thumb', 'cover', 'pdf'] as const)(
+  it.each(['original', 'thumb', 'cover', 'preview'] as const)(
     'denies private %s assets before reading storage',
     async (variant) => {
       access.mockResolvedValue({ ok: false, status: 404 });
@@ -76,6 +81,7 @@ describe('authorized file responses', () => {
       expect(r.status).toBe(404);
       expect(storage.thumb).not.toHaveBeenCalled();
       expect(storage.cover).not.toHaveBeenCalled();
+      expect(storage.preview).not.toHaveBeenCalled();
     },
   );
   it('returns the complete image without public caching', async () => {
@@ -108,14 +114,99 @@ describe('authorized file responses', () => {
     const original = await serveFile({ virtualPath: 'file-uid', variant: 'original' });
     expect(original.headers.get('content-disposition')).toContain('attachment');
     await original.text();
-    const preview = await serveFile({ virtualPath: 'file-uid', variant: 'pdf' });
+    const preview = await serveFile({ virtualPath: 'file-uid', variant: 'preview' });
     expect(preview.headers.get('content-disposition')).toContain('inline');
     expect(preview.headers.get('content-type')).toBe('application/pdf');
     await preview.text();
   });
-  it('does not use the PDF preview route to render HTML', async () => {
-    db.media.findFirst.mockResolvedValue({ mime_type: 'text/html', file_data: filePath });
-    expect((await serveFile({ virtualPath: 'file-uid', variant: 'pdf' })).status).toBe(404);
+  it.each(['text/html', 'image/jpeg'])(
+    'has no preview for %s, which needs none or must not render',
+    async (mime) => {
+      db.media.findFirst.mockResolvedValue({ mime_type: mime, filename: 'x', file_data: filePath });
+      expect((await serveFile({ virtualPath: 'file-uid', variant: 'preview' })).status).toBe(404);
+      expect(storage.preview).not.toHaveBeenCalled();
+    },
+  );
+  describe('video previews', () => {
+    const video = () =>
+      db.media.findFirst.mockResolvedValue({
+        id: 1n,
+        mime_type: 'video/quicktime',
+        filename: 'IMG_0001.MOV',
+        file_data: filePath,
+      });
+    const copyPath = () => path.join(storage.root, 'playback', 'file.mp4');
+    afterEach(() => rm(copyPath(), { force: true }));
+
+    it('plays the original and says the copy is coming while one is being made', async () => {
+      video();
+      db.mediaJob.findUnique.mockResolvedValue({ progress: 42, failed_at: null });
+      const r = await serveFile({ virtualPath: 'file-uid', variant: 'preview' });
+      expect(db.mediaJob.findUnique).toHaveBeenCalledWith({
+        where: { media_id_kind: { media_id: 1n, kind: 'playback' } },
+        select: { progress: true, failed_at: true },
+      });
+      expect(r.headers.get('x-pixb-playback')).toBe('pending');
+      expect(r.headers.get('x-pixb-playback-progress')).toBe('42');
+      expect(r.headers.get('content-type')).toBe('video/quicktime');
+      expect(await r.text()).toBe('0123456789');
+    });
+
+    it.each([
+      ['no copy is needed', null],
+      ['the copy failed for good', { progress: null, failed_at: new Date() }],
+    ])('plays the original when %s', async (_case, job) => {
+      video();
+      db.mediaJob.findUnique.mockResolvedValue(job);
+      const r = await serveFile({ virtualPath: 'file-uid', variant: 'preview' });
+      expect(r.headers.get('x-pixb-playback')).toBe('original');
+      expect(r.headers.get('x-pixb-playback-progress')).toBeNull();
+      expect(await r.text()).toBe('0123456789');
+    });
+
+    it('serves the playable copy once made, byte ranges included, never the original', async () => {
+      video();
+      await mkdir(path.dirname(copyPath()), { recursive: true });
+      await writeFile(copyPath(), 'mp4-copy-bytes');
+      const r = await serveFile({
+        virtualPath: 'file-uid',
+        variant: 'preview',
+        requestHeaders: new Headers({ range: 'bytes=4-7' }),
+      });
+      expect(db.mediaJob.findUnique).not.toHaveBeenCalled();
+      expect(r.status).toBe(206);
+      expect(r.headers.get('x-pixb-playback')).toBe('ready');
+      expect(r.headers.get('content-type')).toBe('video/mp4');
+      expect(r.headers.get('content-range')).toBe('bytes 4-7/14');
+      expect(await r.text()).toBe('copy');
+      const original = await serveFile({ virtualPath: 'file-uid', variant: 'original' });
+      expect(original.headers.get('x-pixb-playback')).toBeNull();
+      expect(await original.text()).toBe('0123456789');
+    });
+  });
+  it('serves a HEIC original as its generated WebP preview, inline', async () => {
+    db.media.findFirst.mockResolvedValue({
+      mime_type: 'image/heic',
+      filename: 'IMG_0001.HEIC',
+      file_data: filePath,
+    });
+    const r = await serveFile({ virtualPath: 'file-uid', variant: 'preview' });
+    expect(storage.preview).toHaveBeenCalledWith(filePath, 'image/heic');
+    expect(r.status).toBe(200);
+    expect(r.headers.get('content-type')).toBe('image/webp');
+    expect(r.headers.get('content-disposition')).toContain('inline');
+    await r.text();
+  });
+  it('returns not found when a HEIC preview cannot be made, leaving the original alone', async () => {
+    db.media.findFirst.mockResolvedValue({
+      mime_type: 'image/heif',
+      filename: 'x',
+      file_data: filePath,
+    });
+    storage.preview.mockRejectedValue(new Error('ffmpeg exited with code 1'));
+    expect((await serveFile({ virtualPath: 'file-uid', variant: 'preview' })).status).toBe(404);
+    const original = await serveFile({ virtualPath: 'file-uid', variant: 'original' });
+    expect(await original.text()).toBe('0123456789');
   });
   it('forces download even for visual originals when requested', async () => {
     const r = await serveFile({ virtualPath: 'file-uid', variant: 'original', download: true });

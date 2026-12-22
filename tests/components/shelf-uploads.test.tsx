@@ -557,6 +557,14 @@ it.each([
   ['413 too large', 'fileTooLarge'],
   ['type not allowed', 'fileTypeNotAllowed'],
   ['network failure', 'uploadFailed'],
+  [
+    'tus: unexpected response while uploading chunk, originated from request (method: PATCH, url: /files/a507, response code: 422, response text: File content (video/matroska) does not match declared type (application/octet-stream), request id: n/a)',
+    'fileContentMismatch',
+  ],
+  [
+    'tus: unexpected response while uploading chunk, originated from request (method: PATCH, url: /files/b413, response code: 500, response text: Internal Server Error, request id: n/a)',
+    'uploadRefused',
+  ],
 ] as const)('explains %s upload failures', async (error, key) => {
   const view = render(<Tree />);
   await selectFile(view.container);
@@ -565,6 +573,11 @@ it.each([
     state.listeners.get('upload-error')?.();
   });
   expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf[key]);
+  // Every byte may have been sent before the refusal: the row must not read as a success.
+  const row = screen.getByRole('alert').closest('.queue-item');
+  expect(row).toHaveAttribute('data-failed', 'true');
+  expect(row?.querySelector('progress')).toHaveAttribute('aria-hidden', 'true');
+  expect(screen.getByRole('button', { name: messages.shelf.dismiss })).toBeInTheDocument();
   expect(screen.getByTestId('pending')).toHaveTextContent('0');
 });
 

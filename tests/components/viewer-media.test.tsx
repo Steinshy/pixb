@@ -42,6 +42,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('shows a HEIC photo through its browser preview and other images as their original', () => {
+  const heic = { ...file, mime: 'image/heic', links: { ...file.links, preview: '/preview/1' } };
+  const { container, rerender } = render(tree(heic));
+  expect(container.querySelector('.file-preview img')).toHaveAttribute('src', '/preview/1');
+  rerender(tree(file));
+  expect(container.querySelector('.file-preview img')).toHaveAttribute('src', '/raw/1');
+});
+
 it('holds the previous media height until the next image is ready', () => {
   let height = 500;
   let ready = false;
@@ -74,6 +82,33 @@ it('holds the previous media height until the next image is ready', () => {
   ready = true;
   fireEvent.load(container.querySelector('img')!);
   expect(stage.style.height).toBe('260px');
+});
+
+it('takes the next picture\'s shape at once when its size is known, before it loads', () => {
+  let height = 500;
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(() => height);
+  vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(false);
+  const { container, rerender } = render(tree());
+  const stage = container.querySelector<HTMLElement>('.viewer-media-stage')!;
+  // Unknown size: the stage keeps waiting for the load, as before.
+  expect(stage.style.height).toBe('');
+  expect(container.querySelector('img')).not.toHaveAttribute('width');
+  height = 640;
+  rerender(
+    tree({
+      ...file,
+      id: '2',
+      name: 'Portrait.jpg',
+      dimensions: { width: 3024, height: 4032 },
+      links: { ...file.links, original: '/raw/2' },
+    }),
+  );
+  const image = container.querySelector('img')!;
+  expect(image).toHaveAttribute('width', '3024');
+  expect(image).toHaveAttribute('height', '4032');
+  expect(stage.style.height).toBe('640px');
+  // Still loading: the picture stays hidden behind the loading mark in its reserved shape.
+  expect(screen.getByRole('status', { name: 'Loading…' })).toBeInTheDocument();
 });
 
 it('measures cached images, follows viewport changes and disconnects on close', () => {
@@ -142,7 +177,7 @@ it('shows media loading for metadata and buffering, then restores native playbac
   fireEvent.waiting(video);
   fireEvent.error(video);
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  expect(screen.getByText(messages.shelf.previewFallback)).toBeInTheDocument();
+  expect(screen.getByText(messages.shelf.playbackFallback)).toBeInTheDocument();
 });
 
 it('resolves PDF loading and replaces failed previews with the download fallback', () => {

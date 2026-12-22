@@ -2,9 +2,9 @@ import crypto from 'node:crypto';
 import type { Media, Prisma } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/db/prisma';
-import { IMAGE_MEDIA_WHERE, LibraryError } from '@/lib/server/library';
 import { shareLinksOpen } from '@/lib/server/demo';
-import { fileKind } from '@/lib/server/serializers/library';
+import { IMAGE_MEDIA_WHERE, LibraryError } from '@/lib/server/library';
+import { fileKind, hasBrowserPreview, mediaDimensions } from '@/lib/server/serializers/library';
 import { mediaUrlExtension } from '@/lib/server/medias/urls';
 import type { PublicCollection, PublicCollectionFile } from '@/types/library';
 
@@ -109,12 +109,13 @@ function isExpired(expiresAt: Date | null, now = new Date()): boolean {
   return Boolean(expiresAt && expiresAt.getTime() <= now.getTime());
 }
 
-// Visitors see the owner's order: newest first, media id breaking ties (as in listLibrary).
-type PublicCollectionCursor = { createdAt: Date; mediaId: bigint };
+// Visitors see the owner's order: newest first on the timeline (capture date, else upload),
+// media id breaking ties (as in listLibrary).
+type PublicCollectionCursor = { timelineAt: Date; mediaId: bigint };
 
 function encodeCursor(cursor: PublicCollectionCursor): string {
   return Buffer.from(
-    JSON.stringify([cursor.createdAt.getTime(), cursor.mediaId.toString()]),
+    JSON.stringify([cursor.timelineAt.getTime(), cursor.mediaId.toString()]),
   ).toString('base64url');
 }
 
@@ -133,7 +134,7 @@ function decodeCursor(input: string | null | undefined): PublicCollectionCursor 
       !/^\d+$/.test(value[1])
     )
       return undefined;
-    return { createdAt: new Date(value[0]), mediaId: BigInt(value[1]) };
+    return { timelineAt: new Date(value[0]), mediaId: BigInt(value[1]) };
   } catch {
     return undefined;
   }
@@ -250,12 +251,13 @@ function publicFile(media: Media, shareUid: string, allowDownload: boolean): Pub
     size: media.size.toString(),
     createdAt: media.created_at.toISOString(),
     kind,
+    dimensions: mediaDimensions(media),
     links: {
       original: `${base}/raw/${filename}`,
       download: allowDownload ? `${base}/dl/${filename}` : null,
       thumbnail: kind === 'image' || kind === 'video' ? `${base}/thumb/${encodedUid}` : null,
       poster: kind === 'video' ? `${base}/cover/${encodedUid}` : null,
-      preview: media.mime_type === 'application/pdf' ? `${base}/preview/${encodedUid}` : null,
+      preview: hasBrowserPreview(media.mime_type) ? `${base}/preview/${encodedUid}` : null,
     },
   };
 }
@@ -275,7 +277,7 @@ async function chosenCover(collectionId: bigint, mediaId: bigint | null): Promis
 // newest video, in the same newest-first order the owner and visitors see.
 async function newestVisual(collectionId: bigint): Promise<Media | null> {
   const inCollection = { collections: { some: { collection_id: collectionId } } };
-  const newest = [{ created_at: 'desc' as const }, { id: 'desc' as const }];
+  const newest = [{ timeline_at: 'desc' as const }, { id: 'desc' as const }];
   return (
     (await prisma.media.findFirst({
       where: { ...inCollection, ...IMAGE_MEDIA_WHERE },
@@ -288,9 +290,10 @@ async function newestVisual(collectionId: bigint): Promise<Media | null> {
   );
 }
 
-// The banner shows a picture: the image itself, or a video's poster frame.
+// The banner shows a picture: the image itself (its preview if browsers can't show it), or a
+// video's poster frame.
 function coverImage(file: PublicCollectionFile): string | null {
-  return file.kind === 'video' ? file.links.poster : file.links.original;
+  return file.kind === 'video' ? file.links.poster : (file.links.preview ?? file.links.original);
 }
 
 async function findCollectionShareGate(uid: string): Promise<CollectionShareGate | null> {
@@ -333,13 +336,16 @@ export async function getPublicCollectionAccess(
               ? {
                   where: {
                     OR: [
-                      { media: { created_at: { lt: cursor.createdAt } } },
-                      { media: { created_at: cursor.createdAt }, media_id: { lt: cursor.mediaId } },
+                      { media: { timeline_at: { lt: cursor.timelineAt } } },
+                      {
+                        media: { timeline_at: cursor.timelineAt },
+                        media_id: { lt: cursor.mediaId },
+                      },
                     ],
                   },
                 }
               : {}),
-            orderBy: [{ media: { created_at: 'desc' } }, { media_id: 'desc' }],
+            orderBy: [{ media: { timeline_at: 'desc' } }, { media_id: 'desc' }],
             take: PUBLIC_COLLECTION_PAGE_SIZE + 1,
             include: { media: true },
           },
@@ -370,7 +376,7 @@ export async function getPublicCollectionAccess(
       files: medias.map(({ media }) => publicFile(media, share.uid, share.allow_download)),
       nextCursor:
         hasMore && last
-          ? encodeCursor({ createdAt: last.media.created_at, mediaId: last.media_id })
+          ? encodeCursor({ timelineAt: last.media.timeline_at, mediaId: last.media_id })
           : null,
       hasMore,
       allowDownload: share.allow_download,

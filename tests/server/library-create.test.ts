@@ -4,11 +4,13 @@ const state = vi.hoisted(() => ({
   stat: vi.fn(),
   store: vi.fn(),
   remove: vi.fn(),
-  preview: vi.fn(),
   queue: vi.fn(),
   finalize: vi.fn(),
   findCollection: vi.fn(),
   create: vi.fn(),
+  captureDate: vi.fn(),
+  mediaSize: vi.fn(),
+  needsCopy: vi.fn(),
 }));
 vi.mock('node:fs/promises', () => ({ stat: state.stat }));
 vi.mock('@/lib/server/instance', () => ({ getInstanceSettings: state.settings }));
@@ -18,12 +20,14 @@ vi.mock('@/lib/server/storageStatus', () => ({
 vi.mock('@/lib/server/medias/storage', () => ({
   storeMediaFileFromPath: state.store,
   deleteMediaFiles: state.remove,
-  generateMediaPreview: state.preview,
   MagicByteError: class extends Error {},
 }));
 vi.mock('@/lib/server/medias/quota', () => ({ finalizeWithUserQuota: state.finalize }));
 vi.mock('@/lib/server/medias/uid', () => ({ generateUniqueMediaUid: async () => 'new-uid' }));
-vi.mock('@/lib/server/medias/previews', () => ({ enqueuePreviewJob: state.queue }));
+vi.mock('@/lib/server/medias/jobs', () => ({ wakeMediaJobs: state.queue }));
+vi.mock('@/lib/server/medias/captureDate', () => ({ readCaptureDate: state.captureDate }));
+vi.mock('@/lib/server/medias/dimensions', () => ({ readMediaSize: state.mediaSize }));
+vi.mock('@/lib/server/medias/playback', () => ({ needsPlaybackCopy: state.needsCopy }));
 import { createMediaFromPath } from '@/lib/server/medias/create';
 import { MagicByteError } from '@/lib/server/medias/storage';
 const owner = { id: 1n, quota: 1, cached_quota_used: 0n };
@@ -40,6 +44,9 @@ beforeEach(() => {
   };
   state.store.mockResolvedValue(stored);
   state.findCollection.mockResolvedValue({ id: 3n });
+  state.captureDate.mockResolvedValue(null);
+  state.mediaSize.mockResolvedValue(null);
+  state.needsCopy.mockResolvedValue(false);
   state.create.mockImplementation(async ({ data }) => ({ id: 2n, ...data }));
   state.finalize.mockImplementation(async (_owner, _size, create) => ({
     ok: true,
@@ -50,6 +57,34 @@ beforeEach(() => {
   }));
 });
 describe('validated upload finalization', () => {
+  it('places a photo on the timeline by when it was taken, read from the stored file', async () => {
+    const taken = new Date('2024-07-04T16:22:10Z');
+    state.captureDate.mockResolvedValue(taken);
+    await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
+    expect(state.captureDate).toHaveBeenCalledWith('/safe/stored.png', 'image/png');
+    const { data } = state.create.mock.calls[0][0];
+    expect(data.captured_at).toEqual(taken);
+    expect(data.created_at).toBeInstanceOf(Date);
+    expect(data.created_at.getTime()).toBeGreaterThan(taken.getTime());
+  });
+  it('stores the size a photo is shown at in the same insert, read from the stored file', async () => {
+    state.mediaSize.mockResolvedValue({ width: 3024, height: 4032 });
+    await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
+    expect(state.mediaSize).toHaveBeenCalledWith('/safe/stored.png', 'image/png');
+    expect(state.create.mock.calls[0][0].data).toMatchObject({ width: 3024, height: 4032 });
+  });
+  it('stores no size when the file has none to read', async () => {
+    await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
+    const { data } = state.create.mock.calls[0][0];
+    expect(data.width).toBeUndefined();
+    expect(data.height).toBeUndefined();
+  });
+  it('places a file without a capture date at its exact upload time', async () => {
+    await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
+    const { data } = state.create.mock.calls[0][0];
+    expect(data.captured_at).toBe(data.created_at);
+  });
+
   it('creates private media independent of legacy user preferences', async () => {
     const result = await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
     expect(result).toHaveProperty('data.is_shared', false);
@@ -136,16 +171,63 @@ describe('validated upload finalization', () => {
     ).rejects.toThrow();
     expect(state.remove).toHaveBeenCalledWith('/safe/stored.png');
   });
-  it('enqueues preview generation after successful finalization without waiting for it', async () => {
+  it('stores the preview job in the same insert as the file, then wakes the workers', async () => {
     const result = await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
     expect(result).toHaveProperty('data.id', 2n);
-    expect(state.queue).toHaveBeenCalledWith(expect.any(Function), { mediaId: '2' });
-    expect(state.preview).not.toHaveBeenCalled();
+    expect(state.create.mock.calls[0][0].data.jobs).toEqual({ create: [{ kind: 'preview' }] });
+    expect(state.queue).toHaveBeenCalledOnce();
+    expect(state.queue.mock.invocationCallOrder[0]).toBeGreaterThan(
+      state.create.mock.invocationCallOrder[0],
+    );
   });
-  it('generates the preview from the stored file when the queued job runs', async () => {
+  it.each([
+    ['notes.pdf', 'application/pdf'],
+    ['archive.zip', 'application/zip'],
+    // Never shown as a picture, so never handed to the SVG renderer either.
+    ['drawing.svg', 'image/svg+xml'],
+  ])('queues no preview work for %s, which shows an icon', async (filename, mimeType) => {
+    state.store.mockResolvedValue({ path: '/safe/x', filename, mimeType, size: 100 });
+    await createMediaFromPath(owner, '/tmp/upload', filename, mimeType);
+    expect(state.create.mock.calls[0][0].data.jobs).toEqual({ create: [] });
+  });
+  it.each([
+    ['IMG_0001.HEIC', 'application/octet-stream', 'image/heic'],
+    ['clip.mov', '', 'video/quicktime'],
+    ['DSC_0663.NEF', 'application/octet-stream', 'application/octet-stream'],
+    ['clip.mov', 'video/mp4', 'video/mp4'],
+  ])('stores %s sent as "%s" as %s, whichever way it was uploaded', async (name, sent, stored) => {
+    await createMediaFromPath(owner, '/tmp/upload', name, sent);
+    expect(state.store).toHaveBeenCalledWith('/tmp/upload', name, stored, owner.id);
+  });
+  it('queues only the poster for a video browsers already play, so it never waits for a copy', async () => {
+    state.store.mockResolvedValue({
+      path: '/safe/clip.mp4',
+      filename: 'clip.mp4',
+      mimeType: 'video/mp4',
+      size: 100,
+    });
+    await createMediaFromPath(owner, '/tmp/upload', 'clip.mp4', 'video/mp4');
+    expect(state.needsCopy).toHaveBeenCalledWith('/safe/clip.mp4', 'video/mp4');
+    expect(state.create.mock.calls[0][0].data.jobs).toEqual({ create: [{ kind: 'preview' }] });
+  });
+  it('queues the poster and the playable copy a video needs, in the same insert', async () => {
+    state.needsCopy.mockResolvedValue(true);
+    state.store.mockResolvedValue({
+      path: '/safe/IMG_0001.mov',
+      filename: 'IMG_0001.MOV',
+      mimeType: 'video/quicktime',
+      size: 100,
+    });
+    await createMediaFromPath(owner, '/tmp/upload', 'IMG_0001.MOV', 'video/quicktime');
+    expect(state.create.mock.calls[0][0].data.jobs).toEqual({
+      create: [{ kind: 'preview' }, { kind: 'playback' }],
+    });
+    expect(state.queue).toHaveBeenCalledOnce();
+  });
+  it('queues nothing when the quota rejects the upload', async () => {
+    state.finalize.mockResolvedValue({ ok: false, message: 'Storage quota exceeded', status: 413 });
     await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
-    await state.queue.mock.calls[0][0]();
-    expect(state.preview).toHaveBeenCalledWith('/safe/stored.png', 'image/png');
+    expect(state.queue).not.toHaveBeenCalled();
   });
   it('reports the database failure even when cleanup also fails', async () => {
     state.finalize.mockRejectedValue(new Error('Database unavailable'));

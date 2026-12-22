@@ -1,5 +1,6 @@
 export const IMAGE_TYPES: string[] = [
   'image/heic',
+  'image/heif',
   'image/jpeg',
   'image/jpg',
   'image/png',
@@ -8,6 +9,13 @@ export const IMAGE_TYPES: string[] = [
   'image/svg+xml',
 ];
 
+/** Images most browsers can't display: the viewer shows a WebP preview made from them instead. */
+const BROWSER_PREVIEW_TYPES = new Set(['image/heic', 'image/heif']);
+
+export function needsBrowserPreview(mimeType: string): boolean {
+  return BROWSER_PREVIEW_TYPES.has(mimeType);
+}
+
 export const MIME_EXTENSION_MAP: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',
@@ -15,6 +23,8 @@ export const MIME_EXTENSION_MAP: Record<string, string> = {
   'image/webp': '.webp',
   'image/gif': '.gif',
   'image/svg+xml': '.svg',
+  'image/heic': '.heic',
+  'image/heif': '.heif',
   'video/mp4': '.mp4',
   'video/webm': '.webm',
   'video/quicktime': '.mov',
@@ -51,7 +61,25 @@ const EXTENSION_MIME_MAP: Record<string, string> = Object.fromEntries(
     .map(([mime, ext]) => [ext, mime]),
 );
 
+// Browsers often send no type for these (Windows knows few video formats), so the extension decides.
+// Not .ts: it is TypeScript as often as an MPEG transport stream.
 Object.assign(EXTENSION_MIME_MAP, {
+  '.hif': 'image/heif',
+  '.mkv': 'video/x-matroska',
+  '.m4v': 'video/mp4',
+  '.avi': 'video/x-msvideo',
+  '.mts': 'video/mp2t',
+  '.m2ts': 'video/mp2t',
+  '.3gp': 'video/3gpp',
+  '.wmv': 'video/x-ms-wmv',
+  '.flv': 'video/x-flv',
+  '.mpg': 'video/mpeg',
+  '.mpeg': 'video/mpeg',
+  '.m4a': 'audio/mp4',
+  '.flac': 'audio/flac',
+  '.ogg': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.aac': 'audio/aac',
   '.cb7': 'application/x-7z-compressed',
   '.cbr': 'application/x-rar-compressed',
   '.cbz': 'application/zip',

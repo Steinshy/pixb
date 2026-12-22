@@ -43,7 +43,7 @@ export function ImageSlides({
       <img
         ref={active ? image : undefined}
         data-gallery-current={gallery && active ? 'true' : undefined}
-        src={slide.links.original}
+        src={slide.links.preview ?? slide.links.original}
         alt={active ? slide.name : ''}
         draggable={false}
         decoding="async"

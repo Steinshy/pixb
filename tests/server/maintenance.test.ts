@@ -9,12 +9,16 @@ const state = vi.hoisted(() => ({
     authChallenge: { deleteMany: vi.fn() },
     passwordReset: { deleteMany: vi.fn() },
     user: { findMany: vi.fn() },
+    media: { findMany: vi.fn(), update: vi.fn() },
     setting: { findMany: vi.fn(), upsert: vi.fn() },
     $transaction: vi.fn(),
   },
   staleUploads: vi.fn(),
   rebuild: vi.fn(),
   scan: vi.fn(),
+  captureDate: vi.fn(),
+  mediaSize: vi.fn(),
+  needsCopy: vi.fn(),
   info: vi.fn(),
   error: vi.fn(),
 }));
@@ -27,9 +31,14 @@ vi.mock('@/lib/server/logger', () => ({ logger: { info: state.info, error: state
 vi.mock('@/lib/server/tusStorage', () => ({ cleanupStaleTusUploads: state.staleUploads }));
 vi.mock('@/lib/server/medias/cache', () => ({ rebuildUserCache: state.rebuild }));
 vi.mock('@/lib/server/orphanFiles', () => ({ scanOrphanFiles: state.scan }));
+vi.mock('@/lib/server/medias/captureDate', () => ({ readCaptureDate: state.captureDate }));
+vi.mock('@/lib/server/medias/dimensions', () => ({ readMediaSize: state.mediaSize }));
+vi.mock('@/lib/server/medias/playback', () => ({ needsPlaybackCopy: state.needsCopy }));
 
 const now = new Date('2026-11-03T12:00:00Z');
-const keys = ['cleanup', 'usage', 'orphans'].map((job) => `maintenance.${job}.last_success`);
+const keys = ['cleanup', 'usage', 'orphans', 'fileDetails'].map(
+  (job) => `maintenance.${job}.last_success`,
+);
 
 beforeEach(() => {
   vi.resetModules();
@@ -58,6 +67,11 @@ beforeEach(() => {
     return update;
   });
   state.db.user.findMany.mockResolvedValue([]);
+  state.db.media.findMany.mockResolvedValue([]);
+  state.db.media.update.mockResolvedValue({});
+  state.captureDate.mockResolvedValue(null);
+  state.mediaSize.mockResolvedValue(null);
+  state.needsCopy.mockResolvedValue(false);
   state.staleUploads.mockResolvedValue(3);
   state.rebuild.mockResolvedValue(undefined);
   state.scan.mockResolvedValue({
@@ -85,7 +99,7 @@ describe('automatic maintenance', () => {
       .mockResolvedValueOnce([]);
     expect(await runMaintenance()).toEqual({
       status: 'completed',
-      completed: ['cleanup', 'usage', 'orphans'],
+      completed: ['cleanup', 'usage', 'orphans', 'fileDetails'],
       failed: [],
     });
     for (const table of [state.db.session, state.db.authChallenge, state.db.passwordReset])
@@ -98,7 +112,7 @@ describe('automatic maintenance', () => {
       take: 100,
       where: { id: { gt: 2n } },
     });
-    expect(state.rows.size).toBe(3);
+    expect(state.rows.size).toBe(4);
     expect(state.rows.get(keys[0])).toBe(now.toISOString());
     expect(state.info).toHaveBeenCalledWith(
       { files: 1, bytes: 42, scannedFiles: 7, truncated: false },
@@ -119,14 +133,20 @@ describe('automatic maintenance', () => {
     const { runMaintenance } = await import('@/lib/server/maintenance');
     expect((await runMaintenance()).completed).toEqual([]);
     vi.advanceTimersByTime(60 * 60 * 1000);
-    expect((await runMaintenance()).completed).toEqual(['cleanup']);
+    expect((await runMaintenance()).completed).toEqual(['cleanup', 'fileDetails']);
     expect((await runMaintenance({ force: true })).completed).toEqual([
       'cleanup',
       'usage',
       'orphans',
+      'fileDetails',
     ]);
     vi.advanceTimersByTime(24 * 60 * 60 * 1000);
-    expect((await runMaintenance()).completed).toEqual(['cleanup', 'usage', 'orphans']);
+    expect((await runMaintenance()).completed).toEqual([
+      'cleanup',
+      'usage',
+      'orphans',
+      'fileDetails',
+    ]);
   });
 
   it('does not mark a failed job successful and retries without blocking independent jobs', async () => {
@@ -134,7 +154,7 @@ describe('automatic maintenance', () => {
     state.staleUploads.mockRejectedValueOnce(new Error('storage unavailable'));
     expect(await runMaintenance()).toEqual({
       status: 'completed',
-      completed: ['usage', 'orphans'],
+      completed: ['usage', 'orphans', 'fileDetails'],
       failed: ['cleanup'],
     });
     expect(state.rows.has(keys[0])).toBe(false);
@@ -160,7 +180,7 @@ describe('automatic maintenance', () => {
 
     expect(await runMaintenance()).toEqual({
       status: 'completed',
-      completed: ['usage', 'orphans'],
+      completed: ['usage', 'orphans', 'fileDetails'],
       failed: ['cleanup'],
     });
     expect(state.rows.has(keys[0])).toBe(false);
@@ -180,7 +200,7 @@ describe('automatic maintenance', () => {
 
     expect(await runMaintenance()).toEqual({
       status: 'completed',
-      completed: ['cleanup', 'usage'],
+      completed: ['cleanup', 'usage', 'fileDetails'],
       failed: ['orphans'],
     });
     expect(state.rows.has(keys[2])).toBe(false);
@@ -282,7 +302,7 @@ describe('automatic maintenance', () => {
     state.rebuild.mockRejectedValueOnce(new Error('database timeout'));
     expect(await runMaintenance()).toEqual({
       status: 'completed',
-      completed: ['cleanup', 'orphans'],
+      completed: ['cleanup', 'orphans', 'fileDetails'],
       failed: ['usage'],
     });
     expect(state.rebuild).toHaveBeenCalledOnce();
@@ -364,6 +384,97 @@ describe('automatic maintenance', () => {
     expect(vi.getTimerCount()).toBe(0);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(state.connect).toHaveBeenCalledTimes(2);
+  });
+
+  it('reads each pending capture date and size once, falling back to the upload time', async () => {
+    const uploaded = new Date('2026-05-01T08:00:00Z');
+    const taken = new Date('2024-07-04T16:22:10Z');
+    const pending = (id: bigint, mime: string) => ({
+      id,
+      file_data: `/storage/${id}`,
+      mime_type: mime,
+      created_at: uploaded,
+    });
+    state.db.media.findMany
+      .mockResolvedValueOnce([pending(1n, 'image/heic'), pending(2n, 'video/quicktime')])
+      .mockResolvedValueOnce([pending(3n, 'image/png')])
+      .mockResolvedValueOnce([]);
+    state.captureDate.mockImplementation(async (file: string) =>
+      file === '/storage/1' ? taken : null,
+    );
+    state.mediaSize.mockImplementation(async (file: string) =>
+      file === '/storage/2' ? { width: 1080, height: 1920 } : null,
+    );
+    state.needsCopy.mockImplementation(async (file: string) => file === '/storage/2');
+    const { runMaintenance } = await import('@/lib/server/maintenance');
+    expect((await runMaintenance()).completed).toContain('fileDetails');
+    expect(state.db.media.findMany).toHaveBeenCalledWith({
+      where: { captured_at: null },
+      select: { id: true, file_data: true, mime_type: true, created_at: true },
+      orderBy: { id: 'asc' },
+      take: 100,
+    });
+    expect(state.captureDate.mock.calls).toEqual([
+      ['/storage/1', 'image/heic'],
+      ['/storage/2', 'video/quicktime'],
+      ['/storage/3', 'image/png'],
+    ]);
+    expect(state.mediaSize.mock.calls).toEqual(state.captureDate.mock.calls);
+    // Only still-pending rows are written: a file deleted meanwhile is never touched again.
+    expect(state.db.media.update.mock.calls).toEqual([
+      [
+        {
+          where: { id: 1n, captured_at: null },
+          data: { captured_at: taken, width: undefined, height: undefined },
+        },
+      ],
+      [
+        {
+          where: { id: 2n, captured_at: null },
+          data: {
+            captured_at: uploaded,
+            width: 1080,
+            height: 1920,
+            // Only the video browsers can't play is queued for a copy, in the same write.
+            jobs: { createMany: { data: [{ kind: 'playback' }], skipDuplicates: true } },
+          },
+        },
+      ],
+      [
+        {
+          where: { id: 3n, captured_at: null },
+          data: { captured_at: uploaded, width: undefined, height: undefined },
+        },
+      ],
+    ]);
+    expect(state.info).toHaveBeenCalledWith({ files: 3 }, 'Capture dates and sizes read');
+  });
+
+  it('skips a file deleted while it was read, but reports any other failure', async () => {
+    const file = { id: 1n, file_data: '/storage/1', mime_type: 'image/jpeg', created_at: now };
+    const { runMaintenance } = await import('@/lib/server/maintenance');
+    state.db.media.findMany.mockResolvedValueOnce([file]).mockResolvedValue([]);
+    state.db.media.update.mockRejectedValueOnce(Object.assign(new Error(), { code: 'P2025' }));
+    expect((await runMaintenance({ force: true })).completed).toContain('fileDetails');
+    state.db.media.findMany.mockResolvedValueOnce([file]);
+    state.db.media.update.mockRejectedValueOnce(new Error('connection lost'));
+    expect((await runMaintenance({ force: true })).failed).toContain('fileDetails');
+  });
+
+  it('leaves remaining capture dates for the next run when shutting down', async () => {
+    const { runMaintenance, stopMaintenanceSchedule } = await import('@/lib/server/maintenance');
+    state.db.media.findMany.mockResolvedValue([
+      { id: 1n, file_data: '/storage/1', mime_type: 'image/jpeg', created_at: now },
+      { id: 2n, file_data: '/storage/2', mime_type: 'image/jpeg', created_at: now },
+    ]);
+    state.captureDate.mockImplementationOnce(async () => {
+      void stopMaintenanceSchedule();
+      return null;
+    });
+    const result = await runMaintenance({ force: true });
+    expect(state.db.media.update).toHaveBeenCalledTimes(1);
+    expect(result.completed).not.toContain('fileDetails');
+    expect(state.rows.has(keys[3])).toBe(false);
   });
 
   it('does not schedule or run while generating the production build', async () => {

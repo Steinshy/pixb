@@ -4,14 +4,18 @@ import { getInstanceSettings } from '@/lib/server/instance';
 import {
   storeMediaFileFromPath,
   deleteMediaFiles,
-  generateMediaPreview,
   MagicByteError,
 } from '@/lib/server/medias/storage';
 import { finalizeWithUserQuota } from '@/lib/server/medias/quota';
+import { readCaptureDate } from '@/lib/server/medias/captureDate';
+import { readMediaSize } from '@/lib/server/medias/dimensions';
+import { needsPlaybackCopy } from '@/lib/server/medias/playback';
 import { generateUniqueMediaUid } from '@/lib/server/medias/uid';
-import { enqueuePreviewJob } from '@/lib/server/medias/previews';
+import { wakeMediaJobs, type MediaJobKind } from '@/lib/server/medias/jobs';
 import { assertStorageMove } from '@/lib/server/storageStatus';
 import { getMediaStorageDir } from '@/lib/server/storagePaths';
+import { fileKind } from '@/lib/server/serializers/library';
+import { resolveUploadMimeType } from '@/lib/utils/mimeTypes';
 type Owner = { id: bigint; quota: number; cached_quota_used?: bigint | number | null };
 type Options = {
   isShared?: boolean;
@@ -21,6 +25,14 @@ type Options = {
   filename?: string | null;
   knownSize?: number;
 };
+// Pictures and videos get a thumbnail (and a poster or browser preview); other files, SVG drawings
+// included, show an icon. A video browsers can't play as it is also gets a playable copy.
+async function jobsFor(path: string, mime: string): Promise<{ kind: MediaJobKind }[]> {
+  if (!['image', 'video'].includes(fileKind(mime))) return [];
+  return (await needsPlaybackCopy(path, mime))
+    ? [{ kind: 'preview' }, { kind: 'playback' }]
+    : [{ kind: 'preview' }];
+}
 export type MediaCreateResult = { data: Media } | { error: { message: string; status: number } };
 async function validate(size: number): Promise<MediaCreateResult | null> {
   const settings = await getInstanceSettings();
@@ -37,6 +49,11 @@ async function finish(
 ): Promise<MediaCreateResult> {
   try {
     const uid = await generateUniqueMediaUid();
+    // Read before the insert, so the file lands at its place in the timeline straight away.
+    const uploadedAt = new Date();
+    const capturedAt = (await readCaptureDate(stored.path, stored.mimeType)) ?? uploadedAt;
+    const pictureSize = await readMediaSize(stored.path, stored.mimeType);
+    const jobs = await jobsFor(stored.path, stored.mimeType);
     const result = await finalizeWithUserQuota(owner, stored.size, async (tx) => {
       if (
         options.collectionId &&
@@ -53,9 +70,15 @@ async function finish(
           file_data: stored.path,
           is_shared: options.isShared ?? false,
           upload_id: options.uploadId,
+          created_at: uploadedAt,
+          captured_at: capturedAt,
+          width: pictureSize?.width,
+          height: pictureSize?.height,
           collections: options.collectionId
             ? { create: { collection_id: options.collectionId } }
             : undefined,
+          // Previews are made in the background, by a job stored with the file itself.
+          jobs: { create: jobs },
         },
       });
     });
@@ -63,9 +86,7 @@ async function finish(
       await deleteMediaFiles(stored.path);
       return { error: { message: result.message, status: result.status } };
     }
-    enqueuePreviewJob(() => generateMediaPreview(stored.path, stored.mimeType), {
-      mediaId: result.data.id.toString(),
-    });
+    wakeMediaJobs();
     return { data: result.data };
   } catch (e) {
     await deleteMediaFiles(stored.path).catch(() => {});
@@ -87,7 +108,9 @@ export async function createMediaFromPath(
   if (issue) return issue;
   try {
     await assertStorageMove(source, await getMediaStorageDir(), info.size);
-    return await finish(owner, await storeMediaFileFromPath(source, name, mime, owner.id), options);
+    // Browsers and API clients often send no type (HEIC, MKV, camera files); the name then tells.
+    const type = resolveUploadMimeType(name, mime);
+    return await finish(owner, await storeMediaFileFromPath(source, name, type, owner.id), options);
   } catch (e) {
     if (e instanceof MagicByteError) return { error: { message: e.message, status: 422 } };
     throw e;

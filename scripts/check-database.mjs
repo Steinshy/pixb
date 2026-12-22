@@ -1,6 +1,6 @@
 // Real PostgreSQL checks in a disposable container. No local app data is used.
 import { spawnSync } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -209,31 +209,67 @@ try {
     SELECT 'fixture-' || n, CASE WHEN n % 10007 = 0 THEN 'rare-sunset-' || n ELSE 'file-' || n END,
       'image/jpeg', 1024, 'fixture', 101 + n % 20, now() - n * interval '1 second', now(),
       n % 7 = 0, n % 11 = 0 FROM generate_series(1, 100000) n`;
+  const first = await prisma.media.create({
+    data: {
+      uid: 'pipeline',
+      filename: 'photo.jpg',
+      mime_type: 'image/jpeg',
+      size: 1n,
+      file_data: 'fixture',
+      user_id: 101n,
+    },
+  });
+  assert.deepEqual(first.timeline_at, first.created_at);
+  const captured_at = new Date('2020-05-01T10:00:00Z');
+  const dated = await prisma.media.update({ where: { id: first.id }, data: { captured_at } });
+  assert.deepEqual(dated.timeline_at, captured_at);
+  for (const data of [{ width: 5 }, { height: 5 }, { width: 0, height: 5 }]) {
+    await assert.rejects(
+      prisma.media.update({ where: { id: first.id }, data }),
+      /medias_dimensions_check/,
+    );
+  }
+  await prisma.media.update({ where: { id: first.id }, data: { width: 4, height: 3 } });
+  const queued = { data: { media_id: first.id, kind: 'preview' } };
+  await prisma.mediaJob.create(queued);
+  await assert.rejects(prisma.mediaJob.create(queued));
+  for (const data of [
+    { kind: 'unknown' },
+    { progress: 101 },
+    { attempts: -1 },
+    { locked_until: new Date() },
+    { failed_at: new Date(), lease_id: randomUUID(), locked_until: new Date() },
+  ]) {
+    await assert.rejects(prisma.mediaJob.updateMany({ data }), /media_jobs_\w+_check/);
+  }
+  await prisma.media.delete({ where: { id: first.id } });
+  assert.equal(await prisma.mediaJob.count(), 0);
+  console.log('PASS timeline date, picture size and media job rules');
   await prisma.$executeRawUnsafe('ANALYZE medias');
   const queries = [
     [
       'library',
-      'WHERE user_id = 105 ORDER BY created_at DESC, id DESC LIMIT 40',
-      'medias_user_id_created_at_id_idx',
+      'WHERE user_id = 105 ORDER BY timeline_at DESC, id DESC LIMIT 40',
+      'medias_user_id_timeline_at_id_idx',
     ],
     [
       'oldest',
-      'WHERE user_id = 105 ORDER BY created_at ASC, id ASC LIMIT 40',
-      'medias_user_id_created_at_id_idx',
+      'WHERE user_id = 105 ORDER BY timeline_at ASC, id ASC LIMIT 40',
+      'medias_user_id_timeline_at_id_idx',
     ],
     [
       'favorites',
-      'WHERE user_id = 105 AND is_favorite = true ORDER BY created_at DESC, id DESC LIMIT 40',
-      'medias_user_id_is_favorite_created_at_id_idx',
+      'WHERE user_id = 105 AND is_favorite = true ORDER BY timeline_at DESC, id DESC LIMIT 40',
+      'medias_user_id_is_favorite_timeline_at_id_idx',
     ],
     [
       'shared',
-      'WHERE user_id = 105 AND is_shared = true ORDER BY created_at DESC, id DESC LIMIT 40',
-      'medias_user_id_is_shared_created_at_id_idx',
+      'WHERE user_id = 105 AND is_shared = true ORDER BY timeline_at DESC, id DESC LIMIT 40',
+      'medias_user_id_is_shared_timeline_at_id_idx',
     ],
     [
       'search',
-      "WHERE user_id = 105 AND filename ILIKE '%rare-sunset%' ORDER BY created_at DESC, id DESC LIMIT 40",
+      "WHERE user_id = 105 AND filename ILIKE '%rare-sunset%' ORDER BY timeline_at DESC, id DESC LIMIT 40",
       'medias_filename_idx',
     ],
   ];

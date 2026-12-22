@@ -6,6 +6,8 @@ export type MediaDisplayFile = {
   size: string;
   createdAt: string;
   kind: FileKind;
+  /** How big a photo or video looks, after rotation; null when unknown or not visual. */
+  dimensions?: { width: number; height: number } | null;
   links: {
     original: string;
     download: string | null;

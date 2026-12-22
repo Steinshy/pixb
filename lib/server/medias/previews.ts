@@ -1,5 +1,5 @@
-import { logger } from '@/lib/server/logger';
-
+// Previews are CPU-heavy: background jobs and on-demand requests share these slots, so at most
+// two run at once.
 const MAX_CONCURRENT_PREVIEW_JOBS = 2;
 let activePreviewJobs = 0;
 const previewQueue: Array<() => void> = [];
@@ -19,20 +19,4 @@ export function releasePreviewSlot(): void {
   } else {
     activePreviewJobs--;
   }
-}
-
-export function enqueuePreviewJob(
-  job: () => Promise<void>,
-  context: Record<string, unknown>,
-): void {
-  setImmediate(async () => {
-    await acquirePreviewSlot();
-    try {
-      await job();
-    } catch (error) {
-      logger.warn({ error, ...context }, 'Preview generation failed, continuing without preview');
-    } finally {
-      releasePreviewSlot();
-    }
-  });
 }

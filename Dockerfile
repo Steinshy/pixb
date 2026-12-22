@@ -22,14 +22,20 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
 RUN npm install --global npm@12.2.1
 COPY package.json package-lock.json ./
 
-# Frame extraction tools, built independently of application compilation and dependencies.
-# Build dependencies and full FFmpeg static libraries stay in this stage.
+# Media tools (ffmpeg + ffprobe), built independently of application compilation and dependencies.
+# Sources, build tools and the static x264/zimg/dav1d libraries stay in this stage.
 FROM os AS video-tools
-# coreutils: BusyBox sha256sum lacks the --check option the build script uses.
+# git, bash: x264 is pinned by commit, and its configure is a bash script. meson/ninja: dav1d.
+# autoconf/automake/libtool: zimg. patchelf: relative library paths.
 RUN apk add --no-cache \
-      build-base coreutils nasm pkgconf ca-certificates curl xz dav1d-dev zlib-dev
+      build-base coreutils nasm pkgconf ca-certificates curl xz zlib-dev git bash meson \
+      ninja-build autoconf automake libtool patchelf
 COPY docker/build-video-tools.sh /tmp/build-video-tools.sh
 RUN sh /tmp/build-video-tools.sh
+
+# The same tree for Linux development (`npm run media-tools:build`); not part of the app image.
+FROM scratch AS media-tools-export
+COPY --from=video-tools /opt/pixb-media /
 
 # Node without its internal symbol table (about 33 MB). The exported symbols used by native
 # addons, crash traces and diagnostic reports stay; `strip` comes with the FFmpeg build tools.
@@ -81,12 +87,11 @@ WORKDIR /app
 
 # libatomic, libstdc++ and libgcc are Node's runtime libraries; openssl is used by Prisma's
 # platform detection and libssl3/libcrypto3 by its schema engine. Beyond glibc, the custom FFmpeg
-# executable links only libdav1d and zlib. libdav1d is requested by soname: Wolfi is a rolling
-# repository, so a soname change fails this build instead of the cached FFmpeg at runtime.
+# libraries link only zlib and libstdc++ (zimg); x264, zimg and dav1d are built into them.
 # GNU tar: docker/backup.js restores with options BusyBox tar lacks (--keep-old-files).
 RUN apk add --no-cache \
       ca-certificates openssl libssl3 libcrypto3 libstdc++ libgcc libatomic \
-      so:libdav1d.so.7 zlib gnutar
+      zlib gnutar
 COPY --from=node-runtime /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
 COPY --from=video-tools /opt/pixb-media /opt/pixb-media
@@ -121,6 +126,9 @@ COPY --chown=pixb:pixb docker/startup.js ./docker/startup.js
 COPY --chown=pixb:pixb docker/config.js ./docker/config.js
 COPY --chown=pixb:pixb docker/backup.js ./docker/backup.js
 COPY --chown=pixb:pixb docker/maintenance.js ./docker/maintenance.js
+# A missing encoder, decoder or filter fails the image build instead of failing silently later.
+COPY --chown=pixb:pixb docker/media-tools.js ./docker/media-tools.js
+RUN ["node", "docker/media-tools.js", "/opt/pixb-media/bin/ffmpeg"]
 LABEL pixb.backup-format="1"
 
 # Directory setup (single layer)

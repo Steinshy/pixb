@@ -3,7 +3,7 @@ import path from 'path';
 import crypto from 'crypto';
 
 import { logger } from '@/lib/server/logger';
-import { AVATAR_MAX_BYTES } from '@/lib/utils/avatar';
+import { AVATAR_MAX_BYTES, AVATAR_MIME_EXTENSION_MAP } from '@/lib/utils/avatar';
 
 import { getMediaStorageDir } from '@/lib/server/storagePaths';
 
@@ -13,14 +13,6 @@ const AVATAR_SIZES = {
   medium: 128,
   large: 256,
 } as const;
-
-const MIME_EXTENSION_MAP: Record<string, string> = {
-  'image/jpeg': '.jpg',
-  'image/jpg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-  'image/gif': '.gif',
-};
 
 type SharpModule = typeof import('sharp');
 type SharpFactory = SharpModule extends { default: infer T } ? T : SharpModule;
@@ -59,7 +51,7 @@ async function getSharpFactory(): Promise<SharpFactory> {
 function resolveExtension(filename: string, mimeType?: string | null) {
   const ext = path.extname(filename || '');
   if (ext) return ext;
-  if (mimeType && MIME_EXTENSION_MAP[mimeType]) return MIME_EXTENSION_MAP[mimeType];
+  if (mimeType && AVATAR_MIME_EXTENSION_MAP[mimeType]) return AVATAR_MIME_EXTENSION_MAP[mimeType];
   return '.png';
 }
 

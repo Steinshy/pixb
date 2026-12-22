@@ -25,3 +25,4 @@ deploy/
 AGENTS.md
 .codex/
 .claude/
+/tools/

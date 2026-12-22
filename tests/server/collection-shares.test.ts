@@ -55,6 +55,10 @@ const media = {
   updated_at: new Date('2026-01-02T00:00:00Z'),
   is_shared: false,
   is_favorite: true,
+  captured_at: new Date('2025-08-14T09:30:00Z'),
+  timeline_at: new Date('2025-08-14T09:30:00Z'),
+  width: 4032,
+  height: 3024,
 };
 
 beforeEach(() => {
@@ -175,6 +179,7 @@ describe('public collection capability', () => {
         {
           id: '1',
           name: 'Trip.jpg',
+          dimensions: { width: 4032, height: 3024 },
           links: {
             original: `/c/${uid}/raw/private-media-uid.jpg`,
             download: `/c/${uid}/dl/private-media-uid.jpg`,
@@ -213,8 +218,10 @@ describe('public collection capability', () => {
       media: {
         ...media,
         id: BigInt(100 - index),
-        // Two files share the boundary timestamp, so the media id must break the tie.
-        created_at: new Date(newest.getTime() - Math.min(index, 29) * 1000),
+        // Two files share the boundary capture time, so the media id must break the tie. Upload
+        // times run the other way: only the timeline decides the order.
+        timeline_at: new Date(newest.getTime() - Math.min(index, 29) * 1000),
+        created_at: new Date(newest.getTime() + index * 1000),
       },
     }));
     db.collectionShare.findUnique.mockResolvedValue({
@@ -236,7 +243,7 @@ describe('public collection capability', () => {
           collection: expect.objectContaining({
             include: expect.objectContaining({
               medias: expect.objectContaining({
-                orderBy: [{ media: { created_at: 'desc' } }, { media_id: 'desc' }],
+                orderBy: [{ media: { timeline_at: 'desc' } }, { media_id: 'desc' }],
               }),
             }),
           }),
@@ -255,9 +262,9 @@ describe('public collection capability', () => {
                 take: 31,
                 where: {
                   OR: [
-                    { media: { created_at: { lt: boundary.media.created_at } } },
+                    { media: { timeline_at: { lt: boundary.media.timeline_at } } },
                     {
-                      media: { created_at: boundary.media.created_at },
+                      media: { timeline_at: boundary.media.timeline_at },
                       media_id: { lt: boundary.media_id },
                     },
                   ],
@@ -316,6 +323,19 @@ describe('public collection capability', () => {
     expect(db.media.findFirst).not.toHaveBeenCalled();
   });
 
+  it('shows a chosen HEIC cover through its browser preview', async () => {
+    available(1n);
+    const heic = { ...media, uid: 'photo', filename: 'IMG_0001.HEIC', mime_type: 'image/heic' };
+    db.collectionMedia.findUnique.mockResolvedValue({ media: heic });
+    expect(await getPublicCollection(uid)).toMatchObject({
+      cover: `/c/${uid}/preview/photo`,
+      preview: {
+        kind: 'image',
+        links: { original: `/c/${uid}/raw/photo.heic`, preview: `/c/${uid}/preview/photo` },
+      },
+    });
+  });
+
   it('uses a chosen video cover as a poster banner and a playable preview', async () => {
     available(2n);
     db.collectionMedia.findUnique.mockResolvedValue({ media: video });
@@ -335,7 +355,7 @@ describe('public collection capability', () => {
         mime_type: { startsWith: 'image/' },
         NOT: { mime_type: 'image/svg+xml' },
       },
-      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      orderBy: [{ timeline_at: 'desc' }, { id: 'desc' }],
     });
 
     db.media.findFirst.mockReset().mockResolvedValueOnce(null).mockResolvedValueOnce(video);
@@ -345,7 +365,7 @@ describe('public collection capability', () => {
     });
     expect(db.media.findFirst).toHaveBeenLastCalledWith({
       where: { collections: { some: { collection_id: 3n } }, mime_type: { startsWith: 'video/' } },
-      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+      orderBy: [{ timeline_at: 'desc' }, { id: 'desc' }],
     });
 
     db.media.findFirst.mockReset().mockResolvedValue(null);

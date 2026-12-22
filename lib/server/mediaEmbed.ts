@@ -5,16 +5,19 @@ type EmbedFile = {
   name: string;
   mime: string;
   kind: FileKind;
-  links: { original: string; poster: string | null };
+  links: { original: string; poster: string | null; preview: string | null };
 };
 
-// What a chat app embeds for a pasted link: the picture itself (originals, so animations play),
-// a video with its poster frame, or the audio. Crawlers need absolute URLs.
+// What a chat app embeds for a pasted link: the picture itself (originals, so animations play;
+// the WebP preview for HEIC, which chat apps can't show), a video with its poster frame, or the
+// audio. Crawlers need absolute URLs.
 export function mediaEmbed(file: EmbedFile, base = '') {
   const absolute = (url: string) => (/^https?:\/\//.test(url) ? url : `${base}${url}`);
   const images =
-    file.kind === 'image'
-      ? [{ url: absolute(file.links.original), type: file.mime, alt: file.name }]
+    file.kind === 'image' && file.links.preview
+      ? [{ url: absolute(file.links.preview), type: 'image/webp', alt: file.name }]
+      : file.kind === 'image'
+        ? [{ url: absolute(file.links.original), type: file.mime, alt: file.name }]
       : file.kind === 'video' && file.links.poster
         ? [{ url: absolute(file.links.poster), type: 'image/webp', alt: file.name }]
         : [];

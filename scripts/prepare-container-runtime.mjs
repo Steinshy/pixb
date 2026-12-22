@@ -93,11 +93,16 @@ const optionalModules = new Set([
   'cloudflare:workers',
   'source-map-support',
   'cardinal',
+  // debug (via file-type) tries it for colored output and falls back without it.
+  'supports-color',
 ]);
 const unresolved = [];
 for (const warning of warnings) {
   const missing = warning.message.match(/^Failed to resolve dependency "([^"]+)"/);
-  if (missing && !optionalModules.has(missing[1])) unresolved.push(warning.message);
+  // Sharp (capture dates in maintenance) loads one prebuilt package per platform; the
+  // installed one is traced, the rest are absent by design.
+  if (missing && !optionalModules.has(missing[1]) && !missing[1].startsWith('@img/sharp-'))
+    unresolved.push(warning.message);
 }
 if (unresolved.length) throw new Error(unresolved.join('\n'));
 

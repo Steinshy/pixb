@@ -3,10 +3,15 @@ import path from 'path';
 
 import { prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/server/logger';
-import { getMediaStorageDir } from '@/lib/server/storagePaths';
+import {
+  getMediaDerivativePath,
+  getMediaStorageDir,
+  MEDIA_DERIVATIVE_DIRS,
+  type MediaDerivative,
+} from '@/lib/server/storagePaths';
 import { formatBytes } from '@/lib/server/size';
 
-const DERIVATIVE_DIRS = new Set(['thumbnails', 'covers']);
+const DERIVATIVE_DIRS = new Set<string>(Object.values(MEDIA_DERIVATIVE_DIRS));
 const MAX_SCAN_FILES = 20_000;
 
 export type OrphanFileKind = 'media' | 'derivative' | 'unknown';
@@ -124,9 +129,9 @@ function addMediaPaths(paths: Set<string>, baseDir: string, fileData: string | n
   const mediaPath = path.resolve(fileData);
   if (!isSubPath(baseDir, mediaPath)) return;
   paths.add(mediaPath);
-  const parsed = path.parse(mediaPath);
-  paths.add(path.join(parsed.dir, 'thumbnails', `${parsed.name}.webp`));
-  paths.add(path.join(parsed.dir, 'covers', `${parsed.name}.webp`));
+  for (const kind of Object.keys(MEDIA_DERIVATIVE_DIRS) as MediaDerivative[]) {
+    paths.add(getMediaDerivativePath(mediaPath, kind));
+  }
 }
 
 function addAvatarPaths(paths: Set<string>, baseDir: string, avatarData: string | null) {

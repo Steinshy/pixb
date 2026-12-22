@@ -4,11 +4,20 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { prisma } from '@/lib/db/prisma';
 import { authorizeMediaRequestAccess } from '@/lib/server/medias/accessKey';
-import { ensureMediaThumbnail, ensureMediaCover } from '@/lib/server/medias/storage';
+import {
+  ensureMediaThumbnail,
+  ensureMediaCover,
+  ensureMediaPreview,
+} from '@/lib/server/medias/storage';
+import { findPlaybackCopy } from '@/lib/server/medias/playback';
 import { getMediaStorageDir } from '@/lib/server/storagePaths';
 import { mediaUidFromPath } from '@/lib/server/medias/urls';
+import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
 
-export type FileVariant = 'original' | 'thumb' | 'cover' | 'pdf';
+// `preview` is what a browser can show in place of the original: a PDF as itself, a WebP made
+// from an image browsers can't display (HEIC), or for a video its playable copy once made, else
+// the original. Anything else has no preview.
+export type FileVariant = 'original' | 'thumb' | 'cover' | 'preview';
 export async function serveFile({
   virtualPath,
   variant,
@@ -40,7 +49,10 @@ export async function serveFile({
     return new Response(null, { status: 404 });
   let file = media.file_data,
     mime = media.mime_type;
-  if (variant === 'pdf' && mime !== 'application/pdf') return new Response(null, { status: 404 });
+  const pdf = variant === 'preview' && mime === 'application/pdf';
+  const video = variant === 'preview' && mime.startsWith('video/');
+  if (variant === 'preview' && !pdf && !video && !needsBrowserPreview(mime))
+    return new Response(null, { status: 404 });
   const base = path.resolve(await getMediaStorageDir());
   const relative = path.relative(base, path.resolve(file));
   if (
@@ -50,10 +62,34 @@ export async function serveFile({
     path.isAbsolute(relative)
   )
     throw new Error('Invalid file path');
-  if (variant === 'thumb' || variant === 'cover') {
-    const generated = await (
-      variant === 'thumb' ? ensureMediaThumbnail(file, mime) : ensureMediaCover(file, mime)
-    ).catch(() => null);
+  // What a video's preview is, for the viewer: `ready` (the copy), `pending` (being made), or
+  // `original` (plays as it is, or could not be converted).
+  let playback: { state: 'ready' | 'pending' | 'original'; progress?: number | null } | null = null;
+  if (video) {
+    const copy = await findPlaybackCopy(file);
+    if (copy) {
+      file = copy;
+      mime = 'video/mp4';
+      playback = { state: 'ready' };
+    } else {
+      const job = await prisma.mediaJob.findUnique({
+        where: { media_id_kind: { media_id: media.id, kind: 'playback' } },
+        select: { progress: true, failed_at: true },
+      });
+      playback =
+        job && !job.failed_at
+          ? { state: 'pending', progress: job.progress }
+          : { state: 'original' };
+    }
+  }
+  if (variant === 'thumb' || variant === 'cover' || (variant === 'preview' && !pdf && !video)) {
+    const generate =
+      variant === 'thumb'
+        ? ensureMediaThumbnail
+        : variant === 'cover'
+          ? ensureMediaCover
+          : ensureMediaPreview;
+    const generated = await generate(file, mime).catch(() => null);
     if (!generated) return new Response(null, { status: 404 });
     file = generated;
     mime = 'image/webp';
@@ -62,7 +98,7 @@ export async function serveFile({
   if (!info?.isFile()) return new Response(null, { status: 404 });
   const inline =
     !download &&
-    (variant === 'pdf' ||
+    (variant === 'preview' ||
       variant === 'thumb' ||
       variant === 'cover' ||
       (mime.startsWith('image/') && mime !== 'image/svg+xml') ||
@@ -78,6 +114,11 @@ export async function serveFile({
     'Accept-Ranges': 'bytes',
     'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'; sandbox",
   });
+  if (playback) {
+    headers.set('X-PixB-Playback', playback.state);
+    if (playback.progress != null)
+      headers.set('X-PixB-Playback-Progress', String(playback.progress));
+  }
   let start = 0,
     end = info.size - 1,
     status = 200;

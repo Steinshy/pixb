@@ -2,6 +2,7 @@
 
 import { useCallback, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
+import { uploadErrorKey } from '@/lib/utils/uploadErrors';
 import { Check, RotateCw, X } from 'lucide-react';
 import type Uppy from '@uppy/core';
 import { MotionList, MotionPresence } from '@/components/ui/MotionPresence';
@@ -47,29 +48,23 @@ export function UploadQueue({
       <div className="upload-queue-list">
         <MotionList items={queue} getKey={(file) => file.id} getExitFocus={getClearButton}>
           {(file) => (
-            <div className="queue-item" data-complete={file.complete}>
+            <div className="queue-item" data-complete={file.complete} data-failed={!!file.error}>
               <div>
                 <span title={file.name}>{file.name}</span>
                 <small role={file.error ? 'alert' : undefined}>
                   {file.error
-                    ? t(
-                        /507|storageFull|ENOSPC|EDQUOT/i.test(file.error)
-                          ? 'storageFull'
-                          : /503|storageUnavailable|EROFS|EACCES|EPERM/i.test(file.error)
-                            ? 'storageUnavailable'
-                            : /quota/i.test(file.error)
-                              ? 'quotaExceeded'
-                              : /413|limit|too large/i.test(file.error)
-                                ? 'fileTooLarge'
-                                : /type not allowed/i.test(file.error)
-                                  ? 'fileTypeNotAllowed'
-                                  : 'uploadFailed',
-                      )
+                    ? t(uploadErrorKey(file.error))
                     : file.complete
                       ? t('saved')
                       : t('uploadProgress', { percent: Math.round(file.progress) })}
                 </small>
-                <progress max={100} value={file.progress} aria-label={file.name} />
+                {/* A refused file may have sent every byte: a full bar would read as success. */}
+                <progress
+                  max={100}
+                  value={file.progress}
+                  aria-label={file.name}
+                  aria-hidden={!!file.error}
+                />
               </div>
               {file.error && (
                 <IconButton aria-label={t('retry')} onClick={() => void retry(file.id)}>
@@ -77,7 +72,7 @@ export function UploadQueue({
                 </IconButton>
               )}
               <IconButton
-                aria-label={t(file.complete ? 'dismiss' : 'cancelUpload')}
+                aria-label={t(file.complete || file.error ? 'dismiss' : 'cancelUpload')}
                 onClick={() => uppy.current?.removeFile(file.id)}
               >
                 <X size={15} />

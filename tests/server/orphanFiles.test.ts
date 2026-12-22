@@ -41,7 +41,11 @@ vi.mock('@/lib/db/prisma', () => ({
   prisma: prismaMock,
 }));
 
-vi.mock('@/lib/server/storagePaths', () => storageMock);
+// Real derivative-path helpers, so orphan detection follows the same folders the app writes.
+vi.mock('@/lib/server/storagePaths', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/server/storagePaths')>()),
+  getMediaStorageDir: storageMock.getMediaStorageDir,
+}));
 
 vi.mock('@/lib/server/medias/uid', () => uidMock);
 
@@ -97,6 +101,21 @@ describe('orphan file maintenance', () => {
       canReattach: false,
       reasonKey: 'previewMissingRecord',
     });
+  });
+
+  it("keeps a stored photo's browser preview and lists a stale one as a derivative", async () => {
+    await mkdir(path.join(storageDir, '1', 'media', 'previews'), { recursive: true });
+    await writeFile(path.join(storageDir, '1', 'media', 'previews', 'live.webp'), 'preview');
+    await writeFile(path.join(storageDir, '1', 'media', 'previews', 'gone.webp'), 'stale');
+    const { scanOrphanFiles } = await import('@/lib/server/orphanFiles');
+
+    const result = await scanOrphanFiles();
+    const paths = result.items.map((item) => item.relativePath);
+
+    expect(paths).not.toContain('1/media/previews/live.webp');
+    expect(
+      result.items.find((item) => item.relativePath === '1/media/previews/gone.webp'),
+    ).toMatchObject({ kind: 'derivative', canReattach: false });
   });
 
   it('keeps scanning when the last row of a page is deleted before the next page', async () => {

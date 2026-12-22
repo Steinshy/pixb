@@ -4,7 +4,7 @@
 // whenever it reads an MPEG-TS file, so the release runners use Ubuntu's FFmpeg instead.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import ffmpegStatic from 'ffmpeg-static';
 import sharp from 'sharp';
@@ -37,6 +37,43 @@ export async function checkVideoPreviews(origin, cookie) {
     run(['-f', 'lavfi', '-i', source, '-t', duration, ...options, '-threads', '1', filename]);
     return { name, type, filename, expectedSize, timestamp: duration === '0.2' ? '0' : '1' };
   };
+  // Every fixture in MP4 or WebM is 8-bit H.264, VP8 or VP9, which browsers play as it is; the
+  // rest must end up with an H.264 copy showing the same picture (HDR tonemapped, rotation kept).
+  const checkPlayback = async (fixture, file, reference) => {
+    const url = new URL(new URL(file.links.preview, origin).pathname, origin);
+    let state;
+    for (let i = 0; i < 300; i++) {
+      const response = await fetch(url, { method: 'HEAD', headers: { Cookie: cookie } });
+      assert.equal(response.status, 200, `Preview unavailable: ${fixture.name}`);
+      state = response.headers.get('x-pixb-playback');
+      if (state !== 'pending') break;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    const expected = ['video/mp4', 'video/webm'].includes(fixture.type) ? 'original' : 'ready';
+    assert.equal(state, expected, `Wrong playback state: ${fixture.name}`);
+    if (state !== 'ready') return;
+    const response = await fetch(url, { headers: { Cookie: cookie } });
+    assert.equal(response.headers.get('content-type'), 'video/mp4', fixture.name);
+    const copy = path.join(work, 'playback.mp4');
+    writeFileSync(copy, Buffer.from(await response.arrayBuffer()));
+    const probe = spawnSync(ffmpeg, ['-hide_banner', '-i', copy], { encoding: 'utf8' });
+    assert.match(probe.stderr, /Video: h264 \(High\)/, `Copy is not H.264: ${fixture.name}`);
+    const frame = path.join(work, 'playback.png');
+    run(['-ss', fixture.timestamp, '-i', copy, '-frames:v', '1', '-c:v', 'png', frame]);
+    const { width, height } = await sharp(frame).metadata();
+    const actual = await sharp(frame).removeAlpha().raw().toBuffer();
+    const wanted = await sharp(reference)
+      .resize(width, height, { fit: 'fill' })
+      .removeAlpha()
+      .raw()
+      .toBuffer();
+    let error = 0;
+    for (let i = 0; i < actual.length; i++) error += Math.abs(actual[i] - wanted[i]);
+    assert.ok(
+      error / actual.length < 6,
+      `Wrong playable copy orientation/colors: ${fixture.name} (${error / actual.length})`,
+    );
+  };
   try {
     const fixtures = [
       encode('h264-short.mp4', 'video/mp4', ['-c:v', 'libx264', '-pix_fmt', 'yuv420p']),
@@ -51,6 +88,25 @@ export async function checkVideoPreviews(origin, cookie) {
         '-x265-params',
         'pools=1:frame-threads=1:log-level=error',
       ]),
+      // iPhone-style HDR: the test colors converted to HLG/BT.2020 at 203-nit reference white, in
+      // 10-bit HEVC. The poster must come back to the original SDR test colors (not a plain decode
+      // of the HLG file) through the production binary's ffprobe + zscale/tonemap path;
+      // untonemapped it is off by about 19 instead of under 6.
+      Object.assign(
+        encode('hevc-hlg.mov', 'video/quicktime', [
+          '-vf',
+          'zscale=tin=709:pin=709:min=709:rin=tv:t=arib-std-b67:p=2020:m=2020_ncl:r=tv:npl=203,format=yuv420p10le',
+          '-c:v',
+          'libx265',
+          '-pix_fmt',
+          'yuv420p10le',
+          '-tag:v',
+          'hvc1',
+          '-x265-params',
+          'pools=1:frame-threads=1:log-level=error:colorprim=bt2020:transfer=arib-std-b67:colormatrix=bt2020nc',
+        ]),
+        { referenceFromSource: true },
+      ),
       encode('vp8.webm', 'video/webm', ['-c:v', 'libvpx', '-pix_fmt', 'yuv420p']),
       encode('vp9.webm', 'video/webm', ['-c:v', 'libvpx-vp9', '-pix_fmt', 'yuv420p']),
       encode('av1.mkv', 'video/x-matroska', [
@@ -169,12 +225,12 @@ export async function checkVideoPreviews(origin, cookie) {
       const file = (await uploaded.json()).file;
       const referencePath = path.join(work, 'reference.png');
       // Independent full FFmpeg reference: retain source resolution, normalize
-      // sample aspect ratio, and let FFmpeg apply the container's rotation.
+      // sample aspect ratio, and let FFmpeg apply the container's rotation. HDR fixtures compare
+      // with the SDR test pattern they were made from, which is what a correct poster shows.
       run([
-        '-ss',
-        fixture.timestamp,
-        '-i',
-        fixture.filename,
+        ...(fixture.referenceFromSource
+          ? ['-f', 'lavfi', '-i', source]
+          : ['-ss', fixture.timestamp, '-i', fixture.filename]),
         '-map',
         '0:v:0',
         '-frames:v',
@@ -192,9 +248,19 @@ export async function checkVideoPreviews(origin, cookie) {
         const meta = await sharp(reference).metadata();
         assert.deepEqual([meta.width, meta.height], fixture.expectedSize, fixture.name);
       }
-      for (const [link, width, height] of [
-        [file.links.thumbnail, 200, 200],
-        [file.links.poster, 1280, 720],
+      // The thumbnail is a square crop; the poster keeps the frame's own shape (portrait stays
+      // portrait), fitted to 1280 px without enlarging.
+      const frame = await sharp(reference).metadata();
+      // The stored size is the frame as shown: pixel aspect and rotation applied, like the reference.
+      assert.deepEqual(
+        file.dimensions,
+        { width: frame.width, height: frame.height },
+        `Stored size: ${fixture.name}`,
+      );
+      const posterEdge = Math.min(1280, Math.max(frame.width, frame.height));
+      for (const [link, size] of [
+        [file.links.thumbnail, { width: 200, height: 200, crop: true }],
+        [file.links.poster, { edge: posterEdge, aspect: frame.width / frame.height }],
       ]) {
         let bytes;
         for (let i = 0; i < 100; i++) {
@@ -209,11 +275,18 @@ export async function checkVideoPreviews(origin, cookie) {
           await new Promise((resolve) => setTimeout(resolve, 200));
         }
         assert.ok(bytes, `Missing preview: ${fixture.name}`);
-        const meta = await sharp(bytes).metadata();
-        assert.deepEqual([meta.width, meta.height], [width, height], fixture.name);
+        const { width, height } = await sharp(bytes).metadata();
+        if (size.crop) assert.deepEqual([width, height], [size.width, size.height], fixture.name);
+        else {
+          assert.equal(Math.max(width, height), size.edge, `Poster size: ${fixture.name}`);
+          assert.ok(
+            Math.abs(width / height / size.aspect - 1) < 0.01,
+            `Poster shape: ${fixture.name} (${width}x${height})`,
+          );
+        }
         const actual = await sharp(bytes).removeAlpha().raw().toBuffer();
         const expected = await sharp(reference)
-          .resize(width, height, { fit: 'cover', position: 'centre' })
+          .resize(width, height, { fit: size.crop ? 'cover' : 'fill', position: 'centre' })
           .removeAlpha()
           .raw()
           .toBuffer();
@@ -225,6 +298,7 @@ export async function checkVideoPreviews(origin, cookie) {
           `Wrong preview orientation/aspect/colors: ${fixture.name} (${error / actual.length})`,
         );
       }
+      await checkPlayback(fixture, file, reference);
       const downloaded = await fetch(
         new URL(new URL(file.links.original, origin).pathname, origin),
         {

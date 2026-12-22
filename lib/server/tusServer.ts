@@ -11,7 +11,6 @@ import { getInstanceSettings } from '@/lib/server/instance';
 import { getTusStorageDir } from '@/lib/server/storagePaths';
 import { getTusUploadPath, ensureTusUploadDir } from '@/lib/server/tusStorage';
 import { createMediaFromPath } from '@/lib/server/medias/create';
-import { resolveUploadMimeType } from '@/lib/utils/mimeTypes';
 import { checkUserQuotaSnapshot } from '@/lib/server/medias/quota';
 import { assertStorageCapacity, storageFailure } from '@/lib/server/storageStatus';
 import { demoUploadsLocked } from '@/lib/server/demo';
@@ -148,7 +147,6 @@ export async function getTusServer(): Promise<Server> {
       if (settings.maxUploadSize > 0 && upload.size > settings.maxUploadSize * 1024 * 1024)
         throw { status_code: 413, body: 'File exceeds upload limit' };
       const name = String(upload.metadata?.filename || upload.metadata?.name || 'upload');
-      const mime = resolveUploadMimeType(name, upload.metadata?.filetype || upload.metadata?.type);
       const issue = checkUserQuotaSnapshot(user, upload.size);
       if (issue) throw { status_code: issue.status, body: issue.error.message };
       await assertStorageCapacity(await getTusStorageDir(), BigInt(upload.size) * 2n);
@@ -166,7 +164,8 @@ export async function getTusServer(): Promise<Server> {
       return {
         metadata: {
           filename: name,
-          filetype: mime,
+          filetype:
+            upload.metadata?.filetype || upload.metadata?.type || 'application/octet-stream',
           pixb_owner: user.id.toString(),
           ...(collection ? { collection } : {}),
         },

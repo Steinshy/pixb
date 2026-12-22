@@ -2,6 +2,7 @@ import { spawnSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { localFfmpegPath } from './media-tools-path.mjs';
 mkdirSync('.local-rebuild', { recursive: true, mode: 0o700 });
 const configFile = resolve('.local-rebuild/config.json');
 if (!existsSync(configFile))
@@ -23,9 +24,7 @@ const env = {
   JWT_SECRET: config.jwt,
   ENCRYPTION_KEY: config.encryption,
   STORAGE_PATH: resolve('storage'),
-  FFMPEG_PATH:
-    process.env.FFMPEG_PATH ||
-    resolve('node_modules/ffmpeg-static', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg'),
+  FFMPEG_PATH: process.env.FFMPEG_PATH || localFfmpegPath(),
   PORT: '3001',
   HOSTNAME: '127.0.0.1',
   PUBLIC_URL: 'http://localhost:3001',

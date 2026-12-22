@@ -65,6 +65,10 @@ function file(extra: Record<string, unknown> = {}) {
     is_shared: false,
     is_favorite: false,
     upload_id: null,
+    captured_at: null,
+    timeline_at: new Date('2026-01-01'),
+    width: null,
+    height: null,
     collections: [{ collection_id: 3n }],
     ...extra,
   };
@@ -507,7 +511,7 @@ describe('server-side library queries', () => {
         where: { user_id: 10n },
         skip: 40,
         take: 40,
-        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        orderBy: [{ timeline_at: 'desc' }, { id: 'desc' }],
       }),
     );
   });
@@ -528,7 +532,7 @@ describe('server-side library queries', () => {
           collections: { some: { collection_id: 3n } },
           mime_type: { startsWith: 'audio/' },
         },
-        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        orderBy: [{ timeline_at: 'asc' }, { id: 'asc' }],
       }),
     );
     expect(db.media.count).toHaveBeenCalledWith({

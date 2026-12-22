@@ -170,6 +170,14 @@ jobs:
           node scripts/check-postgres-image.mjs "$DATABASE_REF"
           node scripts/check-container-startup.mjs "$APP_REF" "$DATABASE_REF"
 
+      # Media tools must stay as small as possible: every run records what they weigh. Before
+      # FFmpeg 9.1, amd64 was 18,267,520 bytes (ffmpeg 5.1.10 plus the distribution's libdav1d).
+      - name: Report the media tools size on ${{ matrix.arch }}
+        run: |
+          size="$(docker run --rm --entrypoint sh "$APP_REF" -c \
+            'cat /opt/pixb-media/bin/* /opt/pixb-media/lib/*.so.*.* | wc -c')"
+          echo "Media tools (${{ matrix.arch }}): ${size} bytes in bin/ + lib/" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Save the digests
         if: inputs.stage
         run: |
