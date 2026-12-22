@@ -13,6 +13,13 @@ process.env.DATABASE_URL =
 
 process.setMaxListeners(50);
 
+// jsdom has no layout, so nothing comes into view unless a test says so.
+globalThis.IntersectionObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+} as unknown as typeof IntersectionObserver;
+
 let consoleErrorSpy: ReturnType<typeof vi.spyOn> | null = null;
 let consoleWarnSpy: ReturnType<typeof vi.spyOn> | null = null;
 

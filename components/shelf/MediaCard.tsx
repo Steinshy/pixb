@@ -39,7 +39,8 @@ export function MediaCard({
         <FileThumbnail file={file} priority={priority} />
         <span className="image-shade" />
         <span className="picture-caption" aria-hidden="true">
-          {file.kind !== 'image' && (
+          {/* A video's picture could pass for a photo; drawn tiles already say what they are. */}
+          {file.kind === 'video' && (
             <span className="file-kind-indicator" title={t(`type_${file.kind}`)}>
               <FileIcon kind={file.kind} size={14} />
             </span>

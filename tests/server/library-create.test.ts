@@ -181,7 +181,7 @@ describe('validated upload finalization', () => {
     );
   });
   it.each([
-    ['notes.pdf', 'application/pdf'],
+    ['notes.txt', 'text/plain'],
     ['archive.zip', 'application/zip'],
     // Never shown as a picture, so never handed to the SVG renderer either.
     ['drawing.svg', 'image/svg+xml'],
@@ -198,6 +198,16 @@ describe('validated upload finalization', () => {
   ])('stores %s sent as "%s" as %s, whichever way it was uploaded', async (name, sent, stored) => {
     await createMediaFromPath(owner, '/tmp/upload', name, sent);
     expect(state.store).toHaveBeenCalledWith('/tmp/upload', name, stored, owner.id);
+  });
+  it('queues the first page of a PDF', async () => {
+    state.store.mockResolvedValue({
+      path: '/safe/notes.pdf',
+      filename: 'notes.pdf',
+      mimeType: 'application/pdf',
+      size: 100,
+    });
+    await createMediaFromPath(owner, '/tmp/upload', 'notes.pdf', 'application/pdf');
+    expect(state.create.mock.calls[0][0].data.jobs).toEqual({ create: [{ kind: 'preview' }] });
   });
   it('queues only the poster for a video browsers already play, so it never waits for a copy', async () => {
     state.store.mockResolvedValue({

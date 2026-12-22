@@ -564,11 +564,15 @@ describe('server-side library queries', () => {
     const r = await listLibrary(10n, new URLSearchParams('page=2'));
     expect(r).toMatchObject({ page: 2, total: 81, hasMore: true });
   });
-  it('only includes an inline document preview for PDF files', () => {
-    expect(libraryFile(file({ mime_type: 'application/pdf' })).links.preview).toBe(
-      '/preview/old-public-uid',
-    );
-    expect(libraryFile(file({ mime_type: 'text/html' })).links.preview).toBeNull();
+  it('only includes a preview and a first page for PDF documents', () => {
+    expect(libraryFile(file({ mime_type: 'application/pdf' })).links).toMatchObject({
+      preview: '/preview/old-public-uid',
+      thumbnail: '/thumb/old-public-uid',
+    });
+    expect(libraryFile(file({ mime_type: 'text/html' })).links).toMatchObject({
+      preview: null,
+      thumbnail: null,
+    });
   });
   it('scopes collection listings and covers to the owner', async () => {
     db.collection.findMany.mockResolvedValue([

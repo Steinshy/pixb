@@ -134,7 +134,7 @@ describe('media storage helpers', () => {
   it('returns null for thumbnail and cover unsupported mime types', async () => {
     const { ensureMediaThumbnail, ensureMediaCover } = await import('@/lib/server/medias/storage');
 
-    await expect(ensureMediaThumbnail('/tmp/doc.pdf', 'application/pdf')).resolves.toBeNull();
+    await expect(ensureMediaThumbnail('/tmp/notes.txt', 'text/plain')).resolves.toBeNull();
     await expect(ensureMediaCover('/tmp/photo.png', 'image/png')).resolves.toBeNull();
   });
 

@@ -79,6 +79,15 @@ describe('upload content checks', () => {
     await expect(check('notes.txt', bytes)).resolves.toBe('text/plain');
   });
 
+  it.each(['', 'text/markdown'])(
+    'tells notes from a Mega Drive game, both named .md, when sent as "%s"',
+    async (declared) => {
+      const game = Buffer.concat([Buffer.alloc(256), Buffer.from('SEGA MEGA DRIVE ')]);
+      await expect(check('notes.md', '# Trip notes\n', declared)).resolves.toBe('text/markdown');
+      await expect(check('game.md', game, declared)).resolves.toBe('application/x-genesis-rom');
+    },
+  );
+
   it('still refuses binary content declared as text', async () => {
     await expect(check('notes.txt', zip)).rejects.toThrow('binary content');
   });

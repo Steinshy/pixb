@@ -12,7 +12,7 @@ export function AffectedFiles({ files }: { files: LibraryFile[] }) {
         {files.map((file) => (
           <li key={file.id}>
             <span className="membership-file-thumbnail" aria-hidden="true">
-              <FileThumbnail file={file} />
+              <FileThumbnail file={file} compact />
             </span>
             <span className="membership-file-name">{file.name}</span>
           </li>

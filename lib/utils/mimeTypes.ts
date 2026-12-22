@@ -64,6 +64,8 @@ const EXTENSION_MIME_MAP: Record<string, string> = Object.fromEntries(
 // Browsers often send no type for these (Windows knows few video formats), so the extension decides.
 // Not .ts: it is TypeScript as often as an MPEG transport stream.
 Object.assign(EXTENSION_MIME_MAP, {
+  // Also a Mega Drive game's extension; the upload check tells them apart by their content.
+  '.md': 'text/markdown',
   '.hif': 'image/heif',
   '.mkv': 'video/x-matroska',
   '.m4v': 'video/mp4',

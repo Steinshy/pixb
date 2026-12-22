@@ -111,16 +111,11 @@
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  gap: 15px;
   background: var(--panel);
-  color: var(--accent-soft);
 }
-.file-placeholder > svg {
-  flex-shrink: 0;
-}
-.file-placeholder small {
-  font-size: var(--text-small);
-  letter-spacing: 0.1em;
+/* The name sits at the bottom of a tile: centre the drawing in the space above it. */
+.library-gallery .file-placeholder {
+  padding-bottom: 2.25rem;
 }
 .nonvisual-card .image-shade {
   background: none;
@@ -188,18 +183,6 @@
 @media (max-width: 700px) {
   .picture[data-shared='false'] .picture-caption-status {
     display: none;
-  }
-  .library-gallery .file-placeholder {
-    gap: 12px;
-    padding: 48px 10px 38px;
-  }
-  .library-gallery .file-placeholder > svg {
-    width: 44px;
-    height: 44px;
-    flex-shrink: 0;
-  }
-  .library-gallery .file-placeholder small {
-    font-size: var(--text-small);
   }
   .library-gallery .select-file,
   .library-gallery .favorite {
@@ -930,14 +913,6 @@ img[data-priority] {
 }
 .membership-file-thumbnail .file-placeholder {
   width: 100%;
-  background: transparent;
-}
-.membership-file-thumbnail .file-placeholder svg {
-  width: 22px;
-  height: 22px;
-}
-.membership-file-thumbnail .file-placeholder small {
-  display: none;
 }
 .membership-file-name {
   min-width: 0;

@@ -14,7 +14,7 @@ import { generateUniqueMediaUid } from '@/lib/server/medias/uid';
 import { wakeMediaJobs, type MediaJobKind } from '@/lib/server/medias/jobs';
 import { assertStorageMove } from '@/lib/server/storageStatus';
 import { getMediaStorageDir } from '@/lib/server/storagePaths';
-import { fileKind } from '@/lib/server/serializers/library';
+import { hasThumbnail } from '@/lib/server/serializers/library';
 import { resolveUploadMimeType } from '@/lib/utils/mimeTypes';
 type Owner = { id: bigint; quota: number; cached_quota_used?: bigint | number | null };
 type Options = {
@@ -25,10 +25,10 @@ type Options = {
   filename?: string | null;
   knownSize?: number;
 };
-// Pictures and videos get a thumbnail (and a poster or browser preview); other files, SVG drawings
-// included, show an icon. A video browsers can't play as it is also gets a playable copy.
+// Pictures, videos and PDFs get a thumbnail (and a poster or browser preview); other files, SVG
+// drawings included, show a drawn tile. A video browsers can't play as it is also gets a playable copy.
 async function jobsFor(path: string, mime: string): Promise<{ kind: MediaJobKind }[]> {
-  if (!['image', 'video'].includes(fileKind(mime))) return [];
+  if (!hasThumbnail(mime)) return [];
   return (await needsPlaybackCopy(path, mime))
     ? [{ kind: 'preview' }, { kind: 'playback' }]
     : [{ kind: 'preview' }];

@@ -42,10 +42,10 @@ paths or secrets.
 All paths on disk come from `lib/server/storagePaths.ts`, rooted at `STORAGE_PATH`. The web app
 uploads through TUS so large files can resume; API clients can use a plain multipart
 `POST /api/v1/uploads`. Once an upload is complete it's checked, saved as an original and recorded in
-the `Media` table. Previews are made afterwards in `lib/server/medias/`: Sharp for images, and a
-single frame from PixB's own FFmpeg build for video (`docker/build-video-tools.sh`: only the
-encoders, muxers and filters a feature needs, with x264, zimg and dav1d built in, and `ffprobe` for
-metadata). Videos browsers can't play as they are (HEVC, HDR, 10-bit, other containers) also get
+the `Media` table. Previews are made afterwards in `lib/server/medias/`: Sharp for images,
+PDFium for a PDF's first page (in a worker thread, with a time and size limit), and a single frame
+from PixB's own FFmpeg build for video (`docker/build-video-tools.sh`: only the encoders, muxers and
+filters a feature needs, with x264, zimg and dav1d built in, and `ffprobe` for metadata). Videos browsers can't play as they are (HEVC, HDR, 10-bit, other containers) also get
 an H.264/AAC MP4 copy for the viewer (`lib/server/medias/playback.ts`); the original stays the
 download. This work runs from the `media_jobs` table (`lib/server/medias/jobs.ts`), so it survives
 restarts; previews are still made on demand when missing. A failed preview or copy never touches

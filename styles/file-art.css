@@ -1,0 +1,154 @@
+/* Files without a picture: a record in its sleeve for music, a sheet of paper for the rest. */
+.file-art {
+  display: block;
+  overflow: visible;
+}
+.file-art-record {
+  width: 76%;
+}
+.file-art-paper {
+  width: 38%;
+}
+.file-art-sheet {
+  fill: var(--sheet);
+  stroke: var(--sheet-edge);
+}
+.file-art-fold {
+  fill: var(--sheet-fold);
+}
+.file-art text {
+  fill: var(--accent-soft);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.file-art-writing {
+  fill: none;
+  stroke: var(--sheet-fold);
+  stroke-width: 5;
+  stroke-linecap: round;
+}
+.file-art-note {
+  color: var(--accent-soft);
+}
+.file-art-vinyl {
+  fill: var(--disc);
+  stroke: var(--disc-edge);
+}
+.file-art-groove {
+  fill: none;
+  stroke: var(--disc-groove);
+}
+.file-art-label {
+  fill: var(--accent-soft);
+}
+.file-art-hole {
+  fill: var(--panel);
+}
+
+/* Stacked in a collection's cover, on the same ground as its own tile. */
+.collection-cover-photo:has(> .file-art) {
+  background: var(--panel);
+}
+.collection-cover-photo > .file-art-paper {
+  width: 42%;
+}
+/* The small lists have room for the shape, not for its type. */
+.membership-file-thumbnail .file-art-paper {
+  width: 60%;
+}
+.membership-file-thumbnail .file-art-record {
+  width: 88%;
+}
+.membership-file-thumbnail .file-art text {
+  display: none;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .file-art-disc,
+  .file-art-paper {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition: transform var(--motion-fill) var(--motion-ease);
+  }
+  /* The record slides a little further out and turns; the paper lifts. */
+  .picture:hover .file-art-disc {
+    transform: translateX(9px) rotate(40deg);
+  }
+  .picture:hover .file-art-paper {
+    transform: translateY(-4px);
+    transition-duration: var(--motion-disclosure);
+  }
+}
+
+/* A document's first page, standing in the tile like in a pocket: the bottom of the page is tucked
+   behind the name. Sized from the pocket's height, so it reaches the bottom at every tile width. */
+.first-page {
+  position: absolute;
+  inset: 0 0 46px;
+  display: flex;
+  justify-content: center;
+  /* A slide is shorter than the pocket and floats in the middle; a page starts at the top. */
+  align-items: safe center;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border);
+  container-type: size;
+}
+.first-page-sheet {
+  --fold: 22px;
+  position: relative;
+  flex: none;
+  width: 66cqh;
+  margin-block: 11cqh;
+  overflow: hidden;
+  background: var(--paper);
+  border-radius: 7px;
+  clip-path: polygon(0 0, calc(100% - var(--fold)) 0, 100% var(--fold), 100% 100%, 0 100%);
+}
+.first-page-sheet::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--fold);
+  height: var(--fold);
+  background: var(--sheet-fold);
+  border-bottom-left-radius: 6px;
+}
+.first-page-sheet > img {
+  height: auto;
+}
+.first-page-sheet:has(> img[data-pending]) {
+  opacity: 0;
+}
+.first-page-text {
+  aspect-ratio: 210 / 297;
+  padding: 14px 12px;
+  background: var(--sheet);
+  color: var(--muted);
+  font-size: var(--text-page);
+  font-weight: 500;
+  line-height: 1.55;
+  text-align: left;
+  white-space: pre;
+  tab-size: 2;
+}
+.first-page-text > span {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .first-page-sheet {
+    transition:
+      opacity var(--motion-surface) var(--motion-ease),
+      transform var(--motion-disclosure) var(--motion-ease);
+  }
+  .first-page-text > span {
+    animation: workspace-enter var(--motion-surface) var(--motion-ease) both;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .picture:hover .first-page-sheet {
+    transform: translateY(-6px);
+  }
+}

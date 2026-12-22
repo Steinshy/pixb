@@ -42,6 +42,7 @@
     "minimatch": "^11.0.4"
   },
   "dependencies": {
+    "@hyzyla/pdfium": "^3.0.1",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@radix-ui/react-checkbox": "^1.4.4",

@@ -4,7 +4,12 @@ import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/db/prisma';
 import { shareLinksOpen } from '@/lib/server/demo';
 import { IMAGE_MEDIA_WHERE, LibraryError } from '@/lib/server/library';
-import { fileKind, hasBrowserPreview, mediaDimensions } from '@/lib/server/serializers/library';
+import {
+  fileKind,
+  hasBrowserPreview,
+  hasThumbnail,
+  mediaDimensions,
+} from '@/lib/server/serializers/library';
 import { mediaUrlExtension } from '@/lib/server/medias/urls';
 import type { PublicCollection, PublicCollectionFile } from '@/types/library';
 
@@ -255,7 +260,7 @@ function publicFile(media: Media, shareUid: string, allowDownload: boolean): Pub
     links: {
       original: `${base}/raw/${filename}`,
       download: allowDownload ? `${base}/dl/${filename}` : null,
-      thumbnail: kind === 'image' || kind === 'video' ? `${base}/thumb/${encodedUid}` : null,
+      thumbnail: hasThumbnail(media.mime_type) ? `${base}/thumb/${encodedUid}` : null,
       poster: kind === 'video' ? `${base}/cover/${encodedUid}` : null,
       preview: hasBrowserPreview(media.mime_type) ? `${base}/preview/${encodedUid}` : null,
     },

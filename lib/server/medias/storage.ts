@@ -1,11 +1,12 @@
 import crypto from 'crypto';
 import { spawn } from 'child_process';
-import { copyFile, mkdir, open, readdir, rename, rm, stat, unlink } from 'fs/promises';
+import { copyFile, mkdir, open, readdir, rename, rm, stat, unlink, writeFile } from 'fs/promises';
 import path from 'path';
 import { fileTypeFromBuffer } from 'file-type';
 
 import { IMAGE_TYPES, MIME_EXTENSION_MAP, needsBrowserPreview } from '@/lib/utils/mimeTypes';
 import { toSdrFilter, type VideoColor } from '@/lib/server/medias/hdr';
+import { renderPdfPage } from '@/lib/server/medias/pdfPage';
 import { acquirePreviewSlot, releasePreviewSlot } from '@/lib/server/medias/previews';
 import {
   getMediaDerivativePath,
@@ -15,6 +16,8 @@ import {
 } from '@/lib/server/storagePaths';
 import { assertStorageCapacity } from '@/lib/server/storageStatus';
 const THUMB_SIZE = 200;
+// Text needs more pixels than a photo to look like text.
+const PDF_THUMB = { width: 400, height: 566 }; // A4
 // Long edge of the browser preview made for images browsers can't display (HEIC).
 const PREVIEW_EDGE = 2048;
 // Long edge of a video's poster. The poster keeps the video's own shape: a browser sizes the player
@@ -66,7 +69,14 @@ export async function validateMagicBytes(filePath: string, declaredMime: string)
   // only as a download. A camera RAW, PSD or AVIF the browser has no type for lands here.
   if (declaredMime === 'application/octet-stream') return declaredMime;
   if (TEXT_BASED_MIMES.has(declaredMime)) {
-    await validateTextFile(filePath);
+    try {
+      await validateTextFile(filePath);
+    } catch (error) {
+      // Mega Drive games are named .md too, and aren't text.
+      if (declaredMime === 'text/markdown' && error instanceof MagicByteError)
+        return 'application/x-genesis-rom';
+      throw error;
+    }
     return declaredMime;
   }
 
@@ -183,7 +193,8 @@ export async function ensureMediaThumbnail(
   storagePath: string,
   mimeType: string,
 ): Promise<string | null> {
-  if (!shouldGenerateImageThumbnail(mimeType) && !shouldGenerateVideoThumbnail(mimeType)) {
+  const pdf = mimeType === 'application/pdf';
+  if (!pdf && !shouldGenerateImageThumbnail(mimeType) && !shouldGenerateVideoThumbnail(mimeType)) {
     return null;
   }
 
@@ -191,6 +202,7 @@ export async function ensureMediaThumbnail(
   try {
     const info = await stat(thumbPath);
     if (info.size > 8) return thumbPath;
+    if (pdf) return null; // Tried before: this one can't be shown.
   } catch {
     // Thumbnail missing, generate on demand.
   }
@@ -198,7 +210,7 @@ export async function ensureMediaThumbnail(
   await acquirePreviewSlot();
   try {
     await createThumbnailForMedia(storagePath, mimeType, thumbPath);
-    return thumbPath;
+    return pdf && (await stat(thumbPath)).size === 0 ? null : thumbPath;
   } finally {
     releasePreviewSlot();
   }
@@ -590,11 +602,35 @@ function shouldGenerateVideoThumbnail(mimeType: string): boolean {
   return mimeType.startsWith('video/');
 }
 
+// A PDF that can't be shown leaves an empty file, so it isn't drawn again at every visit.
+async function writePdfThumbnail(sourcePath: string, targetPath: string): Promise<void> {
+  const page = await renderPdfPage(sourcePath, { width: 440, maxHeight: 4000 });
+  await mkdir(path.dirname(targetPath), { recursive: true });
+  if (!page) {
+    await writeFile(targetPath, '');
+    return;
+  }
+  const { width, height, data } = page;
+  const sharp = await getSharpFactory();
+  // Upright pages are all cut to one shape, keeping the top; slides and square pages stay whole.
+  const upright = height > width * 1.2;
+  const image = await sharp(data, { raw: { width, height, channels: 4 } })
+    .removeAlpha()
+    .resize(upright ? { ...PDF_THUMB, position: 'top' } : { width: PDF_THUMB.width })
+    .webp({ quality: 80 })
+    .toBuffer();
+  await writeFile(targetPath, image);
+}
+
 async function createThumbnailForMedia(
   storagePath: string,
   mimeType: string,
   thumbPath: string,
 ): Promise<void> {
+  if (mimeType === 'application/pdf') {
+    await coalescePreviewJob(storagePath, () => writePdfThumbnail(storagePath, thumbPath));
+    return;
+  }
   if (needsBrowserPreview(mimeType)) {
     await createBrowserPreviews(storagePath);
     return;
@@ -667,7 +703,7 @@ export async function generateMediaPreview(storagePath: string, mimeType: string
     return;
   }
 
-  if (shouldGenerateImageThumbnail(mimeType)) {
+  if (shouldGenerateImageThumbnail(mimeType) || mimeType === 'application/pdf') {
     const thumbPath = getMediaThumbnailPath(storagePath);
     await createThumbnailForMedia(storagePath, mimeType, thumbPath);
   }

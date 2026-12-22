@@ -2,6 +2,7 @@
 
 import { Layers } from 'lucide-react';
 import type { CollectionPreview } from '@/types/library';
+import { FileArt } from './FileArt';
 import { FileIcon, PreviewThumbnail } from './FilePreview';
 
 export function CollectionCover({
@@ -24,8 +25,10 @@ export function CollectionCover({
                 fallback={<FileIcon kind={item.kind} size={32} />}
                 priority={priority}
               />
-            ) : (
+            ) : item.kind === 'image' || item.kind === 'video' ? (
               <FileIcon kind={item.kind} size={32} />
+            ) : (
+              <FileArt audio={item.kind === 'audio'} />
             )}
           </span>
         ))

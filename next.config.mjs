@@ -53,6 +53,14 @@ const nextConfig = {
   },
   // Produce a smaller, self-contained production output
   output: 'standalone',
+  // The PDF worker is started by path, so tracing can't see it or the engine it loads.
+  outputFileTracingIncludes: {
+    '/**': [
+      './lib/server/medias/pdfPage.worker.mjs',
+      './node_modules/@hyzyla/pdfium/{package.json,*.md}',
+      './node_modules/@hyzyla/pdfium/dist/{index.esm.js,pdfium.wasm}',
+    ],
+  },
   outputFileTracingExcludes: {
     '/**': ['./node_modules/ffmpeg-static/**/*'],
   },

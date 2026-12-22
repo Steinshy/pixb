@@ -87,7 +87,7 @@ export function ImageSlides({
           >
             {slide.kind === 'image' ? (
               renderImage(slide, active)
-            ) : slide.links.poster || slide.links.thumbnail ? (
+            ) : slide.kind === 'video' && (slide.links.poster || slide.links.thumbnail) ? (
               <img
                 src={(slide.links.poster || slide.links.thumbnail) as string}
                 alt=""

@@ -13,6 +13,7 @@
 @import './mobile-navigation.css';
 @import './mobile-viewer.css';
 @import './media-player.css';
+@import './file-art.css';
 @source '../app/**/*.{ts,tsx}';
 @source '../components/**/*.{ts,tsx}';
 @source '../lib/**/*.{ts,tsx}';

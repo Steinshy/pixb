@@ -577,4 +577,10 @@ it('renders one-sided, duplicated and non-image neighbors', () => {
   update({ previousFile: video('2', { thumbnail: '/thumb/2' }), nextFile: video('2', {}) });
   expect(baseElement.querySelector('[data-direction="-1"] img')).toHaveAttribute('src', '/thumb/2');
   expect(baseElement.querySelector('[data-direction="1"] img')).toBeNull();
+  // A PDF's small first page is for its tile, not for the full screen.
+  update({
+    previousFile: undefined,
+    nextFile: { ...video('3', { thumbnail: '/thumb/3' }), kind: 'document' },
+  });
+  expect(baseElement.querySelector('[data-direction="1"] img')).toBeNull();
 });

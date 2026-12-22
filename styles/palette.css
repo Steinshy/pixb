@@ -17,6 +17,9 @@
   --space-compact: 0.25rem;
   --space-surface: 0.75rem;
   --text-caption: 0.75rem;
+  /* Writing on a drawn page, meant to be seen rather than read. */
+  --text-page: 0.53rem;
+  --paper: #fff;
   --control-compact: 1.75rem;
   --switch-width: 2.5rem;
   --switch-height: 1.375rem;
@@ -45,6 +48,12 @@
   /* The same line drawn on a panel instead of a raised surface. */
   --track-on-panel: #cdc3b1;
   --track-loaded-on-panel: #b5a88f;
+  --sheet: var(--raised);
+  --sheet-edge: var(--border);
+  --sheet-fold: var(--icon-surface);
+  --disc: #3a3129;
+  --disc-edge: var(--disc);
+  --disc-groove: #54483c;
   --glass: #fffcf2ed;
   --drop-overlay: #f5f2ebf5;
   --on-accent: #fffaf1;
@@ -74,6 +83,12 @@
   --track-loaded: #62594b;
   --track-on-panel: #3f3a32;
   --track-loaded-on-panel: #5d5548;
+  --sheet: var(--icon-surface);
+  --sheet-edge: var(--sheet);
+  --sheet-fold: var(--flower);
+  --disc: #080807;
+  --disc-edge: #38332b;
+  --disc-groove: #2c2822;
   --glass: #1d1b17ed;
   --drop-overlay: #151310f5;
   --on-accent: #272015;

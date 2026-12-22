@@ -7,6 +7,10 @@ import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
 export function hasBrowserPreview(mime: string): boolean {
   return mime === 'application/pdf' || mime.startsWith('video/') || needsBrowserPreview(mime);
 }
+/** Photos, videos and PDFs (their first page) have a picture for their tile. */
+export function hasThumbnail(mime: string): boolean {
+  return ['image', 'video'].includes(fileKind(mime)) || mime === 'application/pdf';
+}
 /** A photo's or video's displayed size, when known; the columns are set together or not at all. */
 export function mediaDimensions(media: Pick<Media, 'width' | 'height'>) {
   return media.width && media.height ? { width: media.width, height: media.height } : null;
@@ -44,7 +48,7 @@ export function libraryFile(
     links: {
       original: `${base}/raw/${filename}`,
       download: `${base}/dl/${filename}`,
-      thumbnail: kind === 'image' || kind === 'video' ? `${base}/thumb/${uid}` : null,
+      thumbnail: hasThumbnail(media.mime_type) ? `${base}/thumb/${uid}` : null,
       poster: kind === 'video' ? `${base}/cover/${uid}` : null,
       preview: hasBrowserPreview(media.mime_type) ? `${base}/preview/${uid}` : null,
       share: `${base}/s/${filename}`,
