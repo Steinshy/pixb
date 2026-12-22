@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const redirectMock = vi.hoisted(() =>
@@ -32,8 +32,18 @@ vi.mock('@/lib/db/prisma', () => ({ prisma: prismaMock }));
 const getAuthMock = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/server/auth', () => ({ getAuthFromRequest: getAuthMock }));
 vi.mock('@/components/shelf/AuthForm', () => ({
-  AuthForm: ({ setup, emailConfigured }: { setup?: boolean; emailConfigured?: boolean }) => (
-    <div data-testid={setup ? 'setup' : 'login'}>{String(emailConfigured)}</div>
+  AuthForm: ({
+    setup,
+    emailConfigured,
+    notice,
+  }: {
+    setup?: boolean;
+    emailConfigured?: boolean;
+    notice?: string;
+  }) => (
+    <div data-testid={setup ? 'setup' : 'login'}>
+      {String(emailConfigured)} {notice}
+    </div>
   ),
 }));
 vi.mock('@/components/public/ForgotPasswordForm', () => ({
@@ -44,6 +54,7 @@ vi.mock('@/components/shelf/AuthShell', () => ({
 }));
 vi.mock('@/components/public/RecoverForm', () => ({ default: () => <div>recover form</div> }));
 vi.mock('@/components/public/ResetPasswordForm', () => ({ default: () => <div>reset form</div> }));
+const visit = (query: { deleted?: string } = {}) => ({ searchParams: Promise.resolve(query) });
 describe('login/public app pages', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -65,8 +76,11 @@ describe('login/public app pages', () => {
     const reset = await import('@/app/(login)/reset-password/page');
     const setup = await import('@/app/(login)/setup/page');
 
-    render(await login.default());
-    expect(screen.getByTestId('login')).toHaveTextContent('true');
+    render(await login.default(visit()));
+    expect(screen.getByTestId('login')).toHaveTextContent(/^true$/);
+    cleanup();
+    render(await login.default(visit({ deleted: '1' })));
+    expect(screen.getByTestId('login')).toHaveTextContent('deleteAccountSuccess');
 
     render(await forgot.default());
     expect(screen.getByText('forgot form')).toBeInTheDocument();
@@ -89,7 +103,7 @@ describe('login/public app pages', () => {
     const setup = await import('@/app/(login)/setup/page');
 
     getSetupStatusMock.mockResolvedValueOnce({ required: true, settings: {} });
-    await expect(login.default()).rejects.toThrow('redirect:/setup');
+    await expect(login.default(visit())).rejects.toThrow('redirect:/setup');
 
     isEmailConfiguredMock.mockResolvedValueOnce(false);
     await expect(forgot.default()).rejects.toThrow('redirect:/login');
@@ -107,7 +121,7 @@ describe('login/public app pages', () => {
     const reset = await import('@/app/(login)/reset-password/page');
 
     getAuthMock.mockResolvedValueOnce({ user: { id: 1n }, session: { id: 2n } });
-    await expect(login.default()).rejects.toThrow('redirect:/');
+    await expect(login.default(visit())).rejects.toThrow('redirect:/');
 
     prismaMock.setting.findUnique.mockResolvedValueOnce({ value: 'true' });
     await expect(recover.default()).rejects.toThrow('redirect:/login');

@@ -45,6 +45,17 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('minimal authentication forms', () => {
+  it('says what just happened to someone sent to sign in', () => {
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <AuthForm notice="Your account has been deleted." />
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent('Your account has been deleted.');
+    cleanup();
+    render(tree());
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
   it('submits the generated password and matching confirmation during setup', async () => {
     render(tree(true));
     fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'owner' } });

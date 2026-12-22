@@ -71,6 +71,7 @@ type Handler = (request: Request, context: typeof params) => Promise<Response>;
 const guarded: [string, () => Promise<Handler>, string][] = [
   ['profile', async () => (await import('@/app/api/v1/user/route')).PATCH, 'PATCH'],
   ['password', async () => (await import('@/app/api/v1/user/password/route')).PATCH, 'PATCH'],
+  ['account removal', async () => (await import('@/app/api/v1/user/route')).DELETE, 'DELETE'],
   [
     'profile picture',
     async () => (await import('@/app/api/v1/user/update_profile_picture/route')).POST,

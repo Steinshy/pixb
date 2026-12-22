@@ -103,6 +103,7 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `DELETE` | `/api_keys/:id`            | session | Revoke a key                                                                          |
 | `PATCH`  | `/user`                    | session | Change your own username or email; a new email needs current_password                 |
 | `PATCH`  | `/user/password`           | session | Change your own password; signs out your other sessions                               |
+| `DELETE` | `/user`                    | session | Delete your own account and everything in it; not for administrators                  |
 | `GET`    | `/settings/smtp`           | admin   | SMTP settings; never includes the password                                            |
 | `PUT`    | `/settings/smtp`           | admin   | Save SMTP settings                                                                    |
 | `POST`   | `/setup`                   | none    | Create the first administrator (only before one exists); sets the session cookie      |
@@ -327,12 +328,13 @@ These routes need a signed-in session; an API key, even an administrator’s, ge
 
 ### Your account
 
-Both return your user, the same as `GET /user`. A name or email in use gives HTTP 422 with `has already been taken`. A new email or password needs `current_password`: HTTP 403 when it is wrong, and five tries per account every 15 minutes, shared by both.
+The `PATCH` endpoints return your user, the same as `GET /user`; `DELETE` returns `{}`. A name or email in use gives HTTP 422 with `has already been taken`. A new email or password, or deleting the account, needs `current_password`: HTTP 403 when it is wrong, and five tries per account every 15 minutes, shared by all three.
 
-| Endpoint                 | What it does                                                                                               |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `PATCH` `/user`          | Changes `user.username` or `user.email`; empty fields are kept. A new email also needs `current_password`. |
-| `PATCH` `/user/password` | Needs `current_password`, `password` and `password_confirmation`. Signs out your other sessions.           |
+| Endpoint                 | What it does                                                                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PATCH` `/user`          | Changes `user.username` or `user.email`; empty fields are kept. A new email also needs `current_password`.                                                |
+| `PATCH` `/user/password` | Needs `current_password`, `password` and `password_confirmation`. Signs out your other sessions.                                                          |
+| `DELETE` `/user`         | Needs `current_password`. Deletes your account, files, collections and share links for good. HTTP 403 for administrators, who are removed by another one. |
 
 Request (`PATCH /user/password`):
 

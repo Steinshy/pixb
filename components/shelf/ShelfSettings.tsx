@@ -11,6 +11,7 @@ import SecuritySettings from '@/components/profile/SecuritySettings';
 import { useShelfUploads } from './ShelfUploads';
 import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
 import { ApiKeysSection } from './settings/ApiKeysSection';
+import { DeleteAccount } from './settings/DeleteAccount';
 import { InstanceSection } from './settings/InstanceSection';
 import { KeyUserDialog, type DialogTarget } from './settings/KeyUserDialog';
 import { RemovalDialog, useRemoval } from './settings/RemovalDialog';
@@ -33,8 +34,8 @@ export function ShelfSettings({
     user = useContext(UserContext),
     router = useRouter(),
     uploads = useShelfUploads();
-  const sections =
-    readOnly || user?.data?.attributes.role === 'admin' ? ADMIN_SECTIONS : ACCOUNT_SECTIONS;
+  const account = user?.data?.attributes;
+  const sections = readOnly || account?.role === 'admin' ? ADMIN_SECTIONS : ACCOUNT_SECTIONS;
   const data = useSettingsData(initialTab, sections);
   const { section, page, pages, setPage, error, setError, reload } = data;
   const { busy, setBusy, submit } = useSettingsForm(setError);
@@ -72,6 +73,9 @@ export function ShelfSettings({
                   <div className="settings-list settings-account">
                     <UpdateProfilePicture />
                     <UpdateProfile />
+                    {account && account.role !== 'admin' && (
+                      <DeleteAccount files={(uploads.quota ?? account.quota).count} />
+                    )}
                   </div>
                 )}
                 {section === 'security' && (

@@ -14,11 +14,14 @@ export function AuthForm({
   setup = false,
   emailConfigured = false,
   destination = '/',
+  notice,
 }: {
   setup?: boolean;
   emailConfigured?: boolean;
   /** Where a completed sign-in leads. */
   destination?: string;
+  /** What just happened, for someone sent here by it. */
+  notice?: string;
 }) {
   const t = useTranslations('shelf'),
     tc = useTranslations('common'),
@@ -98,6 +101,7 @@ export function AuthForm({
     <div className="auth-form-panel">
       <div className="auth-form-heading">
         <h1>{t(setup ? 'setupTitle' : challenge ? 'verifyIdentity' : 'loginTitle')}</h1>
+        {notice && !challenge && <p role="status">{notice}</p>}
         {setup && <p>{t('setupIntro')}</p>}
         {challenge && <p>{t(recovery ? 'recoveryIntro' : 'verificationIntro')}</p>}
       </div>

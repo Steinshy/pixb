@@ -23,6 +23,7 @@ vi.mock('@/lib/contexts/UserContext', async () => {
           get role() {
             return state.role;
           },
+          quota: { count: 0 },
         },
       },
     }),
@@ -640,7 +641,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
   expect(state.notify).toHaveBeenCalledWith('Mail settings saved');
   state.api.mockRejectedValue(new Error('offline'));
   fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[1]);
-  expect(await screen.findByRole('alert')).toHaveTextContent('common.apiErrorRequestFailed');
+  expect(await screen.findByRole('alert')).toHaveTextContent(messages.common.apiErrorRequestFailed);
 });
 
 it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(

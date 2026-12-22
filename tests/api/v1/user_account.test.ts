@@ -1,11 +1,11 @@
 import bcrypt from 'bcryptjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PATCH as updateProfile } from '@/app/api/v1/user/route';
+import { DELETE as deleteAccount, PATCH as updateProfile } from '@/app/api/v1/user/route';
 import { PATCH as changePassword } from '@/app/api/v1/user/password/route';
 
 const prismaMock = vi.hoisted(() => ({
-  user: { findFirst: vi.fn(), update: vi.fn() },
+  user: { findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
   session: { deleteMany: vi.fn() },
   $transaction: vi.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
 }));
@@ -13,6 +13,10 @@ const prismaMock = vi.hoisted(() => ({
 const authMock = vi.hoisted(() => ({ getAuthFromRequest: vi.fn() }));
 
 vi.mock('@/lib/db/prisma', () => ({ prisma: prismaMock }));
+
+const removal = vi.hoisted(() => ({ data: vi.fn(), cookie: vi.fn() }));
+vi.mock('@/lib/server/users/purge', () => ({ deleteUserData: removal.data }));
+vi.mock('@/lib/server/cookies', () => ({ clearPixbSessionCookie: removal.cookie }));
 
 vi.mock('@/lib/server/auth', async () => {
   const actual = await vi.importActual<typeof import('@/lib/server/auth')>('@/lib/server/auth');
@@ -62,6 +66,65 @@ beforeEach(() => {
   });
   prismaMock.user.findFirst.mockResolvedValue(null);
   prismaMock.session.deleteMany.mockResolvedValue({ count: 2 });
+});
+
+describe('DELETE /api/v1/user', () => {
+  const remove = (body: unknown = { current_password: CURRENT_PASSWORD }) =>
+    deleteAccount(jsonRequest('/user', body));
+  const nothingDeleted = () => {
+    expect(removal.data).not.toHaveBeenCalled();
+    expect(prismaMock.user.deleteMany).not.toHaveBeenCalled();
+    expect(removal.cookie).not.toHaveBeenCalled();
+  };
+
+  it('deletes the files and data, then the account, then signs out', async () => {
+    const response = await remove({ current_password: CURRENT_PASSWORD, id: '2' });
+    expect(response.status).toBe(200);
+    expect(removal.data).toHaveBeenCalledExactlyOnceWith(userId);
+    expect(prismaMock.user.deleteMany).toHaveBeenCalledExactlyOnceWith({ where: { id: userId } });
+    const order = [removal.data, prismaMock.user.deleteMany, removal.cookie].map(
+      (step) => step.mock.invocationCallOrder[0],
+    );
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('needs a signed-in session', async () => {
+    authMock.getAuthFromRequest.mockResolvedValueOnce(null);
+    expect((await remove()).status).toBe(401);
+    nothingDeleted();
+  });
+
+  it('refuses administrators, even with the right password', async () => {
+    authMock.getAuthFromRequest.mockResolvedValueOnce({
+      user: buildUser({ role: 1 }),
+      session: { id: BigInt(7) },
+    });
+    expect((await remove()).status).toBe(403);
+    nothingDeleted();
+  });
+
+  it.each([
+    ['wrong', { current_password: 'Wrong123!' }],
+    ['empty', { current_password: '' }],
+    ['missing', {}],
+    ['no body', 'nope'],
+  ])('keeps everything when the password is %s', async (_case, body) => {
+    const response = await remove(body);
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ message: 'Invalid credentials.' });
+    nothingDeleted();
+  });
+
+  it('keeps the account and the session when deleting the data fails, so it can be retried', async () => {
+    removal.data.mockRejectedValueOnce(new Error('database down'));
+    await remove().then(
+      (response) => expect(response.status).toBe(500),
+      (error) => expect(error).toHaveProperty('message', 'database down'),
+    );
+    expect(prismaMock.user.deleteMany).not.toHaveBeenCalled();
+    expect(removal.cookie).not.toHaveBeenCalled();
+    expect((await remove()).status).toBe(200);
+  });
 });
 
 describe('PATCH /api/v1/user', () => {
