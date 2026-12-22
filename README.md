@@ -19,7 +19,7 @@ Upload, organize and share files. From any device. No cloud account.
 
 </div>
 
-![A short tour of PixB: favoriting a photo in the library, opening it in the viewer, then browsing collections](site/assets/demo.gif)
+![A short tour of PixB: favoriting a photo, viewing photos, playing a video, opening a collection, then switching to the dark theme](site/assets/tour.webp)
 
 ## Why PixB
 

@@ -205,7 +205,7 @@
                       </tr>
                       <tr>
                         <td>Download</td>
-                        <td>About 165 MB of images</td>
+                        <td>About 160 MB of images</td>
                       </tr>
                       <tr>
                         <td>Memory</td>
@@ -213,7 +213,7 @@
                       </tr>
                       <tr>
                         <td>Disk</td>
-                        <td>About 635 MB for the images, plus your files and 128 MiB kept free</td>
+                        <td>About 585 MB for the images, plus your files and 128 MiB kept free</td>
                       </tr>
                     </tbody>
                   </table>
@@ -270,8 +270,8 @@
                   <code>.env</code> before <code>up</code>:
                 </p>
                 <pre data-lang="env"><code>
-                  PIXB_IMAGE=docker.io/vulptik/pixb:1.3.0
-                  PIXB_DATABASE_IMAGE=docker.io/vulptik/pixb-postgres:1.3.0
+                  PIXB_IMAGE=docker.io/vulptik/pixb:1.4.0
+                  PIXB_DATABASE_IMAGE=docker.io/vulptik/pixb-postgres:1.4.0
                 </code></pre>
                 <p>
                   These names fix the version, so <code>PIXB_VERSION</code> and
@@ -345,7 +345,7 @@
                   <code>pixb-postgres:local</code>):
                 </p>
                 <pre data-lang="sh"><code>
-                  git clone --branch v1.3.0 https://github.com/Vulptik/pixb.git
+                  git clone --branch v1.4.0 https://github.com/Vulptik/pixb.git
                   cd pixb
                   cp .env.example .env
                 </code></pre>
@@ -361,10 +361,7 @@
               </section>
               <section aria-labelledby="configuration">
                 <h2 id="configuration">Configuration</h2>
-                <p>
-                  Administrators can override the public address under Settings → Instance →
-                  Advanced.
-                </p>
+                <p>Administrators can override the public address under Settings → Server.</p>
                 <div class="table-wrap">
                   <table>
                     <thead>
@@ -547,7 +544,7 @@
                 <p>
                   Optional, only for password-reset links (without it, use
                   <a href="#recover-the-administrator-password">administrator recovery</a>). Set it
-                  under Settings → Instance → Password recovery email:
+                  under Settings → Server → Password recovery email:
                 </p>
                 <div class="table-wrap">
                   <table>
@@ -639,8 +636,8 @@
                     <a href="api.html#api-quick-start">API quick start</a>.
                   </li>
                   <li>
-                    Optional: a custom address and upload limit (Settings → Instance → Advanced),
-                    and <a href="#smtp">email for password resets</a>.
+                    Optional: a custom address and upload limit (Settings → Server), and
+                    <a href="#smtp">email for password resets</a>.
                   </li>
                   <li>
                     Take a first <a href="#back-up">backup</a> and check it with
@@ -904,8 +901,8 @@
               <section aria-labelledby="back-up">
                 <h2 id="back-up">Backup and restore</h2>
                 <p>
-                  Run the backup tool from a checkout of your release (Node 26.13+). The app pauses
-                  while copying; the database stays online.
+                  Run the backup tool from a checkout of your release (Node 26.15.1+). The app
+                  pauses while copying; the database stays online.
                 </p>
                 <pre data-lang="sh"><code>
                   node scripts/backup.mjs backup pixb-production /private/backups/pixb-backup
@@ -942,7 +939,7 @@
                   <code>cron</code> example, as a user who can run Docker:
                 </p>
                 <pre data-lang="sh"><code>
-                  git clone --depth 1 --branch v1.3.0 \
+                  git clone --depth 1 --branch v1.4.0 \
                     https://github.com/Vulptik/pixb.git /opt/pixb-release
                   0 3 * * 0  cd /opt/pixb-release &amp;&amp; node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)
                 </code></pre>

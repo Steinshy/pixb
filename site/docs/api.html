@@ -809,6 +809,26 @@
                       "example": null
                     },
                     {
+                      "id": "delete-account",
+                      "method": "DELETE",
+                      "path": "/user",
+                      "scope": "session",
+                      "group": "Account and instance",
+                      "summary": "Delete your own account and everything in it; not for administrators",
+                      "anchor": "your-account",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "current_password",
+                          "type": "string",
+                          "required": true,
+                          "note": "HTTP 403 when wrong"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
                       "id": "get-smtp",
                       "method": "GET",
                       "path": "/settings/smtp",
@@ -976,7 +996,7 @@
                       <tr>
                         <td><code>order</code></td>
                         <td><code>newest</code>, <code>oldest</code></td>
-                        <td>Sort by upload date</td>
+                        <td>Sort by date taken (photos and videos), else upload date</td>
                       </tr>
                       <tr>
                         <td><code>favorite</code></td>
@@ -1032,6 +1052,7 @@
                     "size": "17",
                     "createdAt": "2026-12-02T17:42:44.559Z",
                     "kind": "document",
+                    "dimensions": null,
                     "favorite": false,
                     "shared": false,
                     "collections": [],
@@ -1041,6 +1062,11 @@
                     }
                   }
                 </code></pre>
+                <p>
+                  <code>dimensions</code> is <code>{ "width": 4032, "height": 3024 }</code> for a
+                  photo or video, as it is shown (after rotation), or <code>null</code> when unknown
+                  or not a picture.
+                </p>
                 <h3 id="paginate">Paginate</h3>
                 <p>
                   Keep requesting the next page while <code>hasMore</code> is <code>true</code>. A
@@ -1167,8 +1193,7 @@
                     <strong>Upload size:</strong> an administrator can set a maximum in MB (<code
                       >0</code
                     >
-                    for unlimited) under Settings → Instance → Advanced. A larger file gets HTTP 413
-                    (below).
+                    for unlimited) under Settings → Server. A larger file gets HTTP 413 (below).
                   </li>
                   <li>
                     <strong>Quota:</strong> an administrator can give each user a storage quota in
@@ -1268,8 +1293,12 @@
                     <tfoot>
                       <tr>
                         <td colspan="2">
-                          Media supports byte ranges; <code>/preview/:uid</code> works for PDFs
-                          only.
+                          Media supports byte ranges. <code>/preview/:uid</code> serves what a
+                          browser can show: a PDF as itself, a WebP for HEIC images, and for a video
+                          its playable H.264 copy, or the original until one exists. For videos, the
+                          <code>X-PixB-Playback</code> header says which: <code>ready</code>,
+                          <code>pending</code> (with <code>X-PixB-Playback-Progress</code> in
+                          percent once known) or <code>original</code>.
                         </td>
                       </tr>
                     </tfoot>
@@ -1450,10 +1479,12 @@
                 </code></pre>
                 <h3 id="your-account">Your account</h3>
                 <p>
-                  Both return your user, the same as <code>GET /user</code>. A name or email in use
-                  gives HTTP 422 with <code>has already been taken</code>. A new email or password
-                  needs <code>current_password</code>: HTTP 403 when it is wrong, and five tries per
-                  account every 15 minutes, shared by both.
+                  The <code>PATCH</code> endpoints return your user, the same as
+                  <code>GET /user</code>; <code>DELETE</code> returns <code>{}</code>. A name or
+                  email in use gives HTTP 422 with <code>has already been taken</code>. A new email
+                  or password, or deleting the account, needs <code>current_password</code>: HTTP
+                  403 when it is wrong, and five tries per account every 15 minutes, shared by all
+                  three.
                 </p>
                 <div class="table-wrap">
                   <table>
@@ -1476,6 +1507,14 @@
                         <td>
                           Needs <code>current_password</code>, <code>password</code> and
                           <code>password_confirmation</code>. Signs out your other sessions.
+                        </td>
+                      </tr>
+                      <tr>
+                        <td><code>DELETE</code> <code>/user</code></td>
+                        <td>
+                          Needs <code>current_password</code>. Deletes your account, files,
+                          collections and share links for good. HTTP 403 for administrators, who are
+                          removed by another one.
                         </td>
                       </tr>
                     </tbody>
