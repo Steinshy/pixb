@@ -10,9 +10,9 @@ Everything you need to install, configure, upgrade and back up PixB with Docker 
 | Platform       | x86-64 (`linux/amd64`) or 64-bit ARM (`linux/arm64`)               |
 | Port           | `3010`, or set `PIXB_PORT`                                         |
 | Network        | Access to `ghcr.io` or Docker Hub                                  |
-| Download       | About 165 MB of images                                             |
+| Download       | About 160 MB of images                                             |
 | Memory         | About 200 MiB idle, more with real use                             |
-| Disk           | About 635 MB for the images, plus your files and 128 MiB kept free |
+| Disk           | About 585 MB for the images, plus your files and 128 MiB kept free |
 
 ## Install
 
@@ -41,8 +41,8 @@ Then open `http://127.0.0.1:3010/setup` to create the first administrator. On a 
 Both images are also on Docker Hub. To pull from there, add to `.env` before `up`:
 
 ```env
-PIXB_IMAGE=docker.io/vulptik/pixb:1.3.0
-PIXB_DATABASE_IMAGE=docker.io/vulptik/pixb-postgres:1.3.0
+PIXB_IMAGE=docker.io/vulptik/pixb:1.4.0
+PIXB_DATABASE_IMAGE=docker.io/vulptik/pixb-postgres:1.4.0
 ```
 
 These names fix the version, so `PIXB_VERSION` and `PIXB_DATABASE_VERSION` no longer apply: upgrade by changing the tags here.
@@ -66,7 +66,7 @@ Then open `/setup` on that address to create the first administrator. The rest o
 Clone the release and build with the override (images `pixb:local` and `pixb-postgres:local`):
 
 ```sh
-git clone --branch v1.3.0 https://github.com/Vulptik/pixb.git
+git clone --branch v1.4.0 https://github.com/Vulptik/pixb.git
 cd pixb
 cp .env.example .env
 ```
@@ -282,7 +282,7 @@ Everything lives in four volumes. Back them up together:
 
 ## Backup and restore
 
-Run the backup tool from a checkout of your release (Node 26.13+). The app pauses while copying; the database stays online.
+Run the backup tool from a checkout of your release (Node 26.15.1+). The app pauses while copying; the database stays online.
 
 ```sh
 node scripts/backup.mjs backup pixb-production /private/backups/pixb-backup
@@ -305,7 +305,7 @@ docker image save --output /private/pixb-images.tar \
 Clone the tag matching `PIXB_VERSION` (Node built-ins only, no `npm install`). Each backup needs a new, dated folder. Weekly `cron` example, as a user who can run Docker:
 
 ```sh
-git clone --depth 1 --branch v1.3.0 \
+git clone --depth 1 --branch v1.4.0 \
   https://github.com/Vulptik/pixb.git /opt/pixb-release
 0 3 * * 0  cd /opt/pixb-release && node scripts/backup.mjs backup pixb-production /private/backups/pixb-$(date +\%F)
 ```

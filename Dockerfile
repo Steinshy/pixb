@@ -1,12 +1,12 @@
 # syntax=docker/dockerfile:1.7
 
 # Node.js comes from the official image; the runner copies only its (stripped) binary.
-FROM node:26.13.0-slim AS node
+FROM node:26.15.1-slim AS node
 
 # The runner and the FFmpeg build share this OS, so FFmpeg links against the same libraries.
 # Wolfi is glibc-based like the Node build stages and has no version tags: rebase deliberately by
 # updating the digest, together with the Node image, and rerun the container checks.
-FROM cgr.dev/chainguard/wolfi-base@sha256:a3d83c66a74e1b56efd55040a69a92e1f7b6d23176636e404379be291b7902f2 AS os
+FROM cgr.dev/chainguard/wolfi-base@sha256:2784fca8e78c1f0625487a63bc01b0c86c5fe66c1f3f67ed6bbed48aa6f16200 AS os
 
 # Stage 1: Base for the build stages
 FROM node AS base

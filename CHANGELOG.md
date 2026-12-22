@@ -2,6 +2,42 @@
 
 All notable changes to PixB are listed here. Upgrade steps and image digests are in each [GitHub release](https://github.com/Vulptik/pixb/releases).
 
+## [1.4.0](https://github.com/Vulptik/pixb/releases/tag/v1.4.0) - 2026-12-22
+
+PixB 1.4.0 has its own video and music player, shows HEIC photos and videos that browsers can't play on their own, and lets people manage and delete their own account. It also moves to Node.js 26.15.1 for its security fixes, so upgrading is recommended. The database update runs on its own when the app starts.
+
+### Added
+
+- A player for videos and music, the same in the library, on phones and on shared links, with seeking, volume, fullscreen and keyboard control.
+- HEIC photos show in the viewer. Videos that browsers can't play as they are, such as HEVC or HDR, get a playable copy; downloads are still the original file.
+- PDFs show their first page and text files their first lines. Music and other files have their own drawn tiles.
+- "Delete my account" in Settings removes your account with its files, collections, share links and API keys. Administrators are still removed from the Users section.
+- The API can change your own username, email and password, and delete your account.
+- Demo mode turns an installation into a public, view-only demo. There is a [live one](https://pixb-demo.vulptik.dev) to try.
+
+### Fixed
+
+- Rate limits read the visitor's address from the trusted end of `X-Forwarded-For`. New `TRUSTED_PROXIES` setting for public proxies.
+- Password reset and administrator recovery ask for the same password rules as everywhere else.
+- Generated passwords use the browser's secure random generator.
+- Video previews keep the video's own shape, and photo previews are turned the way the photo was taken. Existing ones are made again after the upgrade.
+- Markdown files sent without a type are saved as text.
+- A failed request shows a readable message instead of a missing translation key.
+
+### Changed
+
+- Photos and videos are sorted by the date they were taken, when the file has one.
+- Passwords can contain spaces, accents and any alphabet, and the rules fit on one line that ticks as you type.
+- The language menu lists languages by their full name.
+- Settings keep what administrators change for everyone under "Administration", and "Instance" is now "Server".
+- The storage liquid behind the "Add files" button moves on its own and reacts to the mouse, presses and dragged files.
+- The app image runs on Wolfi instead of Debian, with a custom FFmpeg 9.1 build, and is about 50 MB smaller.
+- Node.js 26.15.1 and other dependency updates, including Next.js.
+
+### Docs
+
+- Your account in the API, demo mode and trusted proxies.
+
 ## [1.3.0](https://github.com/Vulptik/pixb/releases/tag/v1.3.0) - 2026-12-13
 
 PixB 1.3.0 runs on 64-bit ARM, shares whole collections by link, installs more cleanly as an app and ships a smaller image. The database update runs on its own when the app starts.
