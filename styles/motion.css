@@ -249,9 +249,6 @@
   .filters button[aria-pressed='true'] > svg {
     transform: rotate(-6deg);
   }
-  .picture:has(:focus-visible) .file-sharing-indicator {
-    transform: rotate(-8deg);
-  }
 
   .modal-backdrop {
     animation: surface-fade 180ms ease-out both;
@@ -308,9 +305,6 @@
       transition:
         opacity var(--motion-surface) var(--motion-ease),
         scale var(--motion-disclosure) ease-in-out;
-    }
-    .picture:hover .file-sharing-indicator {
-      transform: rotate(-8deg);
     }
     .library-gallery .picture:hover .picture-open > img {
       /* Keep the same transform path through the end of the animation. */

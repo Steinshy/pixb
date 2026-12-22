@@ -4,7 +4,9 @@ import { expect, it, vi } from 'vitest';
 
 vi.mock('@/components/shelf/AppearanceControls', () => ({
   ThemeToggle: () => <button type="button">Theme</button>,
-  LocaleToggle: () => <button type="button">Language</button>,
+}));
+vi.mock('@/components/shelf/LanguageControls', () => ({
+  LanguageMenu: () => <button type="button">Language</button>,
 }));
 vi.mock('@/components/shelf/Brand', () => ({ Brand: () => <span>Brand</span> }));
 vi.mock('@/components/shelf/SiteFooter', () => ({ SiteFooter: () => <footer>Footer</footer> }));

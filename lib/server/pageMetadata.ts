@@ -30,8 +30,10 @@ export async function getSiteMetadata(): Promise<Metadata> {
     `http://localhost:${process.env.PORT || '3000'}`,
   );
   const name = 'PixB';
+  // Link previews want a country too: the language's main one, as in fr_FR.
+  const { language, region } = new Intl.Locale(locale).maximize();
   const image = {
-    url: `/og/pixb-${locale === 'fr' ? 'fr' : 'en'}.png`,
+    url: `/og/pixb-${locale}.png`,
     width: 1200,
     height: 630,
     alt: t('socialImageAlt'),
@@ -48,7 +50,7 @@ export async function getSiteMetadata(): Promise<Metadata> {
       siteName: name,
       title: name,
       description: t('appDescription'),
-      locale: locale === 'fr' ? 'fr_FR' : 'en_US',
+      locale: `${language}_${region}`,
       images: [image],
     },
     twitter: {

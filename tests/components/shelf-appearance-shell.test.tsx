@@ -3,7 +3,8 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import { ThemeToggle, LocaleToggle } from '@/components/shelf/AppearanceControls';
+import { ThemeToggle } from '@/components/shelf/AppearanceControls';
+import { LanguageMenu } from '@/components/shelf/LanguageControls';
 import { AccountPreferences } from '@/components/shelf/Preferences';
 import { ShelfShell } from '@/components/shelf/ShelfShell';
 const state = vi.hoisted(() => ({
@@ -72,30 +73,45 @@ describe('appearance preferences', () => {
     expect(state.setTheme).toHaveBeenCalledWith('system');
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
-  it.each(['en', 'fr'])(
-    'persists a switch from %s locale and refreshes even when the account update fails',
-    async (locale) => {
+  it.each([
+    ['en', 'English', 'fr', 'Français'],
+    ['fr', 'Français', 'en', 'English'],
+  ])(
+    'switches from %s in the language list, even when the account update fails',
+    async (locale, current, next, choice) => {
       state.locale = locale;
       vi.mocked(fetch).mockRejectedValueOnce(new Error('offline'));
-      render(<LocaleToggle labelled />);
-      await act(async () => fireEvent.click(screen.getByRole('button')));
-      const next = locale === 'en' ? 'fr' : 'en';
+      render(<LanguageMenu />);
+      const trigger = screen.getByRole('button', { name: `languageName: ${current}` });
+      expect(trigger).toHaveTextContent(current);
+      fireEvent.keyDown(trigger, { key: 'Enter' });
+      // Each language is written, and read aloud, in itself.
+      expect(
+        screen.getAllByRole('menuitemradio').map((item) => [item.lang, item.textContent]),
+      ).toEqual([
+        ['en', 'English'],
+        ['fr', 'Français'],
+      ]);
+      expect(screen.getByRole('menuitemradio', { name: current })).toBeChecked();
+      await act(async () => fireEvent.click(screen.getByRole('menuitemradio', { name: choice })));
       expect(document.cookie).toContain(`NEXT_LOCALE=${next}`);
       expect(fetch).toHaveBeenCalledWith(
         '/api/v1/user/update_locale',
         expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ locale: next }) }),
       );
       expect(state.refresh).toHaveBeenCalledOnce();
+      expect(trigger).toHaveAttribute('aria-expanded', 'false');
     },
   );
-  it('does not change locale when the caller prevents the click', () => {
-    render(<LocaleToggle onClick={(e) => e.preventDefault()} />);
-    expect(screen.getByText('EN')).toBeVisible();
-    fireEvent.click(screen.getByRole('button'));
+  it('changes nothing when the current language is chosen again', () => {
+    render(<LanguageMenu />);
+    fireEvent.keyDown(screen.getByRole('button'), { key: 'Enter' });
+    fireEvent.click(screen.getByRole('menuitemradio', { name: 'English' }));
     expect(fetch).not.toHaveBeenCalled();
     expect(state.refresh).not.toHaveBeenCalled();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
-  it('opens the theme picker from the account menu and keeps the menu open for language changes', async () => {
+  it('opens the language and theme choices inside the account menu', async () => {
     render(
       <DropdownMenu.Root open modal={false}>
         <DropdownMenu.Trigger>account</DropdownMenu.Trigger>
@@ -104,9 +120,13 @@ describe('appearance preferences', () => {
         </DropdownMenu.Content>
       </DropdownMenu.Root>,
     );
-    await act(async () => fireEvent.click(screen.getByRole('menuitem', { name: 'language' })));
+    const language = screen.getByRole('menuitem', { name: 'languageName' });
+    expect(language).toHaveTextContent('English');
+    fireEvent.click(language);
+    expect(language).toHaveAttribute('aria-expanded', 'true');
+    expect(state.refresh).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole('menuitemradio', { name: 'Français' })));
     expect(state.refresh).toHaveBeenCalledOnce();
-    expect(screen.getByRole('menu')).toBeVisible();
     const appearance = screen.getByRole('menuitem', { name: 'appearance' });
     fireEvent.click(appearance);
     expect(appearance).toHaveAttribute('aria-expanded', 'true');

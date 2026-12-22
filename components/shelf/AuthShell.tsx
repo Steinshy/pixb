@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
-import { ThemeToggle, LocaleToggle } from './AppearanceControls';
+import { ThemeToggle } from './AppearanceControls';
+import { LanguageMenu } from './LanguageControls';
 import { Brand } from './Brand';
 import { SiteFooter } from './SiteFooter';
 import { AmbientBackground } from './AmbientBackground';
@@ -13,7 +14,7 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
           <Brand />
         </Link>
         <div className="auth-actions">
-          <LocaleToggle />
+          <LanguageMenu />
           <ThemeToggle />
         </div>
       </header>

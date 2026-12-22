@@ -180,19 +180,19 @@
     margin-left: auto;
     color: var(--muted);
   }
-  .account-theme-options {
+  .account-preference-options {
     padding-left: 27px;
   }
-  [aria-expanded='true'] > .account-theme-chevron {
+  [aria-expanded='true'] > .account-preference-chevron {
     rotate: 180deg;
   }
 }
 
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference) {
-  .account-theme-options {
+  .account-preference-options {
     animation: workspace-enter var(--motion-surface) var(--motion-ease) both;
   }
-  .account-theme-chevron {
+  .account-preference-chevron {
     transition: rotate var(--motion-surface) var(--motion-ease);
   }
   .shelf .toolbar .mobile-nav-indicator {

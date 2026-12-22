@@ -32,7 +32,8 @@ import {
   demoBrowseOnly,
   shareLinksOpen,
 } from '@/lib/server/demo';
-import { Prisma } from '@prisma/client';
+import { Prisma, type User } from '@prisma/client';
+import { serializeUser } from '@/lib/server/serializers/user';
 import { authorizeMediaRequestAccess } from '@/lib/server/medias/accessKey';
 import {
   canAccessCollectionMedia,
@@ -87,6 +88,23 @@ describe('demo configuration', () => {
     expect(demoBrowseOnly({ role: 0 })).toBe(false);
     delete process.env.DEMO_UPLOADS;
     expect(demoBrowseOnly({ role: 1 })).toBe(false);
+  });
+
+  it('shows visitors a small storage limit only while nothing can be added', () => {
+    const total = (user: { role?: number; quota?: number } = {}) =>
+      serializeUser({ id: 7n, role: 0, quota: 1, created_at: new Date(), ...user } as User, '')
+        .attributes.quota.total;
+    const gigabyte = 1024 ** 3;
+    delete process.env.DEMO_UPLOADS;
+    expect(total()).toBe(gigabyte);
+    process.env.DEMO_ACCOUNT = 'demo';
+    expect(total()).toBe(gigabyte / 4);
+    expect(total({ quota: 0 })).toBeNull();
+    expect(total({ role: 1 })).toBe(gigabyte);
+    // Once visitors can upload, they see the limit their files are really held to.
+    process.env.DEMO_UPLOADS = 'true';
+    expect(total()).toBe(gigabyte);
+    delete process.env.DEMO_UPLOADS;
   });
 
   it('answers a locked change with a plain forbidden error', async () => {

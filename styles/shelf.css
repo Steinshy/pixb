@@ -114,7 +114,6 @@
   margin-left: auto;
   background: transparent;
   font-size: var(--text-small);
-  letter-spacing: 0.06em;
   color: var(--muted, #8b8d82);
 }
 .avatar {
@@ -403,8 +402,9 @@
   background: var(--glass, #fffdf0de);
   backdrop-filter: blur(6px);
   color: var(--accent, #5f7051);
-  width: 29px;
-  height: 29px;
+  /* Even, like the heart, so the heart never lands between two pixels. */
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   display: grid;
   place-items: center;
@@ -412,6 +412,10 @@
   transition:
     var(--state-transition),
     opacity var(--motion-fast) var(--motion-ease);
+}
+/* A heart is heavier at the top: centred by its box, it looks too high in the circle. */
+.favorite > .liquid-heart {
+  translate: 0 1px;
 }
 .favorite.is-favorite,
 .picture:hover .favorite,

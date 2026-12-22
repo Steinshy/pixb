@@ -1,18 +1,15 @@
 import { ImageResponse } from 'next/og';
 import { createTranslator } from 'next-intl';
+import { locales } from '@/i18n/config';
 import { getAppUrl } from '@/lib/server/appUrl';
-import en from '../../../messages/en.json';
-import fr from '../../../messages/fr.json';
 
 export async function GET(request: Request, { params }: { params: Promise<{ image: string }> }) {
   const { image } = await params;
-  if (image !== 'pixb-en.png' && image !== 'pixb-fr.png') {
-    return new Response(null, { status: 404 });
-  }
+  const locale = locales.find((option) => image === `pixb-${option}.png`);
+  if (!locale) return new Response(null, { status: 404 });
 
-  const locale = image === 'pixb-fr.png' ? 'fr' : 'en';
-  const messages = locale === 'fr' ? fr : en;
-  const t = createTranslator({ locale, messages: { meta: messages.meta }, namespace: 'meta' });
+  const { meta } = (await import(`../../../messages/${locale}.json`)).default;
+  const t = createTranslator({ locale, messages: { meta }, namespace: 'meta' });
   const url = await getAppUrl(request);
   const gold = '#825923';
 

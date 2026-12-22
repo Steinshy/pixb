@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createTranslator } from 'next-intl';
 import en from '@/messages/en.json';
 import fr from '@/messages/fr.json';
+import { locales } from '@/i18n/config';
 
 function keys(value: Record<string, unknown>, prefix = ''): string[] {
   return Object.entries(value).flatMap(([key, child]) =>
@@ -11,8 +12,9 @@ function keys(value: Record<string, unknown>, prefix = ''): string[] {
   );
 }
 
-it('keeps English and French translation keys in sync', () => {
-  expect(keys(en).sort()).toEqual(keys(fr).sort());
+it.each(locales)('translates every text into %s', async (locale) => {
+  const messages = (await import(`../../messages/${locale}.json`)).default;
+  expect(keys(messages).sort()).toEqual(keys(en).sort());
 });
 
 describe.each([

@@ -172,10 +172,11 @@ try {
     data: { cover_media_id: foreign.id },
   });
   assert.ok(await prisma.media.findUnique({ where: { id: file.id } }));
-  for (const data of [{ quota: -1 }, { role: 7 }, { cached_quota_used: -1n }, { locale: 'xx' }])
+  const invalid = ['', 'e', 'EN', 'english', 'fr_FR', 'pt-', "en'"].map((locale) => ({ locale }));
+  for (const data of [{ quota: -1 }, { role: 7 }, { cached_quota_used: -1n }, ...invalid])
     await assert.rejects(prisma.user.update({ where: { id: owner.id }, data }));
-  // Historical stored preferences remain valid; the interface now offers only en/fr.
-  for (const locale of ['en', 'fr', 'de', 'es', 'it'])
+  // Any language code is accepted, so the app can add a language without a migration.
+  for (const locale of ['en', 'fr', 'de', 'es', 'it', 'pt-BR', 'zh-Hant'])
     await prisma.user.update({ where: { id: owner.id }, data: { locale } });
   await assert.rejects(prisma.media.update({ where: { id: file.id }, data: { size: 0 } }));
   await assert.rejects(

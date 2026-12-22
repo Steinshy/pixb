@@ -45,5 +45,5 @@ it('renders the request origin when the public URL is unset', async () => {
 });
 
 it('returns 404 for an unsupported image name', async () => {
-  expect((await requestImage('pixb-es.png')).status).toBe(404);
+  expect((await requestImage('pixb-xx.png')).status).toBe(404);
 });

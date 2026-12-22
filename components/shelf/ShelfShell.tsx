@@ -8,9 +8,9 @@ import { Brand } from './Brand';
 import { DemoBanner } from './DemoBanner';
 import { SiteFooter } from './SiteFooter';
 import { AccountMenu } from './AccountMenu';
-import { ThemeToggle, LocaleToggle } from './AppearanceControls';
+import { ThemeToggle } from './AppearanceControls';
+import { LanguageMenu } from './LanguageControls';
 import { StorageNotice, StorageUploadControl } from './StorageUsage';
-export { ThemeToggle, LocaleToggle } from './AppearanceControls';
 
 const destinations = [
   { href: '/', label: 'library', icon: Images },
@@ -43,7 +43,7 @@ export function ShelfShell({
         <Link href="/" className="topbar-brand">
           <Brand />
         </Link>
-        <LocaleToggle />
+        <LanguageMenu />
         <ThemeToggle />
         <StorageUploadControl header />
         <AccountMenu username={username} demo={demo} />

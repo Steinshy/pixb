@@ -2635,7 +2635,7 @@ img[data-priority] {
 .library-sort-face > .library-sort-chevron {
   color: var(--muted);
 }
-.library-sort-trigger[data-state='open'] .library-sort-chevron {
+:is(.library-sort-trigger, .locale)[data-state='open'] .library-sort-chevron {
   transform: rotate(180deg);
 }
 .library-sort-menu {
@@ -2649,6 +2649,11 @@ img[data-priority] {
   color: var(--text);
   font-family: 'Source Sans 3', sans-serif;
   font-size: var(--text-small);
+}
+/* These grow with every language added: they scroll instead of leaving the screen. */
+:is(.language-menu, .account-menu) {
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
 }
 .library-sort-option {
   display: flex;
