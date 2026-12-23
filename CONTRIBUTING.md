@@ -65,7 +65,9 @@ Before opening a pull request, run:
 ```sh
 npm run test:coverage
 npm run lint
+npm run format:check
 npm run typecheck
+npm run knip
 ```
 
 With the local app running, `npm run test:local` also exercises real HTTP, database and storage.

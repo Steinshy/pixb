@@ -1,4 +1,4 @@
-// PixB's house rules, checked mechanically. Warnings until existing code is cleaned up.
+// PixB's house rules, checked mechanically. They are warnings, which `npm run lint` refuses.
 
 // A shadow with a non-zero blur radius is a glow. Zero-blur inset borders stay allowed.
 const blurredShadow =

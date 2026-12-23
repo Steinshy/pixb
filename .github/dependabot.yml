@@ -13,6 +13,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # Prisma 8 replaces the client and migration commands, so it needs a planned migration.
+      - dependency-name: prisma
+        update-types: ['version-update:semver-major']
+      # Follows the Node major in .node-version, which is updated by hand.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       minor-and-patch:
         update-types: [minor, patch]
