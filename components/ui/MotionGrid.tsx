@@ -39,12 +39,15 @@ export function MotionGrid({
     const tiles = measure();
     const ease = getComputedStyle(grid).getPropertyValue('--motion-ease').trim() || 'ease-out';
     if (!preference?.matches) {
+      // Only moves that can be seen are animated: a library can have thousands of tiles loaded.
+      const top = -grid.getBoundingClientRect().top;
+      const seen = (y: number) => y > top - window.innerHeight && y < top + 2 * window.innerHeight;
       tiles.forEach(({ node, key, x, y }) => {
         const old = previous.current.get(key);
         const offset = offsets.get(node);
         const dx = old ? old.x + (offset?.x || 0) - x : 0;
         const dy = old ? old.y + (offset?.y || 0) - y : 0;
-        if (!old || !node.animate || Math.hypot(dx, dy) < 3) return;
+        if (!old || !node.animate || Math.hypot(dx, dy) < 3 || !(seen(y) || seen(y + dy))) return;
         running.current.set(
           node,
           node.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], {

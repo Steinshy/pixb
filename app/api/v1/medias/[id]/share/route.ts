@@ -1,11 +1,13 @@
 import { NextResponse } from 'next/server';
-import { libraryAuth, libraryId, setFileSharing } from '@/lib/server/library';
+import { updateFileSharing } from '@/lib/server/fileShares';
+import { libraryAuth, libraryId, LibraryError, setFileSharing } from '@/lib/server/library';
 import { libraryRoute } from '@/lib/server/libraryRoute';
 import { getAppUrl } from '@/lib/server/appUrl';
-const change = (enabled: boolean) =>
+import type { LibraryFile } from '@/types/library';
+const change = (apply: (userId: bigint, id: bigint, request: Request) => Promise<LibraryFile>) =>
   libraryRoute(async (request, context) => {
     const user = await libraryAuth(request, 'write');
-    const file = await setFileSharing(user.id, libraryId((await context.params).id), enabled);
+    const file = await apply(user.id, libraryId((await context.params).id), request);
     const base = await getAppUrl(request);
     return NextResponse.json({
       file,
@@ -13,5 +15,10 @@ const change = (enabled: boolean) =>
       rawUrl: `${base}${file.links.original}`,
     });
   });
-export const POST = change(true);
-export const DELETE = change(false);
+export const POST = change((userId, id) => setFileSharing(userId, id, true));
+export const PATCH = change(async (userId, id, request) => {
+  const body = await request.json().catch(() => null);
+  if (!body) throw new LibraryError('invalidInput', 422);
+  return updateFileSharing(userId, id, body);
+});
+export const DELETE = change((userId, id) => setFileSharing(userId, id, false));

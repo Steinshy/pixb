@@ -1,10 +1,16 @@
 'use client';
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { useTranslations } from 'next-intl';
-import { addToast, ToastProvider, type ToastColor } from '@/components/ui/primitives';
+import {
+  addToast,
+  ToastProvider,
+  type ToastAction,
+  type ToastColor,
+} from '@/components/ui/primitives';
 import UserContext from '@/lib/contexts/UserContext';
 import type { QuotaType, UserResponseType } from '@/types';
 import { shelfApi } from './api';
+import { DuplicatesDialog } from './uploads/DuplicatesDialog';
 import { UploadQueue } from './uploads/UploadQueue';
 import type { QueueItem, StorageState } from './uploads/types';
 import { useUploadAdditions } from './uploads/useUploadAdditions';
@@ -20,7 +26,7 @@ type UploadContext = {
   choose: (collection?: string) => void;
   revision: number;
   refresh: () => void;
-  notify: (message: string, color?: ToastColor, description?: string) => void;
+  notify: (message: string, color?: ToastColor, description?: string, action?: ToastAction) => void;
   quota: QuotaType | null;
   pendingBytes: number;
   pendingFileCount: number;
@@ -92,12 +98,12 @@ export function ShelfUploads({
     };
   }, [refreshQuota]);
   const notify = useCallback(
-    (title: string, color: ToastColor = 'success', description?: string) =>
-      addToast({ title, color, description }),
+    (title: string, color: ToastColor = 'success', description?: string, action?: ToastAction) =>
+      addToast({ title, color, description, action }),
     [],
   );
   const { uppy, ensure } = useUppyInstance({ userId, mounted, refresh, setQueue, setStorage });
-  const { add, retry } = useUploadAdditions({
+  const { add, retry, duplicates } = useUploadAdditions({
     ensure,
     uppy,
     mounted,
@@ -129,14 +135,14 @@ export function ShelfUploads({
   }, [queue]);
   useEffect(() => {
     const guard = (e: BeforeUnloadEvent) => {
-      if (queue.some((f) => !f.complete && !f.error)) {
+      if (duplicates.waiting || queue.some((f) => !f.complete && !f.error)) {
         e.preventDefault();
         e.returnValue = '';
       }
     };
     window.addEventListener('beforeunload', guard);
     return () => window.removeEventListener('beforeunload', guard);
-  }, [queue]);
+  }, [queue, duplicates.waiting]);
   const pendingFiles = queue.filter((file) => !file.complete && !file.error);
   return (
     <Context.Provider
@@ -176,7 +182,13 @@ export function ShelfUploads({
       <span className="sr-only" role="status">
         {dragging ? t('releaseToUpload') : ''}
       </span>
-      <UploadQueue queue={queue} uppy={uppy} clearButton={clearButton} retry={retry} />
+      <UploadQueue
+        queue={[...duplicates.checking, ...queue]}
+        uppy={uppy}
+        clearButton={clearButton}
+        retry={retry}
+      />
+      <DuplicatesDialog duplicates={duplicates} refresh={refresh} notify={notify} />
       <ToastProvider />
     </Context.Provider>
   );

@@ -11,6 +11,7 @@ import sharp from 'sharp';
 import { prisma } from '../lib/db/prisma';
 import { defaultChrome } from './chrome-path.mjs';
 import { hashToken, signSessionToken } from '../lib/server/auth';
+import { deleteFilesForGood } from '../lib/server/deletedFiles';
 import { deleteLibraryFile } from '../lib/server/library';
 import { getMediaStorageDir } from '../lib/server/storagePaths';
 import type { LibraryFile } from '../types/library';
@@ -507,7 +508,9 @@ async function cleanup() {
   // Remove only IDs allocated by this run; preserve the permanent admin and all existing data.
   for (const id of adminFiles) {
     const file = await prisma.media.findUnique({ where: { id } });
-    if (file?.filename.includes(runId)) await deleteLibraryFile(file.user_id, id);
+    if (!file?.filename.includes(runId)) continue;
+    if (!file.deleted_at) await deleteLibraryFile(file.user_id, id);
+    await deleteFilesForGood(file.user_id, [id.toString()]);
   }
   if (adminCollections.length)
     await prisma.collection.deleteMany({ where: { id: { in: adminCollections } } });

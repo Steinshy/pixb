@@ -7,6 +7,7 @@ import { Textarea } from '@/components/ui/Textarea';
 import {
   COLLECTION_DESCRIPTION_MAX_LENGTH,
   COLLECTION_NAME_MAX_LENGTH,
+  DELETED_FILE_DAYS,
 } from '@/lib/config/library';
 import { CollectionMembershipList } from '../CollectionMembershipList';
 import { Dialog } from '../Dialog';
@@ -117,7 +118,7 @@ export function LibraryActionDialog({
             {action === 'delete' ? (
               <>
                 <AffectedFiles files={targetFiles} />
-                <p>{t('deleteWarning')}</p>
+                <p>{t('deleteWarning', { count: targets.length, days: DELETED_FILE_DAYS })}</p>
               </>
             ) : action === 'deleteCollection' ? (
               <p>

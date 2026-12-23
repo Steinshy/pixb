@@ -59,6 +59,12 @@
   line-height: 1.65;
   white-space: pre-wrap;
 }
+.recipient-download-all {
+  margin-top: 20px;
+}
+.recipient-collection-heading .recipient-download-all p {
+  padding-top: 10px;
+}
 .recipient-collection .library-empty-icon {
   width: 96px;
   height: 96px;
@@ -298,9 +304,8 @@
   font-size: 11px;
   opacity: 0.8;
 }
-.recipient .site-footer .brand-mark {
-  width: 18px;
-  height: 18px;
+.recipient-collection .site-footer {
+  padding-top: 36px;
 }
 .recipient-error {
   font-size: var(--text-small);

@@ -345,9 +345,11 @@ It listens on a free local port (printed by the tool) and is managed with the `c
 
 Migrations run on start, and PixB never downgrades a database: going back means [restoring](#restore) the backup you took.
 
+Files uploaded before 1.5 are read once in the background after the update, so PixB can recognize copies; a large library keeps the disk busy for a while.
+
 ## Maintenance
 
-PixB cleans up on its own; no cron job needed. Orphaned files are only logged, never deleted for you; handle them with the maintenance script:
+PixB cleans up on its own; no cron job needed. Files deleted in the app are removed for good after 30 days, and count towards storage until then. Orphaned files are only logged, never deleted for you; handle them with the maintenance script:
 
 ```sh
 docker compose -f compose.production.yml exec app node docker/maintenance.js

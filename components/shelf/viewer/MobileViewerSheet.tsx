@@ -10,12 +10,14 @@ import {
   Layers,
   Link2Off,
   Pencil,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import type { MediaDisplayFile } from '@/types/library';
 import { Dialog } from '../Dialog';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import type { MediaDimensions } from '../RecipientImage';
+import type { FileAction } from '../library/useLibraryDialog';
 
 export function MobileViewerSheet({
   sheet,
@@ -39,7 +41,7 @@ export function MobileViewerSheet({
   cover?: { isCover: boolean; onToggle: () => void };
   onCopy?: () => void;
   onRevoke?: () => void;
-  onManage: (action: 'rename' | 'organize' | 'delete') => void;
+  onManage: (action: FileAction) => void;
   onClose: () => void;
 }) {
   const t = useTranslations('shelf'),
@@ -130,6 +132,10 @@ export function MobileViewerSheet({
                   <ArrowUpRight size={18} />
                   {t('preview')}
                 </a>
+                <button disabled={busy} onClick={() => onManage('share')}>
+                  <SlidersHorizontal size={18} />
+                  {t('collectionSharingSettings')}
+                </button>
                 <button
                   className="sharing-revoke"
                   disabled={busy}

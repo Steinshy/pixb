@@ -15,8 +15,9 @@ import { CollectionShareSettingRow } from './CollectionShareSettingRow';
 
 type Props = {
   busy: boolean;
-  collectionPasswordProtected: boolean;
-  allowDownload: boolean;
+  passwordProtected: boolean;
+  /** Left out for a single file, which has no such setting. */
+  allowDownload?: boolean;
   passwordEnabled: boolean;
   password: string;
   currentExpiration: Date | null;
@@ -69,19 +70,21 @@ export function CollectionShareAccessSettings(props: Props) {
     <section className="collection-share-settings-section">
       <h3>{t('collectionShareAccess')}</h3>
       <div className="collection-share-settings-list">
-        <CollectionShareSettingRow
-          icon={Download}
-          label={t('collectionShareAllowDownloads')}
-          description={t('collectionShareAllowDownloadsHint')}
-          control={
-            <Switch
-              aria-label={t('collectionShareAllowDownloads')}
-              isSelected={props.allowDownload}
-              isDisabled={props.busy}
-              onValueChange={props.onAllowDownloadChange}
-            />
-          }
-        />
+        {props.allowDownload !== undefined && (
+          <CollectionShareSettingRow
+            icon={Download}
+            label={t('collectionShareAllowDownloads')}
+            description={t('collectionShareAllowDownloadsHint')}
+            control={
+              <Switch
+                aria-label={t('collectionShareAllowDownloads')}
+                isSelected={props.allowDownload}
+                isDisabled={props.busy}
+                onValueChange={props.onAllowDownloadChange}
+              />
+            }
+          />
+        )}
         <CollectionShareSettingRow
           icon={LockKeyhole}
           label={t('collectionSharePasswordProtection')}
@@ -99,9 +102,7 @@ export function CollectionShareAccessSettings(props: Props) {
             <PasswordField
               id="collection-share-password"
               label={t(
-                props.collectionPasswordProtected
-                  ? 'collectionShareNewPassword'
-                  : 'collectionSharePassword',
+                props.passwordProtected ? 'collectionShareNewPassword' : 'collectionSharePassword',
               )}
               autoComplete="new-password"
               maxLength={128}

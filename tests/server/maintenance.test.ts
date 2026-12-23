@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
     $transaction: vi.fn(),
   },
   staleUploads: vi.fn(),
+  removeExpired: vi.fn(),
   rebuild: vi.fn(),
   scan: vi.fn(),
   captureDate: vi.fn(),
@@ -30,13 +31,14 @@ vi.mock('@/lib/db/prisma', () => ({
 vi.mock('@/lib/server/logger', () => ({ logger: { info: state.info, error: state.error } }));
 vi.mock('@/lib/server/tusStorage', () => ({ cleanupStaleTusUploads: state.staleUploads }));
 vi.mock('@/lib/server/medias/cache', () => ({ rebuildUserCache: state.rebuild }));
+vi.mock('@/lib/server/deletedFiles', () => ({ removeExpiredFiles: state.removeExpired }));
 vi.mock('@/lib/server/orphanFiles', () => ({ scanOrphanFiles: state.scan }));
 vi.mock('@/lib/server/medias/captureDate', () => ({ readCaptureDate: state.captureDate }));
 vi.mock('@/lib/server/medias/dimensions', () => ({ readMediaSize: state.mediaSize }));
 vi.mock('@/lib/server/medias/playback', () => ({ needsPlaybackCopy: state.needsCopy }));
 
 const now = new Date('2026-11-03T12:00:00Z');
-const keys = ['cleanup', 'usage', 'orphans', 'fileDetails'].map(
+const keys = ['cleanup', 'usage', 'orphans', 'fileDetails', 'contents'].map(
   (job) => `maintenance.${job}.last_success`,
 );
 
@@ -73,6 +75,7 @@ beforeEach(() => {
   state.mediaSize.mockResolvedValue(null);
   state.needsCopy.mockResolvedValue(false);
   state.staleUploads.mockResolvedValue(3);
+  state.removeExpired.mockResolvedValue(0);
   state.rebuild.mockResolvedValue(undefined);
   state.scan.mockResolvedValue({
     items: [{ relativePath: 'private-file-name' }],
@@ -99,7 +102,7 @@ describe('automatic maintenance', () => {
       .mockResolvedValueOnce([]);
     expect(await runMaintenance()).toEqual({
       status: 'completed',
-      completed: ['cleanup', 'usage', 'orphans', 'fileDetails'],
+      completed: ['cleanup', 'usage', 'orphans', 'fileDetails', 'contents'],
       failed: [],
     });
     for (const table of [state.db.session, state.db.authChallenge, state.db.passwordReset])
@@ -112,7 +115,7 @@ describe('automatic maintenance', () => {
       take: 100,
       where: { id: { gt: 2n } },
     });
-    expect(state.rows.size).toBe(4);
+    expect(state.rows.size).toBe(5);
     expect(state.rows.get(keys[0])).toBe(now.toISOString());
     expect(state.info).toHaveBeenCalledWith(
       { files: 1, bytes: 42, scannedFiles: 7, truncated: false },
@@ -133,12 +136,13 @@ describe('automatic maintenance', () => {
     const { runMaintenance } = await import('@/lib/server/maintenance');
     expect((await runMaintenance()).completed).toEqual([]);
     vi.advanceTimersByTime(60 * 60 * 1000);
-    expect((await runMaintenance()).completed).toEqual(['cleanup', 'fileDetails']);
+    expect((await runMaintenance()).completed).toEqual(['cleanup', 'fileDetails', 'contents']);
     expect((await runMaintenance({ force: true })).completed).toEqual([
       'cleanup',
       'usage',
       'orphans',
       'fileDetails',
+      'contents',
     ]);
     vi.advanceTimersByTime(24 * 60 * 60 * 1000);
     expect((await runMaintenance()).completed).toEqual([
@@ -146,6 +150,7 @@ describe('automatic maintenance', () => {
       'usage',
       'orphans',
       'fileDetails',
+      'contents',
     ]);
   });
 
@@ -154,7 +159,7 @@ describe('automatic maintenance', () => {
     state.staleUploads.mockRejectedValueOnce(new Error('storage unavailable'));
     expect(await runMaintenance()).toEqual({
       status: 'completed',
-      completed: ['usage', 'orphans', 'fileDetails'],
+      completed: ['usage', 'orphans', 'fileDetails', 'contents'],
       failed: ['cleanup'],
     });
     expect(state.rows.has(keys[0])).toBe(false);
@@ -180,7 +185,7 @@ describe('automatic maintenance', () => {
 
     expect(await runMaintenance()).toEqual({
       status: 'completed',
-      completed: ['usage', 'orphans', 'fileDetails'],
+      completed: ['usage', 'orphans', 'fileDetails', 'contents'],
       failed: ['cleanup'],
     });
     expect(state.rows.has(keys[0])).toBe(false);
@@ -200,7 +205,7 @@ describe('automatic maintenance', () => {
 
     expect(await runMaintenance()).toEqual({
       status: 'completed',
-      completed: ['cleanup', 'usage', 'fileDetails'],
+      completed: ['cleanup', 'usage', 'fileDetails', 'contents'],
       failed: ['orphans'],
     });
     expect(state.rows.has(keys[2])).toBe(false);
@@ -302,7 +307,7 @@ describe('automatic maintenance', () => {
     state.rebuild.mockRejectedValueOnce(new Error('database timeout'));
     expect(await runMaintenance()).toEqual({
       status: 'completed',
-      completed: ['cleanup', 'orphans', 'fileDetails'],
+      completed: ['cleanup', 'orphans', 'fileDetails', 'contents'],
       failed: ['usage'],
     });
     expect(state.rebuild).toHaveBeenCalledOnce();
@@ -485,4 +490,28 @@ describe('automatic maintenance', () => {
     expect(vi.getTimerCount()).toBe(0);
     expect(state.connect).not.toHaveBeenCalled();
   });
+});
+
+it('removes files deleted long ago for good, and stops when the server does', async () => {
+  state.removeExpired.mockResolvedValue(4);
+  const { runMaintenance, stopMaintenanceSchedule } = await import('@/lib/server/maintenance');
+  expect((await runMaintenance()).completed).toContain('cleanup');
+  expect(state.info).toHaveBeenCalledWith({ files: 4 }, expect.stringContaining('for good'));
+  const stopping = state.removeExpired.mock.calls[0][0];
+  expect(stopping()).toBe(false);
+  await stopMaintenanceSchedule();
+  expect(stopping()).toBe(true);
+});
+
+it('goes on reading file contents at the next poll when a run ends early', async () => {
+  const { runMaintenance } = await import('@/lib/server/maintenance');
+  state.db.media.findMany.mockImplementation(async ({ where }) => {
+    // Reading takes longer than one run may last.
+    if ('content_hash' in where) vi.setSystemTime(Date.now() + 6 * 60_000);
+    return 'content_hash' in where ? [{ id: 1n, file_data: 'none' }] : [];
+  });
+  expect((await runMaintenance()).failed).toEqual(['contents']);
+  state.db.media.findMany.mockResolvedValue([]);
+  expect((await runMaintenance()).completed).toEqual(['contents']);
+  expect(state.error).not.toHaveBeenCalled();
 });

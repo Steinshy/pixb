@@ -6,7 +6,9 @@ import { useTranslations } from 'next-intl';
 import { Check, Info, TriangleAlert, X } from 'lucide-react';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { mapColor } from './primitiveStyles';
+import { ToastActionButton } from './ToastActionButton';
 import {
+  toastLifetime,
   toastPlacementClasses,
   type ToastOptions,
   type ToastProviderProps,
@@ -78,7 +80,6 @@ export const ToastProvider = ({
             : toast,
         ),
       );
-
       schedule(() => {
         setToasts((current) => current.filter((item) => item.id !== toastIdToDismiss));
       }, 240);
@@ -106,7 +107,7 @@ export const ToastProvider = ({
         });
       const lifetime = schedule(() => {
         dismissToast(toast.id);
-      }, toast.timeout ?? 4500);
+      }, toastLifetime(toast));
       lifetimes.current.set(toast.id, lifetime);
     };
     toastListeners = [...toastListeners, listener];
@@ -157,7 +158,7 @@ export const ToastProvider = ({
           pause();
           lifetimes.current.set(
             toast.id,
-            schedule(() => dismissToast(toast.id), toast.timeout ?? 4500),
+            schedule(() => dismissToast(toast.id), toastLifetime(toast)),
           );
         };
         return (
@@ -190,6 +191,7 @@ export const ToastProvider = ({
                 <div className="pixb-toast-description">{toast.description}</div>
               )}
             </div>
+            <ToastActionButton action={toast.action} onDismiss={() => dismissToast(toast.id)} />
             <button
               type="button"
               onClick={() => dismissToast(toast.id)}

@@ -43,6 +43,25 @@ beforeEach(() => {
   storage.cover.mockResolvedValue(filePath);
   storage.preview.mockResolvedValue(filePath);
 });
+describe('deleted files', () => {
+  beforeEach(async () => {
+    const media = await db.media.findFirst();
+    db.media.findFirst.mockResolvedValue({ ...media, is_shared: true, deleted_at: new Date() });
+  });
+  it('still show to their owner, who may want them back', async () => {
+    const response = await serveFile({ virtualPath: 'file-uid', variant: 'thumb' });
+    expect(response.status).toBe(200);
+    await response.arrayBuffer();
+  });
+  it('never open through their own link or a collection link', async () => {
+    access.mockResolvedValue({ ok: true, owns: false });
+    expect((await serveFile({ virtualPath: 'file-uid', variant: 'original' })).status).toBe(404);
+    const authorize = async () => true;
+    expect(
+      (await serveFile({ virtualPath: 'file-uid', variant: 'original', authorize })).status,
+    ).toBe(404);
+  });
+});
 describe('authorized file responses', () => {
   it.each([false, true])(
     'serves extension-bearing originals with download=%s',

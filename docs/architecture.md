@@ -59,7 +59,17 @@ good. Collections only organize files; they never grant access.
 In the container, `docker/entrypoint.sh` waits for PostgreSQL, checks the migration history, loads
 the instance keys and applies migrations before Next.js starts. Then `instrumentation.ts` checks that
 file storage is writable and starts the housekeeping schedule in `lib/server/maintenance.ts`: hourly
-cleanup of expired sessions and abandoned uploads, and a daily storage recount.
+cleanup of expired sessions, abandoned uploads and files deleted more than 30 days ago, and a daily
+storage recount.
+
+A deleted file keeps its row with `deleted_at` set until then (`lib/server/deletedFiles.ts`). Anything
+that shows files to an owner or a visitor filters on `deleted_at: null`; storage counts, backups and
+the orphan scan include deleted files.
+
+Every file has the SHA-256 of its contents in `content_hash`, read when it is saved; housekeeping fills
+it in for older files, five minutes at a time. Before an upload the browser asks which sizes are already
+in the library (`lib/server/duplicates.ts`), hashes only those files, and asks the person once about the
+real copies. The question lives in `components/shelf/uploads/`.
 
 ## Data model
 

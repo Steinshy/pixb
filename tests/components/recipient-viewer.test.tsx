@@ -14,8 +14,11 @@ const file: LibraryFile = {
   mime: 'image/png',
   size: '2097152',
   createdAt: '2026-10-30',
+  timelineAt: '2026-01-01T00:00:00.000Z',
   kind: 'image',
   shared: true,
+  passwordProtected: false,
+  expiresAt: null,
   favorite: false,
   collections: [],
   links: {

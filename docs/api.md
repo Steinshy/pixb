@@ -80,38 +80,46 @@ curl -H 'Authorization: Bearer YOUR_KEY' \
 
 Every endpoint with its parameters, plus a curl command builder, is in the [endpoint explorer on the website](https://vulptik.github.io/pixb/docs/api.html#explorer). The summary below lists them all.
 
-| Method   | Path                       | Scope   | Summary                                                                               |
-| -------- | -------------------------- | ------- | ------------------------------------------------------------------------------------- |
-| `GET`    | `/medias`                  | read    | List owner files; returns {files, total, page, hasMore}, up to 40 per page            |
-| `GET`    | `/medias/:id`              | read    | Get a file                                                                            |
-| `PATCH`  | `/medias/:id`              | write   | Update a file's name or favorite flag                                                 |
-| `DELETE` | `/medias/:id`              | delete  | Delete for good                                                                       |
-| `POST`   | `/uploads`                 | write   | Multipart upload; private by default; returns 201 {file, shareUrl, rawUrl}            |
-| `POST`   | `/medias/:id/share`        | write   | Enable sharing; returns {file, shareUrl, rawUrl}; repeating returns the existing link |
-| `DELETE` | `/medias/:id/share`        | write   | Disable sharing; old links stop working                                               |
-| `GET`    | `/collections`             | read    | List collections; returns {collections, total, page, hasMore}, up to 40 per page      |
-| `GET`    | `/collections/:id`         | read    | Get a collection                                                                      |
-| `POST`   | `/collections`             | write   | Create a collection                                                                   |
-| `PATCH`  | `/collections/:id`         | write   | Edit a collection's name, description or cover                                        |
-| `DELETE` | `/collections/:id`         | delete  | Remove the collection and memberships, preserving files                               |
-| `POST`   | `/collections/:id/members` | write   | Add files to a collection; idempotent, all-or-nothing                                 |
-| `DELETE` | `/collections/:id/members` | write   | Remove files from a collection; idempotent, all-or-nothing                            |
-| `POST`   | `/collections/:id/share`   | write   | Share a collection; returns {collection, shareUrl}; repeating keeps the link          |
-| `PATCH`  | `/collections/:id/share`   | write   | Change a shared collection's password, expiry or downloads                            |
-| `DELETE` | `/collections/:id/share`   | write   | Stop sharing a collection                                                             |
-| `GET`    | `/instance`                | admin   | Instance settings; settings.publicUrl effective, settings.publicUrlOverride saved     |
-| `PATCH`  | `/instance`                | admin   | Update instance settings; set or clear the public URL override                        |
-| `GET`    | `/api_keys`                | session | List your unexpired keys, 10 per page; the secret is never shown                      |
-| `POST`   | `/api_keys`                | session | Create a key; the secret is returned once as encoded_token (HTTP 201)                 |
-| `DELETE` | `/api_keys/:id`            | session | Revoke a key                                                                          |
-| `PATCH`  | `/user`                    | session | Change your own username or email; a new email needs current_password                 |
-| `PATCH`  | `/user/password`           | session | Change your own password; signs out your other sessions                               |
-| `DELETE` | `/user`                    | session | Delete your own account and everything in it; not for administrators                  |
-| `GET`    | `/settings/smtp`           | admin   | SMTP settings; never includes the password                                            |
-| `PUT`    | `/settings/smtp`           | admin   | Save SMTP settings                                                                    |
-| `POST`   | `/setup`                   | none    | Create the first administrator (only before one exists); sets the session cookie      |
-| `POST`   | `/sessions`                | none    | Sign in; sets the session cookie                                                      |
-| `GET`    | `/health`                  | none    | Reports whether the app can reach its database                                        |
+| Method   | Path                        | Scope   | Summary                                                                               |
+| -------- | --------------------------- | ------- | ------------------------------------------------------------------------------------- |
+| `GET`    | `/medias`                   | read    | List owner files; returns {files, total, page, hasMore}, up to 40 per page            |
+| `GET`    | `/medias/months`            | read    | Count files per month; returns {months}, newest first                                 |
+| `GET`    | `/medias/:id`               | read    | Get a file                                                                            |
+| `PATCH`  | `/medias/:id`               | write   | Update a file's name or favorite flag                                                 |
+| `DELETE` | `/medias/:id`               | delete  | Delete; the file can be restored for 30 days                                          |
+| `POST`   | `/medias/deleted`           | delete  | Restore deleted files; returns {count}                                                |
+| `DELETE` | `/medias/deleted`           | delete  | Delete deleted files for good, now; returns {count}                                   |
+| `POST`   | `/medias/duplicates`        | read    | Check which files are already in the library; returns {matches}                       |
+| `POST`   | `/medias/download`          | read    | Prepare a download of several files; returns {url}                                    |
+| `GET`    | `/medias/download`          | read    | Download the prepared files, as a ZIP when there are several                          |
+| `POST`   | `/uploads`                  | write   | Multipart upload; private by default; returns 201 {file, shareUrl, rawUrl}            |
+| `POST`   | `/medias/:id/share`         | write   | Enable sharing; returns {file, shareUrl, rawUrl}; repeating returns the existing link |
+| `PATCH`  | `/medias/:id/share`         | write   | Change a shared file's password or expiry                                             |
+| `DELETE` | `/medias/:id/share`         | write   | Disable sharing; old links stop working                                               |
+| `GET`    | `/collections`              | read    | List collections; returns {collections, total, page, hasMore}, up to 40 per page      |
+| `GET`    | `/collections/:id`          | read    | Get a collection                                                                      |
+| `POST`   | `/collections`              | write   | Create a collection                                                                   |
+| `PATCH`  | `/collections/:id`          | write   | Edit a collection's name, description or cover                                        |
+| `DELETE` | `/collections/:id`          | delete  | Remove the collection and memberships, preserving files                               |
+| `GET`    | `/collections/:id/download` | read    | Download every file of a collection, as a ZIP when there are several                  |
+| `POST`   | `/collections/:id/members`  | write   | Add files to a collection; idempotent, all-or-nothing                                 |
+| `DELETE` | `/collections/:id/members`  | write   | Remove files from a collection; idempotent, all-or-nothing                            |
+| `POST`   | `/collections/:id/share`    | write   | Share a collection; returns {collection, shareUrl}; repeating keeps the link          |
+| `PATCH`  | `/collections/:id/share`    | write   | Change a shared collection's password, expiry or downloads                            |
+| `DELETE` | `/collections/:id/share`    | write   | Stop sharing a collection                                                             |
+| `GET`    | `/instance`                 | admin   | Instance settings; settings.publicUrl effective, settings.publicUrlOverride saved     |
+| `PATCH`  | `/instance`                 | admin   | Update instance settings; set or clear the public URL override                        |
+| `GET`    | `/api_keys`                 | session | List your unexpired keys, 10 per page; the secret is never shown                      |
+| `POST`   | `/api_keys`                 | session | Create a key; the secret is returned once as encoded_token (HTTP 201)                 |
+| `DELETE` | `/api_keys/:id`             | session | Revoke a key                                                                          |
+| `PATCH`  | `/user`                     | session | Change your own username or email; a new email needs current_password                 |
+| `PATCH`  | `/user/password`            | session | Change your own password; signs out your other sessions                               |
+| `DELETE` | `/user`                     | session | Delete your own account and everything in it; not for administrators                  |
+| `GET`    | `/settings/smtp`            | admin   | SMTP settings; never includes the password                                            |
+| `PUT`    | `/settings/smtp`            | admin   | Save SMTP settings                                                                    |
+| `POST`   | `/setup`                    | none    | Create the first administrator (only before one exists); sets the session cookie      |
+| `POST`   | `/sessions`                 | none    | Sign in; sets the session cookie                                                      |
+| `GET`    | `/health`                   | none    | Reports whether the app can reach its database                                        |
 
 ## Library
 
@@ -121,24 +129,26 @@ Your own files: list them, read one, rename or favorite it, delete it.
 
 `GET /medias` · scope: read
 
-| Field        | Details                                               | Description                      |
-| ------------ | ----------------------------------------------------- | -------------------------------- |
-| `q`          | text                                                  | Case-insensitive filename search |
-| `type`       | `all`, `image`, `video`, `audio`, `document`, `other` | Filter by file kind              |
-| `order`      | `newest`, `oldest`                                    | Sort by date taken, else upload  |
-| `favorite`   | `true`                                                | Include only favorites           |
-| `shared`     | `true`                                                | Only shared files                |
-| `collection` | collection ID                                         | Owner collection ID              |
-| `page`       | 1, 2, …                                               | Positive page only               |
+| Field        | Details                                               | Description                                       |
+| ------------ | ----------------------------------------------------- | ------------------------------------------------- |
+| `q`          | text                                                  | Case-insensitive filename search                  |
+| `type`       | `all`, `image`, `video`, `audio`, `document`, `other` | Filter by file kind                               |
+| `order`      | `newest`, `oldest`                                    | Sort by date taken, else upload                   |
+| `favorite`   | `true`                                                | Include only favorites                            |
+| `shared`     | `true`                                                | Only shared files                                 |
+| `deleted`    | `true`                                                | Only deleted files, left out otherwise            |
+| `collection` | collection ID                                         | Owner collection ID                               |
+| `from`       | `2026-12`                                             | Start at this month and go on in the chosen order |
+| `page`       | 1, 2, …                                               | Positive page only                                |
 
-Returns `{files, total, page, hasMore}`, 40 per page. Fields combine; an unknown `type` or a `page` below 1 still returns 200.
+Returns `{files, total, page, hasMore}`, 40 per page. `total` ignores `from`. `GET /medias/months` takes the same fields and returns `{"months": [{"month": "2026-12", "count": 12}]}`; months are in UTC. Fields combine; an unknown `type` or a `page` below 1 still returns 200.
 
 ### File objects
 
 Every file has the same shape. IDs and sizes are strings.
 
 - **Links:** full URLs in upload responses, paths on your server everywhere else.
-- **Sharing:** upload and share responses add `shareUrl` and `rawUrl` as full URLs. `links.share` exists even for a private file, so check `shareUrl` to see whether it is shared.
+- **Sharing:** upload and share responses add `shareUrl` and `rawUrl` as full URLs. `links.share` exists even for a private file, so check `shareUrl` to see whether it is shared. `passwordProtected` and `expiresAt` describe that link, not the file.
 
 ```json
 {
@@ -151,6 +161,8 @@ Every file has the same shape. IDs and sizes are strings.
   "dimensions": null,
   "favorite": false,
   "shared": false,
+  "passwordProtected": false,
+  "expiresAt": null,
   "collections": [],
   "links": {
     "original": "/raw/…",
@@ -184,11 +196,11 @@ done
 
 Work on one file by its ID:
 
-| Endpoint               | Scope  | What it does         |
-| ---------------------- | ------ | -------------------- |
-| `GET` `/medias/:id`    | read   | Returns one file.    |
-| `PATCH` `/medias/:id`  | write  | Updates the file.    |
-| `DELETE` `/medias/:id` | delete | Deletes it for good. |
+| Endpoint               | Scope  | What it does                                                  |
+| ---------------------- | ------ | ------------------------------------------------------------- |
+| `GET` `/medias/:id`    | read   | Returns one file.                                             |
+| `PATCH` `/medias/:id`  | write  | Updates the file.                                             |
+| `DELETE` `/medias/:id` | delete | Deletes it; [restore it](#restore-deleted-files) for 30 days. |
 
 `GET` and `PATCH` return `{file}`; `DELETE` returns `{}`.
 
@@ -196,6 +208,54 @@ PATCH request:
 
 ```json
 { "name": "notes.txt", "favorite": true }
+```
+
+### Restore deleted files
+
+`DELETE /medias/:id` hides the file everywhere, share links included, and keeps it for 30 days. It still counts towards storage until then. List deleted files with `GET /medias?deleted=true`.
+
+| Endpoint                   | Scope  | What it does                                                     |
+| -------------------------- | ------ | ---------------------------------------------------------------- |
+| `POST` `/medias/deleted`   | delete | Restores the files, with their collections, favorites and links. |
+| `DELETE` `/medias/deleted` | delete | Deletes them for good, now.                                      |
+
+Both take 1 to 200 IDs of deleted files and return `{count}`; IDs of other files are ignored, and 404 means none matched.
+
+Request (`POST /medias/deleted`):
+
+```json
+{ "ids": ["12", "34"] }
+```
+
+### Find duplicates
+
+`POST /medias/duplicates` · scope: read
+
+Tells which files are already in the library, before uploading them. Takes 1 to 200 files, each with its `size` in bytes and optionally the SHA-256 `hash` of its contents, in lowercase hex:
+
+```json
+{
+  "files": [
+    { "size": 48213, "hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08" }
+  ]
+}
+```
+
+Returns `{matches}`, in the same order: the file with the same contents, or `null`. Without a `hash`, a match only has the same size, so hash just those files and ask again. Deleted files never match. Uploading a duplicate is still allowed.
+
+### Download several files
+
+| Endpoint                  | Scope | What it does                                       |
+| ------------------------- | ----- | -------------------------------------------------- |
+| `POST` `/medias/download` | read  | Prepares the files and returns `{url}`.            |
+| `GET` `/medias/download`  | read  | Downloads them from that `url`, with the same key. |
+
+`POST` takes 1 to 10,000 file IDs and an optional `name` for the ZIP. The `url` works for 10 minutes. One file downloads as itself; several come as a ZIP of the originals. Files that can’t be read are left out and counted in the `X-PixB-Missing-Files` header.
+
+Request (`POST /medias/download`):
+
+```json
+{ "ids": ["12", "34", "56"], "name": "Trips" }
 ```
 
 ## Upload
@@ -235,12 +295,13 @@ A full disk returns HTTP 507 (`storageFull`) and unavailable storage returns 503
 
 ### Enable and disable sharing
 
-Both return `{file, shareUrl, rawUrl}`; the recipient page and the raw URL are separate.
+All three return `{file, shareUrl, rawUrl}`; the recipient page and the raw URL are separate.
 
-| Endpoint                     | Scope | What it does                                         |
-| ---------------------------- | ----- | ---------------------------------------------------- |
-| `POST` `/medias/:id/share`   | write | Enables sharing; repeating it returns the same link. |
-| `DELETE` `/medias/:id/share` | write | Disables sharing; old links stop working.            |
+| Endpoint                     | Scope | What it does                                             |
+| ---------------------------- | ----- | -------------------------------------------------------- |
+| `POST` `/medias/:id/share`   | write | Enables sharing; repeating it returns the same link.     |
+| `PATCH` `/medias/:id/share`  | write | Changes the password or expiry; the link stays the same. |
+| `DELETE` `/medias/:id/share` | write | Disables sharing; old links stop working.                |
 
 Disabling gives the file a new link ID, so sharing again creates new links. Collection membership never makes a file public.
 
@@ -252,12 +313,20 @@ Disabling gives the file a new link ID, so sharing again creates new links. Coll
 }
 ```
 
+Request (`PATCH /medias/12/share`), with either field or both; `null` removes one. Returns 404 if the file is not shared:
+
+```json
+{ "password": "a quiet passphrase", "expiresAt": "2027-01-31T12:00:00Z" }
+```
+
+A password or expiry also closes `rawUrl` and the file's other direct addresses, so images embedded elsewhere stop showing. Protected and expired links preview as text only. Disabling sharing clears both.
+
 ### Who can see what
 
 | Who                  | Sees                                                         |
 | -------------------- | ------------------------------------------------------------ |
 | Owner                | Everything, with a session or a read-scoped key              |
-| Anyone with the link | The shared file                                              |
+| Anyone with the link | The shared file, once they give its password if it has one   |
 | Everyone else        | HTTP 404 for private files, previews and thumbnails included |
 
 Media supports byte ranges. `/preview/:uid` serves what a browser can show: a PDF as itself, a WebP for HEIC images, and for a video its playable H.264 copy, or the original until one exists. For videos, the `X-PixB-Playback` header says which: `ready`, `pending` (with `X-PixB-Playback-Progress` in percent once known) or `original`.
@@ -266,15 +335,16 @@ Media supports byte ranges. `/preview/:uid` serves what a browser can show: a PD
 
 A collection groups files without moving them. Deleting it keeps the files.
 
-| Endpoint                    | Scope  | What it does                                     |
-| --------------------------- | ------ | ------------------------------------------------ |
-| `GET` `/collections`        | read   | Lists collections, 40 per page.                  |
-| `GET` `/collections/:id`    | read   | Returns one collection.                          |
-| `POST` `/collections`       | write  | Creates one with a name.                         |
-| `PATCH` `/collections/:id`  | write  | Renames it, or changes its description or cover. |
-| `DELETE` `/collections/:id` | delete | Deletes it; files stay.                          |
+| Endpoint                          | Scope  | What it does                                                            |
+| --------------------------------- | ------ | ----------------------------------------------------------------------- |
+| `GET` `/collections`              | read   | Lists collections, 40 per page.                                         |
+| `GET` `/collections/:id`          | read   | Returns one collection.                                                 |
+| `POST` `/collections`             | write  | Creates one with a name.                                                |
+| `PATCH` `/collections/:id`        | write  | Renames it, or changes its description or cover.                        |
+| `DELETE` `/collections/:id`       | delete | Deletes it; files stay.                                                 |
+| `GET` `/collections/:id/download` | read   | Downloads all its files, like [several files](#download-several-files). |
 
-`GET /collections` takes `q`, `order` and `page`, like [List files](#list-files).
+`GET /collections` takes `q`, `order` and `page`, like [List files](#list-files). `deletedFiles` counts your deleted files that can still be restored.
 
 ```json
 {
@@ -283,7 +353,8 @@ A collection groups files without moving them. Deleting it keeps the files.
   ],
   "total": 1,
   "page": 1,
-  "hasMore": false
+  "hasMore": false,
+  "deletedFiles": 0
 }
 ```
 

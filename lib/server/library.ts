@@ -8,12 +8,12 @@ import {
   apiKeyHasScope,
   type ApiKeyScope,
 } from '@/lib/server/auth';
+import { FILE_IDS_PER_REQUEST } from '@/lib/config/library';
 import { demoBrowseOnly } from '@/lib/server/demo';
-import { deleteMediaFiles } from '@/lib/server/medias/storage';
 import { generateUniqueMediaUid } from '@/lib/server/medias/uid';
-import { rebuildUserCache } from '@/lib/server/medias/cache';
 import { parseBigInt } from '@/lib/utils/parseBigInt';
-import type { CollectionPage, LibraryPage, LibraryCollection } from '@/types/library';
+import { monthOf, monthRange } from '@/lib/utils/months';
+import type { CollectionPage, LibraryPage, LibraryCollection, LibraryMonth } from '@/types/library';
 
 export class LibraryError extends Error {
   constructor(
@@ -59,7 +59,7 @@ export async function ownedCollection(userId: bigint, id: bigint) {
 }
 export async function ownedFile(userId: bigint, id: bigint) {
   const file = await prisma.media.findFirst({
-    where: { id, user_id: userId },
+    where: { id, user_id: userId, deleted_at: null },
     include: { collections: { select: { collection_id: true } } },
   });
   if (!file) throw new LibraryError('notFound', 404);
@@ -75,10 +75,15 @@ function libraryPageNumber(params: URLSearchParams): number {
   const value = Number(params.get('page') || 1);
   return Number.isSafeInteger(value) && value > 0 ? Math.min(value, 100000) : 1;
 }
-export async function listLibrary(userId: bigint, params: URLSearchParams): Promise<LibraryPage> {
-  const page = libraryPageNumber(params);
-  const size = LIBRARY_PAGE_SIZE;
-  const where: Prisma.MediaWhereInput = { user_id: userId };
+// The files a request asks for, before paging.
+async function libraryWhere(
+  userId: bigint,
+  params: URLSearchParams,
+): Promise<Prisma.MediaWhereInput> {
+  const where: Prisma.MediaWhereInput = {
+    user_id: userId,
+    deleted_at: params.get('deleted') === 'true' ? { not: null } : null,
+  };
   const q = (params.get('q') || '').trim().slice(0, 255);
   if (q) where.filename = { contains: q, mode: 'insensitive' };
   if (params.get('favorite') === 'true') where.is_favorite = true;
@@ -112,11 +117,41 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
         documents,
       ],
     };
+  return where;
+}
+/** Months with files, newest first. */
+export async function listLibraryMonths(
+  userId: bigint,
+  params: URLSearchParams,
+): Promise<LibraryMonth[]> {
+  const rows = await prisma.media.groupBy({
+    by: ['timeline_month'],
+    where: await libraryWhere(userId, params),
+    _count: { _all: true },
+    orderBy: { timeline_month: 'desc' },
+  });
+  return rows.map((row) => ({
+    month: monthOf(row.timeline_month.toISOString()),
+    count: row._count._all,
+  }));
+}
+export async function listLibrary(userId: bigint, params: URLSearchParams): Promise<LibraryPage> {
+  const page = libraryPageNumber(params);
+  const size = LIBRARY_PAGE_SIZE;
+  const where = await libraryWhere(userId, params);
   const direction = params.get('order') === 'oldest' ? 'asc' : 'desc';
-  const [total, files] = await Promise.all([
+  // `from` starts the list at a month; what comes before it still counts in the total.
+  const from = monthRange(params.get('from'));
+  const listed = from
+    ? {
+        AND: [where, { timeline_at: direction === 'asc' ? { gte: from.start } : { lt: from.end } }],
+      }
+    : where;
+  const [total, left, files] = await Promise.all([
     prisma.media.count({ where }),
+    from ? prisma.media.count({ where: listed }) : null,
     prisma.media.findMany({
-      where,
+      where: listed,
       // The timeline: when a photo or video was taken, else when the file was uploaded.
       orderBy: [{ timeline_at: direction }, { id: direction }],
       skip: (page - 1) * size,
@@ -124,7 +159,12 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
       include: { collections: { select: { collection_id: true } } },
     }),
   ]);
-  return { files: files.map((f) => libraryFile(f)), total, page, hasMore: page * size < total };
+  return {
+    files: files.map((f) => libraryFile(f)),
+    total,
+    page,
+    hasMore: page * size < (left ?? total),
+  };
 }
 const collectionInclude = (userId: bigint) =>
   ({
@@ -136,9 +176,9 @@ const collectionInclude = (userId: bigint) =>
         expires_at: true,
       },
     },
-    _count: { select: { medias: true } },
+    _count: { select: { medias: { where: { media: { deleted_at: null } } } } },
     medias: {
-      where: { media: { user_id: userId } },
+      where: { media: { user_id: userId, deleted_at: null } },
       take: 3,
       // A new upload should not replace the collection's familiar face.
       orderBy: { media_id: 'asc' },
@@ -170,7 +210,7 @@ function libraryCollection(c: CollectionRow, coverMedia?: PreviewMedia): Library
     count: c._count.medias,
     cover: previews.find((preview) => preview.thumbnail)?.thumbnail ?? null,
     previews,
-    coverMediaId: c.cover_media_id?.toString() ?? null,
+    coverMediaId: coverMedia?.id.toString() ?? null,
     shared: Boolean(c.share),
     shareUrl: c.share ? `/c/${encodeURIComponent(c.share.uid)}` : null,
     allowDownload: c.share?.allow_download ?? true,
@@ -183,7 +223,7 @@ async function withCovers(userId: bigint, rows: CollectionRow[]): Promise<Librar
   const ids = rows.flatMap((row) => (row.cover_media_id ? [row.cover_media_id] : []));
   const covers = ids.length
     ? await prisma.media.findMany({
-        where: { id: { in: ids }, user_id: userId },
+        where: { id: { in: ids }, user_id: userId, deleted_at: null },
         select: { id: true, uid: true, mime_type: true },
         take: ids.length,
       })
@@ -207,7 +247,12 @@ export async function collectionCoverId(
   const mediaId = parseBigInt(input);
   if (!mediaId || mediaId <= 0n) throw new LibraryError('invalidInput', 422);
   const member = await client.collectionMedia.findFirst({
-    where: { collection_id: collectionId, media_id: mediaId, user_id: userId },
+    where: {
+      collection_id: collectionId,
+      media_id: mediaId,
+      user_id: userId,
+      media: { deleted_at: null },
+    },
     select: { media: { select: { mime_type: true } } },
   });
   const kind = member && fileKind(member.media.mime_type);
@@ -226,8 +271,9 @@ export async function listCollections(
     ...(q ? { name: { contains: q, mode: 'insensitive' } } : {}),
   };
   const direction = params.get('order') === 'oldest' ? 'asc' : 'desc';
-  const [total, rows] = await Promise.all([
+  const [total, deletedFiles, rows] = await Promise.all([
     prisma.collection.count({ where }),
+    prisma.media.count({ where: { user_id: userId, deleted_at: { not: null } } }),
     prisma.collection.findMany({
       where,
       orderBy: [{ created_at: direction }, { id: direction }],
@@ -241,6 +287,7 @@ export async function listCollections(
     total,
     page,
     hasMore: page * LIBRARY_PAGE_SIZE < total,
+    deletedFiles,
   };
 }
 export async function collectionSummary(userId: bigint, id: bigint): Promise<LibraryCollection> {
@@ -295,7 +342,7 @@ export async function setFileSharing(userId: bigint, id: bigint, enabled: boolea
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${userId})`;
     const file = await tx.media.findFirst({
-      where: { id, user_id: userId },
+      where: { id, user_id: userId, deleted_at: null },
       include: { collections: { select: { collection_id: true } } },
     });
     if (!file) throw new LibraryError('notFound', 404);
@@ -305,11 +352,28 @@ export async function setFileSharing(userId: bigint, id: bigint, enabled: boolea
         where: { id },
         data: enabled
           ? { is_shared: true }
-          : { is_shared: false, uid: await generateUniqueMediaUid() },
+          : {
+              is_shared: false,
+              uid: await generateUniqueMediaUid(),
+              share_password_digest: null,
+              share_expires_at: null,
+            },
         include: { collections: { select: { collection_id: true } } },
       }),
     );
   });
+}
+export function libraryIds(rawIds: unknown): bigint[] {
+  if (
+    !Array.isArray(rawIds) ||
+    !rawIds.length ||
+    rawIds.length > FILE_IDS_PER_REQUEST ||
+    rawIds.some((v) => typeof v !== 'string')
+  )
+    throw new LibraryError('invalidInput', 422, {
+      ids: [`must list 1 to ${FILE_IDS_PER_REQUEST} file IDs`],
+    });
+  return [...new Set(rawIds.map((v) => libraryId(v as string)))];
 }
 export async function collectionMembership(
   userId: bigint,
@@ -317,20 +381,14 @@ export async function collectionMembership(
   rawIds: unknown,
   add: boolean,
 ) {
-  if (
-    !Array.isArray(rawIds) ||
-    !rawIds.length ||
-    rawIds.length > 200 ||
-    rawIds.some((v) => typeof v !== 'string')
-  )
-    throw new LibraryError('invalidInput', 422, { ids: ['must list 1 to 200 file IDs'] });
-  const ids = [...new Set(rawIds.map((v) => libraryId(v as string)))];
+  const ids = libraryIds(rawIds);
   await prisma.$transaction(async (tx) => {
     // Serialize collection deletion/membership operations and quota/file finalization for this owner.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${userId})`;
     const collection = await tx.collection.findFirst({ where: { id, user_id: userId } });
     if (!collection) throw new LibraryError('collectionNotFound', 404);
-    if ((await tx.media.count({ where: { id: { in: ids }, user_id: userId } })) !== ids.length)
+    const owned = { id: { in: ids }, user_id: userId, deleted_at: null };
+    if ((await tx.media.count({ where: owned })) !== ids.length)
       throw new LibraryError('notFound', 404);
     if (add)
       await tx.collectionMedia.createMany({
@@ -341,10 +399,11 @@ export async function collectionMembership(
       await tx.collectionMedia.deleteMany({ where: { collection_id: id, media_id: { in: ids } } });
   });
 }
+/** Hides a file everywhere at once. It can be restored until it is removed: deletedFiles.ts. */
 export async function deleteLibraryFile(userId: bigint, id: bigint) {
-  const file = await ownedFile(userId, id);
-  // Remove database access first. A disk error must never re-expose a deleted share.
-  await prisma.media.delete({ where: { id: file.id } });
-  await rebuildUserCache(userId);
-  await deleteMediaFiles(file.file_data);
+  const { count } = await prisma.media.updateMany({
+    where: { id, user_id: userId, deleted_at: null },
+    data: { deleted_at: new Date() },
+  });
+  if (!count) throw new LibraryError('notFound', 404);
 }

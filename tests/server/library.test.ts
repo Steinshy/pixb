@@ -4,8 +4,10 @@ const db = vi.hoisted(() => ({
     findFirst: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
+    groupBy: vi.fn(),
     update: vi.fn(),
-    delete: vi.fn(),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
   },
   collection: {
     count: vi.fn(),
@@ -24,14 +26,10 @@ const auth = vi.hoisted(() => ({
   getApiKeyFromRequest: vi.fn(),
   apiKeyHasScope: vi.fn(),
 }));
-const disk = vi.hoisted(() => vi.fn());
 const rotate = vi.hoisted(() => vi.fn());
-const cache = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/db/prisma', () => ({ prisma: db }));
 vi.mock('@/lib/server/auth', () => auth);
-vi.mock('@/lib/server/medias/storage', () => ({ deleteMediaFiles: disk }));
 vi.mock('@/lib/server/medias/uid', () => ({ generateUniqueMediaUid: rotate }));
-vi.mock('@/lib/server/medias/cache', () => ({ rebuildUserCache: cache }));
 vi.mock('@/lib/server/instance', () => ({
   getInstanceSettings: async () => ({ publicUrl: 'https://pixb.test' }),
 }));
@@ -42,6 +40,7 @@ import {
   libraryFile,
   fileKind,
   listLibrary,
+  listLibraryMonths,
   listCollections,
   ownedFile,
   collectionMembership,
@@ -60,6 +59,9 @@ function file(extra: Record<string, unknown> = {}) {
     mime_type: 'image/jpeg',
     size: 125n,
     file_data: '/private/storage/file.jpg',
+    content_hash: null,
+    share_password_digest: null,
+    share_expires_at: null,
     created_at: new Date('2026-01-01'),
     updated_at: new Date('2026-01-01'),
     is_shared: false,
@@ -67,8 +69,10 @@ function file(extra: Record<string, unknown> = {}) {
     upload_id: null,
     captured_at: null,
     timeline_at: new Date('2026-01-01'),
+    timeline_month: new Date('2026-01-01'),
     width: null,
     height: null,
+    deleted_at: null,
     collections: [{ collection_id: 3n }],
     ...extra,
   };
@@ -79,9 +83,11 @@ beforeEach(() => {
     typeof fn === 'function' ? fn(db) : Promise.all(fn),
   );
   db.media.findFirst.mockResolvedValue(file());
-  db.media.count.mockResolvedValue(1);
+  // How many files are deleted is asked with every collection page.
+  db.media.count.mockImplementation(async ({ where }) => (where.deleted_at ? 2 : 1));
   db.media.findMany.mockResolvedValue([file()]);
   db.media.update.mockImplementation(async ({ data }) => file(data));
+  db.media.updateMany.mockResolvedValue({ count: 1 });
   db.collection.findFirst.mockResolvedValue({ id: 3n, user_id: 10n, name: 'Trips' });
   db.collection.count.mockResolvedValue(0);
   auth.getAuthFromRequest.mockResolvedValue({ user: { id: 10n }, session: { id: 2n } });
@@ -105,7 +111,13 @@ describe('collection name limits through the API', () => {
     db.collection.findMany.mockResolvedValue([]);
     const { GET } = await import('@/app/api/v1/collections/route');
     const response = await GET(new Request('http://local'), { params: Promise.resolve({}) });
-    expect(await response.json()).toEqual({ collections: [], total: 0, page: 1, hasMore: false });
+    expect(await response.json()).toEqual({
+      collections: [],
+      total: 0,
+      page: 1,
+      hasMore: false,
+      deletedFiles: 2,
+    });
     expect(db.collection.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { user_id: 10n }, skip: 0, take: 40 }),
     );
@@ -118,7 +130,13 @@ describe('collection name limits through the API', () => {
       new Request('http://local/api/v1/collections?q=%20Trip%20&order=oldest&page=2'),
       { params: Promise.resolve({}) },
     );
-    expect(await response.json()).toEqual({ collections: [], total: 81, page: 2, hasMore: true });
+    expect(await response.json()).toEqual({
+      collections: [],
+      total: 81,
+      page: 2,
+      hasMore: true,
+      deletedFiles: 2,
+    });
     const where = { user_id: 10n, name: { contains: 'Trip', mode: 'insensitive' } };
     expect(db.collection.count).toHaveBeenCalledWith({ where });
     expect(db.collection.findMany).toHaveBeenCalledWith(
@@ -290,7 +308,7 @@ describe('collection cover', () => {
     );
   beforeEach(() => {
     db.collection.findFirst.mockResolvedValue(summaryRow());
-    db.media.findMany.mockResolvedValue([]);
+    db.media.findMany.mockResolvedValue([{ id: 7n, uid: 'cover', mime_type: 'image/png' }]);
   });
 
   it.each([
@@ -305,7 +323,7 @@ describe('collection cover', () => {
     expect(response.status).toBe(200);
     expect((await response.json()).collection.coverMediaId).toBe('7');
     expect(db.collectionMedia.findFirst).toHaveBeenCalledWith({
-      where: { collection_id: 3n, media_id: 7n, user_id: 10n },
+      where: { collection_id: 3n, media_id: 7n, user_id: 10n, media: { deleted_at: null } },
       select: { media: { select: { mime_type: true } } },
     });
     expect(db.$executeRaw).toHaveBeenCalled();
@@ -358,7 +376,7 @@ describe('collection cover', () => {
     const [chosen, older] = (await listCollections(10n)).collections;
     expect(db.media.findMany).toHaveBeenCalledTimes(1);
     expect(db.media.findMany).toHaveBeenCalledWith({
-      where: { id: { in: [2n, 9n] }, user_id: 10n },
+      where: { id: { in: [2n, 9n] }, user_id: 10n, deleted_at: null },
       select: { id: true, uid: true, mime_type: true },
       take: 2,
     });
@@ -469,7 +487,7 @@ describe('library access and serialization', () => {
   ])('filters the %s file type on the server', async (type, filter) => {
     await listLibrary(10n, new URLSearchParams({ type }));
     expect(db.media.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { user_id: 10n, ...filter } }),
+      expect.objectContaining({ where: { user_id: 10n, deleted_at: null, ...filter } }),
     );
   });
   it('saves a favorite change together with a rename', async () => {
@@ -499,7 +517,7 @@ describe('library access and serialization', () => {
     db.media.findFirst.mockResolvedValue(null);
     await expect(ownedFile(20n, 1n)).rejects.toMatchObject({ status: 404 });
     expect(db.media.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 1n, user_id: 20n } }),
+      expect.objectContaining({ where: { id: 1n, user_id: 20n, deleted_at: null } }),
     );
   });
 });
@@ -508,7 +526,7 @@ describe('server-side library queries', () => {
     await listLibrary(10n, new URLSearchParams('page=2'));
     expect(db.media.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { user_id: 10n },
+        where: { user_id: 10n, deleted_at: null },
         skip: 40,
         take: 40,
         orderBy: [{ timeline_at: 'desc' }, { id: 'desc' }],
@@ -526,6 +544,7 @@ describe('server-side library queries', () => {
       expect.objectContaining({
         where: {
           user_id: 10n,
+          deleted_at: null,
           filename: { contains: 'summer', mode: 'insensitive' },
           is_favorite: true,
           is_shared: true,
@@ -544,10 +563,59 @@ describe('server-side library queries', () => {
     async (shared) => {
       await listLibrary(10n, new URLSearchParams({ shared }));
       expect(db.media.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { user_id: 10n } }),
+        expect.objectContaining({ where: { user_id: 10n, deleted_at: null } }),
       );
     },
   );
+  it('counts files per month with the filters of the list', async () => {
+    db.media.groupBy.mockResolvedValue([
+      { timeline_month: new Date('2026-12-01'), _count: { _all: 12 } },
+      { timeline_month: new Date('1999-02-01'), _count: { _all: 1 } },
+    ]);
+    expect(await listLibraryMonths(10n, new URLSearchParams('favorite=true&from=2026-01'))).toEqual(
+      [
+        { month: '2026-12', count: 12 },
+        { month: '1999-02', count: 1 },
+      ],
+    );
+    expect(db.media.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        by: ['timeline_month'],
+        where: { user_id: 10n, deleted_at: null, is_favorite: true },
+      }),
+    );
+  });
+  it.each([
+    ['newest', { lt: new Date('2027-01-01') }],
+    ['oldest', { gte: new Date('2026-12-01') }],
+  ])('starts at a month and goes on from there, %s first', async (order, timeline_at) => {
+    db.media.count.mockImplementation(async ({ where }) => (where.AND ? 41 : 500));
+    const params = new URLSearchParams({ from: '2026-12', order });
+    // The total stays the whole library; only the pages left depend on the month.
+    expect(await listLibrary(10n, params)).toMatchObject({ total: 500, hasMore: true });
+    expect(db.media.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { AND: [{ user_id: 10n, deleted_at: null }, { timeline_at }] },
+      }),
+    );
+    params.set('page', '2');
+    expect(await listLibrary(10n, params)).toMatchObject({ hasMore: false });
+  });
+  it.each(['2026-13', '2026', 'x', '2026-1', '12026-01'])(
+    'ignores a month that is not one: %s',
+    async (from) => {
+      await listLibrary(10n, new URLSearchParams({ from }));
+      expect(db.media.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { user_id: 10n, deleted_at: null } }),
+      );
+    },
+  );
+  it('lists deleted files only when they are asked for', async () => {
+    await listLibrary(10n, new URLSearchParams('deleted=true'));
+    expect(db.media.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { user_id: 10n, deleted_at: { not: null } } }),
+    );
+  });
   it('rejects another user’s collection filter', async () => {
     db.collection.findFirst.mockResolvedValue(null);
     await expect(listLibrary(20n, new URLSearchParams('collection=3'))).rejects.toMatchObject({
@@ -613,8 +681,9 @@ describe('server-side library queries', () => {
       expect.objectContaining({
         where: { user_id: 10n },
         include: expect.objectContaining({
+          _count: { select: { medias: { where: { media: { deleted_at: null } } } } },
           medias: expect.objectContaining({
-            where: { media: { user_id: 10n } },
+            where: { media: { user_id: 10n, deleted_at: null } },
             take: 3,
             orderBy: { media_id: 'asc' },
           }),
@@ -686,8 +755,7 @@ describe('collection membership and sharing lifecycle', () => {
     expect(db.collectionMedia.deleteMany).toHaveBeenCalledWith({
       where: { collection_id: 3n, media_id: { in: [1n] } },
     });
-    expect(db.media.delete).not.toHaveBeenCalled();
-    expect(disk).not.toHaveBeenCalled();
+    expect(db.media.updateMany).not.toHaveBeenCalled();
   });
   it.each([[[]], [['1', 2]]])(
     'names the ids field when membership input is invalid',
@@ -737,7 +805,12 @@ describe('collection membership and sharing lifecycle', () => {
     expect(result.links.original).toBe('/raw/new-public-uid.jpg');
     expect(db.media.update).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: { is_shared: false, uid: 'new-public-uid' },
+        data: {
+          is_shared: false,
+          uid: 'new-public-uid',
+          share_password_digest: null,
+          share_expires_at: null,
+        },
       }),
     );
     expect(db.$executeRaw).toHaveBeenCalled();
@@ -752,14 +825,15 @@ describe('collection membership and sharing lifecycle', () => {
     expect(result.shared).toBe(false);
     expect(rotate).not.toHaveBeenCalled();
   });
-  it('deletes the record and derivatives and reconciles the owner quota', async () => {
+  it('hides a deleted file without removing anything', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-23') });
     await deleteLibraryFile(10n, 1n);
-    expect(db.media.delete).toHaveBeenCalledWith({ where: { id: 1n } });
-    expect(cache).toHaveBeenCalledWith(10n);
-    expect(disk).toHaveBeenCalledWith('/private/storage/file.jpg');
-    expect(db.media.delete.mock.invocationCallOrder[0]).toBeLessThan(
-      disk.mock.invocationCallOrder[0],
-    );
+    vi.useRealTimers();
+    expect(db.media.updateMany).toHaveBeenCalledWith({
+      where: { id: 1n, user_id: 10n, deleted_at: null },
+      data: { deleted_at: new Date('2026-12-23') },
+    });
+    expect(db.media.deleteMany).not.toHaveBeenCalled();
   });
 });
 
@@ -782,20 +856,19 @@ describe('media HTTP handlers', () => {
         )
       ).status,
     ).toBe(403);
-    expect(db.media.delete).not.toHaveBeenCalled();
+    expect(db.media.updateMany).not.toHaveBeenCalled();
   });
   it('does not delete foreign files', async () => {
-    db.media.findFirst.mockResolvedValue(null);
+    db.media.updateMany.mockResolvedValue({ count: 0 });
     const { DELETE } = await import('@/app/api/v1/medias/[id]/route');
     expect((await DELETE(new Request('http://local'), context)).status).toBe(404);
-    expect(db.media.delete).not.toHaveBeenCalled();
   });
   it('deletes owned files and returns a non-cacheable success', async () => {
     const { DELETE } = await import('@/app/api/v1/medias/[id]/route');
     const r = await DELETE(new Request('http://local'), context);
     expect(r.status).toBe(200);
     expect(r.headers.get('cache-control')).toBe('private, no-store');
-    expect(db.media.delete).toHaveBeenCalledWith({ where: { id: 1n } });
+    expect(db.media.updateMany).toHaveBeenCalledTimes(1);
   });
   it('rejects empty filenames through the real handler', async () => {
     const { PATCH } = await import('@/app/api/v1/medias/[id]/route');
@@ -844,7 +917,14 @@ describe('media HTTP handlers', () => {
     expect(r.status).toBe(200);
     expect((await r.json()).file.shared).toBe(false);
     expect(db.media.update).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { is_shared: false, uid: 'new-public-uid' } }),
+      expect.objectContaining({
+        data: {
+          is_shared: false,
+          uid: 'new-public-uid',
+          share_password_digest: null,
+          share_expires_at: null,
+        },
+      }),
     );
   });
   it('requires write scope before an API key can share a file', async () => {

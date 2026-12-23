@@ -1,4 +1,4 @@
-import { useEffect, type Dispatch, type SetStateAction } from 'react';
+import type { Dispatch, SetStateAction } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   ArrowDownToLine,
@@ -9,6 +9,7 @@ import {
   Layers,
   Link2Off,
   Pencil,
+  SlidersHorizontal,
   Trash2,
 } from 'lucide-react';
 import type { LibraryCollection, LibraryFile } from '@/types/library';
@@ -18,6 +19,7 @@ import { LiquidHeart } from '../LiquidHeart';
 import { MobileLibraryViewer } from '../MobileLibraryViewer';
 import { DesktopMediaViewer } from '../ViewerMedia';
 import type { LibraryAction } from './useLibraryDialog';
+import { useViewerKeys } from './useViewerKeys';
 
 export function LibraryViewer({
   viewed,
@@ -55,25 +57,11 @@ export function LibraryViewer({
 }) {
   const t = useTranslations('shelf');
   const tc = useTranslations('common');
-  useEffect(() => {
-    if (action) return;
-    const handler = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || (e.target as HTMLElement).closest('.mobile-sheet')) return;
-      if ((e.target as HTMLElement).closest('input,textarea,select,video,audio')) return;
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        const i = files.findIndex((f) => f.id === viewed.id);
-        // The viewer closes when its file leaves the loaded results.
-        setViewed(files[(i + (e.key === 'ArrowRight' ? 1 : -1) + files.length) % files.length]);
-      }
-    };
-    window.addEventListener('keydown', handler);
-    return () => window.removeEventListener('keydown', handler);
-  }, [viewed, action, files, setViewed]);
   const index = files.findIndex((file) => file.id === viewed.id);
   const close = () => setViewed(null);
   const navigate = (direction: number) =>
     setViewed(files[(index + direction + files.length) % files.length]);
+  useViewerKeys(!action, navigate);
   if (mobile)
     return (
       <MobileLibraryViewer
@@ -152,6 +140,10 @@ export function LibraryViewer({
                 {t('preview')}
                 <ArrowUpRight size={14} />
               </a>
+              <TextButton disabled={busy} onClick={() => onAction('share')}>
+                <SlidersHorizontal size={14} />
+                {t('collectionSharingSettings')}
+              </TextButton>
               <TextButton
                 className="sharing-revoke"
                 disabled={busy}

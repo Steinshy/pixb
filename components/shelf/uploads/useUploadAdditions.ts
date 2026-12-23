@@ -4,6 +4,7 @@ import type Uppy from '@uppy/core';
 import type { ToastColor } from '@/components/ui/primitives';
 import type { QuotaType } from '@/types';
 import { shelfApi } from '../api';
+import { useDuplicates } from './useDuplicates';
 
 export function useUploadAdditions({
   ensure,
@@ -51,7 +52,7 @@ export function useUploadAdditions({
     },
     [quota, refreshQuota, t, notify, setQuotaIssue, mounted],
   );
-  const add = useCallback(
+  const upload = useCallback(
     (files: File[], target?: string) => {
       // Serialize overlapping picker/drop/paste selections so each preflight sees the preceding batch.
       additions.current = additions.current.then(async () => {
@@ -93,6 +94,17 @@ export function useUploadAdditions({
     },
     [ensure, checkSelection, t, notify],
   );
+  const { split, compare, ...duplicates } = useDuplicates({ mounted, upload });
+  const add = useCallback(
+    async (files: File[], target?: string) => {
+      if (!files.length) return;
+      const { fresh, similar } = await split(files);
+      // Comparing contents takes a while for large files: new files don't wait for it.
+      if (similar.length) void compare(similar, target);
+      await upload(fresh, target);
+    },
+    [split, compare, upload],
+  );
   const retry = async (id: string) => {
     additions.current = additions.current.then(async () => {
       try {
@@ -112,5 +124,5 @@ export function useUploadAdditions({
     });
     return additions.current;
   };
-  return { add, retry };
+  return { add, retry, duplicates };
 }

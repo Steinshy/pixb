@@ -71,6 +71,17 @@ function headers(extra = {}) {
   // Keep the fault scenarios independent of undici reusing that closing socket.
   return { Cookie: cookie, Connection: 'close', ...extra };
 }
+// Deleting only hides a file; these checks need the space back at once.
+async function deleteForGood(origin, id) {
+  const options = { method: 'DELETE', headers: headers() };
+  assert.equal((await fetch(`${origin}/api/v1/medias/${id}`, options)).status, 200);
+  const now = await fetch(`${origin}/api/v1/medias/deleted`, {
+    ...options,
+    headers: headers({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ ids: [String(id)] }),
+  });
+  assert.equal(now.status, 200, await now.text());
+}
 async function upload(origin, text = 'keep this existing file') {
   const form = new FormData();
   form.set('file', new File([text], 'fixture.txt', { type: 'text/plain' }));
@@ -125,15 +136,7 @@ try {
   });
   assert.equal(largeDownload.status, 200);
   assert.equal((await largeDownload.arrayBuffer()).byteLength, 12 * 1024 ** 2);
-  assert.equal(
-    (
-      await fetch(`${origin}/api/v1/medias/${largeFile.id}`, {
-        method: 'DELETE',
-        headers: headers(),
-      })
-    ).status,
-    200,
-  );
+  await deleteForGood(origin, largeFile.id);
   assert.equal(sql('SELECT COUNT(*) FROM medias;'), '1');
   console.log(
     'PASS multipart uploads above the page proxy body limit save and download completely',
@@ -264,11 +267,7 @@ try {
       .digest('hex'),
     createHash('sha256').update(data).digest('hex'),
   );
-  assert.equal(
-    (await fetch(`${origin}/api/v1/medias/${partialId}`, { method: 'DELETE', headers: headers() }))
-      .status,
-    200,
-  );
+  await deleteForGood(origin, partialId);
   assert.equal(
     (await fetch(`${origin}${partialUrl}`, { method: 'DELETE', headers: tusHeaders })).status,
     204,

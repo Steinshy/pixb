@@ -12,8 +12,11 @@ import {
 } from './CollectionShareExpirationField';
 import { CollectionShareAccessSettings } from './CollectionShareAccessSettings';
 
+/** A link's current settings. Only collections can hide their download buttons. */
+export type ShareSettings = Pick<LibraryCollection, 'passwordProtected' | 'expiresAt'> &
+  Partial<Pick<LibraryCollection, 'allowDownload'>>;
 export type ShareSettingsBody = {
-  allowDownload: boolean;
+  allowDownload?: boolean;
   expiresAt: string | null;
   password?: string | null;
 };
@@ -25,22 +28,22 @@ function validFutureExpiration(value: string | null): Date | null {
 }
 
 export function CollectionShareSettingsForm({
-  collection,
+  settings,
   busy,
   onSave,
   onClose,
 }: {
-  collection: LibraryCollection;
+  settings: ShareSettings;
   busy: boolean;
   onSave: (body: ShareSettingsBody) => Promise<boolean>;
   onClose: () => void;
 }) {
   const t = useTranslations('shelf');
   const tc = useTranslations('common');
-  const currentExpiration = validFutureExpiration(collection.expiresAt);
-  const [allowDownload, setAllowDownload] = useState(collection.allowDownload);
+  const currentExpiration = validFutureExpiration(settings.expiresAt);
+  const [allowDownload, setAllowDownload] = useState(settings.allowDownload);
   const [password, setPassword] = useState('');
-  const [passwordEnabled, setPasswordEnabled] = useState(collection.passwordProtected);
+  const [passwordEnabled, setPasswordEnabled] = useState(settings.passwordProtected);
   const [expirationChoice, setExpirationChoice] = useState<ExpirationChoice>(() =>
     currentExpiration ? 'current' : 'never',
   );
@@ -50,10 +53,7 @@ export function CollectionShareSettingsForm({
 
   async function save() {
     setValidationError('');
-    if (
-      passwordEnabled &&
-      ((!collection.passwordProtected && !password) || password.length > 128)
-    ) {
+    if (passwordEnabled && ((!settings.passwordProtected && !password) || password.length > 128)) {
       setValidationError(t('collectionShareInvalidPassword'));
       return;
     }
@@ -70,7 +70,7 @@ export function CollectionShareSettingsForm({
     const saved = await onSave({
       allowDownload,
       expiresAt: expiresAt?.toISOString() ?? null,
-      ...(!passwordEnabled && collection.passwordProtected
+      ...(!passwordEnabled && settings.passwordProtected
         ? { password: null }
         : passwordEnabled && password
           ? { password }
@@ -88,7 +88,7 @@ export function CollectionShareSettingsForm({
         <div className="collection-share-form">
           <CollectionShareAccessSettings
             busy={busy}
-            collectionPasswordProtected={collection.passwordProtected}
+            passwordProtected={settings.passwordProtected}
             allowDownload={allowDownload}
             passwordEnabled={passwordEnabled}
             password={password}

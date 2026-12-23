@@ -103,3 +103,36 @@ it('tolerates missing animation and media APIs and ignores unchanged positions',
   view.rerender(tree(['two', 'one']));
   expect(animate).not.toHaveBeenCalled();
 });
+it('animates only the moves near the screen', () => {
+  const ids = Array.from({ length: 100 }, (_, index) => String(index));
+  // One column of tiles, 200 px apart; the page is 768 px high.
+  const top = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetTop')!;
+  Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
+    configurable: true,
+    get() {
+      return this.dataset.motionKey
+        ? Array.from(this.parentElement.children).indexOf(this) * 200
+        : 0;
+    },
+  });
+  try {
+    const view = render(tree(ids));
+    const grid = view.container.firstElementChild!;
+    // Scrolled 10,000 px down.
+    grid.getBoundingClientRect = () => new DOMRect(0, -10_000);
+    view.rerender(tree(ids.slice(1)));
+    const moved = animate.mock.contexts.map((node) => Number((node as HTMLElement).textContent));
+    expect(moved.length).toBeLessThan(20);
+    expect(moved).toContain(52);
+    expect(moved).not.toContain(1);
+    expect(moved).not.toContain(99);
+    // A tile that comes from far away into view still travels.
+    animate.mockClear();
+    view.rerender(tree(['99', ...ids.slice(1, 99)].toSpliced(50, 0, '0')));
+    animate.mockClear();
+    view.rerender(tree([...ids.slice(1, 51), '99', ...ids.slice(51, 99)]));
+    expect(animate.mock.contexts.map((node) => (node as HTMLElement).textContent)).toContain('99');
+  } finally {
+    Object.defineProperty(HTMLElement.prototype, 'offsetTop', top);
+  }
+});

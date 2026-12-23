@@ -161,3 +161,13 @@ it('keeps a message closed before its entrance finishes', () => {
   act(() => frames.splice(0).forEach((frame) => frame(0)));
   expect(screen.getByText('Quick note').closest('.pixb-toast')).toHaveAttribute('inert');
 });
+it('offers one action, for longer than a plain message, and closes once it is used', () => {
+  setup(true);
+  const onPress = vi.fn();
+  act(() => addToast({ title: 'File deleted', action: { label: 'Undo', onPress } }));
+  act(() => vi.advanceTimersByTime(9_000));
+  expect(screen.queryByText('Saved locally')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  expect(onPress).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText('File deleted')).toBeNull();
+});

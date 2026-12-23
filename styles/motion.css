@@ -206,8 +206,10 @@
     }
   }
 
-  .picture {
-    animation: workspace-enter var(--motion-surface) var(--motion-ease) both;
+  .picture,
+  .library-month {
+    /* It ends on the resting look, so nothing is held afterwards: thousands of tiles add up. */
+    animation: workspace-enter var(--motion-surface) var(--motion-ease) backwards;
   }
   .favorite {
     transition:

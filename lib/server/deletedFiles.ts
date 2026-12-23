@@ -1,0 +1,63 @@
+import type { Prisma } from '@prisma/client';
+import { prisma } from '@/lib/db/prisma';
+import { DELETED_FILE_DAYS } from '@/lib/config/library';
+import { LibraryError, libraryIds } from '@/lib/server/library';
+import { logger } from '@/lib/server/logger';
+import { rebuildUserCache } from '@/lib/server/medias/cache';
+import { deleteMediaFiles } from '@/lib/server/medias/storage';
+
+const BATCH_SIZE = 100;
+
+export async function restoreFiles(userId: bigint, rawIds: unknown): Promise<number> {
+  const { count } = await prisma.media.updateMany({
+    where: { id: { in: libraryIds(rawIds) }, user_id: userId, deleted_at: { not: null } },
+    data: { deleted_at: null },
+  });
+  if (!count) throw new LibraryError('notFound', 404);
+  return count;
+}
+
+export async function deleteFilesForGood(userId: bigint, rawIds: unknown): Promise<number> {
+  const count = await removeFiles({ id: { in: libraryIds(rawIds) }, user_id: userId });
+  if (!count) throw new LibraryError('notFound', 404);
+  return count;
+}
+
+/** Scheduled removal of files deleted more than DELETED_FILE_DAYS ago. */
+export function removeExpiredFiles(
+  stopping: () => boolean,
+  where: Prisma.MediaWhereInput = {},
+): Promise<number> {
+  const cutoff = new Date(Date.now() - DELETED_FILE_DAYS * 24 * 60 * 60 * 1000);
+  return removeFiles({ ...where, deleted_at: { lt: cutoff } }, stopping);
+}
+
+async function removeFiles(where: Prisma.MediaWhereInput, stopping = () => false): Promise<number> {
+  const deleted = { AND: [where, { deleted_at: { not: null } }] } satisfies Prisma.MediaWhereInput;
+  const owners = new Set<bigint>();
+  let removed = 0;
+  let after = 0n;
+  while (!stopping()) {
+    const batch = await prisma.media.findMany({
+      where: { ...deleted, id: { gt: after } },
+      select: { id: true, user_id: true, file_data: true },
+      orderBy: { id: 'asc' },
+      take: BATCH_SIZE,
+    });
+    if (!batch.length) break;
+    for (const media of batch) {
+      // The conditions are checked again here: a file restored meanwhile is kept.
+      const { count } = await prisma.media.deleteMany({ where: { ...deleted, id: media.id } });
+      if (!count) continue;
+      removed += count;
+      owners.add(media.user_id);
+      // The record is gone either way; a leftover file shows up in the orphan scan.
+      await deleteMediaFiles(media.file_data).catch((error: unknown) =>
+        logger.warn({ error, file: media.file_data }, 'Failed to delete media files'),
+      );
+    }
+    after = batch[batch.length - 1].id;
+  }
+  for (const owner of owners) await rebuildUserCache(owner);
+  return removed;
+}

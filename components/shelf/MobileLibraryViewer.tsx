@@ -10,6 +10,7 @@ import { LiquidHeart } from './LiquidHeart';
 import { SwipeMedia } from './viewer/SwipeMedia';
 import { MobileViewerSheet } from './viewer/MobileViewerSheet';
 import { IconButton } from '@/components/ui/ShelfButtons';
+import type { FileAction } from './library/useLibraryDialog';
 
 type Props = {
   inactive?: boolean;
@@ -31,7 +32,7 @@ type Props = {
   onFavorite?: () => void;
   onCopy?: () => void;
   onRevoke?: () => void;
-  onAction?: (action: 'rename' | 'organize' | 'delete') => void;
+  onAction?: (action: FileAction) => void;
   // Present only inside a collection, for pictures and videos.
   cover?: { isCover: boolean; onToggle: () => void };
 };
@@ -73,7 +74,7 @@ export function MobileLibraryViewer({
     )
       onNavigate(direction);
   };
-  const manage = (action: 'rename' | 'organize' | 'delete') => {
+  const manage = (action: FileAction) => {
     if (!onAction) return;
     setSheet(null);
     onAction(action);

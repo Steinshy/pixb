@@ -1,7 +1,12 @@
 import { getAuthFromRequest, getApiKeyFromRequest, apiKeyHasScope } from '@/lib/server/auth';
+import type { Media } from '@prisma/client';
 import { demoAccount } from '@/lib/server/demo';
+import { fileLinkOpen } from '@/lib/server/fileShares';
 export async function authorizeMediaRequestAccess(
-  media: { user_id: bigint; is_shared: boolean },
+  media: Pick<
+    Media,
+    'uid' | 'user_id' | 'is_shared' | 'share_password_digest' | 'share_expires_at'
+  >,
   request?: Request,
   _providedKey?: string | null,
 ) {
@@ -12,7 +17,8 @@ export async function authorizeMediaRequestAccess(
     owns = Boolean(key?.user && key.user.id === media.user_id && apiKeyHasScope(key, 'read'));
   }
   // A demo's share links stay inside the demo: only signed-in visitors can follow them.
-  const shared = media.is_shared && (!demoAccount() || Boolean(auth?.user && auth.session));
+  const shared =
+    fileLinkOpen(media, request) && (!demoAccount() || Boolean(auth?.user && auth.session));
   return shared || owns
     ? { ok: true as const, owns, key: null }
     : { ok: false as const, status: 404 as const, message: 'Media not found' };

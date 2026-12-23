@@ -1,13 +1,13 @@
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useLocale, useTranslations } from 'next-intl';
 import { ArrowRight } from 'lucide-react';
 import type { LibraryFile } from '@/types/library';
 import { MotionGrid } from '@/components/ui/MotionGrid';
-import { SelectCheckbox } from '@/components/ui/SelectCheckbox';
 import { TextButton } from '@/components/ui/ShelfButtons';
+import { monthLabel, monthOf } from '@/lib/utils/months';
 import { LibraryEmptyState } from '../LibraryEmptyState';
-import { LiquidHeart } from '../LiquidHeart';
-import { MediaCard } from '../MediaCard';
+import { LibraryTile, type TileActions } from './LibraryTile';
 
 export function LibraryGallery({
   files,
@@ -25,12 +25,9 @@ export function LibraryGallery({
   type,
   onReset,
   uploads = true,
-}: {
+}: TileActions & {
   files: LibraryFile[];
   selected: string[];
-  onSelect: (file: LibraryFile, checked: boolean) => void;
-  onOpen: (file: LibraryFile) => void;
-  onFavorite: (file: LibraryFile) => void;
   loading: boolean;
   error: string;
   favorites: boolean;
@@ -44,6 +41,18 @@ export function LibraryGallery({
   uploads?: boolean;
 }) {
   const t = useTranslations('shelf');
+  const locale = useLocale();
+  const chosen = new Set(selected);
+  // Tiles keep the same handlers for good, so new ones here never redraw them all.
+  const latest = useRef<TileActions>({ onSelect, onOpen, onFavorite });
+  useLayoutEffect(() => {
+    latest.current = { onSelect, onOpen, onFavorite };
+  });
+  const [actions] = useState<TileActions>(() => ({
+    onSelect: (file, checked) => latest.current.onSelect(file, checked),
+    onOpen: (file) => latest.current.onOpen(file),
+    onFavorite: (file) => latest.current.onFavorite(file),
+  }));
   const emptyVariant = filtered
     ? 'search'
     : sharedOnly
@@ -60,33 +69,25 @@ export function LibraryGallery({
       aria-busy={loading}
       layoutKey={`${files.map((file) => file.id).join(',')}:${favorites}:${sharedOnly}:${search}:${type}`}
     >
-      {files.map((file, index) => (
-        <MediaCard
-          key={file.id}
-          file={file}
-          priority={index < 12}
-          shared={file.shared}
-          selected={selected.includes(file.id)}
-          onOpen={() => onOpen(file)}
-          controls={
-            <>
-              <SelectCheckbox
-                aria-label={t('selectFile', { name: file.name })}
-                checked={selected.includes(file.id)}
-                onChange={(event) => onSelect(file, event.target.checked)}
-              />
-              <button
-                className={`favorite ${file.favorite ? 'is-favorite' : ''}`}
-                aria-label={t(file.favorite ? 'unfavorite' : 'favorite')}
-                aria-pressed={file.favorite}
-                onClick={() => onFavorite(file)}
-              >
-                <LiquidHeart filled={file.favorite} size={16} />
-              </button>
-            </>
-          }
-        />
-      ))}
+      {files.map((file, index) => {
+        const month = monthOf(file.timelineAt);
+        const previous = files[index - 1];
+        return (
+          <Fragment key={file.id}>
+            {(!previous || monthOf(previous.timelineAt) !== month) && (
+              <h2 className="library-month" data-motion-key={month}>
+                {monthLabel(month, locale)}
+              </h2>
+            )}
+            <LibraryTile
+              file={file}
+              priority={index < 12}
+              selected={chosen.has(file.id)}
+              {...actions}
+            />
+          </Fragment>
+        );
+      })}
       {empty && (
         <LibraryEmptyState
           variant={emptyVariant}

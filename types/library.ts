@@ -18,8 +18,13 @@ export type MediaDisplayFile = {
 };
 export type PublicCollectionFile = MediaDisplayFile;
 export type LibraryFile = Omit<MediaDisplayFile, 'links'> & {
+  /** The date the library sorts by: when it was taken, else uploaded. */
+  timelineAt: string;
   favorite: boolean;
   shared: boolean;
+  /** Limits of its share link, which is what expires: the file itself stays. */
+  passwordProtected: boolean;
+  expiresAt: string | null;
   collections: string[];
   links: {
     original: string;
@@ -59,12 +64,16 @@ export type PublicCollection = {
   // What a pasted link embeds: the chosen cover, else the newest image, else the newest video.
   preview: PublicCollectionFile | null;
 };
+/** How many files a month holds; the month is "2026-12". */
+export type LibraryMonth = { month: string; count: number };
 export type LibraryPage = { files: LibraryFile[]; page: number; hasMore: boolean; total: number };
 export type CollectionPage = {
   collections: LibraryCollection[];
   page: number;
   hasMore: boolean;
   total: number;
+  /** How many files are waiting in Recently deleted. */
+  deletedFiles: number;
 };
 // The active collection is present only on a collection's own page.
 export type InitialLibraryData = { page: LibraryPage; collection?: LibraryCollection };

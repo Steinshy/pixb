@@ -52,31 +52,37 @@ export function UploadQueue({
               <div>
                 <span title={file.name}>{file.name}</span>
                 <small role={file.error ? 'alert' : undefined}>
-                  {file.error
-                    ? t(uploadErrorKey(file.error))
-                    : file.complete
-                      ? t('saved')
-                      : t('uploadProgress', { percent: Math.round(file.progress) })}
+                  {file.checking
+                    ? t('uploadChecking')
+                    : file.error
+                      ? t(uploadErrorKey(file.error))
+                      : file.complete
+                        ? t('saved')
+                        : t('uploadProgress', { percent: Math.round(file.progress) })}
                 </small>
                 {/* A refused file may have sent every byte: a full bar would read as success. */}
-                <progress
-                  max={100}
-                  value={file.progress}
-                  aria-label={file.name}
-                  aria-hidden={!!file.error}
-                />
+                {!file.checking && (
+                  <progress
+                    max={100}
+                    value={file.progress}
+                    aria-label={file.name}
+                    aria-hidden={!!file.error}
+                  />
+                )}
               </div>
               {file.error && (
                 <IconButton aria-label={t('retry')} onClick={() => void retry(file.id)}>
                   <RotateCw size={15} />
                 </IconButton>
               )}
-              <IconButton
-                aria-label={t(file.complete || file.error ? 'dismiss' : 'cancelUpload')}
-                onClick={() => uppy.current?.removeFile(file.id)}
-              >
-                <X size={15} />
-              </IconButton>
+              {!file.checking && (
+                <IconButton
+                  aria-label={t(file.complete || file.error ? 'dismiss' : 'cancelUpload')}
+                  onClick={() => uppy.current?.removeFile(file.id)}
+                >
+                  <X size={15} />
+                </IconButton>
+              )}
             </div>
           )}
         </MotionList>

@@ -270,7 +270,8 @@ describe('share links on a demo', () => {
   });
 
   it('keep a shared file private from signed-out visitors, but not from the demo', async () => {
-    const shared = { user_id: 9n, is_shared: true };
+    const link = { uid: 'file-uid', share_password_digest: null, share_expires_at: null };
+    const shared = { ...link, user_id: 9n, is_shared: true };
     expect((await authorizeMediaRequestAccess(shared)).ok).toBe(true);
     process.env.DEMO_ACCOUNT = 'demo';
     expect(await authorizeMediaRequestAccess(shared)).toMatchObject({ ok: false, status: 404 });
@@ -278,7 +279,9 @@ describe('share links on a demo', () => {
     expect((await authorizeMediaRequestAccess(shared)).ok).toBe(true);
     // Owners keep their own unshared files either way.
     state.auth = { user: { id: 9n, role: 0 }, session: { id: 2n } };
-    expect(await authorizeMediaRequestAccess({ user_id: 9n, is_shared: false })).toMatchObject({
+    expect(
+      await authorizeMediaRequestAccess({ ...link, user_id: 9n, is_shared: false }),
+    ).toMatchObject({
       ok: true,
       owns: true,
     });

@@ -261,6 +261,7 @@ describe('public collection capability', () => {
               medias: expect.objectContaining({
                 take: 31,
                 where: {
+                  media: { deleted_at: null },
                   OR: [
                     { media: { timeline_at: { lt: boundary.media.timeline_at } } },
                     {
@@ -352,6 +353,7 @@ describe('public collection capability', () => {
     expect(db.media.findFirst).toHaveBeenCalledWith({
       where: {
         collections: { some: { collection_id: 3n } },
+        deleted_at: null,
         mime_type: { startsWith: 'image/' },
         NOT: { mime_type: 'image/svg+xml' },
       },
@@ -364,7 +366,11 @@ describe('public collection capability', () => {
       preview: { id: '2', kind: 'video' },
     });
     expect(db.media.findFirst).toHaveBeenLastCalledWith({
-      where: { collections: { some: { collection_id: 3n } }, mime_type: { startsWith: 'video/' } },
+      where: {
+        collections: { some: { collection_id: 3n } },
+        deleted_at: null,
+        mime_type: { startsWith: 'video/' },
+      },
       orderBy: [{ timeline_at: 'desc' }, { id: 'desc' }],
     });
 
@@ -390,13 +396,7 @@ describe('public collection capability', () => {
         user_id: 10n,
         collection: { medias: { some: { media_id: 1n, user_id: 10n } } },
       },
-      select: {
-        id: true,
-        uid: true,
-        allow_download: true,
-        password_digest: true,
-        expires_at: true,
-      },
+      select: { uid: true, password_digest: true, expires_at: true },
     });
     await canAccessCollectionMedia(uid, media, true);
     expect(db.collectionShare.findFirst).toHaveBeenLastCalledWith(

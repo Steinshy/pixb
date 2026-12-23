@@ -87,19 +87,30 @@ model Media {
   mime_type   String
   size        BigInt   @db.BigInt
   file_data   String   @db.Text
+  // SHA-256 of the contents, to recognize a file added again; NULL until it has been read
+  // (scheduled maintenance fills it in).
+  content_hash String? @db.Char(64)
   user_id     BigInt   @db.BigInt
   created_at  DateTime @default(now())
   updated_at  DateTime @updatedAt
   is_shared   Boolean  @default(false)
+  // Optional limits of its share link, cleared when sharing stops.
+  share_password_digest String?   @db.VarChar(255)
+  share_expires_at      DateTime?
   is_favorite Boolean  @default(false)
   // When the photo or video was taken, from its own metadata; the upload time when it has none.
   // NULL until the file has been read (scheduled maintenance fills it in).
   captured_at DateTime?
   // Library order: COALESCE(captured_at, created_at), a generated column; never written by the app.
   timeline_at DateTime @default(dbgenerated())
+  // First day of that date's month (UTC); a generated column too.
+  timeline_month DateTime @default(dbgenerated()) @db.Date
   // Displayed size of a photo or video, after rotation; both NULL when unknown or not visual.
   width       Int?
   height      Int?
+  // When the file was deleted; NULL for every other file. Readers of a library, a collection or a
+  // link must leave deleted files out (`deleted_at: null`); storage, quota and backups keep them.
+  deleted_at  DateTime?
 
   user        User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
   collections CollectionMedia[]
@@ -111,6 +122,7 @@ model Media {
   @@index([user_id, timeline_at, id])
   @@index([user_id, is_favorite, timeline_at, id])
   @@index([user_id, is_shared, timeline_at, id])
+  @@index([user_id, size, content_hash])
   @@index([filename(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("medias")
 }

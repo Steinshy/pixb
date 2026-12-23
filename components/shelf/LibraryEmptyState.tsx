@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Heart, ImagePlus, Layers, Link2, Search } from 'lucide-react';
+import { Heart, ImagePlus, Layers, Link2, Search, Trash2 } from 'lucide-react';
 import { LibraryIllustration } from './LibraryIllustration';
 
 export function LibraryEmptyState({
@@ -8,7 +8,7 @@ export function LibraryEmptyState({
   description,
   children,
 }: {
-  variant: 'library' | 'search' | 'favorites' | 'collection' | 'shared';
+  variant: 'library' | 'search' | 'favorites' | 'collection' | 'shared' | 'deleted';
   title: string;
   description?: string;
   children?: ReactNode;
@@ -19,6 +19,7 @@ export function LibraryEmptyState({
     favorites: Heart,
     collection: Layers,
     shared: Link2,
+    deleted: Trash2,
   }[variant];
   return (
     <div className="library-empty" data-variant={variant}>

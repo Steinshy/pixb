@@ -10,16 +10,20 @@ import { PasswordField } from '@/components/ui/PasswordField';
 import { ActionButton } from '@/components/ui/ShelfButtons';
 import { Brand } from './Brand';
 import { ThemeToggle } from './AppearanceControls';
-import { SiteFooter } from './SiteFooter';
+import { SharedFooter } from './SharedFooter';
 
-export function RecipientCollectionGate({
+/** Stands in for a shared file or collection that asks for a password or has expired. */
+export function RecipientGate({
+  kind,
   state,
   uid,
 }: {
+  kind: 'file' | 'collection';
   state: 'passwordRequired' | 'expired';
   uid: string;
 }) {
   const t = useTranslations('shelf');
+  const file = kind === 'file';
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -31,7 +35,7 @@ export function RecipientCollectionGate({
     setBusy(true);
     setError('');
     try {
-      const response = await fetch(`/c/${encodeURIComponent(uid)}/unlock`, {
+      const response = await fetch(`/${file ? 's' : 'c'}/${encodeURIComponent(uid)}/unlock`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ password }),
@@ -68,13 +72,23 @@ export function RecipientCollectionGate({
           <span className="recipient-collection-gate-mark" aria-hidden="true">
             {expired ? <Clock3 size={26} /> : <LockKeyhole size={26} />}
           </span>
-          <h1>{t(expired ? 'collectionExpiredTitle' : 'collectionProtectedTitle')}</h1>
+          <h1>
+            {t(
+              file
+                ? expired
+                  ? 'fileExpiredTitle'
+                  : 'fileProtectedTitle'
+                : expired
+                  ? 'collectionExpiredTitle'
+                  : 'collectionProtectedTitle',
+            )}
+          </h1>
           <p>{t(expired ? 'collectionExpiredHint' : 'collectionProtectedHint')}</p>
           {!expired && (
             <form onSubmit={(event) => void unlock(event)}>
               {error && <FormError message={error} />}
               <PasswordField
-                id="collection-password"
+                id="share-password"
                 label={t('collectionSharePassword')}
                 autoComplete="current-password"
                 value={password}
@@ -88,13 +102,13 @@ export function RecipientCollectionGate({
                 aria-busy={busy || undefined}
               >
                 {busy && <LoadingMark size={18} />}
-                {t('collectionUnlock')}
+                {t(file ? 'fileUnlock' : 'collectionUnlock')}
               </ActionButton>
             </form>
           )}
         </section>
       </main>
-      <SiteFooter />
+      <SharedFooter />
     </div>
   );
 }

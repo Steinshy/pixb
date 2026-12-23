@@ -370,6 +370,16 @@ try {
         .status,
       200,
     );
+    assert.equal(
+      (
+        await fetch(`${url}/api/v1/medias/deleted`, {
+          method: 'DELETE',
+          headers: headers({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ ids: [String(fresh.id)] }),
+        })
+      ).status,
+      200,
+    );
     console.log(
       'PASS app upgrade keeps the database, volumes, keys, sessions, files, previews, links, API keys, and TUS progress',
     );

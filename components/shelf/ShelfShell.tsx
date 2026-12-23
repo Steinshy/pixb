@@ -21,11 +21,13 @@ export function ShelfShell({
   children,
   username,
   demo = false,
+  version,
 }: {
   children: React.ReactNode;
   username: string;
   /** A shared demo account: say so, and switch off signing out. */
   demo?: boolean;
+  version?: string;
 }) {
   const t = useTranslations('shelf'),
     path = usePathname();
@@ -77,7 +79,7 @@ export function ShelfShell({
           {children}
         </div>
       </main>
-      <SiteFooter className="shelf-footer" />
+      <SiteFooter className="shelf-footer" version={version} />
     </div>
   );
 }

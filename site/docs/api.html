@@ -413,6 +413,11 @@
                           "note": "Only shared files"
                         },
                         {
+                          "name": "deleted",
+                          "values": "true",
+                          "note": "Only deleted files, left out otherwise"
+                        },
+                        {
                           "name": "collection",
                           "values": "collection ID",
                           "note": "Owner collection ID"
@@ -423,6 +428,19 @@
                           "note": "Positive page only"
                         }
                       ],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "media-months",
+                      "method": "GET",
+                      "path": "/medias/months",
+                      "scope": "read",
+                      "group": "Library",
+                      "summary": "Count files per month; returns {months}, newest first",
+                      "anchor": "list-files",
+                      "query": [],
                       "body": [],
                       "multipart": [],
                       "example": null
@@ -462,9 +480,114 @@
                       "path": "/medias/:id",
                       "scope": "delete",
                       "group": "Library",
-                      "summary": "Delete for good",
+                      "summary": "Delete; the file can be restored for 30 days",
                       "anchor": "library",
                       "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "find-duplicates",
+                      "method": "POST",
+                      "path": "/medias/duplicates",
+                      "scope": "read",
+                      "group": "Library",
+                      "summary": "Check which files are already in the library; returns {matches}",
+                      "anchor": "library",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "files",
+                          "type": "object[]",
+                          "required": true,
+                          "note": "1 to 200 files: size in bytes, optional SHA-256 hash"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "restore-medias",
+                      "method": "POST",
+                      "path": "/medias/deleted",
+                      "scope": "delete",
+                      "group": "Library",
+                      "summary": "Restore deleted files; returns {count}",
+                      "anchor": "restore-deleted-files",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "ids",
+                          "type": "string[]",
+                          "required": true,
+                          "note": "1 to 200 IDs of deleted files"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "delete-medias-now",
+                      "method": "DELETE",
+                      "path": "/medias/deleted",
+                      "scope": "delete",
+                      "group": "Library",
+                      "summary": "Delete deleted files for good, now; returns {count}",
+                      "anchor": "restore-deleted-files",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "ids",
+                          "type": "string[]",
+                          "required": true,
+                          "note": "1 to 200 IDs of deleted files"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "prepare-download",
+                      "method": "POST",
+                      "path": "/medias/download",
+                      "scope": "read",
+                      "group": "Library",
+                      "summary": "Prepare a download of several files; returns {url}",
+                      "anchor": "download-several-files",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "ids",
+                          "type": "string[]",
+                          "required": true,
+                          "note": "1 to 10,000 file IDs"
+                        },
+                        {
+                          "name": "name",
+                          "type": "string",
+                          "required": false,
+                          "note": "Name of the ZIP"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "download-medias",
+                      "method": "GET",
+                      "path": "/medias/download",
+                      "scope": "read",
+                      "group": "Library",
+                      "summary": "Download the prepared files, as a ZIP when there are several",
+                      "anchor": "download-several-files",
+                      "query": [
+                        {
+                          "name": "ticket",
+                          "values": "text",
+                          "note": "Already in the url that POST returns"
+                        }
+                      ],
                       "body": [],
                       "multipart": [],
                       "example": null
@@ -506,6 +629,32 @@
                       "anchor": "sharing",
                       "query": [],
                       "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "update-media-share",
+                      "method": "PATCH",
+                      "path": "/medias/:id/share",
+                      "scope": "write",
+                      "group": "Sharing",
+                      "summary": "Change a shared file's password or expiry",
+                      "anchor": "sharing",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "password",
+                          "type": "string | null",
+                          "required": false,
+                          "note": "null removes it"
+                        },
+                        {
+                          "name": "expiresAt",
+                          "type": "string | null",
+                          "required": false,
+                          "note": "A future ISO 8601 date; null removes it"
+                        }
+                      ],
                       "multipart": [],
                       "example": null
                     },
@@ -602,6 +751,19 @@
                       "scope": "delete",
                       "group": "Collections",
                       "summary": "Remove the collection and memberships, preserving files",
+                      "anchor": "collections",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "download-collection",
+                      "method": "GET",
+                      "path": "/collections/:id/download",
+                      "scope": "read",
+                      "group": "Collections",
+                      "summary": "Download every file of a collection, as a ZIP when there are several",
                       "anchor": "collections",
                       "query": [],
                       "body": [],
@@ -1067,9 +1229,19 @@
                         <td>Only shared files</td>
                       </tr>
                       <tr>
+                        <td><code>deleted</code></td>
+                        <td><code>true</code></td>
+                        <td>Only deleted files, left out otherwise</td>
+                      </tr>
+                      <tr>
                         <td><code>collection</code></td>
                         <td>collection ID</td>
                         <td>Owner collection ID</td>
+                      </tr>
+                      <tr>
+                        <td><code>from</code></td>
+                        <td><code>2026-12</code></td>
+                        <td>Start at this month and go on in the chosen order</td>
                       </tr>
                       <tr>
                         <td><code>page</code></td>
@@ -1174,7 +1346,9 @@
                           <code>/medias<wbr />/<span class="param">:id</span></code>
                         </td>
                         <td><span class="scope-tag" data-scope="delete">delete</span></td>
-                        <td>Deletes it for good.</td>
+                        <td>
+                          Deletes it; <a href="#restore-deleted-files">restore it</a> for 30 days.
+                        </td>
                       </tr>
                     </tbody>
                     <tfoot>
@@ -1189,6 +1363,96 @@
                 </div>
                 <pre data-lang="json" data-title="PATCH request"><code>
                   { "name": "notes.txt", "favorite": true }
+                </code></pre>
+                <h3 id="restore-deleted-files">Restore deleted files</h3>
+                <p>
+                  <code>DELETE /medias/:id</code> hides the file everywhere, share links included,
+                  and keeps it for 30 days. It still counts towards storage until then. List deleted
+                  files with <code>GET /medias?deleted=true</code>.
+                </p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Endpoint</th>
+                        <th>Scope</th>
+                        <th>What it does</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="POST">POST</span>
+                          <code>/medias<wbr />/deleted</code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="delete">delete</span></td>
+                        <td>Restores the files, with their collections, favorites and links.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="DELETE">DELETE</span>
+                          <code>/medias<wbr />/deleted</code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="delete">delete</span></td>
+                        <td>Deletes them for good, now.</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          Both take 1 to 200 IDs of deleted files and return <code>{count}</code>;
+                          IDs of other files are ignored, and 404 means none matched.
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <pre data-lang="json" data-title="Request · POST /medias/deleted"><code>
+                  { "ids": ["12", "34"] }
+                </code></pre>
+                <h3 id="download-several-files">Download several files</h3>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Endpoint</th>
+                        <th>Scope</th>
+                        <th>What it does</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="POST">POST</span>
+                          <code>/medias<wbr />/download</code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
+                        <td>Prepares the files and returns <code>{url}</code>.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="GET">GET</span>
+                          <code>/medias<wbr />/download</code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
+                        <td>Downloads them from that <code>url</code>, with the same key.</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          <code>POST</code> takes 1 to 10,000 file IDs and an optional
+                          <code>name</code> for the ZIP. The <code>url</code> works for 10 minutes.
+                          One file downloads as itself; several come as a ZIP of the originals.
+                          Files that can’t be read are left out and counted in the
+                          <code>X-PixB-Missing-Files</code> header.
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <pre data-lang="json" data-title="Request · POST /medias/download"><code>
+                  { "ids": ["12", "34", "56"], "name": "Trips" }
                 </code></pre>
               </section>
               <section aria-labelledby="upload">
@@ -1416,12 +1680,28 @@
                         <td><span class="scope-tag" data-scope="delete">delete</span></td>
                         <td>Deletes it; files stay.</td>
                       </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="GET">GET</span>
+                          <code
+                            >/collections<wbr />/<span class="param">:id</span
+                            ><wbr />/download</code
+                          >
+                        </td>
+                        <td><span class="scope-tag" data-scope="read">read</span></td>
+                        <td>
+                          Downloads all its files, like
+                          <a href="#download-several-files">several files</a>.
+                        </td>
+                      </tr>
                     </tbody>
                     <tfoot>
                       <tr>
                         <td colspan="3">
                           <code>GET /collections</code> takes <code>q</code>, <code>order</code> and
                           <code>page</code>, like <a href="#list-files">List files</a>.
+                          <code>deletedFiles</code> counts your deleted files that can still be
+                          restored.
                         </td>
                       </tr>
                     </tfoot>
@@ -1434,7 +1714,8 @@
                     ],
                     "total": 1,
                     "page": 1,
-                    "hasMore": false
+                    "hasMore": false,
+                    "deletedFiles": 0
                   }
                 </code></pre>
                 <h3 id="collection-cover">Cover</h3>

@@ -460,6 +460,7 @@ describe('live storage usage and upload preflight', () => {
       'fetch',
       vi.fn(async (url: string, options?: RequestInit) => {
         if (url === '/api/v1/user') return response(user(quota(100)));
+        if (url === '/api/v1/medias/duplicates') return response({ matches: [null] });
         checks.push(JSON.parse(String(options?.body)));
         return response({ allowed: true });
       }),
@@ -545,7 +546,7 @@ describe('live storage usage and upload preflight', () => {
     vi.stubGlobal('fetch', fetcher);
     const view = render(<Tree initialQuota={quota(100, null)} />);
     await selectFile(view.container);
-    expect(fetcher.mock.calls.every((call: unknown[]) => call[0] === '/api/v1/user')).toBe(true);
+    expect(fetcher).not.toHaveBeenCalledWith('/api/v1/user/check_quota', expect.anything());
   });
 });
 
@@ -868,7 +869,7 @@ describe('upload edge cases', () => {
     const fetcher = vi.fn(async (url: string) =>
       url === '/api/v1/user/check_quota'
         ? response(
-            fetcher.mock.calls.length > 2
+            fetcher.mock.calls.filter(([called]) => called === url).length > 1
               ? { allowed: false, code: 'quota_exceeded' }
               : { allowed: true },
           )

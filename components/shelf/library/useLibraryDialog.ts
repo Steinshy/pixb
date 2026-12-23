@@ -1,4 +1,4 @@
-import { useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
+import { useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { LibraryCollection, LibraryFile } from '@/types/library';
@@ -8,11 +8,12 @@ import {
 } from '@/lib/config/library';
 import { shelfApi, ShelfApiError } from '../api';
 import type { useShelfUploads } from '../ShelfUploads';
+import { useDeletedFiles } from './useDeletedFiles';
 import type { ErrorText } from './useErrorText';
 
 type Uploads = ReturnType<typeof useShelfUploads>;
-export type LibraryAction =
-  'rename' | 'delete' | 'organize' | 'editCollection' | 'deleteCollection' | null;
+export type FileAction = 'rename' | 'organize' | 'share' | 'delete';
+export type LibraryAction = FileAction | 'editCollection' | 'deleteCollection' | null;
 
 // The rename, delete, organize and collection-edit dialog and what it does to the loaded files.
 export function useLibraryDialog({
@@ -50,6 +51,9 @@ export function useLibraryDialog({
 }) {
   const t = useTranslations('shelf');
   const router = useRouter();
+  const { change } = useDeletedFiles({ uploads, errorText });
+  // Everything this dialog deleted, across retries, so Undo brings all of it back.
+  const deleted = useRef<string[]>([]);
   const [membershipRevision, setMembershipRevision] = useState(0),
     [membershipPending, setMembershipPending] = useState<string | null>(null),
     [deletionTargets, setDeletionTargets] = useState<LibraryFile[]>([]),
@@ -67,7 +71,10 @@ export function useLibraryDialog({
   const targets =
     action === 'delete' ? deletionTargets.map((file) => file.id) : viewed ? [viewed.id] : selected;
   function openAction(next: LibraryAction) {
-    if (next === 'delete') setDeletionTargets(targetFiles);
+    if (next === 'delete') {
+      setDeletionTargets(targetFiles);
+      deleted.current = [];
+    }
     setActionError('');
     setCollectionName('');
     setName(next === 'editCollection' ? activeCollection?.name || '' : viewed?.name || '');
@@ -100,9 +107,9 @@ export function useLibraryDialog({
         if (!matchesResult(file)) uploads.refresh();
       }
       if (action === 'delete') {
-        const ids = [...targets];
-        for (const id of ids) {
+        for (const id of [...targets]) {
           await shelfApi(`/api/v1/medias/${id}`, { method: 'DELETE' });
+          deleted.current.push(id);
           setFiles((prev) => prev.filter((f) => f.id !== id));
           setDeletionTargets((prev) => prev.filter((file) => file.id !== id));
           setSelected((prev) => prev.filter((selectedId) => selectedId !== id));
@@ -111,7 +118,11 @@ export function useLibraryDialog({
         setViewed(null);
         setSelected([]);
         uploads.refresh();
-        uploads.notify(t('removed', { count: ids.length }));
+        const ids = deleted.current;
+        uploads.notify(t('removed', { count: ids.length }), 'success', undefined, {
+          label: t('undo'),
+          onPress: () => void change('restore', ids),
+        });
       }
       if (action === 'editCollection' && collectionId) {
         const { collection } = await shelfApi<{

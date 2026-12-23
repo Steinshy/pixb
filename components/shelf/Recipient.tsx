@@ -4,7 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { ArrowDownToLine, Maximize, Minimize } from 'lucide-react';
 import { ThemeToggle } from './AppearanceControls';
 import { Brand } from './Brand';
-import { SiteFooter } from './SiteFooter';
+import { SharedFooter } from './SharedFooter';
 import { FilePreview } from './FilePreview';
 import { RecipientImage, type MediaDimensions } from './RecipientImage';
 import type { LibraryFile } from '@/types/library';
@@ -103,7 +103,7 @@ function RecipientViewer({ file }: { file: LibraryFile }) {
           </a>
         </div>
       </main>
-      <SiteFooter />
+      <SharedFooter />
     </div>
   );
 }

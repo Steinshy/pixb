@@ -258,6 +258,9 @@
   color: var(--muted);
   overflow-wrap: anywhere;
 }
+.pixb-toast-action {
+  flex: none;
+}
 .pixb-toast-close {
   flex: 0 0 26px;
   height: 26px;

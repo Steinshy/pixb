@@ -9,6 +9,7 @@ export async function getPageMetadata(
     | 'favoritesTitle'
     | 'collectionsTitle'
     | 'collectionTitle'
+    | 'recentlyDeletedTitle'
     | 'settingsTitle'
     | 'loginTitle'
     | 'setupTitle'

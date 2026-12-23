@@ -8,8 +8,8 @@ vi.mock('@/lib/server/collectionShares', () => ({
   collectionUnlockCookieName: (uid: string) => `unlock-${uid}`,
 }));
 vi.mock('@/components/shelf/RecipientCollection', () => ({ RecipientCollection: () => null }));
-vi.mock('@/components/shelf/RecipientCollectionGate', () => ({
-  RecipientCollectionGate: () => null,
+vi.mock('@/components/shelf/RecipientGate', () => ({
+  RecipientGate: () => null,
 }));
 vi.mock('next/headers', () => ({
   cookies: async () => ({ get: () => undefined }),

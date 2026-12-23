@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { InitialLibraryData, LibraryFile, LibraryPage } from '@/types/library';
 import { shelfApi } from '../api';
 import type { useShelfUploads } from '../ShelfUploads';
+import { appendFiles, loadPages } from './libraryPages';
 import type { ErrorText } from './useErrorText';
 
 type Uploads = ReturnType<typeof useShelfUploads>;
@@ -9,6 +10,7 @@ type Uploads = ReturnType<typeof useShelfUploads>;
 // The loaded page of files with its filters, selection and open viewer.
 export function useLibraryFeed({
   favorites,
+  deleted = false,
   collectionId,
   initialData,
   hydrated,
@@ -16,6 +18,8 @@ export function useLibraryFeed({
   errorText,
 }: {
   favorites: boolean;
+  /** Recently deleted files instead of the library. */
+  deleted?: boolean;
   collectionId?: string;
   initialData?: InitialLibraryData;
   hydrated: boolean;
@@ -34,8 +38,27 @@ export function useLibraryFeed({
     [loading, setLoading] = useState(!initialData),
     [error, setError] = useState(''),
     [selected, setSelected] = useState<string[]>([]),
+    [start, setStart] = useState<{ filters: string; month: string } | null>(null),
     [viewed, setViewed] = useState<LibraryFile | null>(null);
+  const filters = new URLSearchParams({
+    q: search,
+    type,
+    order,
+    ...(favorites ? { favorite: 'true' } : {}),
+    ...(deleted ? { deleted: 'true' } : {}),
+    ...(sharedOnly ? { shared: 'true' } : {}),
+    ...(collectionId ? { collection: collectionId } : {}),
+  }).toString();
+  // A chosen month belongs to the filters it was chosen under: other results may not have it.
+  const month = start?.filters === filters ? start.month : null;
+  const address = useCallback(
+    (nextPage: number) =>
+      `/api/v1/medias?${filters}${month ? `&from=${month}` : ''}${nextPage > 1 ? `&page=${nextPage}` : ''}`,
+    [filters, month],
+  );
   const request = useRef(0);
+  // How far the list was loaded, and for which results.
+  const loaded = useRef({ address: address(1), pages: 1 });
   const initialRequest = useRef(Boolean(initialData) && hydrated);
   const initialRevalidation = useRef(Boolean(initialData) && !hydrated);
   const initialContext = useRef({ favorites, collectionId });
@@ -50,6 +73,7 @@ export function useLibraryFeed({
       type === 'all' &&
       order === 'newest' &&
       !sharedOnly &&
+      !month &&
       uploads.revision === 0 &&
       favorites === initialContext.current.favorites &&
       collectionId === initialContext.current.collectionId
@@ -64,24 +88,19 @@ export function useLibraryFeed({
       search ||
       type !== 'all' ||
       order !== 'newest' ||
-      sharedOnly
+      sharedOnly ||
+      month
     )
       setLoading(true);
     setError('');
     setSelected([]);
-    setPage(1);
-    const params = new URLSearchParams({
-      q: search,
-      type,
-      order,
-      ...(favorites ? { favorite: 'true' } : {}),
-      ...(sharedOnly ? { shared: 'true' } : {}),
-      ...(collectionId ? { collection: collectionId } : {}),
-    });
-    shelfApi<LibraryPage>(`/api/v1/medias?${params}`)
+    // A refresh of the same results keeps its length; other results start from their first page.
+    if (loaded.current.address !== address(1)) loaded.current = { address: address(1), pages: 1 };
+    loadPages(address, loaded.current.pages)
       .then((r) => {
         if (version === request.current) {
           setFiles(r.files);
+          setPage(r.page);
           setViewed((current) =>
             current ? (r.files.find((file) => file.id === current.id) ?? null) : null,
           );
@@ -106,25 +125,28 @@ export function useLibraryFeed({
     return () => {
       request.current++;
     };
-  }, [search, type, order, favorites, sharedOnly, collectionId, uploads.revision, errorText]);
+  }, [
+    address,
+    search,
+    type,
+    order,
+    month,
+    favorites,
+    sharedOnly,
+    collectionId,
+    uploads.revision,
+    errorText,
+  ]);
   async function loadMore() {
     setError('');
     setLoading(true);
     const version = request.current;
-    const params = new URLSearchParams({
-      q: search,
-      type,
-      order,
-      page: String(page + 1),
-      ...(favorites ? { favorite: 'true' } : {}),
-      ...(sharedOnly ? { shared: 'true' } : {}),
-      ...(collectionId ? { collection: collectionId } : {}),
-    });
     try {
-      const r = await shelfApi<LibraryPage>(`/api/v1/medias?${params}`);
+      const r = await shelfApi<LibraryPage>(address(page + 1));
       if (version === request.current) {
-        setFiles((prev) => [...prev, ...r.files.filter((f) => !prev.some((p) => p.id === f.id))]);
+        setFiles((prev) => appendFiles(prev, r.files));
         setPage(r.page);
+        loaded.current.pages = r.page;
         setMore(r.hasMore);
       }
     } catch (e) {
@@ -160,6 +182,9 @@ export function useLibraryFeed({
     setSharedOnly,
     order,
     setOrder,
+    filters,
+    month,
+    setMonth: (next: string | null) => setStart(next ? { filters, month: next } : null),
     total,
     more,
     loading,

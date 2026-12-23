@@ -8,12 +8,12 @@ import messages from '@/messages/en.json';
 const state = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: state.refresh }) }));
 vi.mock('@/components/shelf/AppearanceControls', () => ({ ThemeToggle: () => null }));
-import { RecipientCollectionGate } from '@/components/shelf/RecipientCollectionGate';
+import { RecipientGate } from '@/components/shelf/RecipientGate';
 
 function show(gateState: 'passwordRequired' | 'expired' = 'passwordRequired') {
   return render(
     <NextIntlClientProvider locale="en" messages={messages}>
-      <RecipientCollectionGate state={gateState} uid="abcdefghijklmnopqrstuv" />
+      <RecipientGate kind="collection" state={gateState} uid="abcdefghijklmnopqrstuv" />
     </NextIntlClientProvider>,
   );
 }

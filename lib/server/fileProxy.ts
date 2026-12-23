@@ -18,6 +18,23 @@ import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
 // from an image browsers can't display (HEIC), or for a video its playable copy once made, else
 // the original. Anything else has no preview.
 export type FileVariant = 'original' | 'thumb' | 'cover' | 'preview';
+/** A stored file's path, refused when it leads outside the media folder. */
+export async function mediaFilePath(file: string): Promise<string> {
+  const base = path.resolve(await getMediaStorageDir());
+  const relative = path.relative(base, path.resolve(file));
+  if (
+    !relative ||
+    relative === '..' ||
+    relative.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relative)
+  )
+    throw new Error('Invalid file path');
+  return file;
+}
+function disposition(type: 'inline' | 'attachment', filename: string): string {
+  return `${type}; filename*=UTF-8''${encodeURIComponent(filename.replace(/[\r\n]/g, ''))}`;
+}
+export const attachmentHeader = (filename: string) => disposition('attachment', filename);
 export async function serveFile({
   virtualPath,
   variant,
@@ -42,10 +59,11 @@ export async function serveFile({
   const uid = mediaUidFromPath(virtualPath);
   if (!uid) return new Response(null, { status: 404 });
   const media = await prisma.media.findFirst({ where: { uid } });
-  if (
-    !media ||
-    !(authorize ? await authorize(media) : (await authorizeMediaRequestAccess(media, request)).ok)
-  )
+  if (!media) return new Response(null, { status: 404 });
+  // Only its owner still sees a deleted file, to decide what to restore. No link opens it.
+  const access = authorize ? null : await authorizeMediaRequestAccess(media, request);
+  const allowed = access ? access.ok : await authorize!(media);
+  if (!allowed || (media.deleted_at && !(access?.ok && access.owns)))
     return new Response(null, { status: 404 });
   let file = media.file_data,
     mime = media.mime_type;
@@ -53,15 +71,7 @@ export async function serveFile({
   const video = variant === 'preview' && mime.startsWith('video/');
   if (variant === 'preview' && !pdf && !video && !needsBrowserPreview(mime))
     return new Response(null, { status: 404 });
-  const base = path.resolve(await getMediaStorageDir());
-  const relative = path.relative(base, path.resolve(file));
-  if (
-    !relative ||
-    relative === '..' ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative)
-  )
-    throw new Error('Invalid file path');
+  await mediaFilePath(file);
   // What a video's preview is, for the viewer: `ready` (the copy), `pending` (being made), or
   // `original` (plays as it is, or could not be converted).
   let playback: { state: 'ready' | 'pending' | 'original'; progress?: number | null } | null = null;
@@ -104,10 +114,9 @@ export async function serveFile({
       (mime.startsWith('image/') && mime !== 'image/svg+xml') ||
       mime.startsWith('video/') ||
       mime.startsWith('audio/'));
-  const filename = encodeURIComponent(media.filename.replace(/[\r\n]/g, ''));
   const headers = new Headers({
     'Content-Type': mime,
-    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${filename}`,
+    'Content-Disposition': disposition(inline ? 'inline' : 'attachment', media.filename),
     'Content-Length': String(info.size),
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',

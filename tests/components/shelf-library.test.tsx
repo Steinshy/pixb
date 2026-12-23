@@ -51,9 +51,12 @@ const file: LibraryFile = {
   mime: 'image/png',
   size: '100',
   createdAt: '2026-01-01',
+  timelineAt: '2026-01-01T00:00:00.000Z',
   kind: 'image',
   favorite: false,
   shared: false,
+  passwordProtected: false,
+  expiresAt: null,
   collections: [],
   links: {
     original: '/raw/id',
@@ -133,7 +136,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('new library interactions', () => {
-  it.each([0, 40])('reconciles the viewer after refreshing loaded file %s', async (index) => {
+  it.each([
+    [0, true],
+    [40, true],
+    [40, false],
+  ])('reconciles the viewer after refreshing file %s (still there: %s)', async (index, kept) => {
     const files = Array.from({ length: 41 }, (_, position) => ({
       ...file,
       id: String(position + 1),
@@ -161,9 +168,14 @@ describe('new library interactions', () => {
     state.revision++;
     rerender(tree({ initialData }));
     expect(screen.getByRole('dialog', { name: files[index].name })).toBeInTheDocument();
-    await act(async () => resolveRefresh(firstPage));
-    if (index === 0) {
-      expect(screen.getByRole('dialog', { name: files[index].name })).toHaveTextContent('1/40');
+    await act(async () =>
+      resolveRefresh(kept ? firstPage : { ...firstPage, total: 40, hasMore: false }),
+    );
+    if (kept) {
+      // The refresh keeps every page that was loaded, not only the first one.
+      expect(screen.getByRole('dialog', { name: files[index].name })).toHaveTextContent(
+        `${index + 1}/41`,
+      );
     } else {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     }
@@ -412,7 +424,20 @@ describe('new library interactions', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Delete these files?' });
     expect(state.api.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
-    await waitFor(() => expect(state.notify).toHaveBeenCalledWith('2 files deleted'));
+    await waitFor(() =>
+      expect(state.notify).toHaveBeenCalledWith('2 files deleted', 'success', undefined, {
+        label: 'Undo',
+        onPress: expect.any(Function),
+      }),
+    );
+    state.api.mockResolvedValueOnce({ count: 2 });
+    await act(async () => state.notify.mock.lastCall![3].onPress());
+    expect(state.api).toHaveBeenCalledWith('/api/v1/medias/deleted', {
+      method: 'POST',
+      body: JSON.stringify({ ids: ['1', '2'] }),
+    });
+    expect(state.notify).toHaveBeenLastCalledWith('2 files restored');
+    expect(state.refresh).toHaveBeenCalledTimes(2);
   });
   it.each(['favorites', 'shared'] as const)(
     'keeps drag and drop visible in empty %s results',
@@ -461,7 +486,7 @@ describe('new library interactions', () => {
     fireEvent.click(await screen.findByRole('button', { name: messages.shelf.loadMore }));
     await waitFor(() =>
       expect(state.api).toHaveBeenCalledWith(
-        expect.stringMatching(/type=image.*page=2.*shared=true/),
+        expect.stringMatching(/type=image.*shared=true.*page=2/),
       ),
     );
     expect(screen.getByRole('button', { name: 'Shared' })).toHaveAttribute('aria-pressed', 'true');

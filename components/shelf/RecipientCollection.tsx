@@ -11,10 +11,11 @@ import { ActionButton } from '@/components/ui/ShelfButtons';
 import { MotionGrid } from '@/components/ui/MotionGrid';
 import { Brand } from './Brand';
 import { ThemeToggle } from './AppearanceControls';
-import { SiteFooter } from './SiteFooter';
+import { SharedFooter } from './SharedFooter';
 import { LibraryEmptyState } from './LibraryEmptyState';
 import { MediaCard } from './MediaCard';
 import { DesktopMediaViewer } from './ViewerMedia';
+import { RecipientDownloadAll } from './RecipientDownloadAll';
 import { MobileLibraryViewer } from './MobileLibraryViewer';
 
 type ItemsResponse = {
@@ -108,6 +109,7 @@ export function RecipientCollection({ collection }: { collection: PublicCollecti
             <p className="recipient-collection-description">{collection.description}</p>
           )}
           {count > 0 && <p>{t('collectionFileCount', { count })}</p>}
+          {count > 0 && collection.allowDownload && <RecipientDownloadAll uid={collection.uid} />}
         </section>
         {files.length ? (
           <MotionGrid
@@ -140,7 +142,7 @@ export function RecipientCollection({ collection }: { collection: PublicCollecti
           </div>
         )}
       </main>
-      <SiteFooter />
+      <SharedFooter />
       {file &&
         selected !== null &&
         (mobile ? (

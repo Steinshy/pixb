@@ -117,4 +117,4 @@ export { Checkbox, Slider } from './PrimitiveChecks';
 export { Modal, ModalContent } from './PrimitiveModal';
 export { ModalBody, ModalFooter, ModalHeader } from './PrimitiveModalParts';
 export { addToast, ToastProvider } from './PrimitiveToast';
-export type { ToastColor } from './primitiveToastTypes';
+export type { ToastAction, ToastColor } from './primitiveToastTypes';

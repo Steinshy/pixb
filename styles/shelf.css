@@ -342,9 +342,11 @@
   color: var(--faint, #abb49a);
 }
 .picture {
+  /* Tiles far from the view are neither drawn nor animated until they come near. */
+  content-visibility: auto;
   position: relative;
   background: var(--panel, #e5e6df);
-  animation: arrive 0.6s both;
+  animation: arrive 0.6s backwards;
 }
 .picture-open {
   width: 100%;
@@ -446,11 +448,6 @@ footer {
   border-top: 1px solid var(--border, #e7e7df);
   color: var(--faint, #a5a798);
   font-size: var(--text-small);
-}
-footer > span:first-child {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 .empty {
   padding: 70px 20px;
@@ -894,11 +891,6 @@ footer > span:first-child {
     font-size: var(--text-small);
     align-items: flex-start;
     margin-top: 28px;
-  }
-  footer > span:last-child {
-    max-width: 150px;
-    text-align: right;
-    line-height: 1.7;
   }
   .modal-backdrop {
     padding: 12px;

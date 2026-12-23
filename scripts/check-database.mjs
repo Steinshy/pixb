@@ -250,28 +250,39 @@ try {
   const queries = [
     [
       'library',
-      'WHERE user_id = 105 ORDER BY timeline_at DESC, id DESC LIMIT 40',
+      'WHERE user_id = 105 AND deleted_at IS NULL ORDER BY timeline_at DESC, id DESC LIMIT 40',
       'medias_user_id_timeline_at_id_idx',
     ],
     [
       'oldest',
-      'WHERE user_id = 105 ORDER BY timeline_at ASC, id ASC LIMIT 40',
+      'WHERE user_id = 105 AND deleted_at IS NULL ORDER BY timeline_at ASC, id ASC LIMIT 40',
       'medias_user_id_timeline_at_id_idx',
     ],
     [
       'favorites',
-      'WHERE user_id = 105 AND is_favorite = true ORDER BY timeline_at DESC, id DESC LIMIT 40',
+      'WHERE user_id = 105 AND deleted_at IS NULL AND is_favorite = true ORDER BY timeline_at DESC, id DESC LIMIT 40',
       'medias_user_id_is_favorite_timeline_at_id_idx',
     ],
     [
       'shared',
-      'WHERE user_id = 105 AND is_shared = true ORDER BY timeline_at DESC, id DESC LIMIT 40',
+      'WHERE user_id = 105 AND deleted_at IS NULL AND is_shared = true ORDER BY timeline_at DESC, id DESC LIMIT 40',
       'medias_user_id_is_shared_timeline_at_id_idx',
     ],
     [
       'search',
-      "WHERE user_id = 105 AND filename ILIKE '%rare-sunset%' ORDER BY timeline_at DESC, id DESC LIMIT 40",
+      "WHERE user_id = 105 AND deleted_at IS NULL AND filename ILIKE '%rare-sunset%' ORDER BY timeline_at DESC, id DESC LIMIT 40",
       'medias_filename_idx',
+    ],
+    [
+      'duplicates',
+      `WHERE user_id = 105 AND deleted_at IS NULL AND size IN (987654321, 987654322) AND content_hash IN ('${'a'.repeat(64)}')`,
+      'medias_user_id_size_content_hash_idx',
+    ],
+    ['deleted', 'WHERE user_id = 105 AND deleted_at IS NOT NULL', 'medias_deleted_idx'],
+    [
+      'expired',
+      "WHERE deleted_at < now() - interval '30 days' AND deleted_at IS NOT NULL ORDER BY id LIMIT 100",
+      'medias_deleted_idx',
     ],
   ];
   for (const [name, query, index] of queries) {
@@ -284,6 +295,25 @@ try {
     );
     console.log(`PASS ${name}: ${index}`);
   }
+  // The month menu counts a whole library, here one of 100,000 files.
+  const largest = await prisma.$queryRawUnsafe(
+    'SELECT user_id, count(*)::int AS files FROM medias GROUP BY user_id ORDER BY files DESC LIMIT 1',
+  );
+  const started = performance.now();
+  const months = await prisma.media.groupBy({
+    by: ['timeline_month'],
+    where: { deleted_at: null },
+    _count: { _all: true },
+  });
+  const elapsed = Math.round(performance.now() - started);
+  assert.equal(
+    months.reduce((sum, month) => sum + month._count._all, 0),
+    100001,
+  );
+  assert.ok(elapsed < 1000, `Counting months took ${elapsed} ms`);
+  console.log(
+    `PASS months of 100,001 files in ${elapsed} ms (largest library ${largest[0].files})`,
+  );
   const checksums = loadMigrations();
   const client = { query: async (sql) => ({ rows: await prisma.$queryRawUnsafe(sql) }) };
   await assertMigrationState(client, [...checksums.keys()], checksums);

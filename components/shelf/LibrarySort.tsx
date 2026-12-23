@@ -2,9 +2,9 @@
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { MenuContent } from '@/components/ui/MenuContent';
-import { CalendarArrowDown, CalendarArrowUp, Check, ChevronDown } from 'lucide-react';
+import { CalendarArrowDown, CalendarArrowUp, Check } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useRef } from 'react';
+import { LibraryMenuTrigger } from './library/LibraryMenuTrigger';
 
 const sortIcons = { newest: CalendarArrowDown, oldest: CalendarArrowUp } as const;
 
@@ -18,40 +18,17 @@ export function LibrarySort({
   scope?: 'files' | 'collections';
 }) {
   const t = useTranslations('shelf');
-  const face = useRef<HTMLSpanElement>(null);
   const label = (order: 'newest' | 'oldest') => t(order === 'newest' ? 'latest' : 'oldest');
-  const SelectedIcon = sortIcons[value];
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
-        <button
-          type="button"
-          className="library-sort-trigger"
+        <LibraryMenuTrigger
+          icon={sortIcons[value]}
+          label={label(value)}
           aria-label={t(scope === 'collections' ? 'sortCollectionsWithValue' : 'sortWithValue', {
             value: label(value),
           })}
-          onPointerDown={(event) => {
-            if (
-              event.button !== 0 ||
-              window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-            )
-              return;
-            face.current?.animate?.(
-              [
-                { transform: 'translateY(0)', easing: 'ease-out' },
-                { transform: 'translateY(1px)', offset: 0.3, easing: 'ease-out' },
-                { transform: 'translateY(0)' },
-              ],
-              { duration: 180 },
-            );
-          }}
-        >
-          <span className="library-sort-face" ref={face}>
-            <SelectedIcon size={15} aria-hidden="true" />
-            <span>{label(value)}</span>
-            <ChevronDown className="library-sort-chevron" size={14} aria-hidden="true" />
-          </span>
-        </button>
+        />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <MenuContent

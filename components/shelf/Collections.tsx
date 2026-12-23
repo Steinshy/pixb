@@ -10,6 +10,7 @@ import { Link2, Plus } from 'lucide-react';
 import { shelfApi, ShelfApiError } from './api';
 import { Dialog } from './Dialog';
 import { Button, Input } from '@/components/ui/primitives';
+import { RecentlyDeletedLink } from './library/RecentlyDeletedLink';
 import { LibraryEmptyState } from './LibraryEmptyState';
 import { LibrarySearch } from './LibrarySearch';
 import { LibrarySort } from './LibrarySort';
@@ -65,10 +66,13 @@ export function Collections({ initialCollections }: { initialCollections?: Colle
           <h1>{t('collections')}</h1>
           <p>{t('collectionsIntro')}</p>
         </div>
-        <ActionButton primary className="new-collection-button" onClick={() => setOpen(true)}>
-          <Plus size={16} aria-hidden="true" />
-          <span>{t('newCollection')}</span>
-        </ActionButton>
+        <div className="collections-intro-actions">
+          <RecentlyDeletedLink count={pages.deletedFiles} />
+          <ActionButton primary className="new-collection-button" onClick={() => setOpen(true)}>
+            <Plus size={16} aria-hidden="true" />
+            <span>{t('newCollection')}</span>
+          </ActionButton>
+        </div>
       </section>
       <div className="library-heading collection-controls">
         <LibrarySearch scope="collections" value={query} onChange={setQuery} />

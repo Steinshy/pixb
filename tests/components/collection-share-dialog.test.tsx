@@ -203,7 +203,7 @@ it('rejects an expiration that becomes invalid while the settings stay open', as
   const renderForm = (expiresAt: string) => (
     <NextIntlClientProvider locale="en" messages={messages}>
       <CollectionShareSettingsForm
-        collection={{ ...sharedCollection, expiresAt }}
+        settings={{ ...sharedCollection, expiresAt }}
         busy={false}
         onSave={onSave}
         onClose={vi.fn()}

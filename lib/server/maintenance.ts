@@ -1,9 +1,11 @@
 import { getDatabasePool, prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/server/logger';
 import { readCaptureDate } from '@/lib/server/medias/captureDate';
+import { fillContentHashes } from '@/lib/server/medias/contentHash';
 import { readMediaSize } from '@/lib/server/medias/dimensions';
 import { needsPlaybackCopy } from '@/lib/server/medias/playback';
 import { rebuildUserCache } from '@/lib/server/medias/cache';
+import { removeExpiredFiles } from '@/lib/server/deletedFiles';
 import { scanOrphanFiles } from '@/lib/server/orphanFiles';
 import { cleanupStaleTusUploads } from '@/lib/server/tusStorage';
 
@@ -11,7 +13,13 @@ const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 // Two-key advisory locks have a separate namespace from the per-user bigint locks.
 const LOCK_KEYS = [1_347_095_106, 1];
-const intervals = { cleanup: HOUR, usage: DAY, orphans: DAY, fileDetails: HOUR } as const;
+const intervals = {
+  cleanup: HOUR,
+  usage: DAY,
+  orphans: DAY,
+  fileDetails: HOUR,
+  contents: HOUR,
+} as const;
 type Job = keyof typeof intervals;
 type MaintenanceResult = {
   status: 'completed' | 'busy' | 'disabled';
@@ -35,6 +43,8 @@ async function cleanup() {
     prisma.authChallenge.deleteMany({ where: { expires_at: { lt: now } } }),
     prisma.passwordReset.deleteMany({ where: { expires_at: { lt: now } } }),
   ]);
+  const files = await removeExpiredFiles(() => state.stopping);
+  if (files) logger.info({ files }, 'Files deleted long ago removed for good');
   const uploads = await cleanupStaleTusUploads();
   if (uploads === null) {
     logger.info('Temporary upload cleanup deferred while uploads are active; retrying next poll');
@@ -168,6 +178,11 @@ async function execute(force: boolean): Promise<MaintenanceResult> {
         assertLock();
         if (job === 'cleanup') {
           if (!(await cleanup())) {
+            result.failed.push(job);
+            continue;
+          }
+        } else if (job === 'contents') {
+          if (!(await fillContentHashes(() => state.stopping, assertLock))) {
             result.failed.push(job);
             continue;
           }

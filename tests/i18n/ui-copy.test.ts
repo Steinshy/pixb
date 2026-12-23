@@ -46,7 +46,10 @@ describe.each([
     expect(t('selectionFiles', { count: 2 })).toContain(`2 ${plural}`);
     expect(t('deleteFiles', { count: 1 })).not.toBe(t('deleteFiles', { count: 2 }));
     expect(t('removed', { count: 2 })).toContain(`2 ${plural}`);
-    expect(t('deleteWarning')).toMatch(/share links|liens de partage/);
+    const warning = t('deleteWarning', { count: 2, days: 30 });
+    expect(warning).toMatch(/share links|liens de partage/i);
+    expect(warning).toContain(t('recentlyDeleted'));
+    expect(warning).toContain('30');
   });
   it('names the target of destructive settings actions and uses the real collection action label', () => {
     for (const key of ['keyWarning', 'sessionWarning', 'deleteUserWarning'] as const)

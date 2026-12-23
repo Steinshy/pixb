@@ -1,6 +1,5 @@
 import crypto from 'node:crypto';
 import type { Media, Prisma } from '@prisma/client';
-import { hashPassword, verifyPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { shareLinksOpen } from '@/lib/server/demo';
 import { IMAGE_MEDIA_WHERE, LibraryError } from '@/lib/server/library';
@@ -11,108 +10,33 @@ import {
   mediaDimensions,
 } from '@/lib/server/serializers/library';
 import { mediaUrlExtension } from '@/lib/server/medias/urls';
+import { parseShareSettings } from '@/lib/server/shareSettings';
+import {
+  cookieFromRequest,
+  createUnlockToken,
+  gateState,
+  unlockShare,
+  type ShareGate,
+  type UnlockResult,
+} from '@/lib/server/shareUnlock';
 import type { PublicCollection, PublicCollectionFile } from '@/types/library';
 
 export const PUBLIC_COLLECTION_PAGE_SIZE = 30;
 export const COLLECTION_UNLOCK_COOKIE_PREFIX = 'pixb_collection_unlock_';
-const COLLECTION_UNLOCK_TOKEN_VERSION = 'v2';
-const COLLECTION_PASSWORD_MAX_LENGTH = 128;
 
 export type PublicCollectionAccess =
   | { state: 'available'; collection: PublicCollection }
   | { state: 'passwordRequired' }
   | { state: 'expired' };
 
-export type CollectionUnlockResult =
-  | { state: 'unlocked'; token: string; expiresAt: Date }
-  | { state: 'invalid' }
-  | { state: 'expired' }
-  | { state: 'notFound' };
-
-type CollectionShareGate = {
-  id: bigint;
-  uid: string;
-  allow_download: boolean;
-  password_digest: string | null;
-  expires_at: Date | null;
-};
-
-function unlockSecret(): string {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) throw new Error('JWT_SECRET is required for collection unlock cookies');
-  return secret;
-}
-
 export function collectionUnlockCookieName(uid: string): string {
   return `${COLLECTION_UNLOCK_COOKIE_PREFIX}${uid}`;
 }
 
-export function collectionUnlockTokenFromRequest(request: Request, uid: string): string | null {
-  const name = collectionUnlockCookieName(uid);
-  const cookie = request.headers.get('cookie');
-  if (!cookie) return null;
-  for (const part of cookie.split(';')) {
-    const [rawName, ...rawValue] = part.trim().split('=');
-    if (rawName !== name) continue;
-    try {
-      return decodeURIComponent(rawValue.join('='));
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
+export const collectionUnlockTokenFromRequest = (request: Request, uid: string) =>
+  cookieFromRequest(request, collectionUnlockCookieName(uid));
 
-// An unlock is bound to the stored password hash. Every new password (even the same one) gets a
-// fresh bcrypt salt, so changing or removing it retires earlier unlocks with nothing to remember.
-function unlockSignature(uid: string, passwordDigest: string, expiresAtSeconds: number): string {
-  return crypto
-    .createHmac('sha256', unlockSecret())
-    .update(`${COLLECTION_UNLOCK_TOKEN_VERSION}.${uid}.${passwordDigest}.${expiresAtSeconds}`)
-    .digest('base64url');
-}
-
-export function createCollectionUnlockToken(
-  uid: string,
-  passwordDigest: string,
-  expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-): string {
-  const expiresAtSeconds = Math.floor(expiresAt.getTime() / 1000);
-  return `${COLLECTION_UNLOCK_TOKEN_VERSION}.${expiresAtSeconds}.${unlockSignature(
-    uid,
-    passwordDigest,
-    expiresAtSeconds,
-  )}`;
-}
-
-function hasValidCollectionUnlock(
-  uid: string,
-  passwordDigest: string,
-  token?: string | null,
-): boolean {
-  if (!token) return false;
-  const [tokenVersion, rawExpiration, signature, ...rest] = token.split('.');
-  if (
-    rest.length ||
-    tokenVersion !== COLLECTION_UNLOCK_TOKEN_VERSION ||
-    !/^\d+$/.test(rawExpiration)
-  )
-    return false;
-  const expiresAtSeconds = Number(rawExpiration);
-  if (!Number.isSafeInteger(expiresAtSeconds) || expiresAtSeconds <= Math.floor(Date.now() / 1000))
-    return false;
-  const expected = unlockSignature(uid, passwordDigest, expiresAtSeconds);
-  const actualBuffer = Buffer.from(signature ?? '');
-  const expectedBuffer = Buffer.from(expected);
-  return (
-    actualBuffer.length === expectedBuffer.length &&
-    crypto.timingSafeEqual(actualBuffer, expectedBuffer)
-  );
-}
-
-function isExpired(expiresAt: Date | null, now = new Date()): boolean {
-  return Boolean(expiresAt && expiresAt.getTime() <= now.getTime());
-}
+export const createCollectionUnlockToken = createUnlockToken;
 
 // Visitors see the owner's order: newest first on the timeline (capture date, else upload),
 // media id breaking ties (as in listLibrary).
@@ -185,31 +109,11 @@ export async function updateCollectionShare(
   },
 ) {
   const hasDownloads = Object.hasOwn(input, 'allowDownload');
-  const hasExpiration = Object.hasOwn(input, 'expiresAt');
-  const hasPassword = Object.hasOwn(input, 'password');
-  if (!hasDownloads && !hasExpiration && !hasPassword) throw new LibraryError('invalidInput', 422);
   if (hasDownloads && typeof input.allowDownload !== 'boolean')
     throw new LibraryError('invalidInput', 422);
-  let expiresAt: Date | null | undefined;
-  if (hasExpiration) {
-    if (input.expiresAt === null) expiresAt = null;
-    else if (typeof input.expiresAt === 'string') {
-      expiresAt = new Date(input.expiresAt);
-      if (!Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now())
-        throw new LibraryError('invalidInput', 422);
-    } else throw new LibraryError('invalidInput', 422);
-  }
-  let passwordDigest: string | null | undefined;
-  if (hasPassword) {
-    if (input.password === null) passwordDigest = null;
-    else if (
-      typeof input.password === 'string' &&
-      input.password.length > 0 &&
-      input.password.length <= COLLECTION_PASSWORD_MAX_LENGTH
-    )
-      passwordDigest = await hashPassword(input.password, 10);
-    else throw new LibraryError('invalidInput', 422);
-  }
+  const { expiresAt, passwordDigest } = await parseShareSettings(input);
+  if (!hasDownloads && expiresAt === undefined && passwordDigest === undefined)
+    throw new LibraryError('invalidInput', 422);
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(${userId})`;
     const collection = await tx.collection.findFirst({
@@ -222,8 +126,8 @@ export async function updateCollectionShare(
       where: { collection_id: collectionId },
       data: {
         ...(hasDownloads ? { allow_download: input.allowDownload as boolean } : {}),
-        ...(hasExpiration ? { expires_at: expiresAt } : {}),
-        ...(hasPassword ? { password_digest: passwordDigest } : {}),
+        ...(expiresAt === undefined ? {} : { expires_at: expiresAt }),
+        ...(passwordDigest === undefined ? {} : { password_digest: passwordDigest }),
       },
     });
   });
@@ -274,6 +178,7 @@ async function chosenCover(collectionId: bigint, mediaId: bigint | null): Promis
     where: { collection_id_media_id: { collection_id: collectionId, media_id: mediaId } },
     include: { media: true },
   });
+  if (member?.media.deleted_at) return null;
   const kind = member && fileKind(member.media.mime_type);
   return kind === 'image' || kind === 'video' ? member!.media : null;
 }
@@ -281,7 +186,10 @@ async function chosenCover(collectionId: bigint, mediaId: bigint | null): Promis
 // Without a chosen cover, a pasted link still embeds real media: the newest picture, else the
 // newest video, in the same newest-first order the owner and visitors see.
 async function newestVisual(collectionId: bigint): Promise<Media | null> {
-  const inCollection = { collections: { some: { collection_id: collectionId } } };
+  const inCollection = {
+    collections: { some: { collection_id: collectionId } },
+    deleted_at: null,
+  };
   const newest = [{ timeline_at: 'desc' as const }, { id: 'desc' as const }];
   return (
     (await prisma.media.findFirst({
@@ -301,17 +209,11 @@ function coverImage(file: PublicCollectionFile): string | null {
   return file.kind === 'video' ? file.links.poster : (file.links.preview ?? file.links.original);
 }
 
-async function findCollectionShareGate(uid: string): Promise<CollectionShareGate | null> {
+async function findCollectionShareGate(uid: string): Promise<ShareGate | null> {
   if (!/^[A-Za-z0-9_-]{22}$/.test(uid) || !(await shareLinksOpen())) return null;
   return prisma.collectionShare.findUnique({
     where: { uid },
-    select: {
-      id: true,
-      uid: true,
-      allow_download: true,
-      password_digest: true,
-      expires_at: true,
-    },
+    select: { uid: true, password_digest: true, expires_at: true },
   });
 }
 
@@ -324,22 +226,19 @@ export async function getPublicCollectionAccess(
   if (!/^[A-Za-z0-9_-]{22}$/.test(uid) || cursor === undefined) return null;
   const gate = await findCollectionShareGate(uid);
   if (!gate) return null;
-  if (isExpired(gate.expires_at)) return { state: 'expired' };
-  if (
-    gate.password_digest &&
-    !hasValidCollectionUnlock(gate.uid, gate.password_digest, unlockToken)
-  )
-    return { state: 'passwordRequired' };
+  const before = gateState(gate, unlockToken);
+  if (before !== 'open') return { state: before };
   const share = await prisma.collectionShare.findUnique({
     where: { uid },
     include: {
       collection: {
         include: {
-          _count: { select: { medias: true } },
+          _count: { select: { medias: { where: { media: { deleted_at: null } } } } },
           medias: {
-            ...(cursor
-              ? {
-                  where: {
+            where: {
+              media: { deleted_at: null },
+              ...(cursor
+                ? {
                     OR: [
                       { media: { timeline_at: { lt: cursor.timelineAt } } },
                       {
@@ -347,9 +246,9 @@ export async function getPublicCollectionAccess(
                         media_id: { lt: cursor.mediaId },
                       },
                     ],
-                  },
-                }
-              : {}),
+                  }
+                : {}),
+            },
             orderBy: [{ media: { timeline_at: 'desc' } }, { media_id: 'desc' }],
             take: PUBLIC_COLLECTION_PAGE_SIZE + 1,
             include: { media: true },
@@ -359,12 +258,9 @@ export async function getPublicCollectionAccess(
     },
   });
   if (!share) return null;
-  if (isExpired(share.expires_at)) return { state: 'expired' };
-  if (
-    share.password_digest &&
-    !hasValidCollectionUnlock(share.uid, share.password_digest, unlockToken)
-  )
-    return { state: 'passwordRequired' };
+  // Checked again: the owner may have changed it meanwhile.
+  const now = gateState(share, unlockToken);
+  if (now !== 'open') return { state: now };
   const count = share.collection._count.medias;
   const hasMore = share.collection.medias.length > PUBLIC_COLLECTION_PAGE_SIZE;
   const medias = share.collection.medias.slice(0, PUBLIC_COLLECTION_PAGE_SIZE);
@@ -391,6 +287,24 @@ export async function getPublicCollectionAccess(
   };
 }
 
+/** The collection behind a link whose files this visitor may download now, else null. */
+export async function getCollectionDownload(
+  uid: string,
+  unlockToken?: string | null,
+): Promise<{ collectionId: bigint; userId: bigint; name: string } | null> {
+  if (!/^[A-Za-z0-9_-]{22}$/.test(uid) || !(await shareLinksOpen())) return null;
+  const share = await prisma.collectionShare.findUnique({
+    where: { uid },
+    include: { collection: { select: { name: true } } },
+  });
+  if (!share?.allow_download || gateState(share, unlockToken) !== 'open') return null;
+  return {
+    collectionId: share.collection_id,
+    userId: share.user_id,
+    name: share.collection.name,
+  };
+}
+
 export async function getPublicCollection(
   uid: string,
   cursorInput?: string | null,
@@ -400,28 +314,8 @@ export async function getPublicCollection(
   return access?.state === 'available' ? access.collection : null;
 }
 
-export async function unlockCollection(
-  uid: string,
-  password: unknown,
-): Promise<CollectionUnlockResult> {
-  if (
-    typeof password !== 'string' ||
-    password.length < 1 ||
-    password.length > COLLECTION_PASSWORD_MAX_LENGTH
-  )
-    return { state: 'invalid' };
-  const gate = await findCollectionShareGate(uid);
-  if (!gate) return { state: 'notFound' };
-  if (isExpired(gate.expires_at)) return { state: 'expired' };
-  if (!gate.password_digest || !(await verifyPassword(password, gate.password_digest)))
-    return { state: 'invalid' };
-  const maximum = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  const expiresAt = gate.expires_at && gate.expires_at < maximum ? gate.expires_at : maximum;
-  return {
-    state: 'unlocked',
-    token: createCollectionUnlockToken(gate.uid, gate.password_digest, expiresAt),
-    expiresAt,
-  };
+export function unlockCollection(uid: string, password: unknown): Promise<UnlockResult> {
+  return unlockShare(password, () => findCollectionShareGate(uid));
 }
 
 export async function canAccessCollectionMedia(
@@ -440,17 +334,7 @@ export async function canAccessCollectionMedia(
         medias: { some: { media_id: media.id, user_id: media.user_id } },
       },
     },
-    select: {
-      id: true,
-      uid: true,
-      allow_download: true,
-      password_digest: true,
-      expires_at: true,
-    },
+    select: { uid: true, password_digest: true, expires_at: true },
   });
-  if (!share || isExpired(share.expires_at)) return false;
-  return (
-    !share.password_digest ||
-    hasValidCollectionUnlock(share.uid, share.password_digest, unlockToken)
-  );
+  return Boolean(share && gateState(share, unlockToken) === 'open');
 }

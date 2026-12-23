@@ -40,10 +40,13 @@ export function libraryFile(
     mime: media.mime_type,
     size: media.size.toString(),
     createdAt: media.created_at.toISOString(),
+    timelineAt: media.timeline_at.toISOString(),
     kind,
     dimensions: mediaDimensions(media),
     favorite: media.is_favorite,
     shared: media.is_shared,
+    passwordProtected: Boolean(media.share_password_digest),
+    expiresAt: media.share_expires_at?.toISOString() ?? null,
     collections: media.collections?.map((c) => c.collection_id.toString()) ?? [],
     links: {
       original: `${base}/raw/${filename}`,

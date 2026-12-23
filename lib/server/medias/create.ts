@@ -8,6 +8,7 @@ import {
 } from '@/lib/server/medias/storage';
 import { finalizeWithUserQuota } from '@/lib/server/medias/quota';
 import { readCaptureDate } from '@/lib/server/medias/captureDate';
+import { readContentHash } from '@/lib/server/medias/contentHash';
 import { readMediaSize } from '@/lib/server/medias/dimensions';
 import { needsPlaybackCopy } from '@/lib/server/medias/playback';
 import { generateUniqueMediaUid } from '@/lib/server/medias/uid';
@@ -53,6 +54,7 @@ async function finish(
     const uploadedAt = new Date();
     const capturedAt = (await readCaptureDate(stored.path, stored.mimeType)) ?? uploadedAt;
     const pictureSize = await readMediaSize(stored.path, stored.mimeType);
+    const contentHash = await readContentHash(stored.path);
     const jobs = await jobsFor(stored.path, stored.mimeType);
     const result = await finalizeWithUserQuota(owner, stored.size, async (tx) => {
       if (
@@ -68,6 +70,7 @@ async function finish(
           mime_type: stored.mimeType,
           size: stored.size,
           file_data: stored.path,
+          content_hash: contentHash,
           is_shared: options.isShared ?? false,
           upload_id: options.uploadId,
           created_at: uploadedAt,

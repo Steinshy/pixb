@@ -7,12 +7,14 @@ import { LibrarySearch } from './LibrarySearch';
 import { LibraryUploadCard } from './LibraryUploadCard';
 import { useMobileLayout } from '@/lib/hooks/useMobileLayout';
 import { CollectionShareDialog } from './CollectionShareDialog';
+import { FileShareDialog } from './FileShareDialog';
 import { CollectionTools } from './library/CollectionTools';
 import { LibraryActionDialog } from './library/LibraryActionDialog';
 import { LibraryFilters } from './library/LibraryFilters';
 import { LibraryGallery } from './library/LibraryGallery';
 import { LibraryIntro } from './library/LibraryIntro';
 import { LibraryLoadMore } from './library/LibraryLoadMore';
+import { LibraryMonths } from './library/LibraryMonths';
 import { LibraryViewer } from './library/LibraryViewer';
 import { SelectionBar } from './library/SelectionBar';
 import { useLibrary } from './library/useLibrary';
@@ -28,11 +30,8 @@ export function Library({
 }) {
   const t = useTranslations('shelf');
   const mobile = useMobileLayout();
-  const { uploads, feed, sharing, fileActions, dialog, shareTrigger, sharingFilter } = useLibrary({
-    favorites,
-    collectionId,
-    initialData,
-  });
+  const { uploads, feed, sharing, fileActions, downloads, dialog, shareTrigger, sharingFilter } =
+    useLibrary({ favorites, collectionId, initialData });
   const {
     files,
     query,
@@ -45,6 +44,8 @@ export function Library({
     setSharedOnly,
     order,
     setOrder,
+    month,
+    setMonth,
     total,
     more,
     loading,
@@ -57,7 +58,7 @@ export function Library({
   const { activeCollection, collectionSharingOperation, shareOpen, setShareOpen } = sharing;
   const { busy } = fileActions;
   const { action, openAction } = dialog;
-  const filtered = Boolean(query.trim() || search.trim() || type !== 'all');
+  const filtered = Boolean(query.trim() || search.trim() || type !== 'all' || month);
   return (
     <>
       <LibraryIntro
@@ -70,6 +71,9 @@ export function Library({
           <LibrarySearch value={query} onChange={setQuery} />
           <div className="sort">
             {!loading && !error && total > 0 && <span>{t('count', { count: total })}</span>}
+            {(total > 0 || month) && (
+              <LibraryMonths filters={feed.filters} value={month} onChange={setMonth} />
+            )}
             <LibrarySort value={order} onChange={setOrder} />
           </div>
         </div>
@@ -86,10 +90,13 @@ export function Library({
               shared={Boolean(activeCollection?.shared)}
               busy={Boolean(collectionSharingOperation)}
               deleteLocked={uploads.readOnly}
+              empty={!activeCollection?.count}
+              downloading={downloads.preparing === 'collection'}
               triggerRef={shareTrigger}
               onCopy={() => void sharing.copyCollectionShare()}
               onSettings={() => setShareOpen(true)}
               onStop={() => void sharing.stopCollectionSharing()}
+              onDownload={() => void downloads.downloadCollection(collectionId)}
               onEdit={() => openAction('editCollection')}
               onDelete={() => openAction('deleteCollection')}
             />
@@ -99,6 +106,8 @@ export function Library({
         <SelectionBar
           count={selected.length}
           deleteLocked={uploads.readOnly}
+          downloading={downloads.preparing === 'selection'}
+          onDownload={() => void downloads.downloadSelection(selected)}
           onSelectLoaded={() => setSelected(files.map((f) => f.id))}
           onOrganize={() => {
             setViewed(null);
@@ -139,6 +148,7 @@ export function Library({
             setSearch('');
             setType('all');
             setSharedOnly(false);
+            setMonth(null);
           }}
         />
         <LibraryLoadMore
@@ -167,9 +177,17 @@ export function Library({
           onAction={openAction}
         />
       )}
-      {action && (
-        <LibraryActionDialog dialog={dialog} busy={busy} collectionTitle={activeCollection?.name} />
-      )}
+      {action === 'share'
+        ? viewed && (
+            <FileShareDialog file={viewed} onChange={feed.replace} onClose={dialog.closeAction} />
+          )
+        : action && (
+            <LibraryActionDialog
+              dialog={dialog}
+              busy={busy}
+              collectionTitle={activeCollection?.name}
+            />
+          )}
       {shareOpen && activeCollection && (
         <CollectionShareDialog
           collection={activeCollection}

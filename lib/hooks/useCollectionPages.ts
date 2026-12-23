@@ -30,6 +30,7 @@ export function useCollectionPages({
   const [retries, setRetries] = useState(0);
   const [collections, setCollections] = useState<LibraryCollection[]>(initial?.collections ?? []);
   const [total, setTotal] = useState(initial?.total ?? 0);
+  const [deletedFiles, setDeletedFiles] = useState(initial?.deletedFiles ?? 0);
   const [page, setPage] = useState(initial?.page ?? 1);
   const [hasMore, setHasMore] = useState(initial?.hasMore ?? false);
   const [loading, setLoading] = useState(initial === undefined);
@@ -71,6 +72,7 @@ export function useCollectionPages({
         loaded.current = true;
         setCollections(result.collections);
         setTotal(result.total);
+        setDeletedFiles(result.deletedFiles);
         setPage(result.page);
         setHasMore(result.hasMore);
       })
@@ -117,6 +119,7 @@ export function useCollectionPages({
   return {
     collections,
     total,
+    deletedFiles,
     hasMore,
     loading,
     refreshing,

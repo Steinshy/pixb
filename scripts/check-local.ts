@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import { mkdir, writeFile, readFile } from 'node:fs/promises';
+import { access, mkdir, writeFile, readFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import sharp from 'sharp';
 import ffmpeg from 'ffmpeg-static';
 import { prisma } from '../lib/db/prisma';
+import { removeExpiredFiles } from '../lib/server/deletedFiles';
 import { deleteUserData } from '../lib/server/users/purge';
 import type { LibraryFile, LibraryCollection, LibraryPage } from '../types/library';
 if (
@@ -223,6 +225,30 @@ async function main() {
     assert.ok(html.includes('Afternoon kept close.png'));
     assert.ok(!html.includes('Local acceptance B'));
   });
+  await check('a password or expiry closes a file link and all its addresses', async () => {
+    const address = `/api/v1/medias/${file.id}/share`;
+    const set = (body: object) => json(address, post(body, 'PATCH'), a.cookie);
+    const page = new URL(shared.shareUrl).pathname;
+    const raw = new URL(shared.rawUrl).pathname;
+    await set({ password: 'local check' });
+    const locked = await (await call(page)).text();
+    assert.ok(!locked.includes(shared.file.name), 'a protected page must not name its file');
+    const { original, download, thumbnail } = shared.file.links;
+    for (const link of [raw, original, download, thumbnail!])
+      assert.equal((await call(link)).status, 404);
+    assert.equal((await call(`${page}/unlock`, post({ password: 'wrong' }))).status, 401);
+    const unlocked = await call(`${page}/unlock`, post({ password: 'local check' }));
+    assert.equal(unlocked.status, 200);
+    const cookie = unlocked.headers.get('set-cookie')!.split(';')[0];
+    assert.equal((await call(raw, {}, cookie)).status, 200);
+    assert.ok((await (await call(page, {}, cookie)).text()).includes(shared.file.name));
+    await set({ expiresAt: new Date(Date.now() + 1500).toISOString() });
+    assert.equal((await call(raw, {}, cookie)).status, 200);
+    await new Promise((resolve) => setTimeout(resolve, 1600));
+    assert.equal((await call(raw, {}, cookie)).status, 404);
+    await set({ password: null, expiresAt: null });
+    assert.equal((await call(raw)).status, 200);
+  });
   await check('repeated sharing preserves the same URL', async () => {
     assert.equal(
       (await json<{ shareUrl: string }>(`/api/v1/medias/${file.id}/share`, post({}), a.cookie))
@@ -252,6 +278,213 @@ async function main() {
     }
     assert.equal((await call(result.file.links.original, {}, a.cookie)).status, 200);
     file = result.file;
+  });
+  await check(
+    'a deleted file disappears everywhere, and restoring it undoes exactly that',
+    async () => {
+      const doomed = (
+        await upload('Doomed.png', 'image/png', png, a.cookie, {
+          collection: two.id,
+          share: 'true',
+        })
+      ).file;
+      const ids = post({ ids: [doomed.id] });
+      await json(`/api/v1/medias/${doomed.id}`, post({ favorite: true }, 'PATCH'), a.cookie);
+      await json(
+        `/api/v1/collections/${two.id}`,
+        post({ coverMediaId: doomed.id }, 'PATCH'),
+        a.cookie,
+      );
+      const link = (
+        await json<{ shareUrl: string }>(`/api/v1/collections/${two.id}/share`, post({}), a.cookie)
+      ).shareUrl;
+      const direct = new URL(doomed.links.original, base).pathname;
+      const viaCollection = `${new URL(link).pathname}${direct}`;
+      // Everything an owner or a visitor can see of the file, in one comparable value.
+      const visible = async () => {
+        const found = async (query: string) =>
+          (await json<LibraryPage>(`/api/v1/medias?q=Doomed&${query}`, {}, a.cookie)).total;
+        const collection = (
+          await json<{ collection: LibraryCollection }>(
+            `/api/v1/collections/${two.id}`,
+            {},
+            a.cookie,
+          )
+        ).collection;
+        const items = (await (await call(`${link}/items`)).json()) as {
+          count: number;
+          files: { id: string }[];
+        };
+        const archive = async (url: string, cookie?: string) =>
+          Buffer.from(await (await call(url, {}, cookie)).arrayBuffer()).includes('Doomed.png');
+        return {
+          library: await found(''),
+          favorites: await found('favorite=true'),
+          shared: await found('shared=true'),
+          inCollection: await found(`collection=${two.id}`),
+          single: (await call(`/api/v1/medias/${doomed.id}`, {}, a.cookie)).status,
+          count: collection.count,
+          cover: collection.coverMediaId,
+          collage: collection.previews.some(({ id }) => id === doomed.id),
+          visitorCount: items.count,
+          visitorSees: items.files.some(({ id }) => id === doomed.id),
+          link: (await call(direct)).status,
+          sharePage: (await (await call(doomed.links.share)).text()).includes('Doomed.png'),
+          viaCollection: (await call(viaCollection)).status,
+          ownerZip: await archive(`/api/v1/collections/${two.id}/download`, a.cookie),
+          visitorZip: await archive(`${link}/download`),
+        };
+      };
+      const used = async () =>
+        (await prisma.user.findUniqueOrThrow({ where: { id: a.user.id } })).cached_quota_used;
+      const [before, usedBefore] = [await visible(), await used()];
+      assert.deepEqual(before, {
+        library: 1,
+        favorites: 1,
+        shared: 1,
+        inCollection: 1,
+        single: 200,
+        count: 2,
+        cover: doomed.id,
+        collage: true,
+        visitorCount: 2,
+        visitorSees: true,
+        link: 200,
+        sharePage: true,
+        viaCollection: 200,
+        // A collection with one file left downloads as that file, so both ZIPs exist only before.
+        ownerZip: true,
+        visitorZip: true,
+      });
+      await json(`/api/v1/medias/${doomed.id}`, { method: 'DELETE' }, a.cookie);
+      assert.deepEqual(await visible(), {
+        library: 0,
+        favorites: 0,
+        shared: 0,
+        inCollection: 0,
+        single: 404,
+        count: 1,
+        cover: null,
+        collage: false,
+        visitorCount: 1,
+        visitorSees: false,
+        link: 404,
+        sharePage: false,
+        viaCollection: 404,
+        ownerZip: false,
+        visitorZip: false,
+      });
+      assert.equal(await used(), usedBefore, 'It still counts towards storage');
+      const waiting = await json<LibraryPage>('/api/v1/medias?deleted=true', {}, a.cookie);
+      assert.deepEqual(
+        waiting.files.map(({ id }) => id),
+        [doomed.id],
+      );
+      assert.equal((await call(doomed.links.thumbnail!, {}, a.cookie)).status, 200);
+      assert.equal((await call(doomed.links.thumbnail!, {}, b.cookie)).status, 404);
+      const asB = { ...ids, headers: { 'content-type': 'application/json' } };
+      assert.equal((await call('/api/v1/medias/deleted', asB, b.cookie)).status, 404);
+      assert.equal(
+        (await call('/api/v1/medias/deleted', { ...asB, method: 'DELETE' }, b.cookie)).status,
+        404,
+      );
+      await json('/api/v1/medias/deleted', ids, a.cookie);
+      assert.deepEqual(await visible(), before);
+
+      // Nothing that is not already deleted can be deleted for good.
+      const forGood = { ...asB, method: 'DELETE' };
+      assert.equal((await call('/api/v1/medias/deleted', forGood, a.cookie)).status, 404);
+      const { file_data } = await prisma.media.findUniqueOrThrow({
+        where: { id: BigInt(doomed.id) },
+      });
+      await json(`/api/v1/medias/${doomed.id}`, { method: 'DELETE' }, a.cookie);
+      await access(file_data);
+      await json('/api/v1/medias/deleted', { ...ids, method: 'DELETE' }, a.cookie);
+      assert.equal(await prisma.media.count({ where: { id: BigInt(doomed.id) } }), 0);
+      await assert.rejects(access(file_data), /ENOENT/);
+      assert.equal(await used(), usedBefore - BigInt(doomed.size));
+    },
+  );
+  await check('only files deleted more than 30 days ago are removed on their own', async () => {
+    const [old, recent] = await Promise.all(
+      ['Old.png', 'Recent.png'].map(
+        async (name) => (await upload(name, 'image/png', png, a.cookie)).file,
+      ),
+    );
+    const day = 24 * 60 * 60 * 1000;
+    for (const [target, days] of [
+      [old, 31],
+      [recent, 29],
+    ] as const)
+      await prisma.media.update({
+        where: { id: BigInt(target.id) },
+        data: { deleted_at: new Date(Date.now() - days * day) },
+      });
+    // Limited to this account, so nobody else's deleted files are touched by the check.
+    await removeExpiredFiles(() => false, { user_id: a.user.id });
+    assert.equal(await prisma.media.count({ where: { id: BigInt(old.id) } }), 0);
+    assert.equal(await prisma.media.count({ where: { id: BigInt(recent.id) } }), 1);
+    await json(
+      '/api/v1/medias/deleted',
+      { ...post({ ids: [recent.id] }), method: 'DELETE' },
+      a.cookie,
+    );
+  });
+  await check(
+    'months count the files on screen, and the list can start at any of them',
+    async () => {
+      const when = [
+        '2024-08-31T23:59:59.999Z',
+        '2024-08-01T00:00:00.000Z',
+        '2024-07-31T23:59:59.999Z',
+      ];
+      const ids: string[] = [];
+      for (const [index, date] of when.entries()) {
+        const { file } = await upload(`Month ${index}.png`, 'image/png', png, a.cookie);
+        await prisma.media.update({
+          where: { id: BigInt(file.id) },
+          data: { captured_at: new Date(date) },
+        });
+        ids.push(file.id);
+      }
+      type Months = { months: { month: string; count: number }[] };
+      const { months } = await json<Months>('/api/v1/medias/months?q=Month', {}, a.cookie);
+      assert.deepEqual(months, [
+        { month: '2024-08', count: 2 },
+        { month: '2024-07', count: 1 },
+      ]);
+      const names = async (query: string) =>
+        (await json<LibraryPage>(`/api/v1/medias?q=Month&${query}`, {}, a.cookie)).files.map(
+          (file) => file.name,
+        );
+      assert.deepEqual(await names('from=2024-08'), ['Month 0.png', 'Month 1.png', 'Month 2.png']);
+      assert.deepEqual(await names('from=2024-07'), ['Month 2.png']);
+      assert.deepEqual(await names('from=2024-08&order=oldest'), ['Month 1.png', 'Month 0.png']);
+      assert.deepEqual((await json<Months>('/api/v1/medias/months', {}, b.cookie)).months, []);
+      for (const id of ids) await json(`/api/v1/medias/${id}`, { method: 'DELETE' }, a.cookie);
+      await json('/api/v1/medias/deleted', post({ ids }, 'DELETE'), a.cookie);
+    },
+  );
+  await check('a file is recognized by its contents, and only by its owner', async () => {
+    const bytes = Buffer.from('Recognize me');
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    const { file: kept } = await upload('Original.txt', 'text/plain', bytes, a.cookie);
+    const find = async (cookie: string, sum?: string) => {
+      const files = [{ size: bytes.length, hash: sum }, { size: 987_654_321 }];
+      const { matches } = await json<{ matches: (LibraryFile | null)[] }>(
+        '/api/v1/medias/duplicates',
+        post({ files }),
+        cookie,
+      );
+      return matches.map((match) => match?.id ?? null);
+    };
+    assert.deepEqual(await find(a.cookie), [kept.id, null]);
+    assert.deepEqual(await find(a.cookie, hash), [kept.id, null]);
+    assert.deepEqual(await find(a.cookie, '0'.repeat(64)), [null, null]);
+    assert.deepEqual(await find(b.cookie, hash), [null, null]);
+    await json(`/api/v1/medias/${kept.id}`, { method: 'DELETE' }, a.cookie);
+    assert.deepEqual(await find(a.cookie, hash), [null, null]);
+    await json('/api/v1/medias/deleted', post({ ids: [kept.id] }, 'DELETE'), a.cookie);
   });
   await check('deleting a collection never deletes its member files', async () => {
     await json(`/api/v1/collections/${two.id}`, post({}, 'DELETE'), a.cookie);

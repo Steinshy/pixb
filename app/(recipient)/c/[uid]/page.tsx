@@ -4,7 +4,7 @@ import { notFound, redirect } from 'next/navigation';
 import { cookies, headers } from 'next/headers';
 import { getTranslations } from 'next-intl/server';
 import { RecipientCollection } from '@/components/shelf/RecipientCollection';
-import { RecipientCollectionGate } from '@/components/shelf/RecipientCollectionGate';
+import { RecipientGate } from '@/components/shelf/RecipientGate';
 import { getAppUrlFromHeaders } from '@/lib/server/appUrl';
 import { mediaEmbed } from '@/lib/server/mediaEmbed';
 import { demoEntry, shareLinksOpen } from '@/lib/server/demo';
@@ -64,6 +64,6 @@ export default async function SharedCollectionPage({ params }: SharedCollectionP
   return access.state === 'available' ? (
     <RecipientCollection collection={access.collection} />
   ) : (
-    <RecipientCollectionGate state={access.state} uid={uid} />
+    <RecipientGate kind="collection" state={access.state} uid={uid} />
   );
 }

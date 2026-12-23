@@ -15,6 +15,7 @@ function media(mime: string, filename: string): Media {
     is_shared: false,
     is_favorite: false,
     created_at: new Date('2026-12-21T00:00:00Z'),
+    timeline_at: new Date('2026-12-21T00:00:00Z'),
   } as unknown as Media;
 }
 
