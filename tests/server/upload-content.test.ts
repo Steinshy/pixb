@@ -17,6 +17,11 @@ function ftyp(major: string, compatible: string[]): Buffer {
 }
 const avif = ftyp('avif', ['avif', 'mif1', 'miaf']);
 const zip = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), Buffer.alloc(64)]);
+const webm = Buffer.concat([
+  Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x87, 0x42, 0x82, 0x84]),
+  Buffer.from('webm', 'latin1'),
+  Buffer.alloc(64),
+]);
 const svgProlog =
   '<?xml version="1.0" encoding="UTF-8"?>\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>';
 
@@ -62,6 +67,14 @@ describe('upload content checks', () => {
     await expect(check('clip.mov', ftyp('isom', ['isom', 'mp41']))).resolves.toBe(
       'video/quicktime',
     );
+  });
+
+  it('accepts a WebM recording with sound only, whose header reads as video', async () => {
+    await expect(check('voice.weba', webm, 'audio/webm')).resolves.toBe('audio/webm');
+  });
+
+  it('still refuses WebM bytes declared as another kind of audio', async () => {
+    await expect(check('fake.mp3', webm, 'audio/mpeg')).rejects.toBeInstanceOf(MagicByteError);
   });
 
   it('accepts an SVG that opens with an XML declaration, as Inkscape and Illustrator write it', async () => {
