@@ -28,6 +28,7 @@ export default {
     './lint/stylelint-pixb.mjs',
     './lint/stylelint-single-focus.mjs',
     './lint/stylelint-shared-states.mjs',
+    './lint/stylelint-no-text-nudge.mjs',
   ],
   ignoreFiles: ['site/**', 'node_modules/**', '.next*/**', 'coverage/**', 'storage/**'],
   defaultSeverity: 'warning',
@@ -35,6 +36,7 @@ export default {
     'pixb/no-hover-scale': true,
     'pixb/single-focus-indicator': true,
     'pixb/shared-interaction-states': true,
+    'pixb/no-text-nudge': true,
     'declaration-property-value-disallowed-list': [{ ...glow, ...motion }, { message }],
   },
   overrides: [

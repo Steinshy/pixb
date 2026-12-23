@@ -150,9 +150,6 @@
   justify-content: center;
   flex: 0 0 14px;
   overflow: visible;
-  /* The font draws its letters slightly above the middle of the line; the icons follow them. */
-  position: relative;
-  top: -1px;
 }
 .picture-caption > .picture-caption-status {
   display: grid;
@@ -1195,7 +1192,7 @@ img[data-priority] {
   }
   .settings-nav .settings-administration > span {
     align-self: auto;
-    padding: 0 16px 2px;
+    padding: 0 16px;
   }
   .settings-nav button[aria-current='true'] {
     background: var(--tint);
@@ -2674,7 +2671,7 @@ img[data-priority] {
   width: 100%;
   min-width: 0;
   min-height: 38px;
-  padding: 3px 0 0;
+  padding: 0;
   font-size: var(--text-small);
   line-height: 1.4;
 }
@@ -2868,10 +2865,6 @@ img[data-priority] {
 .recently-deleted-count {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-}
-.new-collection-button > span {
-  position: relative;
-  inset-block-start: 1px;
 }
 @media (max-width: 440px) {
   .library .sort > span {

@@ -84,6 +84,19 @@ describe('ESLint house rules', () => {
 });
 
 describe('Stylelint house rules', () => {
+  it('refuses labels, icons and boxes pushed into line by hand', async () => {
+    const messages = await stylelintMessages(`
+.a { position: relative; top: -1px; }
+.b { position: relative; inset-block-start: 1px; }
+.c { padding: 3px 0 0; }
+.d { position: absolute; bottom: -1px; }
+.e { position: relative; top: 12px; }
+.f { padding: 12px 24px 25px; }
+.g { padding: 8px 10px; }
+`);
+    expect(messages.filter((m) => m.includes('Do not nudge'))).toHaveLength(3);
+  });
+
   it('flags blurred shadows and drop-shadow filters but keeps crisp inset borders', async () => {
     const messages = await stylelintMessages(`
       .a { box-shadow: 0 2px 8px black; }
