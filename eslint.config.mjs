@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 import globals from 'globals';
 import pixb from './lint/eslint-pixb.mjs';
 
-// PixB's house rules, checked mechanically. Warnings until existing code is cleaned up.
+// PixB's house rules, checked mechanically. They are warnings, which `npm run lint` refuses.
 const nativeControls = [
   {
     selector: 'JSXOpeningElement[name.name=/^(textarea|select)$/]',

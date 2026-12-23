@@ -18,14 +18,15 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# The jobs run side by side. `qa` is the check the branch rules require: it passes only when every
+# other job did.
 jobs:
-  qa:
+  static:
+    name: Lint, types and licensing
     runs-on: ubuntu-latest
-    env:
-      DATABASE_URL: postgresql://pixb:pixb@localhost:5432/pixb?schema=public
-
     steps:
-      - name: Checkout code
+      - &checkout
+        name: Checkout code
         uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
@@ -45,23 +46,58 @@ jobs:
           dockerfile: docker/postgres.Dockerfile
           failure-threshold: warning
 
-      - name: Set up Node.js
+      - &node
+        name: Set up Node.js
         uses: actions/setup-node@v7.2.0
         with:
           node-version-file: '.node-version'
           cache: npm
 
-      - name: Set up npm
+      - &npm
+        name: Set up npm
         run: npm install --global npm@12.2.1
 
-      - name: Install dependencies
+      - &install
+        name: Install dependencies
         run: npm ci
 
       - name: Lint
         run: npm run lint
 
+      - name: Check formatting
+        run: npm run format:check
+
       - name: Type check
         run: npm run typecheck
+
+      - name: Find unused files, exports and dependencies
+        run: npm run knip
+
+  build:
+    name: Production build
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *node
+      - *npm
+      - *install
+
+      - name: Build the app
+        env:
+          PRISMA_ALLOW_MISSING_DB: '1'
+          NEXT_TELEMETRY_DISABLED: '1'
+        run: npm run build
+
+  database:
+    name: Database
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://pixb:pixb@localhost:5432/pixb?schema=public
+    steps:
+      - *checkout
+      - *node
+      - *npm
+      - *install
 
       - name: Build and verify the PostgreSQL image
         run: |
@@ -84,6 +120,28 @@ jobs:
       - name: Check schema constraints and library query plans
         run: npm run db:check
 
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - *checkout
+      - *node
+      - *npm
+      - *install
+
       - name: Tests with the 90% coverage gate
         # Threads reduce worker startup time while keeping test files isolated.
         run: npm run test:coverage -- --pool=threads
+
+  qa:
+    runs-on: ubuntu-latest
+    needs: [static, build, database, tests]
+    # Without this, a failed job would skip the check, and a skipped check counts as passed.
+    if: always()
+    steps:
+      - name: Require every job to pass
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          [ "$RESULTS" = "success success success success" ]
