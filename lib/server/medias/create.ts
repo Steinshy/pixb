@@ -9,6 +9,7 @@ import {
 import { finalizeWithUserQuota } from '@/lib/server/medias/quota';
 import { readCaptureDate } from '@/lib/server/medias/captureDate';
 import { readContentHash } from '@/lib/server/medias/contentHash';
+import { hasDocumentText } from '@/lib/server/medias/documentText';
 import { readMediaSize } from '@/lib/server/medias/dimensions';
 import { needsPlaybackCopy } from '@/lib/server/medias/playback';
 import { generateUniqueMediaUid } from '@/lib/server/medias/uid';
@@ -27,12 +28,14 @@ type Options = {
   knownSize?: number;
 };
 // Pictures, videos and PDFs get a thumbnail (and a poster or browser preview); other files, SVG
-// drawings included, show a drawn tile. A video browsers can't play as it is also gets a playable copy.
+// drawings included, show a drawn tile. A video browsers can't play as it is also gets a playable
+// copy, and a document is read for search.
 async function jobsFor(path: string, mime: string): Promise<{ kind: MediaJobKind }[]> {
-  if (!hasThumbnail(mime)) return [];
-  return (await needsPlaybackCopy(path, mime))
-    ? [{ kind: 'preview' }, { kind: 'playback' }]
-    : [{ kind: 'preview' }];
+  const kinds: MediaJobKind[] = [];
+  if (hasThumbnail(mime)) kinds.push('preview');
+  if (hasThumbnail(mime) && (await needsPlaybackCopy(path, mime))) kinds.push('playback');
+  if (hasDocumentText(mime)) kinds.push('text');
+  return kinds.map((kind) => ({ kind }));
 }
 export type MediaCreateResult = { data: Media } | { error: { message: string; status: number } };
 async function validate(size: number): Promise<MediaCreateResult | null> {

@@ -3,14 +3,16 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowUpRight, Link2 } from 'lucide-react';
-import type { MediaDisplayFile } from '@/types/library';
+import type { MediaDisplayFile, TextMatch } from '@/types/library';
 import { FileIcon, FileThumbnail } from './FilePreview';
+import { TextExcerpt } from './TextExcerpt';
 
 export function MediaCard({
   file,
   priority = false,
   shared = false,
   selected = false,
+  textMatch,
   controls,
   onOpen,
 }: {
@@ -18,6 +20,8 @@ export function MediaCard({
   priority?: boolean;
   shared?: boolean;
   selected?: boolean;
+  /** Why a search found this document, when its name doesn't say. */
+  textMatch?: TextMatch;
   controls?: ReactNode;
   onOpen: () => void;
 }) {
@@ -28,6 +32,7 @@ export function MediaCard({
     <article
       data-motion-key={file.id}
       data-shared={shared}
+      data-excerpt={textMatch ? true : undefined}
       className={`picture ${visual ? '' : 'nonvisual-card'} ${selected ? 'selected-card' : ''}`}
     >
       <button
@@ -54,12 +59,19 @@ export function MediaCard({
             </span>
             <ArrowUpRight className="picture-open-arrow" size={16} />
           </span>
+          {textMatch && <TextExcerpt match={textMatch} />}
         </span>
       </button>
       {controls}
       <span className="sr-only" id={statusId}>
         {t(`type_${file.kind}`)}
         {shared && <> · {t('sharedFile')}</>}
+        {textMatch && (
+          <>
+            {' '}
+            · <TextExcerpt match={textMatch} />
+          </>
+        )}
       </span>
     </article>
   );

@@ -9,6 +9,7 @@ import {
   type ApiKeyScope,
 } from '@/lib/server/auth';
 import { FILE_IDS_PER_REQUEST } from '@/lib/config/library';
+import { documentMatches, documentsContaining } from '@/lib/server/documentSearch';
 import { demoBrowseOnly } from '@/lib/server/demo';
 import { generateUniqueMediaUid } from '@/lib/server/medias/uid';
 import { parseBigInt } from '@/lib/utils/parseBigInt';
@@ -75,6 +76,7 @@ function libraryPageNumber(params: URLSearchParams): number {
   const value = Number(params.get('page') || 1);
   return Number.isSafeInteger(value) && value > 0 ? Math.min(value, 100000) : 1;
 }
+const searchText = (params: URLSearchParams) => (params.get('q') || '').trim().slice(0, 255);
 // The files a request asks for, before paging.
 async function libraryWhere(
   userId: bigint,
@@ -84,8 +86,12 @@ async function libraryWhere(
     user_id: userId,
     deleted_at: params.get('deleted') === 'true' ? { not: null } : null,
   };
-  const q = (params.get('q') || '').trim().slice(0, 255);
-  if (q) where.filename = { contains: q, mode: 'insensitive' };
+  const q = searchText(params);
+  if (q) {
+    const named: Prisma.MediaWhereInput = { filename: { contains: q, mode: 'insensitive' } };
+    const documents = await documentsContaining(userId, q);
+    where.AND = documents.length ? { OR: [named, { id: { in: documents } }] } : named;
+  }
   if (params.get('favorite') === 'true') where.is_favorite = true;
   if (params.get('shared') === 'true') where.is_shared = true;
   const collection = params.get('collection');
@@ -159,8 +165,19 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
       include: { collections: { select: { collection_id: true } } },
     }),
   ]);
+  // A file found by its name needs no explanation; one found by its text shows where.
+  const q = searchText(params);
+  const byText = q ? files.filter((f) => !f.filename.toLowerCase().includes(q.toLowerCase())) : [];
+  const matches = await documentMatches(
+    userId,
+    byText.map((f) => f.id),
+    q,
+  );
   return {
-    files: files.map((f) => libraryFile(f)),
+    files: files.map((f) => {
+      const textMatch = matches.get(f.id);
+      return { ...libraryFile(f), ...(textMatch && { textMatch }) };
+    }),
     total,
     page,
     hasMore: page * size < (left ?? total),

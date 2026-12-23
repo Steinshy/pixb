@@ -295,6 +295,48 @@ try {
     );
     console.log(`PASS ${name}: ${index}`);
   }
+  // 5,000 documents of about 2,000 words each, for the largest library.
+  await prisma.$executeRawUnsafe(`
+    INSERT INTO media_texts (media_id, user_id, content)
+    SELECT m.id, m.user_id, (
+      SELECT string_agg(substr(md5((m.id * 7919 + w % 400)::text), 1, 6), ' ')
+      FROM generate_series(1, 2000) w
+    ) || CASE WHEN m.place % 1000 = 0 THEN ' the lighthouse keeper' ELSE ' the end' END
+    FROM (
+      SELECT id, user_id, row_number() OVER (ORDER BY id) AS place
+      FROM medias WHERE user_id = 105 LIMIT 5000
+    ) m`);
+  await prisma.$executeRawUnsafe('ANALYZE media_texts');
+  // The same query as lib/server/documentSearch.ts.
+  const searchDocuments = async (words, explain = '') =>
+    (
+      await prisma.$transaction([
+        prisma.$executeRawUnsafe('SET LOCAL enable_seqscan = off'),
+        prisma.$executeRawUnsafe('SET LOCAL enable_indexscan = off'),
+        prisma.$queryRawUnsafe(
+          `${explain} WITH "found" AS MATERIALIZED (
+            SELECT "media_id", "user_id" FROM "media_texts" WHERE "content" ILIKE '%${words}%'
+          )
+          SELECT "media_id" FROM "found" WHERE "user_id" = 105 ORDER BY "media_id" DESC LIMIT 5000`,
+        ),
+      ])
+    )[2];
+  const plan = JSON.stringify(
+    await searchDocuments('lighthouse', 'EXPLAIN (ANALYZE, FORMAT JSON)'),
+  );
+  assert.ok(plan.includes('media_texts_content_idx'), `document search: ${plan}`);
+  for (const [words, limit] of [
+    ['lighthouse', 200],
+    // In every document: the slowest search there is.
+    ['the', 3000],
+  ]) {
+    const at = performance.now();
+    const rows = await searchDocuments(words);
+    const took = Math.round(performance.now() - at);
+    assert.ok(rows.length > 0);
+    assert.ok(took < limit, `Searching documents for "${words}" took ${took} ms`);
+    console.log(`PASS "${words}" in ${rows.length} of 5,000 documents in ${took} ms`);
+  }
   // The month menu counts a whole library, here one of 100,000 files.
   const largest = await prisma.$queryRawUnsafe(
     'SELECT user_id, count(*)::int AS files FROM medias GROUP BY user_id ORDER BY files DESC LIMIT 1',

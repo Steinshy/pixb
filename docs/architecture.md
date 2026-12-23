@@ -66,6 +66,10 @@ A deleted file keeps its row with `deleted_at` set until then (`lib/server/delet
 that shows files to an owner or a visitor filters on `deleted_at: null`; storage counts, backups and
 the orphan scan include deleted files.
 
+Documents are read once for search by a background job (`lib/server/medias/documentText.ts`), in a thread of
+their own because uploads can be broken or huge. The words go to `media_texts`, at most 500,000
+characters per file, and never leave the server; `lib/server/documentSearch.ts` looks them up.
+
 Every file has the SHA-256 of its contents in `content_hash`, read when it is saved; housekeeping fills
 it in for older files, five minutes at a time. Before an upload the browser asks which sizes are already
 in the library (`lib/server/duplicates.ts`), hashes only those files, and asks the person once about the

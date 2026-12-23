@@ -420,8 +420,8 @@ describe('persistent media jobs', () => {
     jobs.startMediaJobs();
     jobs.startMediaJobs();
     await new Promise((r) => setTimeout(r, 20));
-    // Two preview workers and one playback worker polling an empty queue.
-    expect(db.client.mediaJob.findFirst).toHaveBeenCalledTimes(3);
+    // Two preview workers, one for playback and one for text, polling an empty queue.
+    expect(db.client.mediaJob.findFirst).toHaveBeenCalledTimes(4);
     await jobs.stopMediaJobs();
     vi.stubEnv('NEXT_PHASE', 'phase-production-build');
     db.client.mediaJob.findFirst.mockClear();

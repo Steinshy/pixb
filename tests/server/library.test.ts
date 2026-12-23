@@ -27,8 +27,10 @@ const auth = vi.hoisted(() => ({
   apiKeyHasScope: vi.fn(),
 }));
 const rotate = vi.hoisted(() => vi.fn());
+const documents = vi.hoisted(() => ({ documentsContaining: vi.fn(), documentMatches: vi.fn() }));
 vi.mock('@/lib/db/prisma', () => ({ prisma: db }));
 vi.mock('@/lib/server/auth', () => auth);
+vi.mock('@/lib/server/documentSearch', () => documents);
 vi.mock('@/lib/server/medias/uid', () => ({ generateUniqueMediaUid: rotate }));
 vi.mock('@/lib/server/instance', () => ({
   getInstanceSettings: async () => ({ publicUrl: 'https://pixb.test' }),
@@ -82,6 +84,8 @@ beforeEach(() => {
   db.$transaction.mockImplementation(async (fn) =>
     typeof fn === 'function' ? fn(db) : Promise.all(fn),
   );
+  documents.documentsContaining.mockResolvedValue([]);
+  documents.documentMatches.mockResolvedValue(new Map());
   db.media.findFirst.mockResolvedValue(file());
   // How many files are deleted is asked with every collection page.
   db.media.count.mockImplementation(async ({ where }) => (where.deleted_at ? 2 : 1));
@@ -533,6 +537,31 @@ describe('server-side library queries', () => {
       }),
     );
   });
+  it('finds documents by their text too, and explains only what the name does not', async () => {
+    documents.documentsContaining.mockResolvedValue([2n]);
+    const textMatch = { before: 'the ', match: 'Summer', after: ' plan' };
+    documents.documentMatches.mockResolvedValue(new Map([[2n, textMatch]]));
+    db.media.findMany.mockResolvedValue([
+      file({ id: 1n, filename: 'SUMMER.jpg' }),
+      file({ id: 2n, filename: 'notes.pdf' }),
+    ]);
+    const { files } = await listLibrary(10n, new URLSearchParams('q= summer &favorite=true'));
+    expect(documents.documentsContaining).toHaveBeenCalledWith(10n, 'summer');
+    expect(db.media.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          user_id: 10n,
+          deleted_at: null,
+          is_favorite: true,
+          AND: {
+            OR: [{ filename: { contains: 'summer', mode: 'insensitive' } }, { id: { in: [2n] } }],
+          },
+        }),
+      }),
+    );
+    expect(documents.documentMatches).toHaveBeenCalledWith(10n, [2n], 'summer');
+    expect(files.map((found) => found.textMatch)).toEqual([undefined, textMatch]);
+  });
   it('combines sharing, search, favorites, collection, and file type within the owner scope', async () => {
     await listLibrary(
       10n,
@@ -545,7 +574,7 @@ describe('server-side library queries', () => {
         where: {
           user_id: 10n,
           deleted_at: null,
-          filename: { contains: 'summer', mode: 'insensitive' },
+          AND: { filename: { contains: 'summer', mode: 'insensitive' } },
           is_favorite: true,
           is_shared: true,
           collections: { some: { collection_id: 3n } },

@@ -129,19 +129,21 @@ Your own files: list them, read one, rename or favorite it, delete it.
 
 `GET /medias` · scope: read
 
-| Field        | Details                                               | Description                                       |
-| ------------ | ----------------------------------------------------- | ------------------------------------------------- |
-| `q`          | text                                                  | Case-insensitive filename search                  |
-| `type`       | `all`, `image`, `video`, `audio`, `document`, `other` | Filter by file kind                               |
-| `order`      | `newest`, `oldest`                                    | Sort by date taken, else upload                   |
-| `favorite`   | `true`                                                | Include only favorites                            |
-| `shared`     | `true`                                                | Only shared files                                 |
-| `deleted`    | `true`                                                | Only deleted files, left out otherwise            |
-| `collection` | collection ID                                         | Owner collection ID                               |
-| `from`       | `2026-12`                                             | Start at this month and go on in the chosen order |
-| `page`       | 1, 2, …                                               | Positive page only                                |
+| Field        | Details                                               | Description                                                             |
+| ------------ | ----------------------------------------------------- | ----------------------------------------------------------------------- |
+| `q`          | text                                                  | Case-insensitive; file names, and words inside documents from 3 letters |
+| `type`       | `all`, `image`, `video`, `audio`, `document`, `other` | Filter by file kind                                                     |
+| `order`      | `newest`, `oldest`                                    | Sort by date taken, else upload                                         |
+| `favorite`   | `true`                                                | Include only favorites                                                  |
+| `shared`     | `true`                                                | Only shared files                                                       |
+| `deleted`    | `true`                                                | Only deleted files, left out otherwise                                  |
+| `collection` | collection ID                                         | Owner collection ID                                                     |
+| `from`       | `2026-12`                                             | Start at this month and go on in the chosen order                       |
+| `page`       | 1, 2, …                                               | Positive page only                                                      |
 
 Returns `{files, total, page, hasMore}`, 40 per page. `total` ignores `from`. `GET /medias/months` takes the same fields and returns `{"months": [{"month": "2026-12", "count": 12}]}`; months are in UTC. Fields combine; an unknown `type` or a `page` below 1 still returns 200.
+
+`q` also finds PDF, Word, Excel, PowerPoint, OpenDocument and text files by the words inside them. A file found that way has a `textMatch` with the words and what surrounds them: `{"before": "…the total of ", "match": "Invoice", "after": " 2041 is due…"}`. Scanned pages are pictures, so their words are not found. New files are read in the background, usually within seconds.
 
 ### File objects
 

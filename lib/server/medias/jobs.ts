@@ -3,6 +3,7 @@ import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/server/logger';
 import { acquirePreviewSlot, releasePreviewSlot } from '@/lib/server/medias/previews';
+import { saveDocumentText } from '@/lib/server/medias/documentText';
 import { createPlaybackCopy, type PlaybackWork } from '@/lib/server/medias/playback';
 import { deleteMediaDerivatives, generateMediaPreview } from '@/lib/server/medias/storage';
 
@@ -10,18 +11,20 @@ import { deleteMediaDerivatives, generateMediaPreview } from '@/lib/server/media
 // deletes it, and failing for good marks it failed (the viewer reads that). Preview workers share
 // the preview slots with on-demand requests, so they never take more CPU than previews did, and
 // on-demand generation stays the fallback. Playable video copies get one worker of their own, so
-// a long transcode never holds up thumbnails.
+// a long transcode never holds up thumbnails; so does reading documents for search.
 
-export type MediaJobKind = 'preview' | 'playback';
-type MediaFile = { file_data: string; mime_type: string };
+export type MediaJobKind = 'preview' | 'playback' | 'text';
+type MediaFile = { id: bigint; user_id: bigint; file_data: string; mime_type: string };
 const handlers: Record<MediaJobKind, (media: MediaFile, work: PlaybackWork) => Promise<void>> = {
   preview: (media) => generateMediaPreview(media.file_data, media.mime_type),
   playback: (media, work) => createPlaybackCopy(media.file_data, media.mime_type, work),
+  text: (media) => saveDocumentText(media),
 };
 type Lane = { kinds: MediaJobKind[]; workers: number; slots: boolean };
 const LANES: Lane[] = [
   { kinds: ['preview'], workers: 2, slots: true },
   { kinds: ['playback'], workers: 1, slots: false },
+  { kinds: ['text'], workers: 1, slots: false },
 ];
 
 const POLL_MS = 5_000;
@@ -107,7 +110,7 @@ async function run(job: Claimed, signal: AbortSignal): Promise<void> {
   const owned = { id: job.id, lease_id: job.lease_id };
   const media = await prisma.media.findUnique({
     where: { id: job.media_id },
-    select: { file_data: true, mime_type: true },
+    select: { id: true, user_id: true, file_data: true, mime_type: true },
   });
   // Aborts when the job is no longer ours: its file was deleted, or another worker took it over.
   const lost = new AbortController();

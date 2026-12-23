@@ -345,7 +345,7 @@ It listens on a free local port (printed by the tool) and is managed with the `c
 
 Migrations run on start, and PixB never downgrades a database: going back means [restoring](#restore) the backup you took.
 
-Files uploaded before 1.5 are read once in the background after the update, so PixB can recognize copies; a large library keeps the disk busy for a while.
+Files uploaded before 1.5 are read once in the background after the update, so PixB can recognize copies and search inside documents; a large library keeps the disk busy for a while.
 
 ## Maintenance
 

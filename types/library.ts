@@ -17,6 +17,8 @@ export type MediaDisplayFile = {
   };
 };
 export type PublicCollectionFile = MediaDisplayFile;
+/** Where a search found a document by its text: the words, and what stands around them. */
+export type TextMatch = { before: string; match: string; after: string };
 export type LibraryFile = Omit<MediaDisplayFile, 'links'> & {
   /** The date the library sorts by: when it was taken, else uploaded. */
   timelineAt: string;
@@ -26,6 +28,8 @@ export type LibraryFile = Omit<MediaDisplayFile, 'links'> & {
   passwordProtected: boolean;
   expiresAt: string | null;
   collections: string[];
+  /** Only in search results found by their text, not their name. */
+  textMatch?: TextMatch;
   links: {
     original: string;
     download: string;

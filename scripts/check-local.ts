@@ -491,6 +491,37 @@ async function main() {
     assert.equal((await call(file.links.original, {}, a.cookie)).status, 200);
     assert.equal((await json<LibraryPage>('/api/v1/medias', {}, a.cookie)).total, 1);
   });
+  await check('documents are found by the words inside them, by their owner only', async () => {
+    const words = 'Remember the lighthouse keeper on Tuesday';
+    const added = [
+      await upload('Plain.txt', 'text/plain', Buffer.from(words), a.cookie),
+      await upload('Sheet.pdf', 'application/pdf', pdf(), a.cookie),
+    ].map(({ file }) => file.id);
+    const search = async (q: string, cookie = a.cookie) =>
+      (await json<LibraryPage>(`/api/v1/medias?q=${encodeURIComponent(q)}`, {}, cookie)).files;
+    // They are read in the background.
+    for (let i = 0; i < 40; i++) {
+      if ((await search('local acceptance')).length && (await search('lighthouse')).length) break;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    const [found, ...others] = await search('LIGHTHOUSE keeper');
+    assert.deepEqual(others, []);
+    assert.equal(found.name, 'Plain.txt');
+    assert.deepEqual(found.textMatch, {
+      before: 'Remember the ',
+      match: 'lighthouse keeper',
+      after: ' on Tuesday',
+    });
+    assert.deepEqual(
+      (await search('local acceptance')).map((file) => file.name),
+      ['Sheet.pdf'],
+    );
+    assert.deepEqual(await search('lighthouse', b.cookie), []);
+    await json(`/api/v1/medias/${added[0]}`, { method: 'DELETE' }, a.cookie);
+    assert.deepEqual(await search('lighthouse'), []);
+    await json(`/api/v1/medias/${added[1]}`, { method: 'DELETE' }, a.cookie);
+    await json('/api/v1/medias/deleted', post({ ids: added }, 'DELETE'), a.cookie);
+  });
   await check('PDF preview is owner-authorized and raw PDF remains a download', async () => {
     const r = await upload('A small note.pdf', 'application/pdf', pdf(), a.cookie);
     assert.equal((await call(r.file.links.preview!)).status, 404);

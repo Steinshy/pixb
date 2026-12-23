@@ -27,6 +27,7 @@ export const LibraryTile = memo(function LibraryTile({
       priority={priority}
       shared={file.shared}
       selected={selected}
+      textMatch={file.textMatch}
       onOpen={() => onOpen(file)}
       controls={
         <>

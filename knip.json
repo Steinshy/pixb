@@ -3,6 +3,7 @@
   "entry": [
     "docker/*.js",
     "lib/server/medias/pdfPage.worker.mjs",
+    "lib/server/medias/documentText.worker.mjs",
     "prisma.config.ts",
     "public/sw.js",
     "scripts/**/*.{js,mjs,ts}",

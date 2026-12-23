@@ -28,6 +28,7 @@ const nextConfig = {
   outputFileTracingIncludes: {
     '/**': [
       './lib/server/medias/pdfPage.worker.mjs',
+      './lib/server/medias/documentText.worker.mjs',
       './node_modules/@hyzyla/pdfium/{package.json,*.md}',
       './node_modules/@hyzyla/pdfium/dist/{index.esm.js,pdfium.wasm}',
     ],

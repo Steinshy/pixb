@@ -159,10 +159,15 @@ export function useLibraryFeed({
     return (
       (!favorites || candidate.favorite) &&
       (!sharedOnly || candidate.shared) &&
-      candidate.name.toLowerCase().includes(search.trim().slice(0, 255).toLowerCase())
+      // A document found by its text stays, whatever it is called.
+      (Boolean(candidate.textMatch) ||
+        candidate.name.toLowerCase().includes(search.trim().slice(0, 255).toLowerCase()))
     );
   }
-  function replace(file: LibraryFile) {
+  function replace(changed: LibraryFile) {
+    // Only a search knows where the text matched; an edit doesn't change that.
+    const textMatch = files.find((f) => f.id === changed.id)?.textMatch;
+    const file = textMatch ? { ...changed, textMatch } : changed;
     const excluded = !matchesResult(file);
     if (excluded && files.some((f) => f.id === file.id)) setTotal((v) => Math.max(0, v - 1));
     setFiles((prev) => prev.map((f) => (f.id === file.id ? file : f)).filter(matchesResult));

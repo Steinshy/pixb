@@ -237,6 +237,9 @@
       opacity 240ms var(--motion-ease),
       transform 360ms var(--motion-settle);
   }
+  .text-excerpt {
+    animation: surface-fade var(--motion-surface) ease-out backwards;
+  }
   .filters button > svg {
     transition: transform 360ms var(--motion-settle);
   }

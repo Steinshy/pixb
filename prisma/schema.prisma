@@ -115,6 +115,7 @@ model Media {
   user        User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
   collections CollectionMedia[]
   jobs        MediaJob[]
+  text        MediaText?
 
   @@unique([uid])
   // Compound uniqueness lets membership foreign keys enforce a common owner.
@@ -125,6 +126,20 @@ model Media {
   @@index([user_id, size, content_hash])
   @@index([filename(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("medias")
+}
+
+// The words inside a document, for search (lib/server/medias/documentText.ts). A row means it was
+// read, even when it holds no text.
+model MediaText {
+  media_id BigInt @id @db.BigInt
+  user_id  BigInt @db.BigInt
+  content  String @db.Text
+
+  media Media @relation(fields: [media_id, user_id], references: [id, user_id], onDelete: Cascade)
+
+  @@unique([media_id, user_id])
+  @@index([content(ops: raw("gin_trgm_ops"))], type: Gin)
+  @@map("media_texts")
 }
 
 // Pending background work for one media file (lib/server/medias/jobs.ts). Finishing deletes the

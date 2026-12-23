@@ -16,6 +16,7 @@ vi.mock('@/components/shelf/FilePreview', async (original) => ({
 const api = vi.hoisted(() => vi.fn());
 vi.mock('@/components/shelf/api', () => ({ shelfApi: api }));
 import { LibraryGallery } from '@/components/shelf/library/LibraryGallery';
+import { LibraryTile } from '@/components/shelf/library/LibraryTile';
 import { loadPages } from '@/components/shelf/library/libraryPages';
 
 const file = (id: number): LibraryFile => ({
@@ -81,6 +82,29 @@ it('redraws only the tile that changed, and always calls the current handlers', 
   fireEvent.click(screen.getByRole('button', { name: 'Open Photo 1' }));
   expect(first).not.toHaveBeenCalled();
   expect(second).toHaveBeenCalledOnce();
+});
+
+it('shows where a document was found, on screen and to screen readers', () => {
+  const textMatch = { before: '…the total of ', match: 'INVOICE', after: ' 2041 is due…' };
+  render(
+    <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+      <LibraryTile
+        file={{ ...file(1), kind: 'document', textMatch }}
+        priority={false}
+        selected={false}
+        onSelect={() => {}}
+        onOpen={() => {}}
+        onFavorite={() => {}}
+      />
+    </NextIntlClientProvider>,
+  );
+  const words = '…the total of INVOICE 2041 is due…';
+  expect(screen.getByRole('button', { name: 'Open Photo 1' })).toHaveAccessibleDescription(
+    `Documents · ${words}`,
+  );
+  const [shown] = screen.getAllByText('INVOICE');
+  expect(shown.tagName).toBe('MARK');
+  expect(shown.parentElement).toHaveTextContent(words);
 });
 
 function serve(total: number) {

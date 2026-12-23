@@ -124,6 +124,32 @@
   color: var(--heading);
   text-shadow: none;
 }
+/* A document found by its text shows where, on a flat strip under its name. */
+.picture[data-excerpt] .picture-caption {
+  inset: auto 0 0;
+  flex-wrap: wrap;
+  row-gap: 4px;
+  padding: 12px 17px;
+  background: var(--panel);
+  border-top: 1px solid var(--border);
+}
+.picture-caption > .text-excerpt {
+  display: -webkit-box;
+  flex: 0 0 100%;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.text-excerpt mark {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
 .filters .sharing-filter {
   display: inline-flex;
   align-items: center;
@@ -2665,6 +2691,10 @@ img[data-priority] {
 }
 .library-search-control > svg {
   flex-shrink: 0;
+}
+/* The box has a clear button of its own. */
+.library-search-input::-webkit-search-cancel-button {
+  display: none;
 }
 .library-search-input {
   flex: 1;
