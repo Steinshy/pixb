@@ -71,8 +71,8 @@ def license_records(font):
 
 
 for name in ("source-sans-3", "lora", "jetbrains-mono"):
-    source = Path("public/fonts") / f"{name}.woff2"
-    target = source.with_name(f"{name}.web.woff2")
+    source = Path("assets/fonts") / f"{name}.woff2"
+    target = Path("public/fonts") / f"{name}.web.woff2"
     original = TTFont(source, recalcTimestamp=False)
     original.flavor = "woff2"
     original.save(target)
@@ -106,7 +106,7 @@ for name in ("source-sans-3", "lora", "jetbrains-mono"):
     subsetter.subset(primary)
     rename_subset(primary, *LATIN_NAMES[name])
     primary.flavor = "woff2"
-    latin_path = source.with_name(f"{name}.latin.woff2")
+    latin_path = target.with_name(f"{name}.latin.woff2")
     primary.save(latin_path)
     latin = TTFont(latin_path, recalcTimestamp=False)
     assert license_records(latin) == license_records(original)
