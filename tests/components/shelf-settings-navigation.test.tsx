@@ -170,7 +170,7 @@ it('submits the themed expiry picker and permission rows and resets them for the
   await user.click(screen.getByRole('menuitemradio', { name: 'Never' }));
   await user.click(within(dialog).getByRole('checkbox', { name: 'Read files' }));
   await user.click(within(dialog).getByRole('checkbox', { name: 'Delete files' }));
-  await user.click(within(dialog).getByRole('button', { name: 'Create API key' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Create' }));
   await waitFor(() =>
     expect(state.api).toHaveBeenCalledWith(
       '/api/v1/api_keys',
@@ -236,7 +236,7 @@ it('gives user creation password guidance, independent toggles, and specific ser
   await user.keyboard('{Escape}');
   expect(screen.getByRole('dialog')).toBe(dialog);
   expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-  await user.click(within(dialog).getByRole('button', { name: 'Create user' }));
+  await user.click(within(dialog).getByRole('button', { name: 'Create' }));
   const submitted = state.api.mock.calls.find(([, options]) => options?.method === 'POST');
   expect(JSON.parse(submitted![1].body).user.role).toBe('admin');
   expect(JSON.parse(submitted![1].body).user.password).toBe(password);
@@ -307,11 +307,11 @@ it('keeps the inherited installation address out of the editable override when s
   expect(size).toBeEnabled();
   await user.type(size, '0');
   expect(size).toBeInvalid();
-  await user.click(screen.getAllByRole('button', { name: 'Save changes' })[0]);
+  await user.click(screen.getAllByRole('button', { name: 'Save' })[0]);
   expect(state.api.mock.calls.some(([, options]) => options?.method === 'PATCH')).toBe(false);
   await user.clear(size);
   await user.type(size, '25');
-  await user.click(screen.getAllByRole('button', { name: 'Save changes' })[0]);
+  await user.click(screen.getAllByRole('button', { name: 'Save' })[0]);
   await waitFor(() =>
     expect(state.api).toHaveBeenCalledWith(
       '/api/v1/instance',
@@ -390,13 +390,13 @@ it('requires a permission before creating a key and recovers when one is selecte
   fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Desktop' } });
   fireEvent.click(dialog.getByRole('checkbox', { name: 'Read files' }));
   fireEvent.click(dialog.getByRole('checkbox', { name: 'Upload and share files' }));
-  expect(dialog.getByRole('button', { name: 'Create API key' })).toBeDisabled();
+  expect(dialog.getByRole('button', { name: 'Create' })).toBeDisabled();
   expect(dialog.getByText(messages.shelf.keyPermissionsRequired)).toBeInTheDocument();
   fireEvent.submit(dialog.getByRole('textbox').closest('form')!);
   expect(state.api.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
   fireEvent.click(dialog.getByRole('checkbox', { name: 'Read files' }));
-  expect(dialog.getByRole('button', { name: 'Create API key' })).toBeEnabled();
-  fireEvent.click(dialog.getByRole('button', { name: 'Create API key' }));
+  expect(dialog.getByRole('button', { name: 'Create' })).toBeEnabled();
+  fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
   await waitFor(() =>
     expect(state.api).toHaveBeenCalledWith(
       '/api/v1/api_keys',
@@ -471,7 +471,7 @@ it('edits users without changing an empty password and creates a valid user', as
   fireEvent.change(within(dialog).getByLabelText('Username'), {
     target: { value: 'updated_user' },
   });
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   const patch = state.api.mock.calls.find(([, options]) => options?.method === 'PATCH')!;
   expect(JSON.parse(patch[1].body).user).toEqual({
@@ -484,7 +484,7 @@ it('edits users without changing an empty password and creates a valid user', as
   expect(state.routerRefresh).toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'Create user' }));
   const create = screen.getByRole('dialog');
-  fireEvent.click(within(create).getByRole('button', { name: 'Create user' }));
+  fireEvent.click(within(create).getByRole('button', { name: 'Create' }));
   const alert = await screen.findByRole('alert');
   expect(alert).toHaveTextContent(messages.common.formReviewFields);
   fireEvent.click(within(alert).getAllByRole('link')[0]);
@@ -492,7 +492,7 @@ it('edits users without changing an empty password and creates a valid user', as
   await user.type(within(create).getByLabelText('Username'), 'new_member');
   await user.type(within(create).getByLabelText('Email'), 'new@example.com');
   await user.click(within(create).getByRole('button', { name: messages.common.generate }));
-  fireEvent.click(within(create).getByRole('button', { name: 'Create user' }));
+  fireEvent.click(within(create).getByRole('button', { name: 'Create' }));
   await waitFor(() => expect(state.notify).toHaveBeenCalledWith('User created'));
   expect(state.refresh).toHaveBeenCalled();
 });
@@ -601,7 +601,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
   fireEvent.change(screen.getByRole('textbox', { name: 'Custom link address' }), {
     target: { value: 'https://photos.example.com' },
   });
-  fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[0]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[0]);
   await waitFor(() =>
     expect(state.api).toHaveBeenCalledWith('/api/v1/instance', {
       method: 'PATCH',
@@ -624,7 +624,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }
   fireEvent.click(screen.getByRole('checkbox', { name: 'Use TLS' }));
-  fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[1]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[1]);
   await waitFor(() =>
     expect(state.api).toHaveBeenCalledWith('/api/v1/settings/smtp', {
       method: 'PUT',
@@ -640,7 +640,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
   );
   expect(state.notify).toHaveBeenCalledWith('Mail settings saved');
   state.api.mockRejectedValue(new Error('offline'));
-  fireEvent.click(screen.getAllByRole('button', { name: 'Save changes' })[1]);
+  fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[1]);
   expect(await screen.findByRole('alert')).toHaveTextContent(messages.common.apiErrorRequestFailed);
 });
 
@@ -664,7 +664,7 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
     render(settingsTree());
     fireEvent.click(screen.getByRole('button', { name: 'Server' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
-    expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);
     failed = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
@@ -678,7 +678,7 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
     fireEvent.click(screen.getByRole('radio', { name: 'Use the default address' }));
     expect(screen.getByText('http://nas.local:3010')).toBeVisible();
     expect(screen.queryByRole('textbox', { name: 'Custom link address' })).toBeNull();
-    for (const save of screen.getAllByRole('button', { name: 'Save changes' })) {
+    for (const save of screen.getAllByRole('button', { name: 'Save' })) {
       expect(save).toBeEnabled();
     }
   },
@@ -843,7 +843,7 @@ it('clears key field errors once corrected and closes the dialog with Escape', a
   fireEvent.click(await screen.findByRole('button', { name: 'Create API key' }));
   const dialog = within(screen.getByRole('dialog'));
   fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Desktop' } });
-  fireEvent.click(dialog.getByRole('button', { name: 'Create API key' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
   expect(await dialog.findByRole('alert')).toBeInTheDocument();
   await userEvent.setup().click(dialog.getByLabelText('Expires after'));
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
@@ -872,7 +872,7 @@ it('keeps other user errors when changing the role and closes the role menu on E
   await user.type(dialog.getByLabelText('Username'), 'member');
   await user.type(dialog.getByLabelText('Email'), 'member@example.com');
   await user.click(dialog.getByRole('button', { name: messages.common.generate }));
-  await user.click(dialog.getByRole('button', { name: 'Create user' }));
+  await user.click(dialog.getByRole('button', { name: 'Create' }));
   expect(await dialog.findByRole('alert')).toBeInTheDocument();
   await user.click(dialog.getByLabelText('Role'));
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });

@@ -1287,9 +1287,7 @@ img[data-priority] {
 }
 .settings-profile-form .settings-form-actions {
   grid-column: 1 / -1;
-  padding-top: 20px;
-  border-top: 1px solid var(--border);
-  margin-top: 4px;
+  margin-top: 0;
 }
 .profile-picture {
   display: grid;
@@ -1664,7 +1662,9 @@ img[data-priority] {
   margin: 0;
   padding: 20px 0;
   border: 0;
-  border-bottom: 1px solid var(--border);
+}
+.settings-instance-row + .settings-instance-row {
+  border-top: 1px solid var(--border);
 }
 .settings-instance-row:first-child {
   padding-top: 0;
@@ -1797,9 +1797,6 @@ img[data-priority] {
 }
 .settings-panel :is(.settings-instance-form, .settings-mail-form) > .button {
   align-self: flex-end;
-}
-.settings-panel .settings-instance-form > .button {
-  margin-top: 18px;
 }
 .settings-panel .pixb-field-control {
   min-height: 44px;
@@ -2234,11 +2231,11 @@ img[data-priority] {
 .password-rules {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 4px 8px;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--text-small);
+  font-size: var(--text-caption);
   line-height: 1.5;
   color: var(--muted);
 }
@@ -2251,11 +2248,13 @@ img[data-priority] {
 .password-rules [data-met='true'] {
   color: var(--success);
 }
-/* The dot and the tick share one slot, so ticking a rule moves nothing. */
+/* The dot and the tick share one slot, so ticking a rule moves nothing. It needs a real width:
+   Firefox ignores flex-basis when sizing the rule, which then came out too narrow for its label. */
 .password-rule-mark {
   display: grid;
   place-items: center;
-  flex: 0 0 13px;
+  flex-shrink: 0;
+  width: 13px;
   height: 13px;
 }
 .password-rule-mark:empty::before {

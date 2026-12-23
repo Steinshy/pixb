@@ -309,7 +309,7 @@ describe('security settings requests and feedback', () => {
           finish = resolve;
         }),
     );
-    const submit = within(confirm()).getByRole('button', { name: 'deletePasskey' });
+    const submit = within(confirm()).getByRole('button', { name: 'delete' });
     fireEvent.click(submit);
     expect(submit).toBeDisabled();
     fireEvent.click(submit);
@@ -332,7 +332,7 @@ describe('security settings requests and feedback', () => {
 
     fireEvent.click(laptop);
     mocks.fetch.mockResolvedValueOnce({ ok: false, status: 404 });
-    fireEvent.click(within(confirm()).getByRole('button', { name: 'deletePasskey' }));
+    fireEvent.click(within(confirm()).getByRole('button', { name: 'delete' }));
     await waitFor(() => expect(laptop).not.toBeInTheDocument());
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -459,7 +459,7 @@ describe('security settings requests and feedback', () => {
     expect(await screen.findByText(/lastUsed/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'deletePasskeyFor' }));
     const dialog = screen.getByRole('dialog', { name: 'confirmDeletePasskey' });
-    const submit = within(dialog).getByRole('button', { name: 'deletePasskey' });
+    const submit = within(dialog).getByRole('button', { name: 'delete' });
     const cancel = within(dialog).getByRole('button', { name: 'cancel' });
     let finish!: (response: { ok: boolean }) => void;
     mocks.fetch.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));

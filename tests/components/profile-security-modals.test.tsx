@@ -222,13 +222,13 @@ it('shows setup and recovery data, forwards edits and actions, and clears displa
   fireEvent.change(disable.getByRole('textbox'), { target: { value: '222222' } });
   expect(state.setDisableCode).toHaveBeenCalledWith('222222');
   expect(state.setDisableError).toHaveBeenCalledWith('');
-  fireEvent.click(disable.getByText('disable2FA'));
+  fireEvent.click(disable.getByText('disable'));
   expect(state.handleDisableTotp).toHaveBeenCalled();
   fireEvent.click(disable.getByText('cancel'));
   expect(state.disableModal.onClose).toHaveBeenCalled();
   fireEvent.change(passkey.getByRole('textbox'), { target: { value: 'Phone' } });
   expect(state.setPasskeyName).toHaveBeenCalledWith('Phone');
-  fireEvent.click(passkey.getByText('registerPasskey'));
+  fireEvent.click(passkey.getByText('add'));
   expect(state.handleAddPasskey).toHaveBeenCalled();
   fireEvent.click(passkey.getByText('cancel'));
   expect(state.passkeyModal.onClose).toHaveBeenCalled();
@@ -247,8 +247,8 @@ it('validates incomplete fields and does not clear absent errors', () => {
   };
   render(<SecuritySettingsModals state={state as unknown as SecuritySettingsState} />);
   expect(modal('setupTotp').getByText('verifyAndEnable')).toBeDisabled();
-  expect(modal('disableTotp').getByText('disable2FA')).toBeDisabled();
-  expect(modal('addPasskeyTitle').getByText('registerPasskey')).toBeDisabled();
+  expect(modal('disableTotp').getByText('disable')).toBeDisabled();
+  expect(modal('addPasskeyTitle').getByText('add')).toBeDisabled();
   expect(modal('recoveryCodes').getByText('copied')).toBeInTheDocument();
   for (const title of ['setupTotp', 'disableTotp', 'regenerateCodes'])
     fireEvent.change(modal(title).getByRole('textbox'), { target: { value: 'changed' } });

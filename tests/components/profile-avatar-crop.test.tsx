@@ -121,9 +121,9 @@ it.each(['image/png', 'image/webp'])(
   'exports a loaded image as the expected file type: %s',
   async (type) => {
     const { image, confirm } = mount(type);
-    expect(screen.getByText('applyAvatar')).toBeDisabled();
+    expect(screen.getByText('save')).toBeDisabled();
     fireEvent.load(image);
-    fireEvent.click(screen.getByText('applyAvatar'));
+    fireEvent.click(screen.getByText('save'));
     await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
     const output = confirm.mock.calls[0][0] as File;
     expect(output.name).toBe(type === 'image/png' ? 'avatar.png' : 'avatar.jpg');
@@ -135,7 +135,7 @@ it.each(['image/png', 'image/webp'])(
       1024,
       512,
     );
-    expect(screen.getByText('applyAvatar')).not.toBeDisabled();
+    expect(screen.getByText('save')).not.toBeDisabled();
   },
 );
 it('uses a fullscreen mobile editor and rescales a panned crop when its viewport resizes', async () => {
@@ -160,7 +160,7 @@ it('uses a fullscreen mobile editor and rescales a panned crop when its viewport
   fireEvent.pointerDown(viewport, { clientX: 0, clientY: 0 });
   fireEvent.pointerMove(viewport, { clientX: 40, clientY: 20 });
   expect(image.style.width).toBe('1126.4px');
-  fireEvent.click(screen.getByText('applyAvatar'));
+  fireEvent.click(screen.getByText('save'));
   await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
   const initialExport = [...mocks.draw.mock.calls[0]];
   act(() => resize([], {} as ResizeObserver));
@@ -172,7 +172,7 @@ it('uses a fullscreen mobile editor and rescales a panned crop when its viewport
   act(() => resize([], {} as ResizeObserver));
   expect(image.style.width).toBe('563.2px');
   expect(image).toHaveStyle({ transform: 'translate(calc(-50% + 20px), calc(-50% + 10px))' });
-  fireEvent.click(screen.getByText('applyAvatar'));
+  fireEvent.click(screen.getByText('save'));
   await waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
   expect(mocks.draw.mock.calls[1][0]).toBe(image);
   for (let index = 1; index < initialExport.length; index++) {
@@ -215,9 +215,9 @@ it.each(['context', 'blob'])(
     fireEvent.load(image);
     if (kind === 'context') vi.mocked(HTMLCanvasElement.prototype.getContext).mockReturnValue(null);
     else mocks.blob.mockImplementation((callback: BlobCallback) => callback(null));
-    fireEvent.click(screen.getByText('applyAvatar'));
+    fireEvent.click(screen.getByText('save'));
     await waitFor(() => expect(mocks.toast).toHaveBeenCalledWith('avatarCropFailed', 'danger'));
     expect(confirm).not.toHaveBeenCalled();
-    expect(screen.getByText('applyAvatar')).not.toBeDisabled();
+    expect(screen.getByText('save')).not.toBeDisabled();
   },
 );

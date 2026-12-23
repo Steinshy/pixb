@@ -157,7 +157,7 @@ export function InstanceSection({
         </fieldset>
         <ActionButton disabled={busy} aria-busy={busy || undefined} primary type="submit">
           {busy && <LoadingMark size={18} />}
-          {t('save')}
+          {tc('save')}
         </ActionButton>
       </form>
       <MailForm initial={data.mail} busy={busy} submit={submit} />

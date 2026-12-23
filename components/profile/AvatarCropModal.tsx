@@ -197,7 +197,7 @@ export default function AvatarCropModal({ file, onCancel, onConfirm }: AvatarCro
             isLoading={isSaving}
             isDisabled={!imageSize.width}
           >
-            {t('applyAvatar')}
+            {tc('save')}
           </Button>
         </ModalFooter>
       </ModalContent>

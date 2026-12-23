@@ -22,6 +22,7 @@ export function MailForm({
   submit: SubmitForm;
 }) {
   const t = useTranslations('shelf');
+  const tc = useTranslations('common');
   const uploads = useShelfUploads();
   const [mail, setMail] = useState<Mail>(initial);
   return (
@@ -80,7 +81,7 @@ export function MailForm({
         </Checkbox>
         <ActionButton disabled={busy} aria-busy={busy || undefined} primary type="submit">
           {busy && <LoadingMark size={18} />}
-          {t('save')}
+          {tc('save')}
         </ActionButton>
       </form>
     </MotionDetails>

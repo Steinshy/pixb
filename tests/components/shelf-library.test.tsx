@@ -1531,7 +1531,7 @@ it('connects mobile viewer navigation, favorite, sharing and management to libra
   expect(
     await within(organize).findByRole('textbox', { name: /^Collection name/ }),
   ).toHaveAttribute('maxlength', '100');
-  expect(within(organize).getByRole('button', { name: 'Create and add files' })).toBeDisabled();
+  expect(within(organize).getByRole('button', { name: 'Create' })).toBeDisabled();
 });
 
 describe('inline organization collection creation', () => {
@@ -1570,7 +1570,7 @@ describe('inline organization collection creation', () => {
   it('creates and adds the selected files without leaving the drawer', async () => {
     mockEmpty(() => Promise.resolve({ collection }));
     const dialog = await openEmpty();
-    fireEvent.click(dialog.getByRole('button', { name: 'Create and add files' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
     expect(await dialog.findByRole('button', { name: 'Remove from collection' })).toBeEnabled();
     expect(dialog.getByText('Quiet afternoon.png')).toBeInTheDocument();
     expect(state.api).toHaveBeenCalledWith('/api/v1/collections', {
@@ -1593,14 +1593,14 @@ describe('inline organization collection creation', () => {
         .mockResolvedValue({ collection });
       mockEmpty(create);
       const dialog = await openEmpty();
-      fireEvent.click(dialog.getByRole('button', { name: 'Create and add files' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
       expect(await dialog.findByRole('alert')).toHaveTextContent(
         invalid
           ? messages.shelf.invalidCollectionName.replace('{max}', '100')
           : messages.shelf.requestFailed,
       );
       expect(dialog.getByRole('textbox', { name: /^Collection name/ })).toHaveValue('New home');
-      fireEvent.click(dialog.getByRole('button', { name: 'Create and add files' }));
+      fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
       expect(await dialog.findByRole('button', { name: 'Remove from collection' })).toBeEnabled();
       expect(create).toHaveBeenCalledTimes(2);
     },
@@ -1612,9 +1612,9 @@ describe('inline organization collection creation', () => {
     let refresh!: () => void;
     mockEmpty(create, members, new Promise<void>((resolve) => (refresh = resolve)));
     const dialog = await openEmpty();
-    fireEvent.click(dialog.getByRole('button', { name: 'Create and add files' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
     expect(await dialog.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
-    expect(dialog.queryByRole('button', { name: 'Create and add files' })).not.toBeInTheDocument();
+    expect(dialog.queryByRole('button', { name: 'Create' })).not.toBeInTheDocument();
     expect(dialog.queryByRole('textbox', { name: /^Collection name/ })).not.toBeInTheDocument();
     refresh();
     expect(await dialog.findByText('New home')).toBeInTheDocument();
