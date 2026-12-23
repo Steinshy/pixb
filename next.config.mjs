@@ -1,24 +1,9 @@
 import createNextIntlPlugin from 'next-intl/plugin';
 import { networkInterfaces } from 'node:os';
 
-const withNextIntl = createNextIntlPlugin('./i18n/request.ts');
+const withNextIntl = createNextIntlPlugin();
 
 /** @type {import('next').NextConfig} */
-
-// Increase the maximum number of listeners to prevent MaxListenersExceededWarning
-// This is needed for Next.js 15 + Turbopack in development mode
-if (process.env.NODE_ENV === 'development') {
-  process.setMaxListeners(20);
-
-  // Optional: Add specific handling for SIGINT and SIGTERM to prevent accumulation
-  const originalListeners = process.listenerCount('SIGINT') + process.listenerCount('SIGTERM');
-  if (originalListeners > 15) {
-    console.warn(
-      `High number of process listeners detected: ${originalListeners}. This is normal with Turbopack in development mode.`,
-    );
-  }
-}
-
 const nextConfig = {
   // Keep local performance builds separate from the running development server.
   distDir: process.env.PIXB_PERF_BUILD === '1' ? '.next-pixb/performance' : '.next',
@@ -26,20 +11,16 @@ const nextConfig = {
   reactCompiler: true,
   agentRules: false,
   devIndicators: false,
-  // Generate source maps for client bundles in production (helps debugging and Lighthouse audits)
-  productionBrowserSourceMaps: false,
   compiler: {
     // Strip console.* in production builds (keep errors and warnings)
     removeConsole: process.env.NODE_ENV === 'production' ? { exclude: ['error', 'warn'] } : false,
-    // Remove unused React imports
+    // Drop test ids from production markup
     reactRemoveProperties:
       process.env.NODE_ENV === 'production' ? { properties: ['^data-testid$'] } : false,
   },
   experimental: {
-    // Enable file system cache for development, faster compilations
-    turbopackFileSystemCacheForDev: true,
-    // Optimize package imports to reduce bundle size
-    optimizePackageImports: ['lucide-react', 'formik', 'yup'],
+    // Import only what is used; Next already does this for lucide-react.
+    optimizePackageImports: ['formik', 'yup'],
   },
   // Produce a smaller, self-contained production output
   output: 'standalone',
@@ -68,11 +49,7 @@ const nextConfig = {
     ];
     return config;
   },
-  // Exclude polyfills - target modern browsers only
-  excludeDefaultMomentLocales: true,
-  // Optimize performance
   poweredByHeader: false,
-  compress: true,
   generateBuildId: async () => {
     // Generate a unique build ID to prevent stale Server Action references
     return process.env.BUILD_ID || `build-${Date.now()}`;
@@ -98,7 +75,8 @@ const nextConfig = {
             key: 'Content-Security-Policy',
             value: [
               "default-src 'self'",
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval'",
+              // React uses eval for its error details in development only.
+              `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
               "style-src 'self' 'unsafe-inline'",
               "img-src 'self' data: blob: https:",
               "font-src 'self' data:",

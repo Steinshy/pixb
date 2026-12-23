@@ -1,4 +1,5 @@
 import js from '@eslint/js';
+import { defineConfig } from 'eslint/config';
 import nextPlugin from '@next/eslint-plugin-next';
 import tseslint from 'typescript-eslint';
 import globals from 'globals';
@@ -29,7 +30,7 @@ const hardcodedText = [
     message: 'Visible text goes through next-intl, in English and French.',
   },
 ];
-export default tseslint.config(
+export default defineConfig(
   // Global ignores
   {
     ignores: [
@@ -40,7 +41,6 @@ export default tseslint.config(
       'build/**',
       'coverage/**',
       'next-env.d.ts',
-      '.next-standalone/**',
       'storage/**',
       '.local-rebuild/**',
     ],
@@ -110,19 +110,13 @@ export default tseslint.config(
   // PixB's house rules. Each file group lists every selector it needs, because a later
   // no-restricted-syntax entry replaces an earlier one instead of merging with it.
   {
-    files: ['components/**/*.tsx'],
+    files: ['components/**/*.tsx', 'app/**/*.tsx'],
     ignores: ['components/ui/**'],
     rules: { 'no-restricted-syntax': ['warn', ...nativeControls, ...hardcodedText] },
   },
   {
     files: ['components/ui/**/*.tsx'],
     rules: { 'no-restricted-syntax': ['warn', ...hardcodedText] },
-  },
-  {
-    files: ['app/**/*.tsx'],
-    rules: {
-      'no-restricted-syntax': ['warn', ...nativeControls, ...hardcodedText],
-    },
   },
   {
     files: ['app/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}'],
