@@ -89,7 +89,9 @@ export async function validateMagicBytes(filePath: string, declaredMime: string)
       // Allow close MIME variants (e.g., video/mp4 vs video/quicktime)
       const declaredCategory = declaredMime.split('/')[0];
       const detectedCategory = result.mime.split('/')[0];
-      if (declaredCategory !== detectedCategory) {
+      // WebM has one header for sound and video, always detected as video.
+      const isWebmAudio = declaredMime === 'audio/webm' && result.mime === 'video/webm';
+      if (declaredCategory !== detectedCategory && !isWebmAudio) {
         throw new MagicByteError(
           `File content (${result.mime}) does not match declared type (${declaredMime})`,
         );
