@@ -38,7 +38,7 @@
     "@prisma/config": {
       "effect": "3.22.1"
     },
-    "postcss": "^8.5.32",
+    "postcss": "$postcss",
     "minimatch": "^11.0.4",
     "mysql2": "^3.27.0"
   },
