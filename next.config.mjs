@@ -41,16 +41,6 @@ const nextConfig = {
     // Optimize package imports to reduce bundle size
     optimizePackageImports: ['lucide-react', 'formik', 'yup'],
   },
-  // Turbopack configuration (simplified for Next.js 16)
-  turbopack: {
-    rules: {
-      // Optimize SVG handling
-      '*.svg': {
-        loaders: ['@svgr/webpack'],
-        as: '*.js',
-      },
-    },
-  },
   // Produce a smaller, self-contained production output
   output: 'standalone',
   // The PDF worker is started by path, so tracing can't see it or the engine it loads.

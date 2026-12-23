@@ -10,6 +10,7 @@ tsconfig.tsbuildinfo
 secrets.json
 postgres-password
 next-env.d.ts
+.next-profiles
 
 storage/
 coverage/

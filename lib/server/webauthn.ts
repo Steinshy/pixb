@@ -8,8 +8,6 @@ import { requestOrigin } from '@/lib/server/publicUrl';
 // Types inferred from @simplewebauthn/server (not directly exported)
 type RegistrationResponseJSON = Parameters<typeof verifyRegistrationResponse>[0]['response'];
 type AuthenticationResponseJSON = Parameters<typeof verifyAuthenticationResponse>[0]['response'];
-type AuthenticatorTransportFuture =
-  'ble' | 'cable' | 'hybrid' | 'internal' | 'nfc' | 'smart-card' | 'usb';
 
 export function getRpId(hostOrRequest?: string | Request): string {
   if (hostOrRequest instanceof Request) {
@@ -113,4 +111,4 @@ export async function verifyPasskeyAuthentication(opts: {
   });
 }
 
-export type { RegistrationResponseJSON, AuthenticationResponseJSON, AuthenticatorTransportFuture };
+export type { RegistrationResponseJSON, AuthenticationResponseJSON };

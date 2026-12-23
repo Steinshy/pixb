@@ -18,9 +18,9 @@ export function mediaEmbed(file: EmbedFile, base = '') {
       ? [{ url: absolute(file.links.preview), type: 'image/webp', alt: file.name }]
       : file.kind === 'image'
         ? [{ url: absolute(file.links.original), type: file.mime, alt: file.name }]
-      : file.kind === 'video' && file.links.poster
-        ? [{ url: absolute(file.links.poster), type: 'image/webp', alt: file.name }]
-        : [];
+        : file.kind === 'video' && file.links.poster
+          ? [{ url: absolute(file.links.poster), type: 'image/webp', alt: file.name }]
+          : [];
   return {
     openGraph: {
       type: file.kind === 'video' ? 'video.other' : 'website',

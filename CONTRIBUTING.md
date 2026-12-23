@@ -94,7 +94,8 @@ First, update the `cgr.dev/chainguard/wolfi-base` digest in the `Dockerfile` to 
 but the Wolfi base itself only gets security updates when its digest changes.
 
 Bump `version` in `package.json` and the `PIXB_VERSION` default in `compose.production.yml` (and
-`PIXB_DATABASE_VERSION` when the database image changed), then push a matching tag such as `v1.0.0`.
+`PIXB_DATABASE_VERSION` when the database image changed), and the same versions in
+`.env.example`, then push a matching tag such as `v1.0.0`.
 Only the maintainer can push release tags. The release workflow checks the versions, runs CI, waits
 for the maintainer's approval, builds both images natively for `linux/amd64` and `linux/arm64`, runs
 the container startup and database image checks on each, waits for a second approval, publishes both
