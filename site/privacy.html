@@ -6,7 +6,7 @@
     <title>Privacy | PixB</title>
     <meta
       name="description"
-      content="What this website and the PixB software do with your information."
+      content="What this website, the PixB software and its mobile apps do with your information."
     />
     <link rel="canonical" href="https://vulptik.github.io/pixb/privacy.html" />
     <link rel="icon" href="./favicon.ico" sizes="any" />
@@ -16,7 +16,7 @@
     <meta property="og:title" content="Privacy | PixB" />
     <meta
       property="og:description"
-      content="What this website and the PixB software do with your information."
+      content="What this website, the PixB software and its mobile apps do with your information."
     />
     <meta property="og:url" content="https://vulptik.github.io/pixb/privacy.html" />
     <meta property="og:image" content="https://vulptik.github.io/pixb/assets/social-card.png" />
@@ -104,9 +104,9 @@
         >
         <h1 class="font-display text-4xl tracking-[-0.03em] text-heading sm:text-5xl">Privacy</h1>
         <p class="mt-5 leading-relaxed text-muted">
-          What this website and the PixB software do with your information.
+          What this website, the PixB software and its mobile apps do with your information.
         </p>
-        <p class="mt-4 text-sm text-muted">Last updated November 28, 2026</p>
+        <p class="mt-4 text-sm text-muted">Last updated December 23, 2026</p>
         <div class="mt-10 space-y-10 text-[15px] leading-relaxed text-text">
           <section>
             <h2 class="font-display text-2xl tracking-[-0.02em] text-heading">This website</h2>
@@ -133,6 +133,125 @@
               <p class="mt-4">
                 Whoever runs a PixB server is responsible for the information on it. If you use
                 someone else’s PixB, ask them how they handle your data.
+              </p>
+            </div>
+          </section>
+          <section id="apps">
+            <h2 class="font-display text-2xl tracking-[-0.02em] text-heading">The mobile apps</h2>
+            <div class="mt-3">
+              <p>
+                PixB’s mobile apps connect to the PixB server you choose. The PixB developers don’t
+                receive your files, your account details or anything about how you use them. The
+                apps have no analytics, advertising, tracking or crash reporting of their own.
+              </p>
+              <p class="mt-4">
+                <strong class="font-semibold text-heading">What an app sends to your server</strong>
+                is what it needs to work: your sign-in details, the files you upload with their
+                names and any information inside them, such as where a photo was taken, and the
+                changes you make. Your server also sees your IP address and the versions of the app
+                and of your phone’s system, which it uses to list your signed-in devices.
+              </p>
+            </div>
+          </section>
+          <section id="iphone">
+            <h2 class="font-display text-2xl tracking-[-0.02em] text-heading">On iPhone</h2>
+            <div class="mt-3">
+              <p><strong class="font-semibold text-heading">What stays on your iPhone:</strong></p>
+              <ul class="mt-4 list-disc space-y-2 pl-5">
+                <li>
+                  Your server’s address and your session, in the iOS Keychain. Your password isn’t
+                  kept.
+                </li>
+                <li>
+                  Small previews and the first page of your lists, so the app opens quickly and
+                  works offline.
+                </li>
+                <li>Copies of files waiting to upload, until they arrive.</li>
+                <li>Your choices of theme and photo size in the library.</li>
+              </ul>
+              <p class="mt-4">
+                Signing out removes your session, the previews, the lists and the waiting uploads
+                from your iPhone. The server’s address stays, ready for next time. Sign out before
+                you delete the app: iOS can keep Keychain items after an app is gone.
+              </p>
+              <p class="mt-4">
+                <strong class="font-semibold text-heading">What the app asks for:</strong> the
+                camera and microphone, only to take photos and videos you upload, and your local
+                network, only to reach a server at home. Photos and files are picked in iOS’s own
+                windows, so the app only gets the ones you choose. You can change these permissions
+                in iOS Settings.
+              </p>
+              <p class="mt-4">
+                Apple handles the App Store under its own privacy policy. If you share analytics
+                with app developers in iOS Settings, Apple may give the PixB developers crash
+                reports and usage figures that don’t identify you.
+              </p>
+            </div>
+          </section>
+          <section id="android">
+            <h2 class="font-display text-2xl tracking-[-0.02em] text-heading">On Android</h2>
+            <div class="mt-3">
+              <p><strong class="font-semibold text-heading">What stays on your phone:</strong></p>
+              <ul class="mt-4 list-disc space-y-2 pl-5">
+                <li>
+                  Your server’s address and your session, which is encrypted with a key kept by
+                  Android. Your password isn’t kept.
+                </li>
+                <li>Previews and pictures you’ve already seen, so they open quickly.</li>
+                <li>
+                  The first page of your library, favorites and collections, to show them without a
+                  connection.
+                </li>
+                <li>
+                  The list of your uploads, and copies of waiting files that Android wouldn’t let
+                  the app read again later. A copy goes once its file has arrived.
+                </li>
+                <li>A PDF, only while it’s opening.</li>
+                <li>
+                  Copies of files you send to another app. Those more than a day old go the next
+                  time you send something or use the camera.
+                </li>
+                <li>A photo or video you take from PixB, until it’s ready to upload.</li>
+                <li>Your choice of theme and tile size.</li>
+              </ul>
+              <p class="mt-4">
+                Signing out removes your session, the lists, the pictures, the uploads and the
+                copies from your phone. The server’s address, the theme and the tile size stay,
+                ready for next time. Files you download go where you choose, and stay until you
+                delete them. Sign out before you uninstall the app: that ends the session on your
+                server too.
+              </p>
+              <p class="mt-4">
+                <strong class="font-semibold text-heading">What the app asks for:</strong>
+                notifications, only to show how uploads are going, and on Android 17 or later your
+                local network, only to reach a server at home. Photos and files are picked in
+                Android’s own windows, shared from another app or taken with your phone’s camera
+                app, so PixB only gets the ones you choose. You can change these permissions in
+                Android’s settings.
+              </p>
+              <p class="mt-4">
+                Your server also sees your phone’s model, to name it in your list of signed-in
+                devices. If you download the app from GitHub, GitHub handles the download under its
+                own privacy policy.
+              </p>
+            </div>
+          </section>
+          <section>
+            <h2 class="font-display text-2xl tracking-[-0.02em] text-heading">
+              Sharing, keeping and deleting your data
+            </h2>
+            <div class="mt-3">
+              <p>
+                Your files are only shared when you choose to share them. Anyone with a share link
+                can open what it leads to, until you stop sharing, the link expires, or a password
+                you set keeps them out.
+              </p>
+              <p class="mt-4">
+                Your files and account stay on your server until you, or whoever runs it, delete
+                them. You can delete your files in the app or on the web. To delete your account and
+                everything in it, go to Settings, then “Delete my account”, on PixB 1.4 or later.
+                Administrators, and people on an older version, ask someone who administers the
+                server. The PixB developers can’t see, change or delete anything on it.
               </p>
             </div>
           </section>
@@ -165,7 +284,8 @@
             ><a href="docs/index.html" class="nav-link text-text">Docs</a
             ><a href="https://github.com/Vulptik/pixb/issues/new/choose" class="nav-link text-text"
               >Report a bug</a
-            ><a href="privacy.html" class="nav-link text-text">Privacy</a>
+            ><a href="support.html" class="nav-link text-text">Support</a>
+            <a href="privacy.html" class="nav-link text-text">Privacy</a>
           </nav>
         </div>
         <div
