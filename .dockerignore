@@ -39,6 +39,12 @@ storage
 tests
 coverage
 
+# Website, docs and repository files (not part of the app)
+site
+docs
+catalog
+.github
+
 # Claude
 .claude
 

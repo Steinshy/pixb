@@ -1,22 +1,7 @@
 import { defineConfig } from 'vitest/config';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
-
-const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
-  resolve: {
-    alias: [
-      {
-        find: /^@\//,
-        replacement: `${dirname}/`,
-      },
-      {
-        find: /^lib\//,
-        replacement: `${dirname}/lib/`,
-      },
-    ],
-  },
+  resolve: { alias: { '@': import.meta.dirname } },
   test: {
     // Exercise the real TUS metadata conversion while mocking only its HTTP transport.
     server: { deps: { inline: ['@uppy/tus'] } },
@@ -24,7 +9,6 @@ export default defineConfig({
     globals: true,
     setupFiles: ['tests/setup.ts'],
     include: ['tests/**/*.{test,spec}.{ts,tsx}'],
-    exclude: ['**/.next/**', '**/out/**', '**/build/**', '**/coverage/**', '**/node_modules/**'],
     coverage: {
       provider: 'v8',
       reportsDirectory: 'coverage',

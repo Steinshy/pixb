@@ -17,20 +17,10 @@
       }
     ],
     "paths": {
-      "@/app/*": ["./app/*"],
-      "@/lib/*": ["./lib/*"],
-      "@/lib/actions/*": ["./lib/actions/*"],
-      "@/lib/utils/*": ["./lib/utils/*"],
-      "@/assets/*": ["./assets/*"],
-      "@/components/*": ["./components/*"],
-      "@/types": ["./types/index.ts"],
-      "@/styles/*": ["./styles/*"],
-      "@/i18n/*": ["./i18n/*"],
-      "@/types/*": ["./types/*"],
       "@/*": ["./*"]
     },
     "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "esnext", "ES2022"]
+    "lib": ["dom", "dom.iterable", "esnext"]
   },
   "include": [
     "app/**/*.ts",
