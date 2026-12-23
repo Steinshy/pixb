@@ -82,6 +82,14 @@ jobs:
       - *npm
       - *install
 
+      # Next.js reuses the work of an earlier build when its cache is there.
+      - name: Restore the Next.js build cache
+        uses: actions/cache@v6.1.0
+        with:
+          path: .next/cache
+          key: next-${{ hashFiles('package-lock.json') }}-${{ github.sha }}
+          restore-keys: next-${{ hashFiles('package-lock.json') }}-
+
       - name: Build the app
         env:
           PRISMA_ALLOW_MISSING_DB: '1'
