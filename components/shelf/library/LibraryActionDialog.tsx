@@ -102,7 +102,7 @@ export function LibraryActionDialog({
                     aria-busy={busy || undefined}
                   >
                     {busy && <LoadingMark size={18} />}
-                    {t('createAndAdd')}
+                    {tc('create')}
                   </ActionButton>
                 </div>
               </form>

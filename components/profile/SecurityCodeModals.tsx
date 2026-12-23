@@ -99,7 +99,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               isDisabled={state.disableCode.length !== 6}
               onPress={state.handleDisableTotp}
             >
-              {t('disable2FA')}
+              {tc('disable')}
             </Button>
           </ModalFooter>
         </ModalContent>
@@ -133,7 +133,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               isDisabled={!state.passkeyName.trim()}
               onPress={state.handleAddPasskey}
             >
-              {t('registerPasskey')}
+              {tc('add')}
             </Button>
           </ModalFooter>
         </ModalContent>

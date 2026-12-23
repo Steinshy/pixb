@@ -143,7 +143,7 @@ const UpdateProfile: FC = (): JSX.Element | null => {
               type="submit"
               color="primary"
             >
-              {isSubmitting ? tp('updating') : tp('updateProfile')}
+              {isSubmitting ? tp('saving') : tc('save')}
             </Button>
           </div>
         </Form>

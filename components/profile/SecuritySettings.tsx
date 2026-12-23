@@ -189,7 +189,7 @@ const SecuritySettings: FC = (): JSX.Element => {
                 onClick={() => void confirmDeletePasskey()}
               >
                 {deleting && <LoadingMark size={18} />}
-                {t('deletePasskey')}
+                {tc('delete')}
               </ActionButton>
             </div>
           </div>

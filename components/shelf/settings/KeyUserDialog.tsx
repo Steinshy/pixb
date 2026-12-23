@@ -159,7 +159,7 @@ export function KeyUserDialog({
               aria-busy={busy || undefined}
             >
               {busy && <LoadingMark size={18} />}
-              {t(isKey ? 'createKey' : editing ? 'save' : 'createUser')}
+              {tc(editing ? 'save' : 'create')}
             </ActionButton>
           </div>
         </form>

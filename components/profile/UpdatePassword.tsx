@@ -109,7 +109,7 @@ const UpdatePassword: FC = (): JSX.Element => {
               type="submit"
               color="primary"
             >
-              {isSubmitting ? tp('updating') : tp('updatePassword')}
+              {isSubmitting ? tp('saving') : tc('save')}
             </Button>
           </div>
         </Form>

@@ -236,7 +236,7 @@ describe('profile management components', () => {
         fireEvent.click(screen.getByRole('button', { name: 'generate' }));
       }
       submitForm(container);
-      await waitFor(() => expect(screen.getByRole('button', { name: 'updating' })).toBeDisabled());
+      await waitFor(() => expect(screen.getByRole('button', { name: 'saving' })).toBeDisabled());
       await act(async () => rejectRequest(new Error('Private internal database failure')));
       await waitFor(() =>
         expect(helperMock.showToast).toHaveBeenCalledWith('apiErrorRequestFailed', 'danger'),
@@ -244,7 +244,7 @@ describe('profile management components', () => {
       expect(update).not.toHaveBeenCalled();
       expect(
         screen.getByRole('button', {
-          name: kind === 'profile' ? 'updateProfile' : 'updatePassword',
+          name: 'save',
         }),
       ).toBeEnabled();
       expect(
@@ -277,7 +277,7 @@ describe('profile management components', () => {
     submitForm(container);
     await waitFor(() => expect(helperMock.showToast).toHaveBeenCalledWith(message, 'danger'));
     expect(update).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'updateProfile' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'save' })).toBeEnabled();
   });
   it.each([
     [

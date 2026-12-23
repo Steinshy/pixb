@@ -299,7 +299,7 @@ describe('large component smoke coverage', () => {
     fireEvent.change(screen.getByPlaceholderText('passkeyNamePlaceholder'), {
       target: { value: 'Laptop' },
     });
-    fireEvent.click(screen.getByText('registerPasskey'));
+    fireEvent.click(screen.getByText('add'));
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith(
         '/api/v1/user/passkeys/register-options',
