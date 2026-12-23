@@ -96,6 +96,9 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `DELETE` | `/collections/:id`         | delete  | Remove the collection and memberships, preserving files                               |
 | `POST`   | `/collections/:id/members` | write   | Add files to a collection; idempotent, all-or-nothing                                 |
 | `DELETE` | `/collections/:id/members` | write   | Remove files from a collection; idempotent, all-or-nothing                            |
+| `POST`   | `/collections/:id/share`   | write   | Share a collection; returns {collection, shareUrl}; repeating keeps the link          |
+| `PATCH`  | `/collections/:id/share`   | write   | Change a shared collection's password, expiry or downloads                            |
+| `DELETE` | `/collections/:id/share`   | write   | Stop sharing a collection                                                             |
 | `GET`    | `/instance`                | admin   | Instance settings; settings.publicUrl effective, settings.publicUrlOverride saved     |
 | `PATCH`  | `/instance`                | admin   | Update instance settings; set or clear the public URL override                        |
 | `GET`    | `/api_keys`                | session | List your unexpired keys, 10 per page; the secret is never shown                      |
@@ -311,6 +314,31 @@ Request (`POST /collections/7/members`):
 
 ```json
 { "ids": ["12", "34", "56"] }
+```
+
+### Share a collection
+
+| Endpoint                          | Scope | What it does                                         |
+| --------------------------------- | ----- | ---------------------------------------------------- |
+| `POST` `/collections/:id/share`   | write | Enables sharing; repeating it returns the same link. |
+| `PATCH` `/collections/:id/share`  | write | Changes the password, expiry or downloads.           |
+| `DELETE` `/collections/:id/share` | write | Disables sharing; the old link stops working.        |
+
+All three return `{collection, shareUrl}`; `shareUrl` is `null` after `DELETE`. `PATCH` takes any of `password`, `expiresAt` and `allowDownload`, and returns 404 if the collection is not shared.
+
+Request (`PATCH /collections/7/share`):
+
+```json
+{ "password": "a long passphrase", "expiresAt": "2027-01-31T00:00:00Z", "allowDownload": false }
+```
+
+Response (shortened):
+
+```json
+{
+  "collection": { "id": "7", "name": "Trips", "shared": true, "passwordProtected": true },
+  "shareUrl": "https://files.example.com/c/…"
+}
 ```
 
 ## Account and instance
