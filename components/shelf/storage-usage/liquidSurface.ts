@@ -115,7 +115,11 @@ function disturbance(px: number, t: number, s: Stir) {
   for (const { x, age } of s.splashes) {
     const front = Math.abs(px - x) - age * 75;
     ripple +=
-      AMPLITUDE * 1.6 * Math.exp(-age * 1.6) * Math.exp(-((front / 22) ** 2)) * Math.cos(front * 0.16);
+      AMPLITUDE *
+      1.6 *
+      Math.exp(-age * 1.6) *
+      Math.exp(-((front / 22) ** 2)) *
+      Math.cos(front * 0.16);
   }
   return chop + wake + ripple;
 }

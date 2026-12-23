@@ -12,4 +12,6 @@ prisma/migrations/
 *.tmp
 *.lock
 catalog/
+# Google compares this verification file byte for byte.
+site/google31d4c25ce22faafd.html
 pixb.code-workspace

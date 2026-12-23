@@ -27,7 +27,6 @@ for (const [name, size, source] of [
   ['android-chrome-384x384.png', 384],
   ['icon-512.png', 512],
   ['icon-maskable-512.png', 512, maskable],
-  ['mstile-150x150.png', 150],
 ])
   await writeFile(path.join(publicDir, name), await png(size, source));
 await writeFile(path.join(publicDir, 'logo.png'), await png(512, mark));

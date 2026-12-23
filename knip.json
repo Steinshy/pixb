@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "docker/*.js",
+    "lib/server/medias/pdfPage.worker.mjs",
+    "prisma.config.ts",
+    "public/sw.js",
+    "scripts/**/*.{js,mjs,ts}",
+    "site/*.js"
+  ],
+  "project": ["**/*.{js,mjs,ts,tsx}"],
+  "ignoreExportsUsedInFile": true,
+  "ignoreUnresolved": ["./maintenance.mjs"],
+  "prisma": false,
+  "ignoreDependencies": ["@prisma/engines", "@prisma/fetch-engine"]
+}
