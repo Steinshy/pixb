@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createTranslator } from 'next-intl';
 import en from '@/messages/en.json';
 import fr from '@/messages/fr.json';
+import itCopy from '@/messages/it.json';
 import esCopy from '@/messages/es.json';
 import deCopy from '@/messages/de.json';
 import { locales, type Locale } from '@/i18n/config';
@@ -60,6 +61,7 @@ it.each(locales)('fills in every text of %s without an error', async (locale) =>
 const copy: Record<Locale, { messages: typeof en; file: string; files: string; links: string }> = {
   en: { messages: en, file: 'file', files: 'files', links: 'Share links' },
   fr: { messages: fr, file: 'fichier', files: 'fichiers', links: 'liens de partage' },
+  it: { messages: itCopy, file: 'file', files: 'file', links: 'link di condivisione' },
   es: { messages: esCopy, file: 'archivo', files: 'archivos', links: 'enlaces compartidos' },
   de: { messages: deCopy, file: 'Datei', files: 'Dateien', links: 'Freigabelinks' },
 };
