@@ -26,6 +26,7 @@
       property="og:image:alt"
       content="PixB: your files, on your server. A self-hosted library with previews, collections and share links."
     />
+    <meta name="twitter:card" content="summary_large_image" />
     <script>
       try {
         const theme = localStorage.getItem('pixb-web-theme');
@@ -423,6 +424,11 @@
                           "note": "Owner collection ID"
                         },
                         {
+                          "name": "from",
+                          "values": "2026-12",
+                          "note": "Start at this month and go on in the chosen order"
+                        },
+                        {
                           "name": "page",
                           "values": "1, 2, ...",
                           "note": "Positive page only"
@@ -541,7 +547,7 @@
                       "scope": "read",
                       "group": "Library",
                       "summary": "Check which files are already in the library; returns {matches}",
-                      "anchor": "library",
+                      "anchor": "find-duplicates",
                       "query": [],
                       "body": [
                         {
@@ -1248,7 +1254,9 @@
                       <tr>
                         <td><code>q</code></td>
                         <td>text</td>
-                        <td>Case-insensitive filename search</td>
+                        <td>
+                          Case-insensitive; file names, and words inside documents from 3 letters
+                        </td>
                       </tr>
                       <tr>
                         <td><code>type</code></td>
@@ -1299,14 +1307,33 @@
                     <tfoot>
                       <tr>
                         <td colspan="3">
-                          Returns <code>{files, total, page, hasMore}</code>, 40 per page. Fields
-                          combine; an unknown <code>type</code> or a <code>page</code> below 1 still
-                          returns 200.
+                          Returns <code>{files, total, page, hasMore}</code>, 40 per page.
+                          <code>total</code> ignores <code>from</code>. Fields combine; an unknown
+                          <code>type</code> or a <code>page</code> below 1 still returns 200.
                         </td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
+                <p>
+                  <code>GET /medias/months</code> takes the same fields and counts the files of each
+                  month, in UTC:
+                </p>
+                <pre data-lang="json" data-title="Response · GET /medias/months"><code>
+                  { "months": [{ "month": "2026-12", "count": 12 }] }
+                </code></pre>
+                <p>
+                  <code>q</code> also finds PDF, Word, Excel, PowerPoint, OpenDocument and text
+                  files by the words inside them. A file found that way has a
+                  <code>textMatch</code> with the words and what surrounds them:
+                </p>
+                <pre data-lang="json" data-title="textMatch"><code>
+                  { "before": "…the total of ", "match": "Invoice", "after": " 2041 is due…" }
+                </code></pre>
+                <p>
+                  Scanned pages are pictures, so their words are not found. New files are read in
+                  the background, usually within seconds.
+                </p>
                 <h3 id="file-objects">File objects</h3>
                 <p>Every file has the same shape. IDs and sizes are strings.</p>
                 <ul>
@@ -1319,6 +1346,8 @@
                     <code>shareUrl</code> and <code>rawUrl</code> as full URLs.
                     <code>links.share</code> exists even for a private file, so check
                     <code>shareUrl</code> to see whether it is shared.
+                    <code>passwordProtected</code> and <code>expiresAt</code> describe that link,
+                    not the file.
                   </li>
                 </ul>
                 <pre data-lang="json"><code>
@@ -1332,6 +1361,8 @@
                     "dimensions": null,
                     "favorite": false,
                     "shared": false,
+                    "passwordProtected": false,
+                    "expiresAt": null,
                     "collections": [],
                     "links": {
                       "original": "/raw/…", "download": "/dl/…", "thumbnail": null,
@@ -1435,6 +1466,9 @@
                 <pre data-lang="json" data-title="PATCH request"><code>
                   { "name": "notes.txt", "favorite": true }
                 </code></pre>
+                <pre data-lang="json" data-title="Request · PATCH /medias"><code>
+                  { "ids": ["41", "42"], "date": "1998-07-14" }
+                </code></pre>
                 <h3 id="restore-deleted-files">Restore deleted files</h3>
                 <p>
                   Deleting hides a file everywhere, share links included, and keeps it for 30 days.
@@ -1481,6 +1515,33 @@
                 <pre data-lang="json" data-title="Request · POST /medias/deleted"><code>
                   { "ids": ["12", "34"] }
                 </code></pre>
+                <h3 id="find-duplicates">Find duplicates</h3>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/medias/duplicates</span>
+                  <span class="scope-tag" data-scope="read">read</span>
+                </div>
+                <p>
+                  Tells which files are already in the library, before uploading them. Takes 1 to
+                  200 files, each with its <code>size</code> in bytes and optionally the SHA-256
+                  <code>hash</code> of its contents, in lowercase hex:
+                </p>
+                <pre data-lang="json" data-title="Request"><code>
+                  {
+                    "files": [
+                      {
+                        "size": 48213,
+                        "hash": "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
+                      }
+                    ]
+                  }
+                </code></pre>
+                <p>
+                  Returns <code>{matches}</code>, in the same order: the file with the same
+                  contents, or <code>null</code>. Without a <code>hash</code>, a match only has the
+                  same size, so hash just those files and ask again. Deleted files never match.
+                  Uploading a duplicate is still allowed.
+                </p>
                 <h3 id="download-several-files">Download several files</h3>
                 <div class="table-wrap">
                   <table>
@@ -2485,6 +2546,11 @@
               ><a href="#paginate" class="docs-link" data-depth="3">Paginate</a
               ><a href="#library-file" class="docs-link" data-depth="3"
                 >Read, update and delete a file</a
+              ><a href="#restore-deleted-files" class="docs-link" data-depth="3"
+                >Restore deleted files</a
+              ><a href="#find-duplicates" class="docs-link" data-depth="3">Find duplicates</a
+              ><a href="#download-several-files" class="docs-link" data-depth="3"
+                >Download several files</a
               ><a href="#upload" class="docs-link" data-depth="2">Upload</a
               ><a href="#upload-limits" class="docs-link" data-depth="3">Limits</a
               ><a href="#upload-resumable" class="docs-link" data-depth="3">Resumable uploads</a
