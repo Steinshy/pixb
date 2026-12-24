@@ -73,6 +73,12 @@ export const IMAGE_MEDIA_WHERE = {
   mime_type: { startsWith: 'image/' },
   NOT: { mime_type: 'image/svg+xml' },
 } satisfies Prisma.MediaWhereInput;
+/** A collection's own order. Until its owner arranges it, that is newest first. */
+export const COLLECTION_ORDER = [
+  { position: { sort: 'asc', nulls: 'last' } },
+  { media: { timeline_at: 'desc' } },
+  { media_id: 'desc' },
+] satisfies Prisma.CollectionMediaOrderByWithRelationInput[];
 const searchText = (params: URLSearchParams) => (params.get('q') || '').trim().slice(0, 255);
 // The files a request asks for, before paging.
 async function libraryWhere(
@@ -138,29 +144,53 @@ export async function listLibraryMonths(
     count: row._count._all,
   }));
 }
+const FILE_COLLECTIONS = {
+  collections: { select: { collection_id: true } },
+} satisfies Prisma.MediaInclude;
 export async function listLibrary(userId: bigint, params: URLSearchParams): Promise<LibraryPage> {
   const page = pageNumber(params);
   const size = LIBRARY_PAGE_SIZE;
   const where = await libraryWhere(userId, params);
-  const direction = params.get('order') === 'oldest' ? 'asc' : 'desc';
+  const order = params.get('order');
+  const direction = order === 'oldest' ? 'asc' : 'desc';
+  const collection = params.get('collection');
+  // A collection opens in its own order unless another one is asked for.
+  const own = collection && (!order || order === 'custom') ? libraryId(collection) : null;
   // `from` starts the list at a month; what comes before it still counts in the total.
-  const from = monthRange(params.get('from'));
+  const from = own ? null : monthRange(params.get('from'));
   const listed = from
     ? {
         AND: [where, { timeline_at: direction === 'asc' ? { gte: from.start } : { lt: from.end } }],
       }
     : where;
-  const [total, left, files] = await Promise.all([
+  const skip = (page - 1) * size;
+  const [total, left, files, placed] = await Promise.all([
     prisma.media.count({ where }),
     from ? prisma.media.count({ where: listed }) : null,
-    prisma.media.findMany({
-      where: listed,
-      // The timeline: when a photo or video was taken, else when the file was uploaded.
-      orderBy: [{ timeline_at: direction }, { id: direction }],
-      skip: (page - 1) * size,
-      take: size,
-      include: { collections: { select: { collection_id: true } } },
-    }),
+    own
+      ? prisma.collectionMedia
+          .findMany({
+            where: { collection_id: own, media: where },
+            orderBy: COLLECTION_ORDER,
+            skip,
+            take: size,
+            include: { media: { include: FILE_COLLECTIONS } },
+          })
+          .then((rows) => rows.map(({ media }) => media))
+      : prisma.media.findMany({
+          where: listed,
+          // The timeline: when a photo or video was taken, else when the file was uploaded.
+          orderBy: [{ timeline_at: direction }, { id: direction }],
+          skip,
+          take: size,
+          include: FILE_COLLECTIONS,
+        }),
+    collection
+      ? prisma.collectionMedia.findFirst({
+          where: { collection_id: libraryId(collection), position: { not: null } },
+          select: { position: true },
+        })
+      : null,
   ]);
   // A file found by its name needs no explanation; one found by its text shows where.
   const q = searchText(params);
@@ -178,6 +208,7 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
     total,
     page,
     hasMore: page * size < (left ?? total),
+    ...(collection && { arranged: Boolean(placed) }),
   };
 }
 const collectionInclude = (userId: bigint) =>

@@ -26,6 +26,15 @@
 .library-search input {
   width: min(260px, 45vw);
 }
+/* Stays in reach through a long list, over the files it is about. */
+.selection-presence {
+  position: sticky;
+  top: 12px;
+  z-index: 30;
+}
+.selection-presence ~ .library-gallery .picture-open {
+  scroll-margin-top: 90px;
+}
 .selection-bar {
   display: flex;
   align-items: center;
@@ -34,6 +43,7 @@
   margin-bottom: 20px;
   padding: 9px 13px;
   background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 9px;
   font-size: var(--text-small);
 }
@@ -42,6 +52,16 @@
 }
 .selection-actions {
   display: contents;
+}
+.selection-moving {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+  color: var(--muted);
+}
+.selection-moving strong {
+  color: var(--text);
 }
 .select-file {
   position: absolute;
@@ -2480,6 +2500,11 @@ img[data-priority] {
   }
   .selection-bar > .icon-button {
     margin-left: auto;
+  }
+  /* Long words wrap here instead of pushing the close button to its own row. */
+  .selection-bar > :is(.text-button, .selection-moving) {
+    flex: 1 1 0;
+    text-align: left;
   }
   /* Icons only, so every action fits a phone; the words stay for screen readers. */
   .selection-action-label {

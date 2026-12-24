@@ -10,7 +10,7 @@ const uploads = vi.hoisted(() => ({ dragging: false, choose: vi.fn() }));
 vi.mock('@/components/shelf/ShelfUploads', () => ({ useShelfUploads: () => uploads }));
 
 import { LibrarySearch } from '@/components/shelf/LibrarySearch';
-import { LibrarySort } from '@/components/shelf/LibrarySort';
+import { DATE_ORDERS, LibrarySort } from '@/components/shelf/LibrarySort';
 import { LibraryUploadCard } from '@/components/shelf/LibraryUploadCard';
 import { LiquidHeart } from '@/components/shelf/LiquidHeart';
 
@@ -36,7 +36,7 @@ it('clears the search from its clear button', () => {
 
 it('presses the sort face only for a primary pointer without reduced motion', () => {
   const animate = vi.fn();
-  render(wrap(<LibrarySort value="newest" onChange={vi.fn()} />));
+  render(wrap(<LibrarySort orders={DATE_ORDERS} value="newest" onChange={vi.fn()} />));
   const trigger = screen.getByRole('button');
   const face = trigger.querySelector('.library-sort-face') as HTMLElement;
   face.animate = animate;

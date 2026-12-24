@@ -17,7 +17,12 @@ const db = vi.hoisted(() => ({
     create: vi.fn(),
     update: vi.fn(),
   },
-  collectionMedia: { createMany: vi.fn(), deleteMany: vi.fn(), findFirst: vi.fn() },
+  collectionMedia: {
+    createMany: vi.fn(),
+    deleteMany: vi.fn(),
+    findFirst: vi.fn(),
+    findMany: vi.fn(),
+  },
   $executeRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
@@ -596,6 +601,46 @@ describe('server-side library queries', () => {
       );
     },
   );
+  it.each(['', '&order=custom'])(
+    'lists a collection in its own order by default%s, and says whether it is arranged',
+    async (order) => {
+      db.collectionMedia.findMany.mockResolvedValue([{ media: file({ id: 9n }) }]);
+      db.collectionMedia.findFirst.mockResolvedValue({ position: 1 });
+      const page = await listLibrary(
+        10n,
+        new URLSearchParams(`collection=3&type=audio&page=2&from=2026-01${order}`),
+      );
+      expect(page).toMatchObject({ files: [{ id: '9' }], arranged: true });
+      expect(db.collectionMedia.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            collection_id: 3n,
+            // A month means nothing in this order, so it is left out.
+            media: expect.objectContaining({
+              user_id: 10n,
+              deleted_at: null,
+              mime_type: { startsWith: 'audio/' },
+            }),
+          },
+          orderBy: [
+            { position: { sort: 'asc', nulls: 'last' } },
+            { media: { timeline_at: 'desc' } },
+            { media_id: 'desc' },
+          ],
+          skip: 40,
+          take: 40,
+        }),
+      );
+      expect(db.media.findMany).not.toHaveBeenCalled();
+    },
+  );
+  it('ignores a collection order outside a collection', async () => {
+    const page = await listLibrary(10n, new URLSearchParams('order=custom'));
+    expect(page).not.toHaveProperty('arranged');
+    expect(db.media.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: [{ timeline_at: 'desc' }, { id: 'desc' }] }),
+    );
+  });
   it('counts files per month with the filters of the list', async () => {
     db.media.groupBy.mockResolvedValue([
       { timeline_month: new Date('2026-12-01'), _count: { _all: 12 } },

@@ -92,6 +92,7 @@ it('shows where a document was found, on screen and to screen readers', () => {
         file={{ ...file(1), kind: 'document', textMatch }}
         priority={false}
         selected={false}
+        placing={false}
         onSelect={() => {}}
         onOpen={() => {}}
         onFavorite={() => {}}

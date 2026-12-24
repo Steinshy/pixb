@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import type { Media, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { shareLinksOpen } from '@/lib/server/demo';
-import { IMAGE_MEDIA_WHERE, LibraryError } from '@/lib/server/library';
+import { COLLECTION_ORDER, IMAGE_MEDIA_WHERE, LibraryError } from '@/lib/server/library';
 import {
   fileKind,
   hasBrowserPreview,
@@ -38,13 +38,18 @@ export const collectionUnlockTokenFromRequest = (request: Request, uid: string) 
 
 export const createCollectionUnlockToken = createUnlockToken;
 
-// Visitors see the owner's order: newest first on the timeline (capture date, else upload),
-// media id breaking ties (as in listLibrary).
-type PublicCollectionCursor = { timelineAt: Date; mediaId: bigint };
+// Visitors see the owner's order (COLLECTION_ORDER). The cursor is the last file shown; it has a
+// position only when the owner placed that file.
+type PublicCollectionCursor = { timelineAt: Date; mediaId: bigint; position: number | null };
 
 function encodeCursor(cursor: PublicCollectionCursor): string {
+  const { timelineAt, mediaId, position } = cursor;
   return Buffer.from(
-    JSON.stringify([cursor.timelineAt.getTime(), cursor.mediaId.toString()]),
+    JSON.stringify([
+      timelineAt.getTime(),
+      mediaId.toString(),
+      ...(position === null ? [] : [position]),
+    ]),
   ).toString('base64url');
 }
 
@@ -55,18 +60,38 @@ function decodeCursor(input: string | null | undefined): PublicCollectionCursor 
     const value: unknown = JSON.parse(Buffer.from(input, 'base64url').toString('utf8'));
     if (
       !Array.isArray(value) ||
-      value.length !== 2 ||
+      value.length < 2 ||
+      value.length > 3 ||
       typeof value[0] !== 'number' ||
       !Number.isSafeInteger(value[0]) ||
       value[0] < 0 ||
       typeof value[1] !== 'string' ||
-      !/^\d+$/.test(value[1])
+      !/^\d+$/.test(value[1]) ||
+      // A position is a database integer; anything larger could not be compared with one.
+      (value.length === 3 && (!Number.isInteger(value[2]) || Math.abs(value[2]) > 2_147_483_647))
     )
       return undefined;
-    return { timelineAt: new Date(value[0]), mediaId: BigInt(value[1]) };
+    return {
+      timelineAt: new Date(value[0]),
+      mediaId: BigInt(value[1]),
+      position: value.length === 3 ? value[2] : null,
+    };
   } catch {
     return undefined;
   }
+}
+
+/** The files that come after the cursor. */
+function afterCursor(cursor: PublicCollectionCursor): Prisma.CollectionMediaWhereInput {
+  const { timelineAt, mediaId, position } = cursor;
+  if (position !== null) return { OR: [{ position: { gt: position } }, { position: null }] };
+  return {
+    position: null,
+    OR: [
+      { media: { timeline_at: { lt: timelineAt } } },
+      { media: { timeline_at: timelineAt }, media_id: { lt: mediaId } },
+    ],
+  };
 }
 
 type ShareClient = Pick<Prisma.TransactionClient, 'collectionShare'>;
@@ -183,24 +208,18 @@ async function chosenCover(collectionId: bigint, mediaId: bigint | null): Promis
   return kind === 'image' || kind === 'video' ? member!.media : null;
 }
 
-// Without a chosen cover, a pasted link still embeds real media: the newest picture, else the
-// newest video, in the same newest-first order the owner and visitors see.
-async function newestVisual(collectionId: bigint): Promise<Media | null> {
-  const inCollection = {
-    collections: { some: { collection_id: collectionId } },
-    deleted_at: null,
-  };
-  const newest = [{ timeline_at: 'desc' as const }, { id: 'desc' as const }];
-  return (
-    (await prisma.media.findFirst({
-      where: { ...inCollection, ...IMAGE_MEDIA_WHERE },
-      orderBy: newest,
-    })) ??
-    prisma.media.findFirst({
-      where: { ...inCollection, mime_type: { startsWith: 'video/' } },
-      orderBy: newest,
-    })
-  );
+// Without a chosen cover, a pasted link still embeds real media: the first picture, else the
+// first video, in the same order the owner and visitors see.
+async function firstVisual(collectionId: bigint): Promise<Media | null> {
+  const first = async (kind: Prisma.MediaWhereInput) =>
+    (
+      await prisma.collectionMedia.findFirst({
+        where: { collection_id: collectionId, media: { deleted_at: null, ...kind } },
+        orderBy: COLLECTION_ORDER,
+        select: { media: true },
+      })
+    )?.media ?? null;
+  return (await first(IMAGE_MEDIA_WHERE)) ?? first({ mime_type: { startsWith: 'video/' } });
 }
 
 // The banner shows a picture: the image itself (its preview if browsers can't show it), or a
@@ -237,19 +256,9 @@ export async function getPublicCollectionAccess(
           medias: {
             where: {
               media: { deleted_at: null },
-              ...(cursor
-                ? {
-                    OR: [
-                      { media: { timeline_at: { lt: cursor.timelineAt } } },
-                      {
-                        media: { timeline_at: cursor.timelineAt },
-                        media_id: { lt: cursor.mediaId },
-                      },
-                    ],
-                  }
-                : {}),
+              ...(cursor && afterCursor(cursor)),
             },
-            orderBy: [{ media: { timeline_at: 'desc' } }, { media_id: 'desc' }],
+            orderBy: COLLECTION_ORDER,
             take: PUBLIC_COLLECTION_PAGE_SIZE + 1,
             include: { media: true },
           },
@@ -266,7 +275,7 @@ export async function getPublicCollectionAccess(
   const medias = share.collection.medias.slice(0, PUBLIC_COLLECTION_PAGE_SIZE);
   const last = medias.at(-1);
   const cover = await chosenCover(share.collection_id, share.collection.cover_media_id);
-  const preview = cover ?? (await newestVisual(share.collection_id));
+  const preview = cover ?? (await firstVisual(share.collection_id));
   return {
     state: 'available',
     collection: {
@@ -277,7 +286,11 @@ export async function getPublicCollectionAccess(
       files: medias.map(({ media }) => publicFile(media, share.uid, share.allow_download)),
       nextCursor:
         hasMore && last
-          ? encodeCursor({ timelineAt: last.media.timeline_at, mediaId: last.media_id })
+          ? encodeCursor({
+              timelineAt: last.media.timeline_at,
+              mediaId: last.media_id,
+              position: last.position,
+            })
           : null,
       hasMore,
       allowDownload: share.allow_download,

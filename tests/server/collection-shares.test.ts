@@ -14,13 +14,13 @@ const db = vi.hoisted(() => ({
     update: vi.fn(),
     deleteMany: vi.fn(),
   },
-  media: { findFirst: vi.fn() },
   $executeRaw: vi.fn(),
   $transaction: vi.fn(),
 }));
 
 vi.mock('@/lib/db/prisma', () => ({ prisma: db }));
 
+import { COLLECTION_ORDER } from '@/lib/server/library';
 import {
   canAccessCollectionMedia,
   createCollectionUnlockToken,
@@ -72,7 +72,7 @@ beforeEach(() => {
   db.collectionShare.deleteMany.mockResolvedValue({ count: 1 });
   db.collectionMedia.findFirst.mockResolvedValue(null);
   db.collectionMedia.findUnique.mockResolvedValue(null);
-  db.media.findFirst.mockResolvedValue(null);
+  db.collectionMedia.findFirst.mockResolvedValue(null);
 });
 
 describe('collection share lifecycle', () => {
@@ -215,6 +215,7 @@ describe('public collection capability', () => {
     const newest = new Date('2026-03-01T00:00:00Z');
     const rows = Array.from({ length: 31 }, (_, index) => ({
       media_id: BigInt(100 - index),
+      position: null,
       media: {
         ...media,
         id: BigInt(100 - index),
@@ -243,7 +244,7 @@ describe('public collection capability', () => {
           collection: expect.objectContaining({
             include: expect.objectContaining({
               medias: expect.objectContaining({
-                orderBy: [{ media: { timeline_at: 'desc' } }, { media_id: 'desc' }],
+                orderBy: COLLECTION_ORDER,
               }),
             }),
           }),
@@ -262,6 +263,7 @@ describe('public collection capability', () => {
                 take: 31,
                 where: {
                   media: { deleted_at: null },
+                  position: null,
                   OR: [
                     { media: { timeline_at: { lt: boundary.media.timeline_at } } },
                     {
@@ -278,12 +280,36 @@ describe('public collection capability', () => {
     );
   });
 
+  it('goes on after the last file of an arranged page, then with files never placed', async () => {
+    const rows = Array.from({ length: 31 }, (_, index) => ({
+      media_id: BigInt(index + 1),
+      position: index + 1,
+      media: { ...media, id: BigInt(index + 1) },
+    }));
+    db.collectionShare.findUnique.mockResolvedValue({
+      ...share,
+      collection: { name: 'Trip', description: null, _count: { medias: 31 }, medias: rows },
+    });
+    const first = await getPublicCollection(uid);
+    await getPublicCollection(uid, first?.nextCursor);
+    const { include } = db.collectionShare.findUnique.mock.lastCall![0];
+    expect(include.collection.include.medias.where).toEqual({
+      media: { deleted_at: null },
+      OR: [{ position: { gt: 30 } }, { position: null }],
+    });
+  });
+
   it('rejects malformed and old-format cursors before querying', async () => {
     const oldFormat = Buffer.from(JSON.stringify([7, '29', '30'])).toString('base64url');
+    const [half, huge] = [1.5, 2 ** 31].map((position) =>
+      Buffer.from(JSON.stringify([1, '30', position])).toString('base64url'),
+    );
     const negative = Buffer.from(JSON.stringify([-1, '30'])).toString('base64url');
     for (const cursor of [
       oldFormat,
       negative,
+      half,
+      huge,
       'not base64!',
       Buffer.from('{').toString('base64url'),
     ])
@@ -321,7 +347,7 @@ describe('public collection capability', () => {
       where: { collection_id_media_id: { collection_id: 3n, media_id: 1n } },
       include: { media: true },
     });
-    expect(db.media.findFirst).not.toHaveBeenCalled();
+    expect(db.collectionMedia.findFirst).not.toHaveBeenCalled();
   });
 
   it('shows a chosen HEIC cover through its browser preview', async () => {
@@ -346,35 +372,41 @@ describe('public collection capability', () => {
     });
   });
 
-  it('previews the newest picture, else the newest video, without adding a banner', async () => {
+  it('previews the first picture, else the first video, without adding a banner', async () => {
     available();
-    db.media.findFirst.mockResolvedValueOnce(media);
+    db.collectionMedia.findFirst.mockResolvedValueOnce({ media });
     expect(await getPublicCollection(uid)).toMatchObject({ cover: null, preview: { id: '1' } });
-    expect(db.media.findFirst).toHaveBeenCalledWith({
+    expect(db.collectionMedia.findFirst).toHaveBeenCalledWith({
       where: {
-        collections: { some: { collection_id: 3n } },
-        deleted_at: null,
-        mime_type: { startsWith: 'image/' },
-        NOT: { mime_type: 'image/svg+xml' },
+        collection_id: 3n,
+        media: {
+          deleted_at: null,
+          mime_type: { startsWith: 'image/' },
+          NOT: { mime_type: 'image/svg+xml' },
+        },
       },
-      orderBy: [{ timeline_at: 'desc' }, { id: 'desc' }],
+      orderBy: COLLECTION_ORDER,
+      select: { media: true },
     });
 
-    db.media.findFirst.mockReset().mockResolvedValueOnce(null).mockResolvedValueOnce(video);
+    db.collectionMedia.findFirst
+      .mockReset()
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ media: video });
     expect(await getPublicCollection(uid)).toMatchObject({
       cover: null,
       preview: { id: '2', kind: 'video' },
     });
-    expect(db.media.findFirst).toHaveBeenLastCalledWith({
+    expect(db.collectionMedia.findFirst).toHaveBeenLastCalledWith({
       where: {
-        collections: { some: { collection_id: 3n } },
-        deleted_at: null,
-        mime_type: { startsWith: 'video/' },
+        collection_id: 3n,
+        media: { deleted_at: null, mime_type: { startsWith: 'video/' } },
       },
-      orderBy: [{ timeline_at: 'desc' }, { id: 'desc' }],
+      orderBy: COLLECTION_ORDER,
+      select: { media: true },
     });
 
-    db.media.findFirst.mockReset().mockResolvedValue(null);
+    db.collectionMedia.findFirst.mockReset().mockResolvedValue(null);
     expect(await getPublicCollection(uid)).toMatchObject({ cover: null, preview: null });
   });
 
@@ -383,7 +415,7 @@ describe('public collection capability', () => {
     db.collectionMedia.findUnique.mockResolvedValue({
       media: { ...media, mime_type: 'application/pdf' },
     });
-    db.media.findFirst.mockResolvedValueOnce(video);
+    db.collectionMedia.findFirst.mockResolvedValueOnce({ media: video });
     expect(await getPublicCollection(uid)).toMatchObject({ cover: null, preview: { id: '2' } });
   });
 

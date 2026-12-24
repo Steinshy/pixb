@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react';
 import type { InitialLibraryData } from '@/types/library';
 import { useServerHydration } from '@/lib/hooks/useServerHydration';
 import { useShelfUploads } from '../ShelfUploads';
+import { useArrange } from './useArrange';
 import { useCollectionSharing } from './useCollectionSharing';
 import { useCopyText } from './useCopyText';
 import { useDownloads } from './useDownloads';
@@ -61,6 +62,7 @@ export function useLibrary({
     errorText,
   });
   const favoriteSelection = useFavoriteSelection({ favorites, feed, uploads, errorText });
+  const arrange = useArrange({ collectionId, feed, uploads, errorText });
   const dialog = useLibraryDialog({
     collectionId,
     activeCollection: sharing.activeCollection,
@@ -90,6 +92,7 @@ export function useLibrary({
     sharing,
     fileActions,
     favoriteSelection,
+    arrange,
     downloads,
     dialog,
     shareTrigger,

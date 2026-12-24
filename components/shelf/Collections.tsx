@@ -13,7 +13,7 @@ import { Button, Input } from '@/components/ui/primitives';
 import { RecentlyDeletedLink } from './library/RecentlyDeletedLink';
 import { LibraryEmptyState } from './LibraryEmptyState';
 import { LibrarySearch } from './LibrarySearch';
-import { LibrarySort } from './LibrarySort';
+import { DATE_ORDERS, LibrarySort } from './LibrarySort';
 import { MotionGrid } from '@/components/ui/MotionGrid';
 import { useShelfUploads } from './ShelfUploads';
 import type { CollectionPage } from '@/types/library';
@@ -80,7 +80,7 @@ export function Collections({ initialCollections }: { initialCollections?: Colle
           {!loading && !pages.failed && pages.total > 0 && (
             <span>{t('collectionCount', { count: pages.total })}</span>
           )}
-          <LibrarySort scope="collections" value={order} onChange={setOrder} />
+          <LibrarySort scope="collections" orders={DATE_ORDERS} value={order} onChange={setOrder} />
         </div>
       </div>
       {pages.failed && !open && (

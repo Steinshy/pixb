@@ -106,6 +106,8 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `GET`    | `/collections/:id/download` | read    | Download every file of a collection, as a ZIP when there are several                  |
 | `POST`   | `/collections/:id/members`  | write   | Add files to a collection; idempotent, all-or-nothing                                 |
 | `DELETE` | `/collections/:id/members`  | write   | Remove files from a collection; idempotent, all-or-nothing                            |
+| `POST`   | `/collections/:id/order`    | write   | Move files to another place in a collection                                           |
+| `DELETE` | `/collections/:id/order`    | write   | Go back to date order                                                                 |
 | `POST`   | `/collections/:id/share`    | write   | Share a collection; returns {collection, shareUrl}; repeating keeps the link          |
 | `PATCH`  | `/collections/:id/share`    | write   | Change a shared collection's password, expiry or downloads                            |
 | `DELETE` | `/collections/:id/share`    | write   | Stop sharing a collection                                                             |
@@ -135,7 +137,7 @@ Your own files: list them, read one, rename or favorite it, delete it.
 | ------------ | ----------------------------------------------------- | ----------------------------------------------------------------------- |
 | `q`          | text                                                  | Case-insensitive; file names, and words inside documents from 3 letters |
 | `type`       | `all`, `image`, `video`, `audio`, `document`, `other` | Filter by file kind                                                     |
-| `order`      | `newest`, `oldest`                                    | Sort by date taken, else upload                                         |
+| `order`      | `newest`, `oldest`, `custom`                          | Sort by date taken, else upload; `custom` is a collection's own order   |
 | `favorite`   | `true`                                                | Include only favorites                                                  |
 | `shared`     | `true`                                                | Only shared files                                                       |
 | `deleted`    | `true`                                                | Only deleted files, left out otherwise                                  |
@@ -382,7 +384,7 @@ A collection groups files without moving them. Deleting it keeps the files.
 { "coverMediaId": "12" }
 ```
 
-A shared collection link previews its cover when pasted into a chat, or else its newest image, or else its newest video. Password-protected and expired links preview as text only.
+A shared collection link previews its cover when pasted into a chat, or else its first image, or else its first video. Password-protected and expired links preview as text only.
 
 ### Change members
 
@@ -399,6 +401,23 @@ Request (`POST /collections/7/members`):
 
 ```json
 { "ids": ["12", "34", "56"] }
+```
+
+### Arrange a collection
+
+A collection is newest first until you arrange it. From then on, `GET /medias?collection=:id` and the shared page use your order, unless the request asks for another `order`. Its reply says `arranged: true`. New files go last.
+
+| Endpoint                          | Scope | What it does                                                  |
+| --------------------------------- | ----- | ------------------------------------------------------------- |
+| `POST` `/collections/:id/order`   | write | Moves 1 to 200 files, which keep the order you list them in.  |
+| `DELETE` `/collections/:id/order` | write | Forgets your order: the collection is newest first once more. |
+
+Both return `{}`. A move takes either `before`, the ID of the file to put them in front of, or `to`, which is `start` or `end`. If one of the files isn't in the collection, nothing moves and you get 404.
+
+Request (`POST /collections/7/order`):
+
+```json
+{ "ids": ["34", "12"], "before": "56" }
 ```
 
 ### Share a collection

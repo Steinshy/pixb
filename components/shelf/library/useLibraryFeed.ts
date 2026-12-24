@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { InitialLibraryData, LibraryFile, LibraryPage } from '@/types/library';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { InitialLibraryData, LibraryFile, LibraryOrder, LibraryPage } from '@/types/library';
 import { shelfApi } from '../api';
 import type { useShelfUploads } from '../ShelfUploads';
-import { appendFiles, loadPages } from './libraryPages';
+import { appendFiles, loadPages, placeFiles } from './libraryPages';
 import type { ErrorText } from './useErrorText';
 
 type Uploads = ReturnType<typeof useShelfUploads>;
+/** Where files go in a collection's own order. */
+export type Destination = { before: string } | 'start' | 'end';
 
 // The loaded page of files with its filters, selection and open viewer.
 export function useLibraryFeed({
@@ -31,7 +33,9 @@ export function useLibraryFeed({
     [search, setSearch] = useState(''),
     [type, setType] = useState('all'),
     [sharedOnly, setSharedOnly] = useState(false),
-    [order, setOrder] = useState<'newest' | 'oldest'>('newest'),
+    // Null until someone chooses: a collection then opens in its own order, the rest newest first.
+    [chosenOrder, setOrder] = useState<LibraryOrder | null>(null),
+    [arranged, setArranged] = useState(initialData?.page.arranged ?? false),
     [page, setPage] = useState(1),
     [total, setTotal] = useState(initialData?.page.total ?? 0),
     [more, setMore] = useState(initialData?.page.hasMore ?? false),
@@ -40,10 +44,12 @@ export function useLibraryFeed({
     [selected, setSelected] = useState<string[]>([]),
     [start, setStart] = useState<{ filters: string; month: string } | null>(null),
     [viewed, setViewed] = useState<LibraryFile | null>(null);
+  const order: LibraryOrder = chosenOrder ?? (arranged ? 'custom' : 'newest');
+  const requestedOrder = chosenOrder ?? (collectionId ? null : 'newest');
   const filters = new URLSearchParams({
     q: search,
     type,
-    order,
+    ...(requestedOrder ? { order: requestedOrder } : {}),
     ...(favorites ? { favorite: 'true' } : {}),
     ...(deleted ? { deleted: 'true' } : {}),
     ...(sharedOnly ? { shared: 'true' } : {}),
@@ -57,6 +63,7 @@ export function useLibraryFeed({
     [filters, month],
   );
   const request = useRef(0);
+  const fetching = useRef(false);
   // How far the list was loaded, and for which results.
   const loaded = useRef({ address: address(1), pages: 1 });
   const initialRequest = useRef(Boolean(initialData) && hydrated);
@@ -71,7 +78,7 @@ export function useLibraryFeed({
       initialRequest.current &&
       !search &&
       type === 'all' &&
-      order === 'newest' &&
+      !chosenOrder &&
       !sharedOnly &&
       !month &&
       uploads.revision === 0 &&
@@ -83,11 +90,12 @@ export function useLibraryFeed({
       };
     initialRequest.current = false;
     const version = ++request.current;
+    fetching.current = true;
     if (
       !initialRevalidation.current ||
       search ||
       type !== 'all' ||
-      order !== 'newest' ||
+      chosenOrder ||
       sharedOnly ||
       month
     )
@@ -110,6 +118,7 @@ export function useLibraryFeed({
           );
           setTotal(r.total);
           setMore(r.hasMore);
+          setArranged(Boolean(r.arranged));
         }
       })
       .catch((e) => {
@@ -124,6 +133,7 @@ export function useLibraryFeed({
       .finally(() => {
         if (version === request.current) {
           initialRevalidation.current = false;
+          fetching.current = false;
           setLoading(false);
         }
       });
@@ -134,7 +144,7 @@ export function useLibraryFeed({
     address,
     search,
     type,
-    order,
+    chosenOrder,
     month,
     favorites,
     sharedOnly,
@@ -188,6 +198,29 @@ export function useLibraryFeed({
     if (favorites && !changes.favorite)
       setSelected((prev) => prev.filter((id) => !changed.has(id)));
   }
+  // Read after a move is saved, when more files may have been loaded than when it started.
+  const latest = useRef({ files, more, order });
+  useLayoutEffect(() => {
+    latest.current = { files, more, order };
+  });
+  /** Shows files in the place they were moved to; false when only a refresh can. */
+  function place(ids: string[], to: Destination) {
+    const now = latest.current;
+    if (fetching.current || now.order !== 'custom' || (to === 'end' && now.more)) return false;
+    const placed = placeFiles(now.files, ids, to);
+    if (placed) {
+      setFiles(placed);
+      setArranged(true);
+    }
+    return Boolean(placed);
+  }
+  function clearFilters() {
+    setQuery('');
+    setSearch('');
+    setType('all');
+    setSharedOnly(false);
+    setStart(null);
+  }
   return {
     files,
     setFiles,
@@ -201,6 +234,9 @@ export function useLibraryFeed({
     setSharedOnly,
     order,
     setOrder,
+    arranged,
+    place,
+    clearFilters,
     filters,
     month,
     setMonth: (next: string | null) => setStart(next ? { filters, month: next } : null),
