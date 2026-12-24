@@ -65,12 +65,21 @@ export type PublicCollection = {
   allowDownload: boolean;
   // The chosen cover, shown as the page banner. Absent unless the owner set one.
   cover: string | null;
-  // What a pasted link embeds: the chosen cover, else the newest image, else the newest video.
+  // What a pasted link embeds: the chosen cover, else the first image, else the first video.
   preview: PublicCollectionFile | null;
 };
 /** How many files a month holds; the month is "2026-12". */
 export type LibraryMonth = { month: string; count: number };
-export type LibraryPage = { files: LibraryFile[]; page: number; hasMore: boolean; total: number };
+/** `custom` is a collection's own order, as its owner arranged it. */
+export type LibraryOrder = 'newest' | 'oldest' | 'custom';
+export type LibraryPage = {
+  files: LibraryFile[];
+  page: number;
+  hasMore: boolean;
+  total: number;
+  /** Only for a collection: whether its owner arranged it. */
+  arranged?: boolean;
+};
 export type CollectionPage = {
   collections: LibraryCollection[];
   page: number;

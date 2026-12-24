@@ -382,6 +382,10 @@
 .picture.selected-card {
   --ring: var(--accent);
 }
+/* Files waiting for a new place step back, so the places to choose from stand out. */
+.picture.selected-card:has(> .picture-open:disabled) {
+  opacity: 0.5;
+}
 
 /* Exception 2: menu options highlight their row. */
 :where([role^='menuitem'], [role='option']) {

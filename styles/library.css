@@ -26,6 +26,15 @@
 .library-search input {
   width: min(260px, 45vw);
 }
+/* Stays in reach through a long list, over the files it is about. */
+.selection-presence {
+  position: sticky;
+  top: 12px;
+  z-index: 30;
+}
+.selection-presence ~ .library-gallery .picture-open {
+  scroll-margin-top: 90px;
+}
 .selection-bar {
   display: flex;
   align-items: center;
@@ -34,6 +43,7 @@
   margin-bottom: 20px;
   padding: 9px 13px;
   background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 9px;
   font-size: var(--text-small);
 }
@@ -42,6 +52,63 @@
 }
 .selection-actions {
   display: contents;
+}
+.dragging-tiles,
+.dragging-tiles * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.picture[data-dragged] {
+  opacity: 0.4;
+}
+.tile-drop-line {
+  position: absolute;
+  z-index: 1;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.tile-drag-preview {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  width: 96px;
+  height: 120px;
+  pointer-events: none;
+}
+.tile-drag-preview > :not(.tile-drag-count) {
+  width: 100%;
+  height: 100%;
+  border: 2px solid var(--accent);
+  border-radius: 10px;
+  background: var(--panel);
+  object-fit: cover;
+}
+.tile-drag-count {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  min-width: 26px;
+  padding: 3px 7px;
+  border-radius: 13px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: var(--text-small);
+  font-weight: 600;
+  text-align: center;
+}
+.selection-moving {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  margin: 0;
+  color: var(--muted);
+}
+.selection-moving strong {
+  color: var(--text);
 }
 .select-file {
   position: absolute;
@@ -2480,6 +2547,11 @@ img[data-priority] {
   }
   .selection-bar > .icon-button {
     margin-left: auto;
+  }
+  /* Long words wrap here instead of pushing the close button to its own row. */
+  .selection-bar > :is(.text-button, .selection-moving) {
+    flex: 1 1 0;
+    text-align: left;
   }
   /* Icons only, so every action fits a phone; the words stay for screen readers. */
   .selection-action-label {

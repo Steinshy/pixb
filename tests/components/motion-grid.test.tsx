@@ -136,3 +136,15 @@ it('animates only the moves near the screen', () => {
     Object.defineProperty(HTMLElement.prototype, 'offsetTop', top);
   }
 });
+
+it('does not let tiles fade in again when they change places', () => {
+  const entrance = { animationName: 'arrive', finish: vi.fn() };
+  const glide = { finish: vi.fn() };
+  const view = render(tree(['one', 'two']));
+  screen.getAllByRole('button').forEach((tile) => {
+    tile.getAnimations = () => [entrance, glide] as unknown as Animation[];
+  });
+  view.rerender(tree(['two', 'one', 'new']));
+  expect(entrance.finish).toHaveBeenCalledTimes(2);
+  expect(glide.finish).not.toHaveBeenCalled();
+});

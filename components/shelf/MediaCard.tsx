@@ -14,6 +14,8 @@ export function MediaCard({
   selected = false,
   textMatch,
   controls,
+  openLabel,
+  disabled,
   onOpen,
 }: {
   file: MediaDisplayFile;
@@ -23,6 +25,9 @@ export function MediaCard({
   /** Why a search found this document, when its name doesn't say. */
   textMatch?: TextMatch;
   controls?: ReactNode;
+  /** What pressing the card does, when that isn't opening the file. */
+  openLabel?: string;
+  disabled?: boolean;
   onOpen: () => void;
 }) {
   const t = useTranslations('shelf');
@@ -37,8 +42,9 @@ export function MediaCard({
     >
       <button
         className="picture-open"
-        aria-label={t('view', { name: file.name })}
+        aria-label={openLabel ?? t('view', { name: file.name })}
         aria-describedby={statusId}
+        disabled={disabled}
         onClick={onOpen}
       >
         <FileThumbnail file={file} priority={priority} />

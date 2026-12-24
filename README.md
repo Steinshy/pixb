@@ -62,7 +62,7 @@ Use fresh volumes for a new installation. To move to a newer release later, foll
 Library, Favorites and Collections keep everything easy to find.
 
 - **Private libraries.** Every account gets its own library. Drop files in, filter by type, favorites or shared files, and search by name or by the words inside documents.
-- **Favorites and collections.** Put a file in as many collections as you like, without copies and without sharing it.
+- **Favorites and collections.** Put a file in as many collections as you like, without copies and without sharing it, and arrange each one in your own order.
 - **Previews in the browser.** Photos, videos, audio and PDFs open right there. The original is always a click away.
 - **Revocable share links.** Share a file or a whole collection, with an optional password and expiry date for collections. Turn a link off and the old address stops working for good.
 - **Resumable uploads.** Big file, shaky connection? Interrupted uploads carry on from where they stopped.

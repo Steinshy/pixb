@@ -205,6 +205,8 @@ model CollectionMedia {
   collection_id BigInt     @db.BigInt
   media_id      BigInt     @db.BigInt
   user_id       BigInt     @db.BigInt
+  // Set once the owner arranges the collection; files never placed come last, newest first.
+  position      Int?
   collection    Collection @relation(fields: [collection_id, user_id], references: [id, user_id], onDelete: Cascade)
   media         Media      @relation(fields: [media_id, user_id], references: [id, user_id], onDelete: Cascade)
 

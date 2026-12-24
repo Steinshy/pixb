@@ -2,31 +2,42 @@
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { MenuContent } from '@/components/ui/MenuContent';
-import { CalendarArrowDown, CalendarArrowUp, Check } from 'lucide-react';
+import { CalendarArrowDown, CalendarArrowUp, Check, LayoutGrid, Undo2 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import type { LibraryOrder } from '@/types/library';
 import { LibraryMenuTrigger } from './library/LibraryMenuTrigger';
 
-const sortIcons = { newest: CalendarArrowDown, oldest: CalendarArrowUp } as const;
+const choices = {
+  newest: { icon: CalendarArrowDown, label: 'latest' },
+  oldest: { icon: CalendarArrowUp, label: 'oldest' },
+  custom: { icon: LayoutGrid, label: 'myOrder' },
+} as const;
+export const DATE_ORDERS = ['newest', 'oldest'] as const;
+export const COLLECTION_ORDERS = ['custom', ...DATE_ORDERS] as const;
 
-export function LibrarySort({
+export function LibrarySort<Order extends LibraryOrder>({
+  orders,
   value,
   onChange,
+  onReset,
   scope = 'files',
 }: {
-  value: 'newest' | 'oldest';
-  onChange: (value: 'newest' | 'oldest') => void;
+  orders: readonly Order[];
+  value: Order;
+  onChange: (value: Order) => void;
+  /** Only for an arranged collection: forgets its order. */
+  onReset?: () => void;
   scope?: 'files' | 'collections';
 }) {
   const t = useTranslations('shelf');
-  const label = (order: 'newest' | 'oldest') => t(order === 'newest' ? 'latest' : 'oldest');
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <LibraryMenuTrigger
-          icon={sortIcons[value]}
-          label={label(value)}
+          icon={choices[value].icon}
+          label={t(choices[value].label)}
           aria-label={t(scope === 'collections' ? 'sortCollectionsWithValue' : 'sortWithValue', {
-            value: label(value),
+            value: t(choices[value].label),
           })}
         />
       </DropdownMenu.Trigger>
@@ -40,16 +51,16 @@ export function LibrarySort({
           <DropdownMenu.RadioGroup
             value={value}
             aria-label={t(scope === 'collections' ? 'sortCollections' : 'sort')}
-            // The radio items below only carry the two sort orders.
-            onValueChange={(order) => onChange(order as 'newest' | 'oldest')}
+            // The radio items below only carry the given orders.
+            onValueChange={(order) => onChange(order as Order)}
           >
-            {(['newest', 'oldest'] as const).map((order) => {
-              const Icon = sortIcons[order];
+            {orders.map((order) => {
+              const { icon: Icon, label } = choices[order];
               return (
                 <DropdownMenu.RadioItem className="library-sort-option" key={order} value={order}>
                   <span className="menu-option-label">
                     <Icon size={15} aria-hidden="true" />
-                    <span className="menu-option-text">{label(order)}</span>
+                    <span className="menu-option-text">{t(label)}</span>
                   </span>
                   <DropdownMenu.ItemIndicator>
                     <Check size={15} aria-hidden="true" />
@@ -58,6 +69,14 @@ export function LibrarySort({
               );
             })}
           </DropdownMenu.RadioGroup>
+          {onReset && (
+            <DropdownMenu.Item className="library-sort-option" onSelect={onReset}>
+              <span className="menu-option-label">
+                <Undo2 size={15} aria-hidden="true" />
+                <span className="menu-option-text">{t('resetOrder')}</span>
+              </span>
+            </DropdownMenu.Item>
+          )}
         </MenuContent>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

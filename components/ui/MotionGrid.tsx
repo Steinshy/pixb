@@ -44,6 +44,11 @@ export function MotionGrid({
       const seen = (y: number) => y > top - window.innerHeight && y < top + 2 * window.innerHeight;
       tiles.forEach(({ node, key, x, y }) => {
         const old = previous.current.get(key);
+        // A tile that changes places in the page would fade in again as if it were new.
+        if (old && seen(y))
+          node.getAnimations?.().forEach((animation) => {
+            if ('animationName' in animation) animation.finish();
+          });
         const offset = offsets.get(node);
         const dx = old ? old.x + (offset?.x || 0) - x : 0;
         const dy = old ? old.y + (offset?.y || 0) - y : 0;

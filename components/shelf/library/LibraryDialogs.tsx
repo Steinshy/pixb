@@ -2,11 +2,12 @@ import { CollectionShareDialog } from '../CollectionShareDialog';
 import { FileShareDialog } from '../FileShareDialog';
 import { ChangeDateDialog } from './ChangeDateDialog';
 import { LibraryActionDialog } from './LibraryActionDialog';
+import { ResetOrderDialog } from './ResetOrderDialog';
 import type { useLibrary } from './useLibrary';
 
 /** The one dialog open over the library, if any. */
 export function LibraryDialogs({ library }: { library: ReturnType<typeof useLibrary> }) {
-  const { uploads, feed, sharing, fileActions, dialog, shareTrigger } = library;
+  const { uploads, feed, sharing, fileActions, arrange, dialog, shareTrigger } = library;
   const { viewed, setViewed } = feed;
   const { activeCollection } = sharing;
   const { action, targetFiles, closeAction } = dialog;
@@ -31,6 +32,13 @@ export function LibraryDialogs({ library }: { library: ReturnType<typeof useLibr
           dialog={dialog}
           busy={fileActions.busy}
           collectionTitle={activeCollection?.name}
+        />
+      )}
+      {arrange.confirming && (
+        <ResetOrderDialog
+          busy={arrange.saving}
+          onClose={() => arrange.setConfirming(false)}
+          onConfirm={arrange.reset}
         />
       )}
       {sharing.shareOpen && activeCollection && (
