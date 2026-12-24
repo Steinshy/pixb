@@ -880,8 +880,29 @@ img[data-priority] {
   color: var(--muted);
   font-size: var(--text-small);
 }
+.file-date-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.4fr);
+  gap: var(--field-gap);
+}
+.pixb-select-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+}
+.pixb-select-field > label {
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25rem;
+}
+.file-date-hint {
+  margin: var(--field-gap) 0 0;
+}
 .pixb-select-menu {
   min-width: var(--radix-dropdown-menu-trigger-width);
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow-y: auto;
 }
 @media (max-width: 600px) {
   .collection-share-setting-row {

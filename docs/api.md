@@ -86,7 +86,7 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `GET`    | `/medias/months`            | read    | Count files per month; returns {months}, newest first                                 |
 | `GET`    | `/medias/:id`               | read    | Get a file                                                                            |
 | `PATCH`  | `/medias/:id`               | write   | Update a file's name or favorite flag                                                 |
-| `PATCH`  | `/medias`                   | write   | Add several files to favorites, or remove them; returns {count}                       |
+| `PATCH`  | `/medias`                   | write   | Set the favorite flag or date of several files; returns {count}                       |
 | `DELETE` | `/medias/:id`               | delete  | Delete; the file can be restored for 30 days                                          |
 | `DELETE` | `/medias`                   | delete  | Delete several files; returns {count}                                                 |
 | `POST`   | `/medias/deleted`           | delete  | Restore deleted files; returns {count}                                                |
@@ -204,7 +204,7 @@ Work on one file by its ID:
 | ---------------------- | ------ | ------------------------------------------------------------- |
 | `GET` `/medias/:id`    | read   | Returns one file.                                             |
 | `PATCH` `/medias/:id`  | write  | Updates the file.                                             |
-| `PATCH` `/medias`      | write  | Sets `favorite` on the 1 to 200 files listed in `ids`.        |
+| `PATCH` `/medias`      | write  | Sets `favorite` or `date` on the 1 to 200 files in `ids`.     |
 | `DELETE` `/medias/:id` | delete | Deletes it; [restore it](#restore-deleted-files) for 30 days. |
 | `DELETE` `/medias`     | delete | Deletes the 1 to 200 files listed in `ids`, the same way.     |
 
@@ -215,6 +215,14 @@ PATCH request:
 ```json
 { "name": "notes.txt", "favorite": true }
 ```
+
+PATCH request for several files:
+
+```json
+{ "ids": ["41", "42"], "date": "1998-07-14" }
+```
+
+`date` is the day the library sorts by, in UTC. Each file keeps its time of day, and the original is never changed. `null` goes back to the date in the file, or its upload time.
 
 ### Restore deleted files
 

@@ -64,6 +64,14 @@ beforeEach(() => {
   vi.clearAllMocks();
   files = [file(1), file(2, true), file(3)];
   vi.stubGlobal('fetch', request);
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
     addEventListener: vi.fn(),
@@ -137,4 +145,70 @@ it('works in batches and keeps what a failure left selected', async () => {
   fireEvent.click(bar().getByRole('button', { name: 'Add to favorites' }));
   await waitFor(() => expect(patches()).toHaveLength(3));
   expect(patches()[2]).toEqual({ ids: ['201'], favorite: true });
+});
+
+const openDate = async () => {
+  fireEvent.click(bar().getByRole('button', { name: 'Change date' }));
+  return within(await screen.findByRole('dialog', { name: 'Change date' }));
+};
+const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+
+it('moves the selected files to one day', async () => {
+  files = [file(1), { ...file(2), timelineAt: '2025-03-04T08:00:00.000Z' }];
+  show();
+  await select(1, 2);
+  const dialog = await openDate();
+  expect(dialog.getByText(/They will all get this one/)).toBeInTheDocument();
+  expect(dialog.getByRole('textbox', { name: 'Day' })).toHaveValue('2');
+  type(dialog.getByRole('textbox', { name: 'Day' }), '4');
+  type(dialog.getByRole('textbox', { name: 'Year' }), '1998');
+  fireEvent.keyDown(dialog.getByRole('button', { name: 'Month: January' }), { key: 'Enter' });
+  fireEvent.click(await screen.findByRole('menuitemradio', { name: 'July' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(uploads.notify).toHaveBeenCalledWith('2 dates changed'));
+  expect(patches()).toEqual([{ ids: ['1', '2'], date: '1998-07-04' }]);
+  expect(uploads.refresh).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('asks again for a date that does not exist, without sending it', async () => {
+  show();
+  await select(1);
+  const dialog = await openDate();
+  type(dialog.getByRole('textbox', { name: 'Day' }), '32');
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  expect(await dialog.findByText(en.shelf.invalidDate)).toBeInTheDocument();
+  expect(patches()).toHaveLength(0);
+  expect(dialog.getByRole('textbox', { name: 'Day' })).toHaveValue('32');
+});
+
+it('goes back to the file’s own date from the open file, then closes it', async () => {
+  show();
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Photo 1.jpg' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Change date' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Change date' }));
+  fireEvent.click(dialog.getByRole('checkbox', { name: 'Use the file’s own date' }));
+  await waitFor(() =>
+    expect(dialog.queryByRole('textbox', { name: 'Day' })).not.toBeInTheDocument(),
+  );
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(uploads.notify).toHaveBeenCalledWith('Date changed'));
+  expect(patches()).toEqual([{ ids: ['1'], date: null }]);
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('continues with the files a failure left, and shows what was already moved', async () => {
+  files = Array.from({ length: 201 }, (_, index) => file(index + 1));
+  show();
+  await select(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Select loaded files' }));
+  const dialog = await openDate();
+  request.mockResolvedValueOnce(Response.json({ count: 200 })).mockResolvedValueOnce(failure());
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  expect(await dialog.findByText(en.shelf.requestFailed)).toBeInTheDocument();
+  expect(uploads.refresh).toHaveBeenCalledTimes(1);
+  expect(uploads.notify).not.toHaveBeenCalled();
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(uploads.notify).toHaveBeenCalledWith('201 dates changed'));
+  expect(patches()[2].ids).toEqual(['201']);
 });

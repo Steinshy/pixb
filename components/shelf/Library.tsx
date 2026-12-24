@@ -8,6 +8,7 @@ import { LibraryUploadCard } from './LibraryUploadCard';
 import { useMobileLayout } from '@/lib/hooks/useMobileLayout';
 import { CollectionShareDialog } from './CollectionShareDialog';
 import { FileShareDialog } from './FileShareDialog';
+import { ChangeDateDialog } from './library/ChangeDateDialog';
 import { CollectionTools } from './library/CollectionTools';
 import { LibraryActionDialog } from './library/LibraryActionDialog';
 import { LibraryFilters } from './library/LibraryFilters';
@@ -167,13 +168,25 @@ export function Library({
         ? viewed && (
             <FileShareDialog file={viewed} onChange={feed.replace} onClose={dialog.closeAction} />
           )
-        : action && (
-            <LibraryActionDialog
-              dialog={dialog}
-              busy={busy}
-              collectionTitle={activeCollection?.name}
-            />
-          )}
+        : action === 'date'
+          ? dialog.targetFiles.length > 0 && (
+              <ChangeDateDialog
+                files={dialog.targetFiles}
+                uploads={uploads}
+                onSaved={() => {
+                  setViewed(null);
+                  dialog.closeAction();
+                }}
+                onClose={dialog.closeAction}
+              />
+            )
+          : action && (
+              <LibraryActionDialog
+                dialog={dialog}
+                busy={busy}
+                collectionTitle={activeCollection?.name}
+              />
+            )}
       {shareOpen && activeCollection && (
         <CollectionShareDialog
           collection={activeCollection}

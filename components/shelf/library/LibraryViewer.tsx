@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl';
 import {
   ArrowDownToLine,
   ArrowUpRight,
+  CalendarDays,
   Copy,
   ImageMinus,
   ImagePlus,
@@ -123,6 +124,10 @@ export function LibraryViewer({
           <TextButton onClick={() => onAction('organize')}>
             <Layers size={14} />
             {t('organize')}
+          </TextButton>
+          <TextButton onClick={() => onAction('date')}>
+            <CalendarDays size={14} />
+            {t('changeDate')}
           </TextButton>
           {coverTarget && (
             <TextButton

@@ -13,7 +13,7 @@ import { useDeletedFiles } from './useDeletedFiles';
 import type { ErrorText } from './useErrorText';
 
 type Uploads = ReturnType<typeof useShelfUploads>;
-export type FileAction = 'rename' | 'organize' | 'share' | 'delete';
+export type FileAction = 'rename' | 'organize' | 'date' | 'share' | 'delete';
 export type LibraryAction = FileAction | 'editCollection' | 'deleteCollection' | null;
 
 // The rename, delete, organize and collection-edit dialog and what it does to the loaded files.
@@ -57,7 +57,7 @@ export function useLibraryDialog({
   const deleted = useRef<string[]>([]);
   const [membershipRevision, setMembershipRevision] = useState(0),
     [membershipPending, setMembershipPending] = useState<string | null>(null),
-    // What delete and organize act on, taken when they open: the library can refresh behind them.
+    // What delete, organize and change date act on, taken when they open: the library can refresh behind them.
     [chosen, setChosen] = useState<LibraryFile[]>([]),
     [action, setAction] = useState<LibraryAction>(null),
     [name, setName] = useState(''),
@@ -65,7 +65,7 @@ export function useLibraryDialog({
     [collectionName, setCollectionName] = useState(''),
     [actionError, setActionError] = useState('');
   const targetFiles =
-    action === 'delete' || action === 'organize'
+    action === 'delete' || action === 'organize' || action === 'date'
       ? chosen
       : viewed
         ? [viewed]

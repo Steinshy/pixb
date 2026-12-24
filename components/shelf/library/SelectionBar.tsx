@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowDownToLine, Layers, Trash2, X } from 'lucide-react';
+import { ArrowDownToLine, CalendarDays, Layers, Trash2, X } from 'lucide-react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { MotionPresence } from '@/components/ui/MotionPresence';
 import { ActionButton, IconButton, TextButton } from '@/components/ui/ShelfButtons';
@@ -71,6 +71,10 @@ export function SelectionBar({ library }: { library: ReturnType<typeof useLibrar
       <ActionButton onClick={() => open('organize')}>
         <Layers size={15} />
         <span className="selection-action-label">{t('organize')}</span>
+      </ActionButton>
+      <ActionButton onClick={() => open('date')}>
+        <CalendarDays size={15} />
+        <span className="selection-action-label">{t('changeDate')}</span>
       </ActionButton>
       {/* Deleting is switched off in a browse-only demo. */}
       <ActionButton disabled={uploads.readOnly} onClick={() => open('delete')}>

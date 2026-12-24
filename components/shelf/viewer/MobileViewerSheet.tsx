@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { formatFileSize } from '@/lib/utils/fileSize';
 import {
   ArrowUpRight,
+  CalendarDays,
   Copy,
   ImageMinus,
   ImagePlus,
@@ -94,6 +95,10 @@ export function MobileViewerSheet({
             <button onClick={() => onManage('organize')}>
               <Layers size={18} />
               {t('organize')}
+            </button>
+            <button onClick={() => onManage('date')}>
+              <CalendarDays size={18} />
+              {t('changeDate')}
             </button>
             {cover && (
               <button

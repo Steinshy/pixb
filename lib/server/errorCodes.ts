@@ -21,6 +21,7 @@ const MESSAGES: Record<string, string> = {
   collectionNotFound: 'Collection not found',
   invalidInput: 'Invalid input',
   invalidName: 'Invalid name',
+  invalidDate: 'Invalid date',
   rateLimited: 'Too many requests',
   fileTooLarge: 'File too large',
   quotaExceeded: 'Quota exceeded',

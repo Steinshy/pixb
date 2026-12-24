@@ -1,10 +1,8 @@
 import { getDatabasePool, prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/server/logger';
-import { readCaptureDate } from '@/lib/server/medias/captureDate';
 import { fillContentHashes } from '@/lib/server/medias/contentHash';
 import { queueDocumentTexts } from '@/lib/server/medias/documentText';
-import { readMediaSize } from '@/lib/server/medias/dimensions';
-import { needsPlaybackCopy } from '@/lib/server/medias/playback';
+import { fillFileDetails, UNREAD_FILE } from '@/lib/server/medias/fileDetails';
 import { rebuildUserCache } from '@/lib/server/medias/cache';
 import { removeExpiredFiles } from '@/lib/server/deletedFiles';
 import { scanOrphanFiles } from '@/lib/server/orphanFiles';
@@ -90,13 +88,13 @@ async function reconcileUsage(assertLock: () => void) {
 // Files not read yet (uploaded before this existed, or re-attached orphans) get their capture date
 // (or upload time) and size, and videos browsers can't play get a playable copy queued. Each file
 // is read once: `captured_at` NULL marks one not read yet, and is always set afterwards.
-async function fillFileDetails(assertLock: () => void) {
+async function fillDetails(assertLock: () => void) {
   let filled = 0;
   while (!state.stopping) {
     assertLock();
     const pending = await prisma.media.findMany({
       where: { captured_at: null },
-      select: { id: true, file_data: true, mime_type: true, created_at: true },
+      select: UNREAD_FILE,
       orderBy: { id: 'asc' },
       take: 100,
     });
@@ -104,26 +102,7 @@ async function fillFileDetails(assertLock: () => void) {
     for (const media of pending) {
       assertLock();
       if (state.stopping) return;
-      const taken = await readCaptureDate(media.file_data, media.mime_type);
-      const pictureSize = await readMediaSize(media.file_data, media.mime_type);
-      const needsCopy = await needsPlaybackCopy(media.file_data, media.mime_type);
-      // Only while still pending: a file deleted meanwhile is skipped, never recreated. The copy is
-      // queued in the same write, so it can't be forgotten once the file counts as read.
-      await prisma.media
-        .update({
-          where: { id: media.id, captured_at: null },
-          data: {
-            captured_at: taken ?? media.created_at,
-            width: pictureSize?.width,
-            height: pictureSize?.height,
-            ...(needsCopy && {
-              jobs: { createMany: { data: [{ kind: 'playback' }], skipDuplicates: true } },
-            }),
-          },
-        })
-        .catch((error: unknown) => {
-          if ((error as { code?: string } | null)?.code !== 'P2025') throw error;
-        });
+      await fillFileDetails(media);
       filled++;
     }
   }
@@ -188,7 +167,7 @@ async function execute(force: boolean): Promise<MaintenanceResult> {
             result.failed.push(job);
             continue;
           }
-        } else if (job === 'fileDetails') await fillFileDetails(assertLock);
+        } else if (job === 'fileDetails') await fillDetails(assertLock);
         else if (job === 'usage') await reconcileUsage(assertLock);
         else await reportOrphans();
         if (state.stopping) break;

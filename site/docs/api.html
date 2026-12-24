@@ -480,7 +480,7 @@
                       "path": "/medias",
                       "scope": "write",
                       "group": "Library",
-                      "summary": "Add several files to favorites, or remove them; returns {count}",
+                      "summary": "Set the favorite flag or date of several files; returns {count}",
                       "anchor": "library",
                       "query": [],
                       "body": [
@@ -490,7 +490,13 @@
                           "required": true,
                           "note": "1 to 200 file IDs"
                         },
-                        { "name": "favorite", "type": "boolean", "required": true, "note": "" }
+                        { "name": "favorite", "type": "boolean", "required": false, "note": "" },
+                        {
+                          "name": "date",
+                          "type": "string",
+                          "required": false,
+                          "note": "A day like 1998-07-14; null goes back to the file's own date"
+                        }
                       ],
                       "multipart": [],
                       "example": null
@@ -1388,8 +1394,10 @@
                         </td>
                         <td><span class="scope-tag" data-scope="write">write</span></td>
                         <td>
-                          Sets <code>favorite</code> on the 1 to 200 files listed in
-                          <code>ids</code>; returns <code>{count}</code>.
+                          Sets <code>favorite</code> or <code>date</code> on the 1 to 200 files
+                          listed in <code>ids</code>; returns <code>{count}</code>. The date is a
+                          day like <code>1998-07-14</code>, in UTC; <code>null</code> goes back to
+                          the file’s own date. The original is never changed.
                         </td>
                       </tr>
                       <tr>
