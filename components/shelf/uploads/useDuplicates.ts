@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState, type RefObject } from 'react';
-import { FILE_IDS_PER_REQUEST } from '@/lib/config/library';
+import { requestBatches } from '@/lib/utils/batches';
 import { fileHash } from '@/lib/utils/fileHash';
 import type { LibraryFile } from '@/types/library';
 import { shelfApi } from '../api';
@@ -15,8 +15,7 @@ export type DuplicateQuestion = { id: number; copies: Copy[]; target?: string };
 
 async function inBatches<T, R>(items: T[], send: (batch: T[]) => Promise<R[]>): Promise<R[]> {
   const results: R[] = [];
-  for (let start = 0; start < items.length; start += FILE_IDS_PER_REQUEST)
-    results.push(...(await send(items.slice(start, start + FILE_IDS_PER_REQUEST))));
+  for (const batch of requestBatches(items)) results.push(...(await send(batch)));
   return results;
 }
 const findMatches = (files: { size: number; hash?: string }[]) =>

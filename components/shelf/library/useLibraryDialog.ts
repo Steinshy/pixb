@@ -6,6 +6,7 @@ import {
   COLLECTION_DESCRIPTION_MAX_LENGTH,
   COLLECTION_NAME_MAX_LENGTH,
 } from '@/lib/config/library';
+import { requestBatches } from '@/lib/utils/batches';
 import { shelfApi, ShelfApiError } from '../api';
 import type { useShelfUploads } from '../ShelfUploads';
 import { useDeletedFiles } from './useDeletedFiles';
@@ -158,22 +159,25 @@ export function useLibraryDialog({
     setMembershipPending(`${id}:${add}`);
     setActionError('');
     try {
-      await shelfApi(`/api/v1/collections/${id}/members`, {
-        method: add ? 'POST' : 'DELETE',
-        body: JSON.stringify({ ids: targets }),
-      });
-      const change = (f: LibraryFile) =>
-        targets.includes(f.id)
-          ? {
-              ...f,
-              collections: add
-                ? [...new Set([...f.collections, id])]
-                : f.collections.filter((c) => c !== id),
-            }
-          : f;
-      setFiles((prev) => prev.map(change));
-      setChosen((prev) => prev.map(change));
-      setViewed((prev) => (prev ? change(prev) : prev));
+      for (const ids of requestBatches(targets)) {
+        await shelfApi(`/api/v1/collections/${id}/members`, {
+          method: add ? 'POST' : 'DELETE',
+          body: JSON.stringify({ ids }),
+        });
+        const change = (f: LibraryFile) =>
+          ids.includes(f.id)
+            ? {
+                ...f,
+                collections: add
+                  ? [...new Set([...f.collections, id])]
+                  : f.collections.filter((c) => c !== id),
+              }
+            : f;
+        // Shown as each part is done: if a later one fails, what was saved stays visible.
+        setFiles((prev) => prev.map(change));
+        setChosen((prev) => prev.map(change));
+        setViewed((prev) => (prev ? change(prev) : prev));
+      }
       uploads.notify(t('collectionUpdated'));
     } catch (e) {
       setActionError(errorText(e));
