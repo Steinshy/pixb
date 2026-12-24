@@ -80,6 +80,11 @@ each photo with its details, and `components/shelf/imports/` sends the files thr
 skips the ones already in the library and fills the collections. The server only receives a date and a
 favorite with each upload. The tab has to stay open; adding the same ZIP files again carries on.
 
+An import from Immich runs on the server (`lib/server/imports/`), one at a time, from the `imports` table,
+so the browser can be closed and a restart carries on at the same page. Each file remembers the one it
+came from (`source_key`), which is how it is skipped the next time. The key is stored encrypted, only
+while the import runs, and only goes to the address an administrator chose.
+
 ## Data model
 
 Sixteen Prisma models: `User`, `Session`, `ApiKey`, `Media`, `MediaText`, `MediaJob`, `Import`,

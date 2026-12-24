@@ -1,0 +1,269 @@
+import { randomUUID } from 'node:crypto';
+import { mkdir, rm, stat } from 'node:fs/promises';
+import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { Import, User } from '@prisma/client';
+import { COLLECTION_DESCRIPTION_MAX_LENGTH } from '@/lib/config/library';
+import { prisma } from '@/lib/db/prisma';
+import { collectionName } from '@/lib/import/collectionName';
+import { ImmichError, type Album, type Asset, type Immich } from '@/lib/server/imports/immich';
+import { ImportStopped, type ImportProblem, type Progress } from '@/lib/server/imports/progress';
+import { getInstanceSettings } from '@/lib/server/instance';
+import { collectionMembership, LibraryError } from '@/lib/server/library';
+import { readContentHash } from '@/lib/server/medias/contentHash';
+import { createMediaFromPath } from '@/lib/server/medias/create';
+import { BYTES_IN_GB_NUM } from '@/lib/server/medias/quota';
+import { getTusStorageDir } from '@/lib/server/storagePaths';
+import { assertStorageCapacity } from '@/lib/server/storageStatus';
+import { requestBatches } from '@/lib/utils/batches';
+
+const PASSES = 3;
+const VISIBILITIES = ['timeline', 'archive'] as const;
+const RETRY_FILE_MS = 2_000;
+
+/** A photo, or the moving part of a Live Photo: each is a file of its own, known by its own key. */
+type Item = { key: string; id: string; photo: Asset; clip: boolean };
+const itemsOf = (assets: Asset[]): Item[] =>
+  assets.flatMap((photo) =>
+    [photo.id, photo.clipId].flatMap((id, index) =>
+      id ? [{ key: `immich:${id}`, id, photo, clip: index === 1 }] : [],
+    ),
+  );
+
+/**
+ * Brings one person's files and albums over. Everything already here is recognized by its
+ * `source_key`, so it can stop anywhere and start again.
+ */
+export async function runImport(
+  job: Import,
+  immich: Immich,
+  progress: Progress,
+  { signal, save }: { signal: AbortSignal; save: () => Promise<void> },
+): Promise<void> {
+  const user_id = job.user_id;
+  const { at, counts } = progress;
+  const directory = await getTusStorageDir();
+  await mkdir(directory, { recursive: true });
+  const { maxUploadSize } = await getInstanceSettings();
+  const limit = maxUploadSize > 0 ? maxUploadSize * 1024 * 1024 : Infinity;
+  /** Files whose contents were here under another key, for their albums. */
+  const copies = new Map<string, bigint>();
+
+  // Read each time: people keep using their library, and an administrator can change its size.
+  const owner = () => prisma.user.findUniqueOrThrow({ where: { id: user_id } });
+  async function lacking(bytes: number): Promise<number> {
+    const { quota, cached_quota_used: used } = await owner();
+    return quota ? Math.max(0, Number(used) + bytes - quota * BYTES_IN_GB_NUM) : 0;
+  }
+
+  const mine = (assets: Asset[]) => assets.filter(({ ownerId }) => ownerId === immich.userId);
+
+  // A file deleted here while the import runs stays deleted.
+  async function known(items: Item[]) {
+    const keys = items.map(({ key }) => key);
+    const medias = await prisma.media.findMany({
+      where: {
+        user_id,
+        source_key: { in: keys },
+        OR: [{ deleted_at: null }, { deleted_at: { gte: job.created_at } }],
+      },
+      select: { id: true, source_key: true, created_at: true, deleted_at: true },
+      take: keys.length,
+    });
+    return new Map(medias.map((media) => [media.source_key, media]));
+  }
+
+  async function count(): Promise<void> {
+    Object.assign(counts, { total: 0, left_out: 0 });
+    at.bytes = 0;
+    for (const visibility of VISIBILITIES)
+      for await (const { assets } of immich.pages({ visibility })) {
+        const own = mine(assets);
+        const items = itemsOf(own.filter(({ gone }) => !gone));
+        progress.count('left_out', own.filter(({ gone }) => gone).length);
+        counts.total += items.length;
+        // A file here with the very same size is most likely the same one, so it needs no room.
+        const here = await known(items);
+        const sizes = await prisma.media.groupBy({
+          by: ['size'],
+          where: {
+            user_id,
+            deleted_at: null,
+            size: { in: items.map(({ photo }) => BigInt(photo.size)) },
+          },
+        });
+        const same = new Set(sizes.map(({ size }) => Number(size)));
+        for (const { key, clip, photo } of items)
+          if (!clip && !here.has(key) && !same.has(photo.size)) at.bytes += photo.size;
+      }
+    at.missing = await lacking(at.bytes);
+    if (at.missing) throw new ImportStopped('quotaExceeded');
+    await assertStorageCapacity(directory, at.bytes);
+  }
+
+  /** Adds one file, or tells why it can't be. */
+  async function add(
+    { id, key, photo, clip }: Item,
+    user: User,
+  ): Promise<ImportProblem['reason'] | null> {
+    const file = clip ? await immich.asset(id) : photo;
+    if (file.size > limit) return 'tooLarge';
+    await assertStorageCapacity(directory, file.size);
+    const source = path.join(directory, `import-${randomUUID()}`);
+    try {
+      await immich.download(id, source, limit);
+      const contentHash = await readContentHash(source);
+      signal.throwIfAborted();
+      progress.advance();
+      const same =
+        contentHash &&
+        (await prisma.media.findFirst({
+          where: {
+            user_id,
+            deleted_at: null,
+            size: BigInt((await stat(source)).size),
+            content_hash: contentHash,
+          },
+          orderBy: { id: 'asc' },
+          select: { id: true, source_key: true },
+        }));
+      if (same) {
+        // The date and favorite someone chose here win.
+        copies.set(key, same.id);
+        if (!same.source_key)
+          await prisma.media.updateMany({ where: { id: same.id }, data: { source_key: key } });
+        progress.count('existing');
+        return null;
+      }
+      const result = await createMediaFromPath(user, source, file.name, file.mime, {
+        serviceDate: photo.takenAt,
+        isFavorite: photo.favorite,
+        sourceKey: key,
+        contentHash,
+      });
+      if ('data' in result) {
+        progress.count('added');
+        if (!clip) at.bytes -= Math.min(at.bytes, photo.size);
+        return null;
+      }
+      if (result.error.message !== 'Quota exceeded')
+        return result.error.status === 413 ? 'tooLarge' : 'refused';
+      at.missing = await lacking(Math.max(file.size, at.bytes));
+      throw new ImportStopped('quotaExceeded');
+    } finally {
+      await rm(source, { force: true });
+    }
+  }
+
+  /** One file Immich can't give is skipped, as long as Immich itself still answers. */
+  async function tryAdd(item: Item, user: User): Promise<ImportProblem['reason'] | null> {
+    for (let again = true; ; again = false)
+      try {
+        return await add(item, user);
+      } catch (error) {
+        if (!(error instanceof ImmichError)) throw error;
+        if (error.code === 'tooLarge') return 'tooLarge';
+        if (error.code === 'notFound') return 'unavailable';
+        if (error.code !== 'unreachable') throw error;
+        if (!again) {
+          await immich.ping();
+          return 'unavailable';
+        }
+        await sleep(RETRY_FILE_MS, undefined, { signal });
+      }
+  }
+
+  async function addPage(assets: Asset[]): Promise<void> {
+    const items = itemsOf(mine(assets).filter(({ gone }) => !gone));
+    const [here, user] = await Promise.all([known(items), owner()]);
+    for (const item of items) {
+      signal.throwIfAborted();
+      const media = here.get(item.key);
+      if (media) {
+        // Added by this import just before a restart, or here all along.
+        const since = at.pass === 1 ? +job.created_at : at.saved;
+        if (+media.created_at > since) progress.count('added');
+        else if (at.pass === 1) progress.count('existing');
+        continue;
+      }
+      if (copies.has(item.key)) continue;
+      const reason = await tryAdd(item, user);
+      if (reason) progress.fail({ name: item.photo.name, reason });
+    }
+  }
+
+  async function addFiles(): Promise<void> {
+    for (;;) {
+      for (const visibility of VISIBILITIES.slice(VISIBILITIES.indexOf(at.visibility))) {
+        if (visibility !== at.visibility) Object.assign(at, { visibility, page: 1 });
+        for await (const { assets, next } of immich.pages({ visibility }, at.page)) {
+          await addPage(assets);
+          if (!next) break;
+          at.page = next;
+          await save();
+        }
+      }
+      at.unsettled = at.pass === PASSES && at.grew > 0;
+      if (at.grew === 0 || at.pass === PASSES) return;
+      progress.nextPass();
+      await save();
+    }
+  }
+
+  async function fillAlbum(album: Album): Promise<void> {
+    const name = collectionName(album.name);
+    if (!name) return;
+    let collection: bigint | undefined;
+    let complete = true;
+    for (const visibility of VISIBILITIES)
+      for await (const { assets } of immich.pages({ visibility, albumId: album.id })) {
+        const items = itemsOf(mine(assets).filter(({ gone }) => !gone));
+        const here = await known(items);
+        const ids = new Set<bigint>();
+        for (const { key } of items) {
+          const media = here.get(key);
+          const id = media ? !media.deleted_at && media.id : copies.get(key);
+          if (id) ids.add(id);
+          else if (id === undefined) complete = false;
+        }
+        for (const batch of requestBatches([...ids])) {
+          signal.throwIfAborted();
+          collection ??= await collectionFor(name, album.description);
+          await collectionMembership(user_id, collection, batch.map(String), true);
+        }
+      }
+    if (!complete) progress.incomplete(name);
+  }
+  /** An album joins the collection that already has its name. */
+  async function collectionFor(name: string, about: string): Promise<bigint> {
+    const same = await prisma.collection.findFirst({
+      where: { user_id, name },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    if (same) return same.id;
+    const description = about.trim().slice(0, COLLECTION_DESCRIPTION_MAX_LENGTH).trim() || null;
+    return (await prisma.collection.create({ data: { user_id, name, description } })).id;
+  }
+
+  if (at.phase === 'counting') {
+    await count();
+    at.phase = 'files';
+    await save();
+  }
+  if (at.phase === 'files') {
+    await addFiles();
+    at.phase = 'albums';
+    await save();
+  }
+  for (const album of await immich.albums()) {
+    signal.throwIfAborted();
+    try {
+      await fillAlbum(album);
+    } catch (error) {
+      // Its collection, or one of its files, was deleted at that very moment.
+      if (!(error instanceof LibraryError)) throw error;
+      progress.incomplete(collectionName(album.name));
+    }
+  }
+}

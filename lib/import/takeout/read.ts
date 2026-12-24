@@ -1,7 +1,5 @@
-import {
-  COLLECTION_DESCRIPTION_MAX_LENGTH,
-  COLLECTION_NAME_MAX_LENGTH,
-} from '@/lib/config/library';
+import { COLLECTION_DESCRIPTION_MAX_LENGTH } from '@/lib/config/library';
+import { collectionName } from '@/lib/import/collectionName';
 import { fileHash } from '@/lib/utils/fileHash';
 import { plausibleDate } from '@/lib/utils/plausibleDate';
 import type { ImportAlbum, ImportItem } from '../types';
@@ -45,15 +43,6 @@ const JUNK = /(^|\/)(__MACOSX\/|\._|\.DS_Store$|Thumbs\.db$|archive_browser\.htm
 const parent = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
 const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-
-/** An album's name as a collection can have it: no slashes or control characters, and not too long. */
-const collectionName = (title: string) =>
-  title
-    .replace(/[/\\]/g, '-')
-    .replace(/\p{Cc}+/gu, ' ')
-    .trim()
-    .slice(0, COLLECTION_NAME_MAX_LENGTH)
-    .trim();
 
 async function readJson(item: ZipItem): Promise<Record<string, unknown> | null> {
   if (item.size > JSON_MAX_BYTES) return null;
