@@ -10,6 +10,7 @@ import { getAuthFromCookieHeader } from '@/lib/server/auth';
 import { getInstanceSettings } from '@/lib/server/instance';
 import { getTusStorageDir } from '@/lib/server/storagePaths';
 import { getTusUploadPath, ensureTusUploadDir } from '@/lib/server/tusStorage';
+import { parseServiceDate } from '@/lib/server/medias/captureDate';
 import { createMediaFromPath } from '@/lib/server/medias/create';
 import { checkUserQuotaSnapshot } from '@/lib/server/medias/quota';
 import { assertStorageCapacity, storageFailure } from '@/lib/server/storageStatus';
@@ -81,6 +82,8 @@ async function finalizeUpload(req: TusRequest, upload: TusUpload) {
         isShared: false,
         collectionId: upload.metadata?.collection ? BigInt(upload.metadata.collection) : undefined,
         uploadId: upload.id,
+        serviceDate: parseServiceDate(upload.metadata?.captured ?? ''),
+        isFavorite: upload.metadata?.favorite === 'true',
       },
     );
     if ('error' in result) throw { status_code: result.error.status, body: result.error.message };
@@ -150,6 +153,11 @@ export async function getTusServer(): Promise<Server> {
       const issue = checkUserQuotaSnapshot(user, upload.size);
       if (issue) throw { status_code: issue.status, body: issue.error.message };
       await assertStorageCapacity(await getTusStorageDir(), BigInt(upload.size) * 2n);
+      // An import brings the date and favorite its photo service had; empty means it had none.
+      const { captured, favorite } = upload.metadata ?? {};
+      if (captured && !parseServiceDate(captured))
+        throw { status_code: 422, body: 'Invalid capture date' };
+      if (favorite && favorite !== 'true') throw { status_code: 422, body: 'Invalid favorite' };
       const collection = upload.metadata?.collection;
       if (collection) {
         if (
@@ -168,6 +176,8 @@ export async function getTusServer(): Promise<Server> {
             upload.metadata?.filetype || upload.metadata?.type || 'application/octet-stream',
           pixb_owner: user.id.toString(),
           ...(collection ? { collection } : {}),
+          ...(captured ? { captured } : {}),
+          ...(favorite ? { favorite } : {}),
         },
       };
     },

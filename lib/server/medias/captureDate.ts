@@ -11,11 +11,30 @@ const EARLIEST = Date.UTC(1900, 0, 1);
 const LATEST_AHEAD_MS = 24 * 60 * 60 * 1000;
 // QuickTime's and Unix's zero dates mean "never set", not a real capture.
 const UNSET_DATES = new Set([Date.UTC(1904, 0, 1), 0]);
+// The widest time zone offset: dates this close can be the same moment written in two zones.
+const ZONE_SPREAD_MS = 14 * 60 * 60 * 1000;
 
 function plausible(time: number): Date | null {
   if (!Number.isFinite(time) || UNSET_DATES.has(time)) return null;
   if (time < EARLIEST || time > Date.now() + LATEST_AHEAD_MS) return null;
   return new Date(time);
+}
+
+/** The date another photo service has for a file, sent as UTC ISO 8601; null when unusable. */
+export function parseServiceDate(value: string): Date | null {
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(value)) return null;
+  const date = plausible(Date.parse(value));
+  // Date.parse turns 31 February into 2 March; such a date was never real.
+  return date?.toISOString().slice(0, 19) === value.slice(0, 19) ? date : null;
+}
+
+/**
+ * The file's own date, unless the service it comes from has one that is further away than time
+ * zones explain: then someone corrected it there.
+ */
+export function chooseCaptureDate(own: Date | null, service?: Date | null): Date | null {
+  if (!own || !service) return own ?? service ?? null;
+  return Math.abs(own.getTime() - service.getTime()) <= ZONE_SPREAD_MS ? own : service;
 }
 
 /**

@@ -8,9 +8,11 @@ const probe = vi.hoisted(() => ({ run: vi.fn() }));
 vi.mock('@/lib/server/medias/storage', () => ({ runFfprobe: probe.run }));
 
 import {
+  chooseCaptureDate,
   dateFromExif,
   exifDateToDate,
   findHeifExif,
+  parseServiceDate,
   readCaptureDate,
   videoDateFromTags,
 } from '@/lib/server/medias/captureDate';
@@ -75,6 +77,56 @@ function heifWithExif(tiff: Buffer): Buffer {
   const head = build(0);
   return Buffer.concat([build(head.length), item]);
 }
+
+describe('dates from another photo service', () => {
+  const HOUR = 60 * 60 * 1000;
+  const own = new Date('2024-07-04T16:22:10Z');
+  const later = (ms: number) => new Date(own.getTime() + ms);
+
+  it('uses whichever date exists', () => {
+    expect(chooseCaptureDate(null)).toBeNull();
+    expect(chooseCaptureDate(null, null)).toBeNull();
+    expect(chooseCaptureDate(own)).toBe(own);
+    expect(chooseCaptureDate(own, null)).toBe(own);
+    expect(chooseCaptureDate(null, own)).toBe(own);
+  });
+
+  it.each([0, 2 * HOUR, 14 * HOUR, -14 * HOUR])(
+    "keeps the file's own date when a time zone explains a gap of %s ms",
+    (gap) => expect(chooseCaptureDate(own, later(gap))).toBe(own),
+  );
+
+  it.each([14 * HOUR + 1000, -14 * HOUR - 1000, 3 * 365 * 24 * HOUR])(
+    'uses the date corrected in the service when it is %s ms away',
+    (gap) => expect(chooseCaptureDate(own, later(gap))).toEqual(later(gap)),
+  );
+
+  it('reads UTC dates, with or without milliseconds', () => {
+    expect(parseServiceDate('2024-07-04T16:22:10Z')).toEqual(own);
+    expect(parseServiceDate('2024-07-04T16:22:10.250Z')).toEqual(later(250));
+    expect(parseServiceDate('1900-01-01T00:00:00Z')).toEqual(new Date('1900-01-01T00:00:00Z'));
+  });
+
+  it.each([
+    '',
+    'undefined',
+    'yesterday',
+    '1720110130',
+    '2024-07-04',
+    '2024-07-04T16:22:10',
+    '2024-07-04T16:22:10+02:00',
+    '2024-02-31T10:00:00Z',
+    '2024-13-01T10:00:00Z',
+    '1899-12-31T23:59:59Z',
+    '1970-01-01T00:00:00Z',
+  ])('refuses %j', (value) => expect(parseServiceDate(value)).toBeNull());
+
+  it('refuses a date more than a day ahead', () => {
+    const ahead = (hours: number) => new Date(Date.now() + hours * HOUR).toISOString();
+    expect(parseServiceDate(ahead(23))).not.toBeNull();
+    expect(parseServiceDate(ahead(48))).toBeNull();
+  });
+});
 
 describe('EXIF capture dates', () => {
   it('applies the recorded time zone, and keeps wall-clock time without one', () => {
