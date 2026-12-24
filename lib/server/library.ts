@@ -12,6 +12,7 @@ import { FILE_IDS_PER_REQUEST } from '@/lib/config/library';
 import { documentMatches, documentsContaining } from '@/lib/server/documentSearch';
 import { demoBrowseOnly } from '@/lib/server/demo';
 import { generateUniqueMediaUid } from '@/lib/server/medias/uid';
+import { pageNumber } from '@/lib/server/pagy';
 import { parseBigInt } from '@/lib/utils/parseBigInt';
 import { monthOf, monthRange } from '@/lib/utils/months';
 import type { CollectionPage, LibraryPage, LibraryCollection, LibraryMonth } from '@/types/library';
@@ -72,10 +73,6 @@ export const IMAGE_MEDIA_WHERE = {
   mime_type: { startsWith: 'image/' },
   NOT: { mime_type: 'image/svg+xml' },
 } satisfies Prisma.MediaWhereInput;
-function libraryPageNumber(params: URLSearchParams): number {
-  const value = Number(params.get('page') || 1);
-  return Number.isSafeInteger(value) && value > 0 ? Math.min(value, 100000) : 1;
-}
 const searchText = (params: URLSearchParams) => (params.get('q') || '').trim().slice(0, 255);
 // The files a request asks for, before paging.
 async function libraryWhere(
@@ -142,7 +139,7 @@ export async function listLibraryMonths(
   }));
 }
 export async function listLibrary(userId: bigint, params: URLSearchParams): Promise<LibraryPage> {
-  const page = libraryPageNumber(params);
+  const page = pageNumber(params);
   const size = LIBRARY_PAGE_SIZE;
   const where = await libraryWhere(userId, params);
   const direction = params.get('order') === 'oldest' ? 'asc' : 'desc';
@@ -281,7 +278,7 @@ export async function listCollections(
   userId: bigint,
   params: URLSearchParams = new URLSearchParams(),
 ): Promise<CollectionPage> {
-  const page = libraryPageNumber(params);
+  const page = pageNumber(params);
   const q = (params.get('q') || '').trim().slice(0, 255);
   const where: Prisma.CollectionWhereInput = {
     user_id: userId,

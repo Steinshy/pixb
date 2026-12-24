@@ -4,7 +4,7 @@ import { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/db/prisma';
 import { hashToken, signApiKeyToken } from '@/lib/server/auth';
-import { buildPagy } from '@/lib/server/pagy';
+import { buildPagy, pageNumber } from '@/lib/server/pagy';
 import { serializeApiKeys } from '@/lib/server/serializers/api_key';
 import { validateApiKeyCreate } from '@/lib/server/api_keys/validation';
 import { withAppRouteLogger } from '@/lib/server/logger';
@@ -26,7 +26,7 @@ export const GET = withAppRouteLogger(async (request: Request) => {
   if (auth instanceof Response) return auth;
 
   const { searchParams } = new URL(request.url);
-  const page = Number(searchParams.get('page') || 1);
+  const page = pageNumber(searchParams);
   const query = searchParams.get('query') || '';
 
   const where: Prisma.ApiKeyWhereInput = {
@@ -42,7 +42,7 @@ export const GET = withAppRouteLogger(async (request: Request) => {
   const apiKeys = await prisma.apiKey.findMany({
     where,
     orderBy: { created_at: 'desc' },
-    skip: (Math.max(1, page) - 1) * API_KEYS_LIMIT,
+    skip: (page - 1) * API_KEYS_LIMIT,
     take: API_KEYS_LIMIT,
   });
 

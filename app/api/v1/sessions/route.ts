@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 
 import { verifyPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
-import { buildPagy } from '@/lib/server/pagy';
+import { buildPagy, pageNumber } from '@/lib/server/pagy';
 import { setPixbSessionCookie } from '@/lib/server/cookies';
 import { startSession } from '@/lib/server/sessions';
 import { serializeSessions } from '@/lib/server/serializers/session';
@@ -34,7 +34,7 @@ export const GET = withAppRouteLogger(async (request: Request) => {
   }
 
   const { searchParams } = new URL(request.url);
-  const page = Number(searchParams.get('page') || 1);
+  const page = pageNumber(searchParams);
   const query = searchParams.get('query') || '';
 
   const where: Prisma.SessionWhereInput = {
@@ -54,7 +54,7 @@ export const GET = withAppRouteLogger(async (request: Request) => {
   const sessions = await prisma.session.findMany({
     where,
     orderBy: { updated_at: 'desc' },
-    skip: (Math.max(1, page) - 1) * SESSIONS_LIMIT,
+    skip: (page - 1) * SESSIONS_LIMIT,
     take: SESSIONS_LIMIT,
   });
 

@@ -116,6 +116,16 @@ describe('/api/v1/users', () => {
     expect(response.status).toBe(403);
   });
 
+  it('opens the first page when the page is not a number', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
+    prismaMock.user.count.mockResolvedValue(0);
+    prismaMock.user.findMany.mockResolvedValue([]);
+    const response = await GET(new Request('http://localhost/api/v1/users?page=abc'));
+    expect(response.status).toBe(200);
+    expect((await response.json()).pagy.page).toBe(1);
+    expect(prismaMock.user.findMany).toHaveBeenCalledWith(expect.objectContaining({ skip: 0 }));
+  });
+
   it('returns users for admin', async () => {
     const now = new Date('2024-01-01T00:00:00Z');
     authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
