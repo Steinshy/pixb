@@ -5,6 +5,7 @@ import { hashPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import { checkRateLimit, rateLimitResponse, getClientIp } from '@/lib/server/rateLimit';
+import { retireOldAccess } from '@/lib/server/users/account';
 import { PASSWORD_REGEX } from '@/lib/utils/validationPatterns';
 
 export const runtime = 'nodejs';
@@ -89,7 +90,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
       where: { id: admin.id },
       data: { password_digest: passwordDigest },
     });
-    await tx.session.deleteMany({ where: { user_id: admin.id } });
+    await Promise.all(retireOldAccess(tx, admin.id));
     return true;
   });
 

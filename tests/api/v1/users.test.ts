@@ -370,6 +370,29 @@ describe('/api/v1/users', () => {
       where: { id: BigInt(3) },
       data: { role: 1, quota: 5, password_digest: 'hashed-password' },
     });
+    expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({ where: { user_id: BigInt(3) } });
+  });
+
+  it.each([
+    [
+      'keeps the administrator signed in after changing their own password',
+      '1',
+      { password: 'Str0ng!Pass', password_confirmation: 'Str0ng!Pass' },
+      [[{ where: { user_id: BigInt(1), id: { not: BigInt(10) } } }]],
+    ],
+    ['signs nobody out when the password stays the same', '3', { quota: 2 }, []],
+  ])('%s', async (_label, id, user, expected) => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
+    prismaMock.user.update.mockResolvedValue(buildAuth(1).user);
+    const response = await PATCH(
+      new Request(`http://localhost/api/v1/users/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ user }),
+      }),
+      { params: Promise.resolve({ id }) },
+    );
+    expect(response.status).toBe(200);
+    expect(prismaMock.session.deleteMany.mock.calls).toEqual(expected);
   });
 
   it('rejects update for non-admin', async () => {

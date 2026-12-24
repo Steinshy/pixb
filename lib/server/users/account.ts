@@ -69,6 +69,17 @@ export async function updateOwnProfile(
   }
 }
 
+/** What a new password ends, in the same transaction: whoever was signed in with the old one. */
+export const retireOldAccess = (
+  client: Pick<Prisma.TransactionClient, 'session'>,
+  userId: bigint,
+  keepSessionId?: bigint,
+) => [
+  client.session.deleteMany({
+    where: { user_id: userId, ...(keepSessionId && { id: { not: keepSessionId } }) },
+  }),
+];
+
 /** Sets a new password and signs out every other session in the same transaction. */
 export async function changeOwnPassword(
   userId: bigint,
@@ -85,7 +96,7 @@ export async function changeOwnPassword(
   const passwordDigest = await hashPassword(password, 12);
   const [user] = await prisma.$transaction([
     prisma.user.update({ where: { id: userId }, data: { password_digest: passwordDigest } }),
-    prisma.session.deleteMany({ where: { user_id: userId, id: { not: keepSessionId } } }),
+    ...retireOldAccess(prisma, userId, keepSessionId),
   ]);
   return { user };
 }

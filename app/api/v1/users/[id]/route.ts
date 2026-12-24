@@ -6,7 +6,7 @@ import { getAppUrl } from '@/lib/server/appUrl';
 import { parseRoleValue } from '@/lib/server/roles';
 import { validateUserUpdate } from '@/lib/server/users/validation';
 import { isLastAdminDemotion } from '@/lib/server/users/adminInvariant';
-import { addTakenIdentityErrors } from '@/lib/server/users/account';
+import { addTakenIdentityErrors, retireOldAccess } from '@/lib/server/users/account';
 import { serializeUser } from '@/lib/server/serializers/user';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import {
@@ -68,10 +68,12 @@ export const PATCH = withAppRouteLogger(
       updates.password_digest = await hashPassword(String(input.password), 12);
     }
 
-    const user = await prisma.user.update({
-      where: { id: userId },
-      data: updates,
-    });
+    // Someone changing their own password here stays signed in, as they do in Settings.
+    const keepSessionId = auth.user.id === userId ? auth.session.id : undefined;
+    const [user] = await prisma.$transaction([
+      prisma.user.update({ where: { id: userId }, data: updates }),
+      ...(input.password ? retireOldAccess(prisma, userId, keepSessionId) : []),
+    ]);
 
     return jsonOk(serializeUser(user, await getAppUrl(request)));
   },
