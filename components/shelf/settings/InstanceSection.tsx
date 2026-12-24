@@ -34,7 +34,8 @@ export function InstanceSection({
     [uploadLimit, setUploadLimit] = useState(
       settings.maxUploadSize > 0 ? String(settings.maxUploadSize) : '',
     ),
-    [hasUploadLimit, setHasUploadLimit] = useState(settings.maxUploadSize > 0);
+    [hasUploadLimit, setHasUploadLimit] = useState(settings.maxUploadSize > 0),
+    [immichAddress, setImmichAddress] = useState(settings.immichUrl ?? '');
   const saveInstance = async () => {
     const { settings: saved } = await shelfApi<InstanceResponse>('/api/v1/instance', {
       method: 'PATCH',
@@ -42,10 +43,12 @@ export function InstanceSection({
         settings: {
           publicUrl: useCustomAddress ? customAddress.trim() : '',
           maxUploadSize: hasUploadLimit ? Number(uploadLimit) : 0,
+          immichUrl: immichAddress.trim(),
         },
       }),
     });
     if (saved.publicUrlOverride) setCustomAddress(saved.publicUrlOverride);
+    setImmichAddress(saved.immichUrl ?? '');
     uploads.notify(t('profileSaved'));
     router.refresh();
   };
@@ -153,6 +156,25 @@ export function InstanceSection({
             <MotionPresence present={!hasUploadLimit}>
               <p className="settings-instance-detail">{t('unlimitedUploadSize')}</p>
             </MotionPresence>
+          </div>
+        </fieldset>
+        <fieldset className="settings-instance-row" disabled={busy}>
+          <legend className="sr-only">{t('immichAddress')}</legend>
+          <div className="settings-instance-copy">
+            <h3 aria-hidden="true">{t('immichAddress')}</h3>
+            <p id="instance-immich-hint">{t('immichAddressHint')}</p>
+          </div>
+          <div className="settings-instance-controls">
+            <Input
+              className="settings-instance-address-input"
+              type="url"
+              aria-label={t('immichAddress')}
+              aria-describedby="instance-immich-hint"
+              autoComplete="off"
+              maxLength={2000}
+              value={immichAddress}
+              onValueChange={setImmichAddress}
+            />
           </div>
         </fieldset>
         <ActionButton disabled={busy} aria-busy={busy || undefined} primary type="submit">

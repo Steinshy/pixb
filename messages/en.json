@@ -755,6 +755,8 @@
     "perFileUploadLimit": "File upload size",
     "perFileUploadLimitHint": "Control the maximum size of individual uploaded files.",
     "unlimitedUploadSize": "No file size limit is configured.",
+    "immichAddress": "Immich address",
+    "immichAddressHint": "Lets everyone here bring their photos over from this Immich server. Leave it empty to turn this off.",
     "setUploadLimit": "Limit the size of uploaded files",
     "maxUploadSize": "Maximum upload size",
     "uploadSizeUnit": "MB",

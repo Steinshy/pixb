@@ -755,6 +755,8 @@
     "perFileUploadLimit": "Dimensione dei caricamenti",
     "perFileUploadLimitHint": "Decidi quanto può pesare ogni file caricato.",
     "unlimitedUploadSize": "Nessun limite di dimensione impostato.",
+    "immichAddress": "Indirizzo di Immich",
+    "immichAddressHint": "Permette a tutti qui di portare le proprie foto da questo server Immich. Lascialo vuoto per disattivarlo.",
     "setUploadLimit": "Limita la dimensione dei file caricati",
     "maxUploadSize": "Dimensione massima",
     "uploadSizeUnit": "MB",

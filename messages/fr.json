@@ -755,6 +755,8 @@
     "perFileUploadLimit": "Taille des fichiers envoyés",
     "perFileUploadLimitHint": "Définissez la taille maximale de chaque fichier envoyé.",
     "unlimitedUploadSize": "Aucune limite de taille n’est configurée.",
+    "immichAddress": "Adresse d’Immich",
+    "immichAddressHint": "Permet à chacun ici de récupérer ses photos depuis ce serveur Immich. Laissez vide pour désactiver.",
     "setUploadLimit": "Limiter la taille des fichiers envoyés",
     "maxUploadSize": "Taille maximale d’envoi",
     "uploadSizeUnit": "Mo",

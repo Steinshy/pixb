@@ -33,6 +33,7 @@ model User {
   passkey_credentials PasskeyCredential[]
   auth_challenges     AuthChallenge[]
   password_resets     PasswordReset[]
+  import              Import?
 
   @@unique([email])
   @@unique([username])
@@ -111,6 +112,8 @@ model Media {
   // When the file was deleted; NULL for every other file. Readers of a library, a collection or a
   // link must leave deleted files out (`deleted_at: null`); storage, quota and backups keep them.
   deleted_at  DateTime?
+  // The file of another library it was imported from (`immich:<id>`), so importing again skips it.
+  source_key  String?   @db.VarChar(80)
 
   user        User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
   collections CollectionMedia[]
@@ -124,6 +127,7 @@ model Media {
   @@index([user_id, is_favorite, timeline_at, id])
   @@index([user_id, is_shared, timeline_at, id])
   @@index([user_id, size, content_hash])
+  @@index([user_id, source_key])
   @@index([filename(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("medias")
 }
@@ -162,6 +166,41 @@ model MediaJob {
   @@unique([media_id, kind])
   @@index([run_after, id])
   @@map("media_jobs")
+}
+
+// A one-time import the server carries out itself; the next one replaces the finished row. The
+// database only accepts the encrypted key in `secret` while `state` is "running".
+model Import {
+  id           BigInt    @id @default(autoincrement()) @db.BigInt
+  user_id      BigInt    @unique @db.BigInt
+  source       String    @db.VarChar(16)
+  // running, done, failed or cancelled.
+  state        String    @default("running") @db.VarChar(16)
+  // The server the key was typed for; the key never goes anywhere else.
+  address      String    @db.VarChar(2000)
+  secret       String?
+  // Where to carry on after a restart.
+  cursor       Json      @default("{}")
+  total        Int       @default(0)
+  added        Int       @default(0)
+  existing     Int       @default(0)
+  left_out     Int       @default(0)
+  failed       Int       @default(0)
+  // The first files that couldn't be added, with the reason.
+  problems     Json      @default("[]")
+  // A code of ours, never text from the other server.
+  error        String?   @db.VarChar(32)
+  attempts     Int       @default(0)
+  run_after    DateTime  @default(now())
+  lease_id     String?   @db.Uuid
+  locked_until DateTime?
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+  finished_at  DateTime?
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("imports")
 }
 
 model Collection {

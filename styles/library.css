@@ -1972,6 +1972,10 @@ img[data-priority] {
   margin: 4px 0 0 var(--instance-indent);
   max-width: min(28rem, calc(100% - var(--instance-indent)));
 }
+/* Without a choice above it, the field starts where its title does. */
+.settings-instance-controls > .settings-instance-address-input {
+  margin-left: 0;
+}
 .settings-panel .shelf-form .settings-instance-option {
   flex-direction: row;
   align-items: center;

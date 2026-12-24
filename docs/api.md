@@ -482,17 +482,18 @@ Request (`PATCH /user/password`):
 
 Both return the fields below, wrapped in `{settings}`.
 
-| Endpoint            | Scope | What it does                         |
-| ------------------- | ----- | ------------------------------------ |
-| `GET` `/instance`   | admin | Reads the settings.                  |
-| `PATCH` `/instance` | admin | Changes the address or upload limit. |
+| Endpoint            | Scope | What it does                           |
+| ------------------- | ----- | -------------------------------------- |
+| `GET` `/instance`   | admin | Reads the settings.                    |
+| `PATCH` `/instance` | admin | Changes the addresses or upload limit. |
 
-| Field                        | Details | Description                                                |
-| ---------------------------- | ------- | ---------------------------------------------------------- |
-| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear. |
-| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only        |
-| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                        |
-| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                |
+| Field                        | Details | Description                                                                            |
+| ---------------------------- | ------- | -------------------------------------------------------------------------------------- |
+| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear.                             |
+| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only                                    |
+| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                                                    |
+| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                                            |
+| `settings.immichUrl`         | string  | The Immich server people can import from, or empty. Changing it stops running imports. |
 
 PATCH request:
 
@@ -500,7 +501,8 @@ PATCH request:
 {
   "settings": {
     "publicUrl": "https://files.example.com",
-    "maxUploadSize": 0
+    "maxUploadSize": 0,
+    "immichUrl": "https://immich.example.com"
   }
 }
 ```

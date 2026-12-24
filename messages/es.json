@@ -755,6 +755,8 @@
     "perFileUploadLimit": "Tamaño de las subidas",
     "perFileUploadLimitHint": "Decide cuánto puede ocupar cada archivo subido.",
     "unlimitedUploadSize": "No hay ningún límite de tamaño.",
+    "immichAddress": "Dirección de Immich",
+    "immichAddressHint": "Permite que todos aquí traigan sus fotos desde este servidor de Immich. Déjala vacía para desactivarlo.",
     "setUploadLimit": "Limitar el tamaño de los archivos subidos",
     "maxUploadSize": "Tamaño máximo de subida",
     "uploadSizeUnit": "MB",

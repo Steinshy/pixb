@@ -82,8 +82,8 @@ favorite with each upload. The tab has to stay open; adding the same ZIP files a
 
 ## Data model
 
-Twelve Prisma models: `User`, `Session`, `ApiKey`, `Media`, `Collection` and `CollectionMedia` for the
-library; `TotpSecret`, `RecoveryCode`, `PasskeyCredential`, `AuthChallenge` and `PasswordReset` for
+Sixteen Prisma models: `User`, `Session`, `ApiKey`, `Media`, `MediaText`, `MediaJob`, `Import`,
+`Collection`, `CollectionShare` and `CollectionMedia` for the library; `TotpSecret`, `RecoveryCode`, `PasskeyCredential`, `AuthChallenge` and `PasswordReset` for
 sign-in; and `Setting` for instance settings. The first migration also installs the `citext` and
 `pg_trgm` extensions and SQL constraints Prisma can't describe, which is why the schema is applied
 with `npm run db:init` and never `prisma db push`.

@@ -1,21 +1,26 @@
 import { prisma } from '@/lib/db/prisma';
+import { RELEASED } from '@/lib/server/lease';
 import { normalizePublicUrl } from '@/lib/server/publicUrl';
 export type InstanceSettings = {
   publicUrl: string;
   publicUrlOverride: string;
   installationUrl: string;
   maxUploadSize: number;
+  /** Where people can import their photos from; empty turns that off. */
+  immichUrl: string;
 };
-type WritableSettings = Pick<InstanceSettings, 'publicUrl' | 'maxUploadSize'>;
+type WritableSettings = Pick<InstanceSettings, 'publicUrl' | 'maxUploadSize' | 'immichUrl'>;
 const keys: Record<keyof WritableSettings, string> = {
   publicUrl: 'instance.public_url',
   maxUploadSize: 'instance.max_upload_size',
+  immichUrl: 'instance.immich_url',
 };
 const defaults: InstanceSettings = {
   publicUrl: '',
   publicUrlOverride: '',
   installationUrl: '',
   maxUploadSize: 0,
+  immichUrl: '',
 };
 let cache: InstanceSettings | null = null,
   at = 0;
@@ -47,10 +52,23 @@ export async function getInstanceSettings(): Promise<InstanceSettings> {
     publicUrlOverride,
     installationUrl,
     maxUploadSize: number('maxUploadSize', 0, 0),
+    immichUrl: normalizePublicUrl(map.get(keys.immichUrl) || ''),
   };
   at = Date.now();
   return cache;
 }
+/** Stops the imports from any other Immich server and forgets their keys. */
+const stopOtherImports = (address: string) =>
+  prisma.import.updateMany({
+    where: { source: 'immich', state: 'running', address: { not: address } },
+    data: {
+      ...RELEASED,
+      state: 'failed',
+      error: 'addressChanged',
+      secret: null,
+      finished_at: new Date(),
+    },
+  });
 export async function updateInstanceSettings(
   input: Partial<WritableSettings>,
 ): Promise<InstanceSettings> {
@@ -58,7 +76,7 @@ export async function updateInstanceSettings(
   for (const field of Object.keys(keys) as (keyof WritableSettings)[]) {
     if (input[field] === undefined) continue;
     let value = String(input[field]).trim();
-    if (field === 'publicUrl' && value) {
+    if (field !== 'maxUploadSize' && value) {
       value = normalizePublicUrl(value);
     }
     if (field === 'maxUploadSize') {
@@ -67,11 +85,13 @@ export async function updateInstanceSettings(
     }
     updates.push({ key: keys[field], value });
   }
-  await prisma.$transaction(
-    updates.map(({ key, value }) =>
+  const immich = updates.find(({ key }) => key === keys.immichUrl);
+  await prisma.$transaction([
+    ...updates.map(({ key, value }) =>
       prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } }),
     ),
-  );
+    ...(immich ? [stopOtherImports(immich.value)] : []),
+  ]);
   invalidateSettingsCache();
   return getInstanceSettings();
 }
