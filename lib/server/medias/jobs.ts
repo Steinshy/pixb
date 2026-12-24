@@ -1,6 +1,14 @@
-import { randomUUID } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
+import {
+  dueAndFree,
+  idle,
+  keepLease,
+  MAX_ATTEMPTS,
+  newLease,
+  RELEASED,
+  retryDelay,
+} from '@/lib/server/lease';
 import { logger } from '@/lib/server/logger';
 import { acquirePreviewSlot, releasePreviewSlot } from '@/lib/server/medias/previews';
 import { saveDocumentText } from '@/lib/server/medias/documentText';
@@ -28,13 +36,6 @@ const LANES: Lane[] = [
 ];
 
 const POLL_MS = 5_000;
-// A worker renews its lease while it works, so a lapsed lease means the worker is gone. Twelve
-// missed heartbeats: long enough for a database hiccup, short enough to resume soon after a crash.
-const LEASE_MS = 60_000;
-const HEARTBEAT_MS = 5_000;
-const MAX_ATTEMPTS = 5;
-// 30 s, 1 min, 2 min, 4 min between attempts.
-const retryDelay = (attempt: number) => Math.min(30_000 * 2 ** (attempt - 1), 60 * 60_000);
 
 type WorkerState = {
   loops: Promise<void>[];
@@ -62,8 +63,7 @@ async function claim(kinds: MediaJobKind[]): Promise<Claimed | null | undefined>
   const free = {
     kind: { in: kinds },
     failed_at: null,
-    run_after: { lte: now },
-    OR: [{ locked_until: null }, { locked_until: { lt: now } }],
+    ...dueAndFree(now),
   } satisfies Prisma.MediaJobWhereInput;
   const candidate = await prisma.mediaJob.findFirst({
     where: free,
@@ -77,8 +77,7 @@ async function claim(kinds: MediaJobKind[]): Promise<Claimed | null | undefined>
     const { count } = await prisma.mediaJob.updateMany({
       where: { id: candidate.id, ...free },
       data: {
-        lease_id: null,
-        locked_until: null,
+        ...RELEASED,
         progress: null,
         last_error: 'The server stopped during every attempt',
         failed_at: now,
@@ -88,20 +87,18 @@ async function claim(kinds: MediaJobKind[]): Promise<Claimed | null | undefined>
       logger.warn({ jobId: candidate.id.toString() }, 'Media job given up: its worker kept dying');
     return undefined;
   }
-  const lease = randomUUID();
+  const lease = newLease();
   const { count } = await prisma.mediaJob.updateMany({
     where: { id: candidate.id, ...free },
     data: {
-      lease_id: lease,
-      locked_until: new Date(now.getTime() + LEASE_MS),
-      attempts: { increment: 1 },
+      ...lease,
       // A reclaimed job starts over; the last run's percentage no longer holds.
       progress: null,
     },
   });
   if (count === 0) return undefined;
   return prisma.mediaJob.findFirst({
-    where: { id: candidate.id, lease_id: lease },
+    where: { id: candidate.id, lease_id: lease.lease_id },
     select: { id: true, media_id: true, kind: true, attempts: true, lease_id: true },
   }) as Promise<Claimed | null>;
 }
@@ -112,8 +109,6 @@ async function run(job: Claimed, signal: AbortSignal): Promise<void> {
     where: { id: job.media_id },
     select: { id: true, user_id: true, file_data: true, mime_type: true },
   });
-  // Aborts when the job is no longer ours: its file was deleted, or another worker took it over.
-  const lost = new AbortController();
   // What finished after its file was deleted would stay behind for good.
   const removeLeftovers = async () => {
     if (!media) return;
@@ -126,27 +121,19 @@ async function run(job: Claimed, signal: AbortSignal): Promise<void> {
   // Renews the lease and saves the latest progress while the job runs.
   let progress: number | undefined;
   let saved: number | undefined;
-  const heartbeat = setInterval(() => {
-    const data = {
-      locked_until: new Date(Date.now() + LEASE_MS),
-      ...(progress !== saved && { progress }),
-    };
-    saved = progress;
-    void prisma.mediaJob
-      .updateMany({ where: owned, data })
-      .then(({ count }) => {
-        if (count === 0) lost.abort();
-      })
-      .catch((error: unknown) => {
-        logger.warn({ error, kind: job.kind }, 'Media job heartbeat failed');
-      });
-  }, HEARTBEAT_MS);
-  heartbeat.unref?.();
+  const lease = keepLease(
+    (renewed) => {
+      const data = { ...renewed, ...(progress !== saved && { progress }) };
+      saved = progress;
+      return prisma.mediaJob.updateMany({ where: owned, data });
+    },
+    (error) => logger.warn({ error, kind: job.kind }, 'Media job heartbeat failed'),
+  );
   try {
     // A deleted file takes its jobs with it; this only covers the moment in between.
     if (media)
       await handlers[job.kind as MediaJobKind](media, {
-        signal: AbortSignal.any([signal, lost.signal]),
+        signal: AbortSignal.any([signal, lease.lost]),
         onProgress: (percent) => {
           progress = percent;
         },
@@ -158,7 +145,7 @@ async function run(job: Claimed, signal: AbortSignal): Promise<void> {
       // Stopped by shutdown, not failed: it starts over after the restart, attempt not counted.
       await prisma.mediaJob.updateMany({
         where: owned,
-        data: { lease_id: null, locked_until: null, progress: null, attempts: { decrement: 1 } },
+        data: { ...RELEASED, progress: null, attempts: { decrement: 1 } },
       });
       return;
     }
@@ -166,8 +153,7 @@ async function run(job: Claimed, signal: AbortSignal): Promise<void> {
     const { count } = await prisma.mediaJob.updateMany({
       where: owned,
       data: {
-        lease_id: null,
-        locked_until: null,
+        ...RELEASED,
         progress: null,
         last_error: (error instanceof Error ? error.message : String(error)).slice(0, 500),
         ...(final
@@ -187,21 +173,8 @@ async function run(job: Claimed, signal: AbortSignal): Promise<void> {
         : 'Media job failed; it will be retried',
     );
   } finally {
-    clearInterval(heartbeat);
+    lease.stop();
   }
-}
-
-function idle(): Promise<void> {
-  return new Promise((resolve) => {
-    const done = () => {
-      clearTimeout(timer);
-      state.waiters.delete(done);
-      resolve();
-    };
-    const timer = setTimeout(done, POLL_MS);
-    timer.unref?.();
-    state.waiters.add(done);
-  });
 }
 
 async function worker(lane: Lane, signal: AbortSignal): Promise<void> {
@@ -218,7 +191,7 @@ async function worker(lane: Lane, signal: AbortSignal): Promise<void> {
     } finally {
       if (lane.slots) releasePreviewSlot();
     }
-    if (job === null) await idle();
+    if (job === null) await idle(state.waiters, POLL_MS);
   }
 }
 
