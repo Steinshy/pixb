@@ -406,7 +406,11 @@
                           "values": "all, image, video, audio, document, other",
                           "note": ""
                         },
-                        { "name": "order", "values": "newest, oldest", "note": "" },
+                        {
+                          "name": "order",
+                          "values": "newest, oldest, custom",
+                          "note": "custom is a collection's own order"
+                        },
                         { "name": "favorite", "values": "true", "note": "Include only favorites" },
                         {
                           "name": "shared",
@@ -864,6 +868,51 @@
                       "example": null
                     },
                     {
+                      "id": "move-in-collection",
+                      "method": "POST",
+                      "path": "/collections/:id/order",
+                      "scope": "write",
+                      "group": "Collections",
+                      "summary": "Move files to another place in a collection",
+                      "anchor": "collection-order",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "ids",
+                          "type": "string[]",
+                          "required": true,
+                          "note": "1 to 200 file IDs, in the order you want them"
+                        },
+                        {
+                          "name": "before",
+                          "type": "string",
+                          "required": false,
+                          "note": "ID of the file to put them in front of; use this or to"
+                        },
+                        {
+                          "name": "to",
+                          "type": "string",
+                          "required": false,
+                          "note": "start or end; use this or before"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "reset-collection-order",
+                      "method": "DELETE",
+                      "path": "/collections/:id/order",
+                      "scope": "write",
+                      "group": "Collections",
+                      "summary": "Go back to date order",
+                      "anchor": "collection-order",
+                      "query": [],
+                      "body": [],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
                       "id": "share-collection",
                       "method": "POST",
                       "path": "/collections/:id/share",
@@ -1270,8 +1319,11 @@
                       </tr>
                       <tr>
                         <td><code>order</code></td>
-                        <td><code>newest</code>, <code>oldest</code></td>
-                        <td>Sort by date taken (photos and videos), else upload date</td>
+                        <td><code>newest</code>, <code>oldest</code>, <code>custom</code></td>
+                        <td>
+                          Sort by date taken (photos and videos), else upload date;
+                          <code>custom</code> is a collection’s own order
+                        </td>
                       </tr>
                       <tr>
                         <td><code>favorite</code></td>
@@ -1866,8 +1918,8 @@
                 </code></pre>
                 <p>
                   A shared collection link previews its cover when pasted into a chat, or else its
-                  newest image, or else its newest video. Password-protected and expired links
-                  preview as text only.
+                  first image, or else its first video. Password-protected and expired links preview
+                  as text only.
                 </p>
                 <h3 id="collection-members">Change members</h3>
                 <p>Both take 1 to 200 file IDs. You must own the collection and every file.</p>
@@ -1914,6 +1966,59 @@
                 </div>
                 <pre data-lang="json" data-title="Request · POST /collections/7/members"><code>
                   { "ids": ["12", "34", "56"] }
+                </code></pre>
+                <h3 id="collection-order">Arrange a collection</h3>
+                <p>
+                  A collection is newest first until you arrange it. From then on,
+                  <code>GET /medias?collection=:id</code> and the shared page use your order, unless
+                  the request asks for another <code>order</code>. Its reply says
+                  <code>arranged: true</code>. New files go last.
+                </p>
+                <div class="table-wrap">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Endpoint</th>
+                        <th>Scope</th>
+                        <th>What it does</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="POST">POST</span>
+                          <code
+                            >/collections<wbr />/<span class="param">:id</span><wbr />/order</code
+                          >
+                        </td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Moves 1 to 200 files, which keep the order you list them in.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="DELETE">DELETE</span>
+                          <code
+                            >/collections<wbr />/<span class="param">:id</span><wbr />/order</code
+                          >
+                        </td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>Forgets your order: the collection is newest first once more.</td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr>
+                        <td colspan="3">
+                          Both return <code>{}</code>. A move takes either <code>before</code>, the
+                          ID of the file to put them in front of, or <code>to</code>, which is
+                          <code>start</code> or <code>end</code>. If one of the files isn’t in the
+                          collection, nothing moves and you get 404.
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <pre data-lang="json" data-title="Request · POST /collections/7/order"><code>
+                  { "ids": ["34", "12"], "before": "56" }
                 </code></pre>
                 <h3 id="collection-share">Share a collection</h3>
                 <div class="table-wrap">
@@ -2562,6 +2667,7 @@
               ><a href="#collections" class="docs-link" data-depth="2">Collections</a
               ><a href="#collection-cover" class="docs-link" data-depth="3">Cover</a
               ><a href="#collection-members" class="docs-link" data-depth="3">Change members</a
+              ><a href="#collection-order" class="docs-link" data-depth="3">Arrange a collection</a
               ><a href="#collection-share" class="docs-link" data-depth="3">Share a collection</a
               ><a href="#account-and-instance" class="docs-link" data-depth="2"
                 >Account and instance</a
