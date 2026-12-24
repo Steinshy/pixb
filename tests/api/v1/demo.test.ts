@@ -301,12 +301,9 @@ describe('what a demo visitor cannot change', () => {
     await allowed();
   });
 
-  it('profile and password changes from forms are refused too', async () => {
-    const { updatePassword, updateProfile } = await import('@/lib/actions/profile');
+  it('removing the picture from the form is refused too', async () => {
     const { removeProfilePicture } = await import('@/lib/actions/avatars');
     const refused = { error: { message: 'Not available in the demo', status: 403 } };
-    expect(await updateProfile({} as never)).toEqual(refused);
-    expect(await updatePassword({} as never)).toEqual(refused);
     expect(await removeProfilePicture()).toEqual(refused);
     expect(state.touched).toEqual([]);
   });

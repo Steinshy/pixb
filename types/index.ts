@@ -2,6 +2,7 @@ import type { ReactNode, HTMLAttributes } from 'react';
 import type { InputProps as HeroInputProps } from '@/components/ui/primitives';
 
 export type PasswordFormType = {
+  current_password: string;
   password: string;
   password_confirmation: string;
 };
@@ -9,6 +10,7 @@ export type PasswordFormType = {
 export interface profileFormType {
   username: string;
   email: string;
+  current_password: string;
 }
 
 export type UserResponseType = {
@@ -97,17 +99,6 @@ export type ErrorObjType = {
   message: string;
   items?: { [key: string]: string };
   status: number;
-};
-
-export type PasswordValuesType = {
-  password?: string;
-  password_confirmation?: string;
-};
-
-export type ProfileValuesType = {
-  username?: string;
-  email?: string;
-  avatar_remote_url?: string;
 };
 
 export interface UserContextType {

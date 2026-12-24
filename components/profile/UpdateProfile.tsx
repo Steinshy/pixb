@@ -19,16 +19,18 @@ import { useTranslations } from 'next-intl';
 
 // Components
 import EnhancedInput from '@/components/ui/EnhancedInput';
+import { MotionPresence } from '@/components/ui/MotionPresence';
+import { PasswordField } from '@/components/ui/PasswordField';
 
 // Context
 import userContext from '@/lib/contexts/UserContext';
 
-// Actions
-import { updateProfile } from '@/lib/actions/profile';
+// API
+import { currentPasswordApi } from '@/components/shelf/api';
 
 // Utils
 import { showToast } from '@/lib/utils/helpers';
-import { getApiErrorMessage, getApiFieldErrorMessage } from '@/lib/utils/apiErrorMessages';
+import { getApiErrorMessage, getApiFieldErrors } from '@/lib/utils/apiErrorMessages';
 import {
   EMAIL_REGEX,
   USERNAME_MAX,
@@ -40,11 +42,12 @@ import {
 import { Mail, User } from 'lucide-react';
 
 // Types
-import { profileFormType } from '@/types';
+import { profileFormType, UserResponseType } from '@/types';
 
 const UpdateProfile: FC = (): JSX.Element | null => {
   const tp = useTranslations('profile');
   const tc = useTranslations('common');
+  const ts = useTranslations('shelf');
   const tv = useTranslations('validation');
   const userStore = useContext(userContext);
   if (!userStore.data) return null;
@@ -53,6 +56,9 @@ const UpdateProfile: FC = (): JSX.Element | null => {
       attributes: { username, email },
     },
   } = userStore;
+
+  // A new address could receive a password reset, so the server asks for the password with it.
+  const changesEmail = (next = '') => next.trim().toLowerCase() !== email.toLowerCase();
 
   const profileSchema = yup.object().shape({
     username: yup
@@ -67,39 +73,41 @@ const UpdateProfile: FC = (): JSX.Element | null => {
       .trim()
       .required(tv('emailRequired'))
       .matches(EMAIL_REGEX, tv('invalidEmail')),
+    current_password: yup.string().when('email', {
+      is: changesEmail,
+      then: (field) => field.required(tc('fieldValidation.current_password.required')),
+    }),
   });
 
   return (
     <Formik
-      initialValues={{ username: username, email: email }}
+      initialValues={{ username, email, current_password: '' }}
       validationSchema={profileSchema}
       validateOnChange={false}
       validateOnBlur={false}
       onSubmit={async (
         values: profileFormType,
-        { setSubmitting, setFieldError },
+        { setSubmitting, setFieldError, setFieldValue },
       ): Promise<void> => {
         try {
-          const { data, error } = await updateProfile(values);
-          if (!error && data) {
-            userStore.update(data);
-            showToast(tp('profileUpdated'), 'success');
-            return;
-          }
-          if (!error?.items) {
-            return showToast(error ? getApiErrorMessage(error, tc) : tc('unknownError'), 'danger');
-          }
-          for (const [key, value] of Object.entries(error.items as { [s: string]: never })) {
-            setFieldError(key, getApiFieldErrorMessage(key, value[0], tc));
-          }
+          const data = await currentPasswordApi<UserResponseType>('/api/v1/user', 'PATCH', {
+            user: { username: values.username.trim(), email: values.email.trim() },
+            ...(changesEmail(values.email) ? { current_password: values.current_password } : {}),
+          });
+          userStore.update(data);
+          void setFieldValue('current_password', '');
+          showToast(tp('profileUpdated'), 'success');
         } catch (error) {
-          showToast(getApiErrorMessage(error, tc, 'apiErrorRequestFailed'), 'danger');
+          const fields = getApiFieldErrors(error, tc);
+          for (const [field, message] of Object.entries(fields)) setFieldError(field, message);
+          if (!Object.keys(fields).length)
+            showToast(getApiErrorMessage(error, tc, 'apiErrorRequestFailed'), 'danger');
         } finally {
           setSubmitting(false);
         }
       }}
     >
-      {({ errors, isSubmitting }): JSX.Element => (
+      {({ errors, isSubmitting, values, handleChange }): JSX.Element => (
         <Form className="settings-profile-form">
           <div className="settings-profile-field">
             <label className="settings-input-label" htmlFor="username">
@@ -118,22 +126,37 @@ const UpdateProfile: FC = (): JSX.Element | null => {
               errorMessage={errors.username}
             />
           </div>
-          <div className="settings-profile-field">
-            <label className="settings-input-label" htmlFor="email">
-              {tp('emailLabel')}
-            </label>
-            <Field
-              startContent={<Mail size={16} className="shrink-0" />}
-              aria-label={tp('emailLabel')}
-              id="email"
-              name="email"
-              placeholder={tp('emailPlaceholder')}
-              type="email"
-              as={EnhancedInput}
-              isDisabled={isSubmitting}
-              isInvalid={errors.email}
-              errorMessage={errors.email}
-            />
+          <div className="settings-profile-email">
+            <div className="settings-profile-field">
+              <label className="settings-input-label" htmlFor="email">
+                {tp('emailLabel')}
+              </label>
+              <Field
+                startContent={<Mail size={16} className="shrink-0" />}
+                aria-label={tp('emailLabel')}
+                id="email"
+                name="email"
+                placeholder={tp('emailPlaceholder')}
+                type="email"
+                as={EnhancedInput}
+                isDisabled={isSubmitting}
+                isInvalid={errors.email}
+                errorMessage={errors.email}
+              />
+            </div>
+            <MotionPresence present={changesEmail(values.email)}>
+              <PasswordField
+                id="profile-email-password"
+                name="current_password"
+                label={ts('currentPassword')}
+                autoComplete="current-password"
+                required
+                disabled={isSubmitting}
+                value={values.current_password}
+                error={errors.current_password}
+                onChange={handleChange}
+              />
+            </MotionPresence>
           </div>
 
           <div className="settings-form-actions">

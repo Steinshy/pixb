@@ -7,7 +7,7 @@ import { LoadingMark } from '@/components/ui/LoadingMark';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { Button } from '@/components/ui/primitives';
 import { ActionButton } from '@/components/ui/ShelfButtons';
-import { shelfApi, ShelfApiError } from '../api';
+import { currentPasswordApi } from '../api';
 import { Dialog } from '../Dialog';
 import { useSettingsForm } from './useSettingsForm';
 
@@ -28,15 +28,7 @@ function DeleteAccountDialog({ files, onClose }: { files: number; onClose: () =>
   // Stays busy after it worked: there is nothing left to delete while the sign-in page loads.
   const busy = sending || deleted;
   const remove = async (values: Record<string, FormDataEntryValue>) => {
-    await shelfApi('/api/v1/user', {
-      method: 'DELETE',
-      body: JSON.stringify(values),
-    }).catch((cause) => {
-      // Said under the field: the shared wording for this is about signing in.
-      if (cause instanceof ShelfApiError && cause.message === 'Invalid credentials.')
-        cause.items = { current_password: ['is invalid'] };
-      throw cause;
-    });
+    await currentPasswordApi('/api/v1/user', 'DELETE', values);
     setDeleted(true);
     router.replace('/login?deleted=1');
     router.refresh();

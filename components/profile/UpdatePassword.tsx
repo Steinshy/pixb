@@ -18,29 +18,31 @@ import { Button } from '@/components/ui/primitives';
 import { useTranslations } from 'next-intl';
 
 // Components
-import { PasswordFields } from '@/components/ui/PasswordField';
+import { PasswordField, PasswordFields } from '@/components/ui/PasswordField';
 
 // Context
 import userContext from '@/lib/contexts/UserContext';
 
-// Actions
-import { updatePassword } from '@/lib/actions/profile';
+// API
+import { currentPasswordApi } from '@/components/shelf/api';
 
 // Utils
 import { showToast } from '@/lib/utils/helpers';
 import { PASSWORD_MIN, PASSWORD_REGEX } from '@/lib/utils/validationPatterns';
-import { getApiErrorMessage, getApiFieldErrorMessage } from '@/lib/utils/apiErrorMessages';
+import { getApiErrorMessage, getApiFieldErrors } from '@/lib/utils/apiErrorMessages';
 
 // Types
-import { PasswordFormType } from '@/types';
+import { PasswordFormType, UserResponseType } from '@/types';
 
 const UpdatePassword: FC = (): JSX.Element => {
   const tp = useTranslations('profile');
   const tc = useTranslations('common');
+  const ts = useTranslations('shelf');
   const tv = useTranslations('validation');
   const userStore = useContext(userContext);
 
   const passwordSchema = yup.object().shape({
+    current_password: yup.string().required(tc('fieldValidation.current_password.required')),
     password: yup
       .string()
       .required(tv('passwordRequired'))
@@ -54,6 +56,7 @@ const UpdatePassword: FC = (): JSX.Element => {
   return (
     <Formik
       initialValues={{
+        current_password: '',
         password: '',
         password_confirmation: '',
       }}
@@ -65,39 +68,44 @@ const UpdatePassword: FC = (): JSX.Element => {
         { setSubmitting, setFieldError, resetForm },
       ): Promise<void> => {
         try {
-          const { data, error } = await updatePassword(values);
-          if (!error && data) {
-            resetForm();
-            userStore.update(data);
-            showToast(tp('passwordUpdated'), 'success');
-          } else {
-            if (!error?.items) {
-              return showToast(
-                error ? getApiErrorMessage(error, tc) : tc('unknownError'),
-                'danger',
-              );
-            }
-            const { items } = error;
-            for (const [key, value] of Object.entries(items as { [s: string]: never })) {
-              setFieldError(key, getApiFieldErrorMessage(key, value[0], tc));
-            }
-          }
+          const data = await currentPasswordApi<UserResponseType>(
+            '/api/v1/user/password',
+            'PATCH',
+            values,
+          );
+          resetForm();
+          userStore.update(data);
+          showToast(tp('passwordUpdated'), 'success');
         } catch (error) {
-          showToast(getApiErrorMessage(error, tc, 'apiErrorRequestFailed'), 'danger');
+          const fields = getApiFieldErrors(error, tc);
+          for (const [field, message] of Object.entries(fields)) setFieldError(field, message);
+          if (!Object.keys(fields).length)
+            showToast(getApiErrorMessage(error, tc, 'apiErrorRequestFailed'), 'danger');
         } finally {
           setSubmitting(false);
         }
       }}
     >
-      {({ errors, isSubmitting, values, setValues }): JSX.Element => (
+      {({ errors, isSubmitting, values, setValues, handleChange }): JSX.Element => (
         <Form className="grid gap-3">
+          <PasswordField
+            id="profile-current-password"
+            name="current_password"
+            label={ts('currentPassword')}
+            autoComplete="current-password"
+            required
+            disabled={isSubmitting}
+            value={values.current_password}
+            error={errors.current_password}
+            onChange={handleChange}
+          />
           <PasswordFields
             idPrefix="profile"
             passwordLabel={tp('newPassword')}
             confirmationLabel={tp('confirmPasswordLabel')}
             confirmationAriaLabel={tp('newPasswordConfirmation')}
             values={values}
-            onValuesChange={(next) => void setValues(next)}
+            onValuesChange={(next) => void setValues({ ...values, ...next })}
             disabled={isSubmitting}
             errors={errors}
           />

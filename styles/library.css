@@ -826,6 +826,7 @@ img[data-priority] {
 .collection-share-setting-details > .motion-presence > .motion-presence-body {
   width: 100%;
 }
+.settings-profile-email > .motion-presence > .motion-presence-body::before,
 .collection-share-setting-details > .motion-presence > .motion-presence-body::before {
   display: block;
   height: var(--space-surface);

@@ -26,3 +26,17 @@ export async function shelfApi<T>(url: string, options: RequestInit = {}): Promi
     );
   return body as T;
 }
+
+/**
+ * A request that carries the account's current password. A wrong one is reported on its field:
+ * the general wording for this answer is about signing in.
+ */
+export async function currentPasswordApi<T>(url: string, method: string, body: object): Promise<T> {
+  try {
+    return await shelfApi<T>(url, { method, body: JSON.stringify(body) });
+  } catch (cause) {
+    if (cause instanceof ShelfApiError && cause.message === 'Invalid credentials.')
+      cause.items = { current_password: ['is invalid'] };
+    throw cause;
+  }
+}
