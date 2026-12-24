@@ -582,6 +582,7 @@
     "selectLoaded": "Sélectionner les fichiers chargés",
     "downloadSelected": "Télécharger",
     "downloadAll": "Tout télécharger",
+    "slideshow": "Diaporama",
     "downloadName": "Fichiers PixB",
     "downloadUnavailable": "Ce téléchargement n’est plus disponible. Actualisez la page et réessayez.",
     "downloadMissing": "{count, plural, one {# fichier est illisible et n’est pas dans le téléchargement.} other {# fichiers sont illisibles et ne sont pas dans le téléchargement.}}",

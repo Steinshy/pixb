@@ -6,11 +6,8 @@ import { LibrarySort } from './LibrarySort';
 import { LibrarySearch } from './LibrarySearch';
 import { LibraryUploadCard } from './LibraryUploadCard';
 import { useMobileLayout } from '@/lib/hooks/useMobileLayout';
-import { CollectionShareDialog } from './CollectionShareDialog';
-import { FileShareDialog } from './FileShareDialog';
-import { ChangeDateDialog } from './library/ChangeDateDialog';
 import { CollectionTools } from './library/CollectionTools';
-import { LibraryActionDialog } from './library/LibraryActionDialog';
+import { LibraryDialogs } from './library/LibraryDialogs';
 import { LibraryFilters } from './library/LibraryFilters';
 import { LibraryGallery } from './library/LibraryGallery';
 import { LibraryIntro } from './library/LibraryIntro';
@@ -19,6 +16,7 @@ import { LibraryMonths } from './library/LibraryMonths';
 import { LibraryViewer } from './library/LibraryViewer';
 import { SelectionBar } from './library/SelectionBar';
 import { useLibrary } from './library/useLibrary';
+import { SlideshowButton } from './slideshow/SlideshowButton';
 
 export function Library({
   favorites = false,
@@ -57,7 +55,7 @@ export function Library({
     viewed,
     setViewed,
   } = feed;
-  const { activeCollection, collectionSharingOperation, shareOpen, setShareOpen } = sharing;
+  const { activeCollection, collectionSharingOperation, setShareOpen } = sharing;
   const { busy } = fileActions;
   const { action, openAction } = dialog;
   const filtered = Boolean(query.trim() || search.trim() || type !== 'all' || month);
@@ -101,7 +99,18 @@ export function Library({
               onDownload={() => void downloads.downloadCollection(collectionId)}
               onEdit={() => openAction('editCollection')}
               onDelete={() => openAction('deleteCollection')}
-            />
+            >
+              <SlideshowButton
+                iconOnly
+                source={{
+                  files,
+                  hasMore: more,
+                  loading,
+                  failed: Boolean(error),
+                  onLoadMore: () => void feed.loadMore(),
+                }}
+              />
+            </CollectionTools>
           )}
         </div>
         <LibraryUploadCard collectionId={collectionId} />
@@ -164,37 +173,7 @@ export function Library({
           onAction={openAction}
         />
       )}
-      {action === 'share'
-        ? viewed && (
-            <FileShareDialog file={viewed} onChange={feed.replace} onClose={dialog.closeAction} />
-          )
-        : action === 'date'
-          ? dialog.targetFiles.length > 0 && (
-              <ChangeDateDialog
-                files={dialog.targetFiles}
-                uploads={uploads}
-                onSaved={() => {
-                  setViewed(null);
-                  dialog.closeAction();
-                }}
-                onClose={dialog.closeAction}
-              />
-            )
-          : action && (
-              <LibraryActionDialog
-                dialog={dialog}
-                busy={busy}
-                collectionTitle={activeCollection?.name}
-              />
-            )}
-      {shareOpen && activeCollection && (
-        <CollectionShareDialog
-          collection={activeCollection}
-          returnFocusRef={shareTrigger}
-          onChange={sharing.replaceCollection}
-          onClose={() => setShareOpen(false)}
-        />
-      )}
+      <LibraryDialogs library={library} />
     </>
   );
 }

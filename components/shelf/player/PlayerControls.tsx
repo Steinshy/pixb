@@ -15,7 +15,7 @@ export function PlayButton({
   waiting = player.waiting,
   onToggle,
 }: {
-  player: Player;
+  player: Pick<Player, 'playing' | 'waiting'>;
   waiting?: boolean;
   onToggle: () => void;
 }) {

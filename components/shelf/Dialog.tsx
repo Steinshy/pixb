@@ -26,6 +26,7 @@ export function Dialog({
   wide = false,
   canClose = true,
   mobilePresentation,
+  className = '',
   headerActions,
   inactive = false,
   fallbackFocusRef,
@@ -38,6 +39,8 @@ export function Dialog({
   wide?: boolean;
   canClose?: boolean;
   mobilePresentation?: 'fullscreen' | 'sheet';
+  /** For a dialog with its own shape. */
+  className?: string;
   headerActions?: ReactNode;
   inactive?: boolean;
   fallbackFocusRef?: RefObject<HTMLElement | null>;
@@ -152,7 +155,7 @@ export function Dialog({
     >
       <section
         ref={panel}
-        className={`${wide ? 'viewer' : 'viewer compact-dialog'}${mobilePresentation ? ` mobile-${mobilePresentation}` : ''}`}
+        className={`viewer ${className || (wide ? '' : 'compact-dialog')}${mobilePresentation ? ` mobile-${mobilePresentation}` : ''}`}
         role="dialog"
         inert={closing || inactive}
         aria-modal={!inactive}

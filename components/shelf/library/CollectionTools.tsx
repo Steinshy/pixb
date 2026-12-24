@@ -1,4 +1,4 @@
-import type { RefObject } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import { ArrowDownToLine, Pencil, Trash2 } from 'lucide-react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
@@ -18,6 +18,7 @@ export function CollectionTools({
   onDownload,
   onEdit,
   onDelete,
+  children,
 }: {
   shared: boolean;
   busy: boolean;
@@ -33,6 +34,7 @@ export function CollectionTools({
   onDownload: () => void;
   onEdit: () => void;
   onDelete: () => void;
+  children?: ReactNode;
 }) {
   const t = useTranslations('shelf');
   return (
@@ -45,6 +47,7 @@ export function CollectionTools({
         onSettings={onSettings}
         onStop={onStop}
       />
+      {children}
       <IconButton
         aria-label={t('downloadAll')}
         aria-busy={downloading || undefined}

@@ -59,7 +59,11 @@
   line-height: 1.65;
   white-space: pre-wrap;
 }
-.recipient-download-all {
+.recipient-collection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--field-gap);
   margin-top: 20px;
 }
 .recipient-collection-heading .recipient-download-all p {

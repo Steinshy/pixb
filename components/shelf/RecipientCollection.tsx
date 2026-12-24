@@ -17,6 +17,7 @@ import { MediaCard } from './MediaCard';
 import { DesktopMediaViewer } from './ViewerMedia';
 import { RecipientDownloadAll } from './RecipientDownloadAll';
 import { MobileLibraryViewer } from './MobileLibraryViewer';
+import { SlideshowButton } from './slideshow/SlideshowButton';
 
 type ItemsResponse = {
   files: PublicCollectionFile[];
@@ -109,7 +110,20 @@ export function RecipientCollection({ collection }: { collection: PublicCollecti
             <p className="recipient-collection-description">{collection.description}</p>
           )}
           {count > 0 && <p>{t('collectionFileCount', { count })}</p>}
-          {count > 0 && collection.allowDownload && <RecipientDownloadAll uid={collection.uid} />}
+          {count > 0 && (
+            <div className="recipient-collection-actions">
+              {collection.allowDownload && <RecipientDownloadAll uid={collection.uid} />}
+              <SlideshowButton
+                source={{
+                  files,
+                  hasMore,
+                  loading: loadingMore,
+                  failed: loadError,
+                  onLoadMore: () => void loadMore(),
+                }}
+              />
+            </div>
+          )}
         </section>
         {files.length ? (
           <MotionGrid

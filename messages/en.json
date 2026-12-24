@@ -582,6 +582,7 @@
     "selectLoaded": "Select loaded files",
     "downloadSelected": "Download",
     "downloadAll": "Download all",
+    "slideshow": "Slideshow",
     "downloadName": "PixB files",
     "downloadUnavailable": "This download isn’t available anymore. Refresh the page and try again.",
     "downloadMissing": "{count, plural, one {# file couldn’t be read, so it isn’t in the download.} other {# files couldn’t be read, so they aren’t in the download.}}",
