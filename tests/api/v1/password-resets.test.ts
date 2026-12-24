@@ -5,7 +5,7 @@ import { POST as confirmReset } from '@/app/api/v1/password-resets/confirm/route
 import { checkRateLimit } from '@/lib/server/rateLimit';
 
 const prismaMock = vi.hoisted(() => ({
-  $transaction: vi.fn(async (ops: unknown[]) => Promise.all(ops)),
+  $transaction: vi.fn(),
   user: {
     findFirst: vi.fn(),
     update: vi.fn(),
@@ -13,7 +13,7 @@ const prismaMock = vi.hoisted(() => ({
   passwordReset: {
     create: vi.fn(),
     findUnique: vi.fn(),
-    update: vi.fn(),
+    updateMany: vi.fn(),
   },
   session: {
     deleteMany: vi.fn(),
@@ -73,6 +73,8 @@ describe('password-resets API', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
+    prismaMock.$transaction.mockImplementation(async (action) => action(prismaMock));
+    prismaMock.passwordReset.updateMany.mockResolvedValue({ count: 1 });
   });
 
   describe('POST /password-resets (request)', () => {
@@ -194,21 +196,38 @@ describe('password-resets API', () => {
       expect(res.status).toBe(400);
     });
 
-    it('resets password for valid token', async () => {
-      prismaMock.passwordReset.findUnique.mockResolvedValue({
-        id: BigInt(1),
-        token_hash: 'hash',
-        used: false,
-        expires_at: new Date(Date.now() + 60000),
-        user_id: BigInt(1),
-      });
-      prismaMock.user.update.mockResolvedValue({});
-      prismaMock.session.deleteMany.mockResolvedValue({});
-      prismaMock.passwordReset.update.mockResolvedValue({});
+    const validLink = {
+      id: BigInt(4),
+      token_hash: 'hash',
+      used: false,
+      expires_at: new Date(Date.now() + 60000),
+      user_id: BigInt(1),
+    };
 
+    it('resets the password, signs everyone out and retires the other links', async () => {
+      prismaMock.passwordReset.findUnique.mockResolvedValue(validLink);
       const res = await confirmReset(makeRequest({ token: 'validtoken', password: 'Newpass123!' }));
       expect(res.status).toBe(200);
-      expect(prismaMock.$transaction).toHaveBeenCalled();
+      expect(prismaMock.user.update).toHaveBeenCalledWith({
+        where: { id: BigInt(1) },
+        data: { password_digest: 'hashed-password' },
+      });
+      expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({
+        where: { user_id: BigInt(1) },
+      });
+      expect(prismaMock.passwordReset.updateMany).toHaveBeenLastCalledWith({
+        where: { user_id: BigInt(1), used: false },
+        data: { used: true, used_at: expect.any(Date) },
+      });
+    });
+
+    it('refuses a link another request used first', async () => {
+      prismaMock.passwordReset.findUnique.mockResolvedValue(validLink);
+      prismaMock.passwordReset.updateMany.mockResolvedValueOnce({ count: 0 });
+      const res = await confirmReset(makeRequest({ token: 'validtoken', password: 'Newpass123!' }));
+      expect(res.status).toBe(400);
+      expect(prismaMock.user.update).not.toHaveBeenCalled();
+      expect(prismaMock.session.deleteMany).not.toHaveBeenCalled();
     });
   });
 

@@ -7,6 +7,7 @@ import { PATCH as changePassword } from '@/app/api/v1/user/password/route';
 const prismaMock = vi.hoisted(() => ({
   user: { findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
   session: { deleteMany: vi.fn() },
+  passwordReset: { updateMany: vi.fn() },
   $transaction: vi.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
 }));
 

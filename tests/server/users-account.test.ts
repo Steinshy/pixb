@@ -7,6 +7,7 @@ import { changeOwnPassword, updateOwnProfile } from '@/lib/server/users/account'
 const prismaMock = vi.hoisted(() => ({
   user: { findFirst: vi.fn(), update: vi.fn() },
   session: { deleteMany: vi.fn() },
+  passwordReset: { updateMany: vi.fn() },
   $transaction: vi.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
 }));
 

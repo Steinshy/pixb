@@ -42,17 +42,21 @@ export const POST = withAppRouteLogger(async (request: Request) => {
 
   const passwordDigest = await hashPassword(password, 10);
 
-  await prisma.$transaction([
-    prisma.user.update({
+  const reset = await prisma.$transaction(async (tx) => {
+    // Claimed first: of two requests with the same link, only one sets the password.
+    const claimed = await tx.passwordReset.updateMany({
+      where: { id: resetRecord.id, used: false },
+      data: { used: true, used_at: new Date() },
+    });
+    if (claimed.count !== 1) return false;
+    await tx.user.update({
       where: { id: resetRecord.user_id },
       data: { password_digest: passwordDigest },
-    }),
-    ...retireOldAccess(prisma, resetRecord.user_id),
-    prisma.passwordReset.update({
-      where: { id: resetRecord.id },
-      data: { used: true, used_at: new Date() },
-    }),
-  ]);
+    });
+    await Promise.all(retireOldAccess(tx, resetRecord.user_id));
+    return true;
+  });
+  if (!reset) return NextResponse.json({ message: 'Invalid or expired token.' }, { status: 400 });
 
   return NextResponse.json({ message: 'Password reset successfully.' });
 });

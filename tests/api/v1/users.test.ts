@@ -28,6 +28,7 @@ const prismaMock = vi.hoisted(() => ({
   session: {
     deleteMany: vi.fn(),
   },
+  passwordReset: { updateMany: vi.fn() },
   setting: {
     findUnique: vi.fn(),
     upsert: vi.fn(),

@@ -69,14 +69,21 @@ export async function updateOwnProfile(
   }
 }
 
-/** What a new password ends, in the same transaction: whoever was signed in with the old one. */
+/**
+ * What a new password ends, in the same transaction: whoever was signed in with the old one, and
+ * reset links that were sent but not used.
+ */
 export const retireOldAccess = (
-  client: Pick<Prisma.TransactionClient, 'session'>,
+  client: Pick<Prisma.TransactionClient, 'session' | 'passwordReset'>,
   userId: bigint,
   keepSessionId?: bigint,
 ) => [
   client.session.deleteMany({
     where: { user_id: userId, ...(keepSessionId && { id: { not: keepSessionId } }) },
+  }),
+  client.passwordReset.updateMany({
+    where: { user_id: userId, used: false },
+    data: { used: true, used_at: new Date() },
   }),
 ];
 

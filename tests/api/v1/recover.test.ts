@@ -16,6 +16,7 @@ const prismaMock = vi.hoisted(() => ({
   session: {
     deleteMany: vi.fn(),
   },
+  passwordReset: { updateMany: vi.fn() },
 }));
 
 vi.mock('@/lib/db/prisma', () => ({
