@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowRight } from 'lucide-react';
@@ -27,6 +27,7 @@ export function LibraryGallery({
   moving = null,
   months = true,
   uploads = true,
+  children,
 }: TileActions & {
   files: LibraryFile[];
   selected: string[];
@@ -45,6 +46,8 @@ export function LibraryGallery({
   months?: boolean;
   /** Whether files can be added here, which decides how an empty library is explained. */
   uploads?: boolean;
+  /** What works on the grid itself, such as dragging its tiles. */
+  children?: ReactNode;
 }) {
   const t = useTranslations('shelf');
   const locale = useLocale();
@@ -119,6 +122,7 @@ export function LibraryGallery({
           ) : null}
         </LibraryEmptyState>
       )}
+      {children}
     </MotionGrid>
   );
 }

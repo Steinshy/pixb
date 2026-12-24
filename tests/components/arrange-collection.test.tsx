@@ -318,3 +318,46 @@ it('goes back to date order only after confirmation, and keeps a failure retryab
   await screen.findAllByRole('menuitemradio');
   expect(screen.queryByRole('menuitem', { name: 'Back to date order' })).not.toBeInTheDocument();
 });
+
+it('drags tiles only where every file of its own order is listed', async () => {
+  const draggable = () => document.querySelector('.tile-drop-line') !== null;
+  render(tree());
+  await waitFor(() => expect(shown()).toEqual(byDate));
+  expect(draggable()).toBe(false);
+  await sortBy('My order');
+  await waitFor(() => expect(draggable()).toBe(true));
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Photo 4' } });
+  expect(draggable()).toBe(false);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } });
+  expect(draggable()).toBe(true);
+  await select(1);
+  startMove();
+  expect(draggable()).toBe(false);
+});
+
+it('saves a dropped tile, keeps the selection, and changes nothing when that fails', async () => {
+  server.arranged = true;
+  failMove = (call) => call === 1;
+  render(tree());
+  await select(2);
+  const dragToFront = () => {
+    const first = document.querySelector<HTMLElement>('.picture')!;
+    document.elementFromPoint = () => first;
+    const button = screen.getByRole('button', { name: 'Open Photo 5.jpg' });
+    fireEvent.pointerDown(button, { pointerType: 'mouse', button: 0, clientX: 50, clientY: 0 });
+    fireEvent.pointerMove(document, { clientX: 0, clientY: 0 });
+    fireEvent.pointerUp(document);
+  };
+  dragToFront();
+  await waitFor(() =>
+    expect(uploads.notify).toHaveBeenCalledWith(en.shelf.requestFailed, 'danger'),
+  );
+  expect(shown()).toEqual(byDate);
+  dragToFront();
+  await waitFor(() => expect(shown()).toEqual([5, 1, 2, 3, 4]));
+  expect(moves().at(-1)).toEqual({ ids: ['5'], before: '1' });
+  expect(screen.getByText('1 selected')).toBeInTheDocument();
+  // Seeing it land is enough.
+  expect(uploads.notify).toHaveBeenCalledTimes(1);
+  Reflect.deleteProperty(document, 'elementFromPoint');
+});

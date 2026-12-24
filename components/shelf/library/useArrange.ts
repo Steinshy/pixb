@@ -54,31 +54,36 @@ export function useArrange({
     feed.setSelected(feed.files.filter((file) => waiting.has(file.id)).map((file) => file.id));
     setMoving(null);
   }
+  /** Saves a move and shows it. After a failure, `keep` gets the files that were not moved. */
+  async function save(ids: string[], to: Destination, keep?: (left: string[]) => void) {
+    const batches = requestBatches(ids);
+    // Each part goes in front of the one before it, so the last one has to go first.
+    if (to === 'start') batches.reverse();
+    const left = new Set(ids);
+    try {
+      for (const batch of batches) {
+        await shelfApi(address, {
+          method: 'POST',
+          body: JSON.stringify({ ids: batch, ...(typeof to === 'string' ? { to } : to) }),
+        });
+        batch.forEach((id) => left.delete(id));
+      }
+    } catch (error) {
+      keep?.(ids.filter((id) => left.has(id)));
+      if (left.size < ids.length) uploads.refresh();
+      throw error;
+    }
+    if (!feed.place(ids, to)) uploads.refresh();
+  }
   const place = (to: Destination) =>
     run(async () => {
       if (!moving) return;
-      const batches = requestBatches(moving);
-      // Each part goes in front of the one before it, so the last one has to go first.
-      if (to === 'start') batches.reverse();
-      const left = new Set(moving);
-      try {
-        for (const ids of batches) {
-          await shelfApi(address, {
-            method: 'POST',
-            body: JSON.stringify({ ids, ...(typeof to === 'string' ? { to } : to) }),
-          });
-          ids.forEach((id) => left.delete(id));
-        }
-      } catch (error) {
-        // What is left keeps waiting, so choosing a place again finishes the job.
-        setMoving(moving.filter((id) => left.has(id)));
-        if (left.size < moving.length) uploads.refresh();
-        throw error;
-      }
+      // What a failure leaves keeps waiting, so choosing a place again finishes the job.
+      await save(moving, to, setMoving);
       setMoving(null);
-      if (!feed.place(moving, to)) uploads.refresh();
       uploads.notify(t('moved', { count: moving.length }));
     });
+  const drop = (ids: string[], to: Destination) => run(() => save(ids, to));
   const reset = () =>
     run(async () => {
       await shelfApi(address, { method: 'DELETE' });
@@ -103,5 +108,5 @@ export function useArrange({
     return () => document.removeEventListener('keydown', escape);
   }, [waiting]);
 
-  return { moving, saving, start, cancel, place, confirming, setConfirming, reset };
+  return { moving, saving, start, cancel, place, drop, confirming, setConfirming, reset };
 }

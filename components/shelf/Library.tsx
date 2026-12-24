@@ -14,6 +14,7 @@ import { LibraryIntro } from './library/LibraryIntro';
 import { LibraryLoadMore } from './library/LibraryLoadMore';
 import { LibraryMonths } from './library/LibraryMonths';
 import { LibraryViewer } from './library/LibraryViewer';
+import { TileDrag } from './library/TileDrag';
 import { SelectionBar } from './library/SelectionBar';
 import { useLibrary } from './library/useLibrary';
 import { SlideshowButton } from './slideshow/SlideshowButton';
@@ -151,7 +152,12 @@ export function Library({
           type={type}
           uploads={!uploads.readOnly}
           onReset={feed.clearFilters}
-        />
+        >
+          {/* With files left out of the list, a place between two of them would be a guess. */}
+          {collectionId && order === 'custom' && !filtered && !sharedOnly && !arrange.moving && (
+            <TileDrag files={files} selected={selected} more={more} onMove={arrange.drop} />
+          )}
+        </LibraryGallery>
         <LibraryLoadMore
           loading={loading}
           hasFiles={files.length > 0}
