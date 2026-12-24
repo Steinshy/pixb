@@ -44,12 +44,12 @@ describe('reading a ZIP', () => {
   it('tells another kind of file from a ZIP that stops too early', async () => {
     await expect(listZip(new File(['\x1f\x8b not a zip'], 'takeout.tgz'))).rejects.toMatchObject({
       code: 'notZip',
-      file: 'takeout.tgz',
+      zip: { name: 'takeout.tgz' },
     });
     await expect(listZip(new File([], 'empty.zip'))).rejects.toMatchObject({ code: 'notZip' });
     const zip = await makeZip({ 'a.jpg': LONG });
     const cut = new File([zip.slice(0, 500)], 'cut.zip');
-    await expect(listZip(cut)).rejects.toMatchObject({ code: 'damaged', file: 'cut.zip' });
+    await expect(listZip(cut)).rejects.toMatchObject({ code: 'damaged', zip: { name: 'cut.zip' } });
   });
 
   it('refuses a list of files that is damaged or encrypted', async () => {

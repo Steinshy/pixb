@@ -6,7 +6,7 @@ import { createImportAlbums, type ImportAlbums } from './importAlbums';
 import { createImportPauses, problemCode, type ImportPauses } from './importPauses';
 import { createImportUploader, type ImportUploader } from './importUploader';
 import { spaced } from './spaced';
-import type { ImportProgress, ProblemCode } from './types';
+import type { ImportProgress } from './types';
 
 /** Files opened at once: five being sent, and the next one ready. */
 const OPEN_FILES = 6;
@@ -29,6 +29,7 @@ const IDLE: ImportProgress = {
   bytesDone: 0,
   bytesTotal: 0,
   problems: [],
+  followed: false,
 };
 
 function* checkBatches(items: ImportItem[]): Generator<ImportItem[]> {
@@ -65,13 +66,14 @@ export function createImportRun(refreshLibrary: () => void) {
   let failedItems: ImportItem[] = [];
   let stopped = false;
   let disposed = false;
+  let followed = false;
   let filling: Promise<string[]> = Promise.resolve([]);
   const sent = new Map<ImportItem, number>();
 
   const publish = spaced(PUBLISH_MS, () => {
     let bytesDone = progress.bytesDone;
     for (const bytes of sent.values()) bytesDone += bytes;
-    shown = { ...progress, bytesDone };
+    shown = { ...progress, bytesDone, followed };
     for (const listener of listeners) listener();
   });
   const refresh = spaced(REFRESH_MS, refreshLibrary);
@@ -88,15 +90,13 @@ export function createImportRun(refreshLibrary: () => void) {
     update({ bytesDone: progress.bytesDone + item.size });
     fillAlbums.ask();
   };
-  const problem = (name: string, reason: ProblemCode) => {
-    if (progress.problems.length < PROBLEMS_KEPT)
-      update({ problems: [...progress.problems, { name, reason }] });
-  };
   const fail = (item: ImportItem, cause: unknown) => {
     if (stopped) return;
     failedItems.push(item);
     update({ failed: progress.failed + 1, bytesDone: progress.bytesDone + item.size });
-    problem(item.name, item.size ? problemCode(cause) : 'fileEmpty');
+    if (progress.problems.length >= PROBLEMS_KEPT) return;
+    const reason = item.size ? problemCode(cause) : 'fileEmpty';
+    update({ problems: [...progress.problems, { name: item.name, reason }] });
   };
 
   /** The ID each file already has in the library: same size first, then the same contents. */
@@ -200,7 +200,14 @@ export function createImportRun(refreshLibrary: () => void) {
       fillAlbums.cancel();
       // Stopped: what was added still joins its albums, if PixB answers.
       const left = disposed ? [] : await fill(stopped ? (step) => step() : pauses.attempt);
-      for (const name of left) problem(name, 'collectionAddFailed');
+      // First, so that many files with a problem never hide them.
+      const unfilled = left.slice(0, PROBLEMS_KEPT);
+      update({
+        problems: [
+          ...unfilled.map((name) => ({ name, reason: 'collectionAddFailed' as const })),
+          ...progress.problems,
+        ],
+      });
       uploader?.close();
       uploader = undefined;
       pauses.stop();
@@ -226,6 +233,15 @@ export function createImportRun(refreshLibrary: () => void) {
       return () => void listeners.delete(listener);
     },
     progress: () => shown,
+    /** For the page of the import, as long as it is open. */
+    follow: () => {
+      followed = true;
+      publish.now();
+      return () => {
+        followed = false;
+        publish.now();
+      };
+    },
     start: (userId: string, items: ImportItem[], plan: ImportAlbum[]) => {
       if (active()) return;
       user = userId;

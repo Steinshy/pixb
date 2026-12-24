@@ -5,9 +5,9 @@ export type ZipItem = { path: string; size: number; crc32: number; open: () => P
 export class ZipError extends Error {
   constructor(
     readonly code: 'notZip' | 'damaged',
-    readonly file: string,
+    readonly zip: File,
   ) {
-    super(`${file}: ${code}`);
+    super(`${zip.name}: ${code}`);
   }
 }
 
@@ -26,7 +26,7 @@ type Entry = {
 // The browser unpacks on its own, so the library only reads the list of files: no workers and no
 // WebAssembly, which PixB's security policy blocks.
 async function openEntry(zip: File, entry: Entry): Promise<Blob> {
-  const damaged = new ZipError('damaged', zip.name);
+  const damaged = new ZipError('damaged', zip);
   const header = new DataView(
     await zip.slice(entry.offset, entry.offset + LOCAL_HEADER_BYTES).arrayBuffer(),
   );
@@ -66,7 +66,7 @@ export async function listZip(zip: File): Promise<ZipItem[]> {
   if (!(await isZipFile(new BlobReader(zip)).catch(() => false))) {
     const start = new Uint8Array(await zip.slice(0, 2).arrayBuffer());
     // "PK": it began as a ZIP, so the download stopped before its end.
-    throw new ZipError(start[0] === 0x50 && start[1] === 0x4b ? 'damaged' : 'notZip', zip.name);
+    throw new ZipError(start[0] === 0x50 && start[1] === 0x4b ? 'damaged' : 'notZip', zip);
   }
   const items: ZipItem[] = [];
   try {
@@ -74,7 +74,7 @@ export async function listZip(zip: File): Promise<ZipItem[]> {
     const reader = new ZipReader(new BlobReader(zip), { filenameValidation: 'tolerant' });
     for await (const entry of reader.getEntriesGenerator()) {
       if (entry.directory) continue;
-      if (entry.encrypted) throw new ZipError('damaged', zip.name);
+      if (entry.encrypted) throw new ZipError('damaged', zip);
       const { offset, uncompressedSize: size, compressedSize, compressionMethod } = entry;
       items.push({
         path: entry.filename,
@@ -84,7 +84,7 @@ export async function listZip(zip: File): Promise<ZipItem[]> {
       });
     }
   } catch (error) {
-    throw error instanceof ZipError ? error : new ZipError('damaged', zip.name);
+    throw error instanceof ZipError ? error : new ZipError('damaged', zip);
   }
   return items;
 }

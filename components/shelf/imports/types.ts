@@ -17,6 +17,8 @@ export type ImportProgress = {
   failed: number;
   bytesDone: number;
   bytesTotal: number;
-  /** The first ones only; `failed` counts every file. An album that couldn't be filled is here too. */
+  /** Albums that couldn't be filled, then the first files; `failed` counts every file. */
   problems: { name: string; reason: ProblemCode }[];
+  /** Its own page is open, which already says all of this. */
+  followed: boolean;
 };

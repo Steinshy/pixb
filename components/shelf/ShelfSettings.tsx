@@ -12,13 +12,14 @@ import { useShelfUploads } from './ShelfUploads';
 import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
 import { ApiKeysSection } from './settings/ApiKeysSection';
 import { DeleteAccount } from './settings/DeleteAccount';
+import { ImportSection } from './settings/ImportSection';
 import { InstanceSection } from './settings/InstanceSection';
 import { KeyUserDialog, type DialogTarget } from './settings/KeyUserDialog';
 import { RemovalDialog, useRemoval } from './settings/RemovalDialog';
 import { SessionsSection } from './settings/SessionsSection';
 import { SettingsNav } from './settings/SettingsNav';
 import { UsersSection } from './settings/UsersSection';
-import { ACCOUNT_SECTIONS, ADMIN_SECTIONS } from './settings/types';
+import { ACCOUNT_SECTIONS, ADMIN_SECTIONS, DEMO_SECTIONS } from './settings/types';
 import { useSettingsData } from './settings/useSettingsData';
 import { useSettingsForm } from './settings/useSettingsForm';
 
@@ -35,7 +36,8 @@ export function ShelfSettings({
     router = useRouter(),
     uploads = useShelfUploads();
   const account = user?.data?.attributes;
-  const sections = readOnly || account?.role === 'admin' ? ADMIN_SECTIONS : ACCOUNT_SECTIONS;
+  const own = account?.role === 'admin' ? ADMIN_SECTIONS : ACCOUNT_SECTIONS;
+  const sections = readOnly ? DEMO_SECTIONS : own;
   const data = useSettingsData(initialTab, sections);
   const { section, page, pages, setPage, error, setError, reload } = data;
   const { busy, setBusy, submit } = useSettingsForm(setError);
@@ -107,6 +109,7 @@ export function ShelfSettings({
                     onRemove={removal.remove}
                   />
                 )}
+                {section === 'import' && <ImportSection />}
                 {section === 'users' && (
                   <UsersSection
                     users={data.users}

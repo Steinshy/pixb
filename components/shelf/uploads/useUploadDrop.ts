@@ -45,7 +45,8 @@ export function useUploadDrop(
     };
     const drop = (e: DragEvent) => {
       resetDrag();
-      if (!e.dataTransfer?.files.length) return;
+      // Already taken by a place of its own, such as the ZIP files of an import.
+      if (e.defaultPrevented || !e.dataTransfer?.files.length) return;
       e.preventDefault();
       if (isInternalDrag(e)) return;
       void add(Array.from(e.dataTransfer.files), activeCollection());

@@ -275,6 +275,8 @@
       opacity var(--motion-surface) var(--motion-ease),
       visibility var(--motion-surface);
   }
+  .import-bar progress::-webkit-progress-value,
+  .import-progress progress::-webkit-progress-value,
   .queue-item progress::-webkit-progress-value,
   .playback-pending progress::-webkit-progress-value {
     transition: width 180ms linear;

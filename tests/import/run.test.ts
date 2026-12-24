@@ -508,6 +508,20 @@ describe('import albums', () => {
     expect(run.progress()).toMatchObject({ added: 40, problems: [] });
   });
 
+  it('names an album it could not fill before a long list of files', async () => {
+    pixb.refuse = (url) =>
+      url.endsWith('members') ? answer(500, { code: 'requestFailed' }) : null;
+    uploader.auto = async (item) => {
+      if (item.key !== 'fine') throw refusedWith(422, 'File type not allowed');
+      return item.key;
+    };
+    start([...photos(120), photo('fine', { albums: ['Rome'] })], [album]);
+    await until('done');
+    expect(run.progress().failed).toBe(120);
+    expect(run.progress().problems).toHaveLength(101);
+    expect(run.progress().problems[0]).toEqual({ name: 'Rome', reason: 'collectionAddFailed' });
+  });
+
   it('says which album could not be filled, and tries it again', async () => {
     pixb.refuse = (url) =>
       url.endsWith('members') ? answer(500, { code: 'requestFailed' }) : null;
