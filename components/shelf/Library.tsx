@@ -30,8 +30,9 @@ export function Library({
 }) {
   const t = useTranslations('shelf');
   const mobile = useMobileLayout();
+  const library = useLibrary({ favorites, collectionId, initialData });
   const { uploads, feed, sharing, fileActions, downloads, dialog, shareTrigger, sharingFilter } =
-    useLibrary({ favorites, collectionId, initialData });
+    library;
   const {
     files,
     query,
@@ -103,22 +104,7 @@ export function Library({
           )}
         </div>
         <LibraryUploadCard collectionId={collectionId} />
-        <SelectionBar
-          count={selected.length}
-          deleteLocked={uploads.readOnly}
-          downloading={downloads.preparing === 'selection'}
-          onDownload={() => void downloads.downloadSelection(selected)}
-          onSelectLoaded={() => setSelected(files.map((f) => f.id))}
-          onOrganize={() => {
-            setViewed(null);
-            openAction('organize');
-          }}
-          onDelete={() => {
-            setViewed(null);
-            openAction('delete');
-          }}
-          onClear={() => setSelected([])}
-        />
+        <SelectionBar library={library} />
         {error && (
           <p className="shelf-error" role="alert">
             {error} <TextButton onClick={uploads.refresh}>{t('retry')}</TextButton>

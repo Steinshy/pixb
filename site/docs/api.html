@@ -475,6 +475,27 @@
                       "example": null
                     },
                     {
+                      "id": "update-medias",
+                      "method": "PATCH",
+                      "path": "/medias",
+                      "scope": "write",
+                      "group": "Library",
+                      "summary": "Add several files to favorites, or remove them; returns {count}",
+                      "anchor": "library",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "ids",
+                          "type": "string[]",
+                          "required": true,
+                          "note": "1 to 200 file IDs"
+                        },
+                        { "name": "favorite", "type": "boolean", "required": true, "note": "" }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
                       "id": "delete-media",
                       "method": "DELETE",
                       "path": "/medias/:id",
@@ -1359,6 +1380,17 @@
                         </td>
                         <td><span class="scope-tag" data-scope="write">write</span></td>
                         <td>Updates the file.</td>
+                      </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="PATCH">PATCH</span>
+                          <code>/medias</code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="write">write</span></td>
+                        <td>
+                          Sets <code>favorite</code> on the 1 to 200 files listed in
+                          <code>ids</code>; returns <code>{count}</code>.
+                        </td>
                       </tr>
                       <tr>
                         <td>

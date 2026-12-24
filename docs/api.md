@@ -86,6 +86,7 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `GET`    | `/medias/months`            | read    | Count files per month; returns {months}, newest first                                 |
 | `GET`    | `/medias/:id`               | read    | Get a file                                                                            |
 | `PATCH`  | `/medias/:id`               | write   | Update a file's name or favorite flag                                                 |
+| `PATCH`  | `/medias`                   | write   | Add several files to favorites, or remove them; returns {count}                       |
 | `DELETE` | `/medias/:id`               | delete  | Delete; the file can be restored for 30 days                                          |
 | `DELETE` | `/medias`                   | delete  | Delete several files; returns {count}                                                 |
 | `POST`   | `/medias/deleted`           | delete  | Restore deleted files; returns {count}                                                |
@@ -203,10 +204,11 @@ Work on one file by its ID:
 | ---------------------- | ------ | ------------------------------------------------------------- |
 | `GET` `/medias/:id`    | read   | Returns one file.                                             |
 | `PATCH` `/medias/:id`  | write  | Updates the file.                                             |
+| `PATCH` `/medias`      | write  | Sets `favorite` on the 1 to 200 files listed in `ids`.        |
 | `DELETE` `/medias/:id` | delete | Deletes it; [restore it](#restore-deleted-files) for 30 days. |
 | `DELETE` `/medias`     | delete | Deletes the 1 to 200 files listed in `ids`, the same way.     |
 
-`GET` and `PATCH` return `{file}`; `DELETE` returns `{}`, or `{count}` for several files.
+`GET` and `PATCH` return `{file}`; `DELETE` returns `{}`. For several files, both return `{count}`.
 
 PATCH request:
 

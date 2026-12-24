@@ -4,6 +4,9 @@ import { ArrowDownToLine, Layers, Trash2, X } from 'lucide-react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { MotionPresence } from '@/components/ui/MotionPresence';
 import { ActionButton, IconButton, TextButton } from '@/components/ui/ShelfButtons';
+import { LiquidHeart } from '../LiquidHeart';
+import type { useLibrary } from './useLibrary';
+import type { FileAction } from './useLibraryDialog';
 
 /** The bar over a selection; its actions depend on the page. */
 export function SelectionFrame({
@@ -23,7 +26,7 @@ export function SelectionFrame({
       <div className="selection-bar">
         <strong>{t('selectedCount', { count })}</strong>
         <TextButton onClick={onSelectLoaded}>{t('selectLoaded')}</TextButton>
-        {children}
+        <div className="selection-actions">{children}</div>
         <IconButton aria-label={t('clearSelection')} onClick={onClear}>
           <X size={16} />
         </IconButton>
@@ -32,40 +35,47 @@ export function SelectionFrame({
   );
 }
 
-export function SelectionBar({
-  count,
-  deleteLocked,
-  downloading,
-  onSelectLoaded,
-  onDownload,
-  onOrganize,
-  onDelete,
-  onClear,
-}: {
-  count: number;
-  /** Deleting is switched off, as in a browse-only demo. */
-  deleteLocked: boolean;
-  downloading: boolean;
-  onSelectLoaded: () => void;
-  onDownload: () => void;
-  onOrganize: () => void;
-  onDelete: () => void;
-  onClear: () => void;
-}) {
+export function SelectionBar({ library }: { library: ReturnType<typeof useLibrary> }) {
   const t = useTranslations('shelf');
+  const { uploads, feed, favoriteSelection, downloads, dialog } = library;
+  const { files, selected, setSelected, setViewed } = feed;
+  const count = selected.length;
+  const downloading = downloads.preparing === 'selection';
+  const open = (action: FileAction) => {
+    setViewed(null);
+    dialog.openAction(action);
+  };
   return (
-    <SelectionFrame count={count} onSelectLoaded={onSelectLoaded} onClear={onClear}>
-      <ActionButton aria-busy={downloading || undefined} onClick={onDownload}>
+    <SelectionFrame
+      count={count}
+      onSelectLoaded={() => setSelected(files.map((file) => file.id))}
+      onClear={() => setSelected([])}
+    >
+      <ActionButton
+        aria-busy={downloading || undefined}
+        onClick={() => void downloads.downloadSelection(selected)}
+      >
         {downloading ? <LoadingMark size={15} /> : <ArrowDownToLine size={15} />}
-        {t('downloadSelected')}
+        <span className="selection-action-label">{t('downloadSelected')}</span>
       </ActionButton>
-      <ActionButton onClick={onOrganize}>
+      <ActionButton
+        aria-busy={favoriteSelection.saving || undefined}
+        onClick={() => void favoriteSelection.toggle()}
+      >
+        {/* Full once every selected file is a favorite; pressing it then takes them out. */}
+        <LiquidHeart filled={favoriteSelection.all} size={15} />
+        <span className="selection-action-label">
+          {t(favoriteSelection.all ? 'unfavorite' : 'favorite')}
+        </span>
+      </ActionButton>
+      <ActionButton onClick={() => open('organize')}>
         <Layers size={15} />
-        {t('organize')}
+        <span className="selection-action-label">{t('organize')}</span>
       </ActionButton>
-      <ActionButton disabled={deleteLocked} onClick={onDelete}>
+      {/* Deleting is switched off in a browse-only demo. */}
+      <ActionButton disabled={uploads.readOnly} onClick={() => open('delete')}>
         <Trash2 size={15} />
-        {t('deleteFiles', { count })}
+        <span className="selection-action-label">{t('deleteFiles', { count })}</span>
       </ActionButton>
     </SelectionFrame>
   );

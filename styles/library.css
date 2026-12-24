@@ -40,6 +40,9 @@
 .selection-bar .button {
   background: var(--tint);
 }
+.selection-actions {
+  display: contents;
+}
 .select-file {
   position: absolute;
   top: 12px;
@@ -2447,6 +2450,24 @@ img[data-priority] {
   }
   .selection-bar {
     gap: 8px;
+  }
+  .selection-actions {
+    order: 1;
+    display: flex;
+    flex-basis: 100%;
+    gap: 8px;
+  }
+  .selection-bar > .icon-button {
+    margin-left: auto;
+  }
+  /* Icons only, so every action fits a phone; the words stay for screen readers. */
+  .selection-action-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .recipient > header {
     gap: 12px;

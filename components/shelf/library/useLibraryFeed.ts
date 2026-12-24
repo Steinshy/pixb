@@ -179,6 +179,15 @@ export function useLibraryFeed({
     if (excluded) setSelected((prev) => prev.filter((id) => id !== file.id));
     setViewed((prev) => (prev?.id === file.id ? (excluded ? null : file) : prev));
   }
+  /** The same change for several files, already saved. */
+  function change(ids: string[], changes: Pick<LibraryFile, 'favorite'>) {
+    const changed = new Set(ids);
+    const apply = (file: LibraryFile) => (changed.has(file.id) ? { ...file, ...changes } : file);
+    setFiles((prev) => prev.map(apply).filter((file) => !favorites || file.favorite));
+    setViewed((prev) => prev && apply(prev));
+    if (favorites && !changes.favorite)
+      setSelected((prev) => prev.filter((id) => !changed.has(id)));
+  }
   return {
     files,
     setFiles,
@@ -206,5 +215,6 @@ export function useLibraryFeed({
     loadMore,
     matchesResult,
     replace,
+    change,
   };
 }

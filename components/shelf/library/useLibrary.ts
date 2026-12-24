@@ -6,6 +6,7 @@ import { useCollectionSharing } from './useCollectionSharing';
 import { useCopyText } from './useCopyText';
 import { useDownloads } from './useDownloads';
 import { useErrorText } from './useErrorText';
+import { useFavoriteSelection } from './useFavoriteSelection';
 import { useFileActions } from './useFileActions';
 import { useLibraryDialog } from './useLibraryDialog';
 import { useLibraryFeed } from './useLibraryFeed';
@@ -59,6 +60,7 @@ export function useLibrary({
     uploads,
     errorText,
   });
+  const favoriteSelection = useFavoriteSelection({ favorites, feed, uploads, errorText });
   const dialog = useLibraryDialog({
     collectionId,
     activeCollection: sharing.activeCollection,
@@ -82,5 +84,15 @@ export function useLibrary({
     if (busy || collectionSharingOperation) return;
     restoreFocus();
   }, [busy, collectionSharingOperation, restoreFocus]);
-  return { uploads, feed, sharing, fileActions, downloads, dialog, shareTrigger, sharingFilter };
+  return {
+    uploads,
+    feed,
+    sharing,
+    fileActions,
+    favoriteSelection,
+    downloads,
+    dialog,
+    shareTrigger,
+    sharingFilter,
+  };
 }
