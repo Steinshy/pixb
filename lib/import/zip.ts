@@ -1,0 +1,90 @@
+/** A file inside a ZIP. Its content is only read by `open`. */
+export type ZipItem = { path: string; size: number; crc32: number; open: () => Promise<Blob> };
+
+/** `notZip`: another kind of file, such as a .tgz. `damaged`: a ZIP that can't be read. */
+export class ZipError extends Error {
+  constructor(
+    readonly code: 'notZip' | 'damaged',
+    readonly file: string,
+  ) {
+    super(`${file}: ${code}`);
+  }
+}
+
+const LOCAL_HEADER_BYTES = 30;
+const LOCAL_HEADER_SIGNATURE = 0x04034b50;
+const STORED = 0;
+const DEFLATED = 8;
+
+type Entry = {
+  offset: number;
+  size: number;
+  compressedSize: number;
+  compressionMethod: number;
+};
+
+// The browser unpacks on its own, so the library only reads the list of files: no workers and no
+// WebAssembly, which PixB's security policy blocks.
+async function openEntry(zip: File, entry: Entry): Promise<Blob> {
+  const damaged = new ZipError('damaged', zip.name);
+  const header = new DataView(
+    await zip.slice(entry.offset, entry.offset + LOCAL_HEADER_BYTES).arrayBuffer(),
+  );
+  if (
+    header.byteLength < LOCAL_HEADER_BYTES ||
+    header.getUint32(0, true) !== LOCAL_HEADER_SIGNATURE
+  )
+    throw damaged;
+  const start =
+    entry.offset + LOCAL_HEADER_BYTES + header.getUint16(26, true) + header.getUint16(28, true);
+  const data = zip.slice(start, start + entry.compressedSize);
+  // Stored as it is: a piece of the ZIP, which takes no memory however large it is.
+  if (entry.compressionMethod === STORED && data.size === entry.size) return data;
+  if (entry.compressionMethod !== DEFLATED) throw damaged;
+  let unpacked = 0;
+  const limit = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+    transform(chunk, controller) {
+      unpacked += chunk.length;
+      // A few bytes can unpack to terabytes; stop at the size the ZIP announced.
+      if (unpacked > entry.size) throw damaged;
+      controller.enqueue(chunk);
+    },
+  });
+  const content = data
+    .stream()
+    .pipeThrough(new DecompressionStream('deflate-raw'))
+    .pipeThrough(limit);
+  const blob = await new Response(content).blob().catch(() => null);
+  if (blob?.size !== entry.size) throw damaged;
+  return blob;
+}
+
+/** Lists the files of a ZIP from the index at its end, without reading the files themselves. */
+export async function listZip(zip: File): Promise<ZipItem[]> {
+  const { ZipReader, BlobReader, isZipFile } =
+    await import('@zip.js/zip.js/lib/zip-core-custom.js');
+  if (!(await isZipFile(new BlobReader(zip)).catch(() => false))) {
+    const start = new Uint8Array(await zip.slice(0, 2).arrayBuffer());
+    // "PK": it began as a ZIP, so the download stopped before its end.
+    throw new ZipError(start[0] === 0x50 && start[1] === 0x4b ? 'damaged' : 'notZip', zip.name);
+  }
+  const items: ZipItem[] = [];
+  try {
+    // Paths are only compared, never written to, so an unusual one is no reason to refuse the ZIP.
+    const reader = new ZipReader(new BlobReader(zip), { filenameValidation: 'tolerant' });
+    for await (const entry of reader.getEntriesGenerator()) {
+      if (entry.directory) continue;
+      if (entry.encrypted) throw new ZipError('damaged', zip.name);
+      const { offset, uncompressedSize: size, compressedSize, compressionMethod } = entry;
+      items.push({
+        path: entry.filename,
+        size,
+        crc32: entry.crc32 ?? 0,
+        open: () => openEntry(zip, { offset, size, compressedSize, compressionMethod }),
+      });
+    }
+  } catch (error) {
+    throw error instanceof ZipError ? error : new ZipError('damaged', zip.name);
+  }
+  return items;
+}

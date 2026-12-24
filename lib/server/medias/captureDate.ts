@@ -1,5 +1,6 @@
 import { open } from 'fs/promises';
 import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
+import { plausibleDate } from '@/lib/utils/plausibleDate';
 import { runFfprobe } from '@/lib/server/medias/storage';
 
 // When a photo or video was taken, from the file's own metadata. Any parse problem means "no
@@ -7,23 +8,13 @@ import { runFfprobe } from '@/lib/server/medias/storage';
 
 const HEIF_META_BYTES = 1024 * 1024;
 const EXIF_MAX_BYTES = 256 * 1024;
-const EARLIEST = Date.UTC(1900, 0, 1);
-const LATEST_AHEAD_MS = 24 * 60 * 60 * 1000;
-// QuickTime's and Unix's zero dates mean "never set", not a real capture.
-const UNSET_DATES = new Set([Date.UTC(1904, 0, 1), 0]);
 // The widest time zone offset: dates this close can be the same moment written in two zones.
 const ZONE_SPREAD_MS = 14 * 60 * 60 * 1000;
-
-function plausible(time: number): Date | null {
-  if (!Number.isFinite(time) || UNSET_DATES.has(time)) return null;
-  if (time < EARLIEST || time > Date.now() + LATEST_AHEAD_MS) return null;
-  return new Date(time);
-}
 
 /** The date another photo service has for a file, sent as UTC ISO 8601; null when unusable. */
 export function parseServiceDate(value: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/.test(value)) return null;
-  const date = plausible(Date.parse(value));
+  const date = plausibleDate(Date.parse(value));
   // Date.parse turns 31 February into 2 March; such a date was never real.
   return date?.toISOString().slice(0, 19) === value.slice(0, 19) ? date : null;
 }
@@ -50,7 +41,7 @@ export function exifDateToDate(value: string, offset?: string | null): Date | nu
   const local = Date.UTC(year, month - 1, day, hour, minute, second);
   const zone = offset ? /^([+-])(\d{2}):?(\d{2})$/.exec(offset.trim()) : null;
   const shift = zone ? (zone[1] === '-' ? -1 : 1) * (Number(zone[2]) * 60 + Number(zone[3])) : 0;
-  return plausible(local - shift * 60_000);
+  return plausibleDate(local - shift * 60_000);
 }
 
 /** DateTimeOriginal (else DateTimeDigitized) from a TIFF-structured EXIF block. */
@@ -205,7 +196,7 @@ export function videoDateFromTags(tags: Record<string, string | undefined>): Dat
   for (const key of ['com.apple.quicktime.creationdate', 'creation_time']) {
     const value = tags[key];
     if (!value) continue;
-    const date = plausible(Date.parse(normalize(value)));
+    const date = plausibleDate(Date.parse(normalize(value)));
     if (date) return date;
   }
   return null;

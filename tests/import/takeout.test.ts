@@ -1,0 +1,294 @@
+import { describe, expect, it } from 'vitest';
+import { SidecarNames } from '@/lib/import/takeout/names';
+import { readTakeout } from '@/lib/import/takeout/read';
+import { makeZip } from './zips';
+
+const TAKEN = Date.UTC(2023, 6, 14, 10, 0, 0) / 1000;
+const details = (title: string, more: object = {}) => ({
+  title,
+  photoTakenTime: { timestamp: String(TAKEN), formatted: '14 juil. 2023' },
+  ...more,
+});
+const album = (title: string, description = '') => ({ title, description, access: 'protected' });
+const YEAR = 'Takeout/Google Photos/Photos from 2023';
+const ROME = 'Takeout/Google Photos/Rome';
+
+// 47 characters and an extension: what Google leaves of a longer name.
+const CUT = 'Screenshot_20230714-100000_Some long application';
+const cutPhoto = `${CUT.slice(0, 47)}.jpg`;
+
+describe('matching a photo with its details', () => {
+  const match = (json: string, name: string, others: string[] = []) => {
+    const names = new SidecarNames([[json, 'found']], [name, ...others]);
+    return [names.own(name), names.borrowed(name)];
+  };
+
+  it.each([
+    ['older exports', 'IMG_1.jpg.json', 'IMG_1.jpg'],
+    ['newer exports', 'IMG_1.HEIC.supplemental-metadata.json', 'IMG_1.HEIC'],
+    ['a suffix cut short', 'IMG_1.jpg.supplemental-me.json', 'IMG_1.jpg'],
+    ['a suffix cut to a letter', 'IMG_1.jpg.s.json', 'IMG_1.jpg'],
+    ['a suffix cut to its dot', 'IMG_1.jpg..json', 'IMG_1.jpg'],
+    ['a number moved after the name', 'IMG_1.jpg(2).json', 'IMG_1(2).jpg'],
+    ['a number after the suffix', 'IMG_1.jpg.supplemental-metadata(2).json', 'IMG_1(2).jpg'],
+    ['a number that stayed', 'IMG_1(2).jpg.json', 'IMG_1(2).jpg'],
+    ['a long name cut', `${cutPhoto.slice(0, 46)}.json`, cutPhoto],
+    [
+      'a long name cut and numbered',
+      `${cutPhoto.slice(0, 46)}(1).json`,
+      cutPhoto.replace('.jpg', '(1).jpg'),
+    ],
+    ['another case', 'img_1.JPG.json', 'IMG_1.jpg'],
+    ['accents written in two ways', 'e\u0301te\u0301.jpg.json', '\u00e9t\u00e9.jpg'],
+    ['no extension', 'photo.supplemental-metadata.json', 'photo'],
+  ])('%s', (_case, json, name) => expect(match(json, name)[0]).toBe('found'));
+
+  it.each([
+    ['another number', 'IMG_1.jpg(2).json', 'IMG_1(3).jpg'],
+    ['a numbered photo and the plain details', 'IMG_1.jpg.json', 'IMG_1(2).jpg'],
+    ['a longer name', 'IMG_1.jpg.json', 'IMG_10.jpg'],
+    ['a clip without its photo', 'IMG_1.HEIC.json', 'IMG_1.MP4'],
+    ['a dash that is no edit', 'IMG.jpg.json', 'IMG-beach.jpg'],
+  ])('does not mix up %s', (_case, json, name) =>
+    expect(match(json, name)).toEqual([undefined, undefined]),
+  );
+
+  it.each([
+    ['English', 'IMG_1-edited.jpg'],
+    ['French', 'IMG_1-modifié.jpg'],
+    ['German', 'IMG_1-bearbeitet.jpg'],
+    ['Spanish, cut short', 'IMG_1-ha edi.jpg'],
+  ])('an edited copy borrows the details of its photo (%s)', (_case, name) =>
+    expect(match('IMG_1.jpg.json', name)).toEqual([undefined, 'found']),
+  );
+
+  it('an edited copy keeps its number, and can be of another type', () => {
+    expect(match('IMG_1.jpg(2).json', 'IMG_1-edited(2).jpg')[1]).toBe('found');
+    expect(match('IMG_1.HEIC.json', 'IMG_1-edited.jpg', ['IMG_1.HEIC'])[1]).toBe('found');
+  });
+
+  it.each([
+    ['IMG_1.HEIC', 'IMG_1.MP4'],
+    ['MVIMG_1.jpg', 'MVIMG_1.MP4'],
+    ['IMG_1(2).HEIC', 'IMG_1(2).MOV'],
+    ['PXL_1.MP.jpg', 'PXL_1.MP'],
+  ])('the clip of %s borrows its details', (photo, clip) =>
+    expect(match(`${photo}.json`, clip, [photo])).toEqual([undefined, 'found']),
+  );
+
+  it('prefers an exact name to one that only fits', () => {
+    const names = new SidecarNames(
+      [
+        ['IMG_1.jpg(2).json', 'moved'],
+        ['IMG_1(2).jpg.json', 'exact'],
+      ],
+      [],
+    );
+    expect(names.own('IMG_1(2).jpg')).toBe('exact');
+  });
+});
+
+describe('reading a Takeout export', () => {
+  it('finds dates, favorites, albums and full names over several ZIPs', async () => {
+    const longTitle = `${CUT} with the rest of its name.jpg`;
+    const plan = await readTakeout([
+      await makeZip({
+        [`${YEAR}/IMG_1.jpg`]: 'one',
+        [`${YEAR}/${cutPhoto}`]: 'screenshot',
+        [`${ROME}/métadonnées.json`]: album('Rome, été', 'Nos vacances'),
+      }),
+      await makeZip(
+        {
+          [`${YEAR}/IMG_1.jpg.supplemental-metadata.json`]: details('IMG_1.jpg', {
+            favorited: true,
+          }),
+          [`${YEAR}/${cutPhoto.slice(0, 46)}.json`]: details(longTitle, { archived: true }),
+          [`${ROME}/IMG_1.jpg`]: 'one',
+          [`${ROME}/IMG_1.jpg.supplemental-metadata.json`]: details('IMG_1.jpg'),
+        },
+        { level: 6 },
+      ),
+    ]);
+    const { items, ...rest } = plan;
+    expect(items).toMatchObject([
+      {
+        key: `${YEAR}/IMG_1.jpg`,
+        name: 'IMG_1.jpg',
+        size: 3,
+        favorite: true,
+        albums: ['Rome, été'],
+        captured: '2023-07-14T10:00:00.000Z',
+      },
+      { name: longTitle, favorite: false, albums: [] },
+    ]);
+    expect(await (await items[0].open()).text()).toBe('one');
+    expect(rest).toEqual({
+      albums: [{ name: 'Rome, été', description: 'Nos vacances', count: 1 }],
+      archived: 1,
+      withoutDetails: 0,
+      copies: 1,
+      trashed: 0,
+      otherProducts: 0,
+      missing: 0,
+    });
+  });
+
+  it('keeps one photo in every album it was in', async () => {
+    const copy = { 'IMG_1.jpg': 'one', 'IMG_1.jpg.json': details('IMG_1.jpg') };
+    const folder = (name: string, files: object) =>
+      Object.fromEntries(
+        Object.entries(files).map(([file, content]) => [
+          `Takeout/Google Fotos/${name}/${file}`,
+          content,
+        ]),
+      );
+    const { items, albums, copies } = await readTakeout([
+      await makeZip({
+        ...folder('Rom', { ...copy, 'Metadaten.json': album('Rom') }),
+        ...folder('Beste', { ...copy, 'Metadaten.json': album('Beste') }),
+        ...folder('Fotos von 2023', copy),
+      }),
+    ]);
+    expect(items).toHaveLength(1);
+    expect(items[0].albums).toEqual(['Rom', 'Beste']);
+    expect(albums.map(({ name, count }) => [name, count])).toEqual([
+      ['Rom', 1],
+      ['Beste', 1],
+    ]);
+    expect(copies).toBe(2);
+  });
+
+  it('joins the same contents under two names, but never two photos that share a name', async () => {
+    const { items, copies } = await readTakeout([
+      await makeZip({
+        [`${YEAR}/IMG_1.jpg`]: 'same',
+        [`${YEAR}/IMG_1.jpg.json`]: details('IMG_1.jpg'),
+        [`${YEAR}/copy.jpg`]: 'same',
+        [`${YEAR}/copy.jpg.json`]: details('copy.jpg', { favorited: true }),
+        [`${YEAR}/IMG_1(1).jpg`]: 'else',
+        [`${YEAR}/IMG_1.jpg(1).json`]: details('IMG_1.jpg'),
+      }),
+    ]);
+    expect(items.map(({ name, favorite }) => [name, favorite])).toEqual([
+      ['IMG_1.jpg', true],
+      ['IMG_1.jpg', false],
+    ]);
+    expect(await Promise.all(items.map(async (item) => (await item.open()).text()))).toEqual([
+      'same',
+      'else',
+    ]);
+    expect(copies).toBe(1);
+  });
+
+  it('keeps edited copies and clips under their own names, with the date of the photo', async () => {
+    const { items, withoutDetails } = await readTakeout([
+      await makeZip({
+        [`${YEAR}/IMG_1.HEIC`]: 'photo',
+        [`${YEAR}/IMG_1.HEIC.json`]: details('IMG_1.HEIC', { favorited: true }),
+        [`${YEAR}/IMG_1.MP4`]: 'clip',
+        [`${YEAR}/IMG_1-edited.HEIC`]: 'edited photo',
+      }),
+    ]);
+    expect(items.map(({ name, favorite, captured }) => [name, favorite, captured])).toEqual(
+      ['IMG_1.HEIC', 'IMG_1.MP4', 'IMG_1-edited.HEIC'].map((name) => [
+        name,
+        true,
+        '2023-07-14T10:00:00.000Z',
+      ]),
+    );
+    expect(withoutDetails).toBe(0);
+  });
+
+  it('leaves out the trash, other products and system files, and says how many', async () => {
+    const plan = await readTakeout([
+      await makeZip({
+        'Takeout/archive_browser.html': '<html>',
+        'Takeout/Contacts/All/Ana.jpg': 'face',
+        'Takeout/Contacts/All/info.json': { name: 'Ana' },
+        [`${YEAR}/IMG_1.jpg`]: 'one',
+        [`${YEAR}/IMG_1.jpg.json`]: details('IMG_1.jpg', { trashed: true }),
+        [`${YEAR}/._IMG_2.jpg.json`]: 'not JSON',
+        [`${YEAR}/.DS_Store`]: 'x',
+        '__MACOSX/Takeout/x.jpg': 'x',
+        [`${YEAR}/IMG_3.jpg`]: 'three',
+      }),
+    ]);
+    expect(plan).toMatchObject({
+      trashed: 1,
+      otherProducts: 1,
+      missing: 0,
+      withoutDetails: 1,
+      albums: [],
+    });
+    expect(plan.items.map((item) => item.name)).toEqual(['IMG_3.jpg']);
+    expect(plan.items[0].captured).toBeUndefined();
+  });
+
+  it('counts details whose photo is in none of the ZIPs', async () => {
+    const { items, missing } = await readTakeout([
+      await makeZip({
+        [`${YEAR}/IMG_1.jpg`]: 'one',
+        [`${YEAR}/IMG_1.jpg.json`]: details('IMG_1.jpg'),
+        [`${YEAR}/IMG_2.jpg.json`]: details('IMG_2.jpg'),
+      }),
+    ]);
+    expect([items.length, missing]).toEqual([1, 1]);
+  });
+
+  it('drops dates PixB would refuse, instead of losing the photo', async () => {
+    const taken = [undefined, '0', 'soon', '-99999999999', '99999999999'];
+    const files = Object.fromEntries(
+      taken.flatMap((timestamp, i) => [
+        [`${YEAR}/${i}.jpg`, `photo ${i}`],
+        [`${YEAR}/${i}.jpg.json`, { title: `${i}.jpg`, photoTakenTime: { timestamp } }],
+      ]),
+    );
+    const { items } = await readTakeout([await makeZip(files)]);
+    expect(items).toHaveLength(taken.length);
+    expect(items.every((item) => item.captured === undefined)).toBe(true);
+  });
+
+  it('survives details that make no sense', async () => {
+    const { items, albums } = await readTakeout([
+      await makeZip({
+        [`${YEAR}/a.jpg`]: 'a',
+        [`${YEAR}/a.jpg.json`]: details('a.jpg'),
+        [`${YEAR}/b.jpg`]: 'b',
+        [`${YEAR}/b.jpg.json`]: '{ broken',
+        [`${YEAR}/c.jpg`]: 'c',
+        [`${YEAR}/c.jpg.json`]: { title: 7, photoTakenTime: 'yesterday' },
+        [`${YEAR}/d.jpg`]: 'd',
+        [`${YEAR}/d.jpg.json`]: details('../d.jpg'),
+        [`${YEAR}/e.jpg`]: 'e',
+        [`${YEAR}/e.jpg.json`]: ' '.repeat(1024 * 1024 + 1),
+        [`${YEAR}/list.json`]: '[1]',
+        [`${ROME}/a.jpg`]: 'a',
+        [`${ROME}/metadata.json`]: album('', 'x'.repeat(600)),
+      }),
+    ]);
+    expect(items.map((item) => item.name)).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg']);
+    expect(albums).toEqual([{ name: 'Rome', description: 'x'.repeat(500), count: 1 }]);
+  });
+
+  it('finds nothing in a ZIP without Google Photos', async () => {
+    const plan = await readTakeout([await makeZip({ 'holiday/a.jpg': 'a' })]);
+    expect(plan).toMatchObject({ items: [], albums: [], otherProducts: 1 });
+    expect((await readTakeout([])).items).toEqual([]);
+  });
+
+  it('reads 10,000 photos quickly, and reports its progress', async () => {
+    const files = Object.fromEntries(
+      Array.from({ length: 10_000 }, (_, i) => [
+        [`${YEAR}/IMG_${i}.jpg`, `photo ${i}`],
+        [`${YEAR}/IMG_${i}.jpg.supplemental-metadata.json`, details(`IMG_${i}.jpg`)],
+      ]).flat() as [string, string | object][],
+    );
+    const zip = await makeZip(files);
+    const progress: number[] = [];
+    const { items, missing } = await readTakeout([zip], (done, total) =>
+      progress.push(done / total),
+    );
+    expect([items.length, missing]).toEqual([10_000, 0]);
+    expect(progress.at(-1)).toBe(1);
+  }, 60_000);
+});
