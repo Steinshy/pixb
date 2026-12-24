@@ -30,6 +30,7 @@ vi.mock('@/lib/server/medias/storage', () => ({ deleteMediaFiles: state.disk }))
 vi.mock('@/lib/server/medias/cache', () => ({ rebuildUserCache: state.cache }));
 
 import { DELETE, POST } from '@/app/api/v1/medias/deleted/route';
+import { DELETE as deleteSeveral } from '@/app/api/v1/medias/route';
 import { removeExpiredFiles } from '@/lib/server/deletedFiles';
 
 const row = (id: bigint, user_id = 10n) => ({ id, user_id, file_data: `/storage/${id}` });
@@ -46,6 +47,23 @@ beforeEach(() => {
   state.updateMany.mockResolvedValue({ count: 2 });
   state.deleteMany.mockResolvedValue({ count: 1 });
   state.disk.mockResolvedValue(undefined);
+});
+
+describe('deleting several', () => {
+  it('hides only the caller’s own files that are still there', async () => {
+    const response = await call(deleteSeveral, { ids: ['1', '2', '2'] });
+    expect(await response.json()).toEqual({ count: 2 });
+    expect(state.updateMany).toHaveBeenCalledWith({
+      where: { id: { in: [1n, 2n] }, user_id: 10n, deleted_at: null },
+      data: { deleted_at: expect.any(Date) },
+    });
+    expect(state.deleteMany).not.toHaveBeenCalled();
+    expect(state.disk).not.toHaveBeenCalled();
+  });
+  it('says so when none of them is there', async () => {
+    state.updateMany.mockResolvedValue({ count: 0 });
+    expect((await call(deleteSeveral, { ids: ['1'] })).status).toBe(404);
+  });
 });
 
 describe('restoring', () => {
@@ -92,7 +110,7 @@ describe('deleting now', () => {
   });
 });
 
-it.each([POST, DELETE])('checks who asks and what for (%#)', async (handler) => {
+it.each([POST, DELETE, deleteSeveral])('checks who asks and what for (%#)', async (handler) => {
   expect((await call(handler, { ids: [] })).status).toBe(422);
   expect((await call(handler, null)).status).toBe(422);
   expect((await call(handler, { ids: Array(201).fill('1') })).status).toBe(422);

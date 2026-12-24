@@ -488,6 +488,26 @@
                       "example": null
                     },
                     {
+                      "id": "delete-medias",
+                      "method": "DELETE",
+                      "path": "/medias",
+                      "scope": "delete",
+                      "group": "Library",
+                      "summary": "Delete several files; returns {count}",
+                      "anchor": "library",
+                      "query": [],
+                      "body": [
+                        {
+                          "name": "ids",
+                          "type": "string[]",
+                          "required": true,
+                          "note": "1 to 200 file IDs"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
                       "id": "find-duplicates",
                       "method": "POST",
                       "path": "/medias/duplicates",
@@ -1350,6 +1370,17 @@
                           Deletes it; <a href="#restore-deleted-files">restore it</a> for 30 days.
                         </td>
                       </tr>
+                      <tr>
+                        <td>
+                          <span class="method" data-method="DELETE">DELETE</span>
+                          <code>/medias</code>
+                        </td>
+                        <td><span class="scope-tag" data-scope="delete">delete</span></td>
+                        <td>
+                          Deletes the 1 to 200 files listed in <code>ids</code>, the same way;
+                          returns <code>{count}</code>.
+                        </td>
+                      </tr>
                     </tbody>
                     <tfoot>
                       <tr>
@@ -1366,9 +1397,9 @@
                 </code></pre>
                 <h3 id="restore-deleted-files">Restore deleted files</h3>
                 <p>
-                  <code>DELETE /medias/:id</code> hides the file everywhere, share links included,
-                  and keeps it for 30 days. It still counts towards storage until then. List deleted
-                  files with <code>GET /medias?deleted=true</code>.
+                  Deleting hides a file everywhere, share links included, and keeps it for 30 days.
+                  It still counts towards storage until then. List deleted files with
+                  <code>GET /medias?deleted=true</code>.
                 </p>
                 <div class="table-wrap">
                   <table>

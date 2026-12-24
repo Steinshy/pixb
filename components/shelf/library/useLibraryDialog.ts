@@ -106,13 +106,14 @@ export function useLibraryDialog({
         if (!matchesResult(file)) uploads.refresh();
       }
       if (action === 'delete') {
-        for (const id of [...targets]) {
-          await shelfApi(`/api/v1/medias/${id}`, { method: 'DELETE' });
-          deleted.current.push(id);
-          setFiles((prev) => prev.filter((f) => f.id !== id));
-          setChosen((prev) => prev.filter((file) => file.id !== id));
-          setSelected((prev) => prev.filter((selectedId) => selectedId !== id));
-          setViewed((prev) => (prev?.id === id ? null : prev));
+        for (const ids of requestBatches(targets)) {
+          await shelfApi('/api/v1/medias', { method: 'DELETE', body: JSON.stringify({ ids }) });
+          deleted.current.push(...ids);
+          const gone = new Set(ids);
+          setFiles((prev) => prev.filter((file) => !gone.has(file.id)));
+          setChosen((prev) => prev.filter((file) => !gone.has(file.id)));
+          setSelected((prev) => prev.filter((id) => !gone.has(id)));
+          setViewed((prev) => (prev && gone.has(prev.id) ? null : prev));
         }
         setViewed(null);
         setSelected([]);

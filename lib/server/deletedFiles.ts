@@ -8,6 +8,16 @@ import { deleteMediaFiles } from '@/lib/server/medias/storage';
 
 const BATCH_SIZE = 100;
 
+/** Hides files everywhere at once, as deleteLibraryFile does for one. */
+export async function deleteFiles(userId: bigint, rawIds: unknown): Promise<number> {
+  const { count } = await prisma.media.updateMany({
+    where: { id: { in: libraryIds(rawIds) }, user_id: userId, deleted_at: null },
+    data: { deleted_at: new Date() },
+  });
+  if (!count) throw new LibraryError('notFound', 404);
+  return count;
+}
+
 export async function restoreFiles(userId: bigint, rawIds: unknown): Promise<number> {
   const { count } = await prisma.media.updateMany({
     where: { id: { in: libraryIds(rawIds) }, user_id: userId, deleted_at: { not: null } },

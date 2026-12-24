@@ -183,27 +183,32 @@ describe('new library interactions', () => {
   it.each([false, true])(
     'retries only remaining bulk deletion targets after partial success %s',
     async (partial) => {
-      let files = [file, { ...file, id: '2', name: 'Second.png' }];
+      // One request takes 200 files, so only a longer list can succeed in part.
+      const last = { ...file, id: 'last', name: 'Second.png' };
+      const others = Array.from({ length: partial ? 199 : 0 }, (_, index) => ({
+        ...file,
+        id: `other-${index}`,
+        name: `Other ${index}.png`,
+      }));
+      let files = [file, ...others, last];
       let fail = true;
+      const sent: string[][] = [];
       state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
         if (isCollectionList(url)) return collectionPage([]);
         if (options.method === 'DELETE') {
-          const id = url.split('/').at(-1);
-          if (fail && (id === '2' || !partial)) throw new Error('offline');
-          files = files.filter((candidate) => candidate.id !== id);
-          return {};
+          const { ids } = JSON.parse(String(options.body)) as { ids: string[] };
+          sent.push(ids);
+          if (fail && ids.includes('last')) throw new Error('offline');
+          files = files.filter((candidate) => !ids.includes(candidate.id));
+          return { count: ids.length };
         }
         return { files, total: files.length, page: 1, hasMore: false };
       });
       const { rerender } = render(tree());
-      fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
-      fireEvent.click(screen.getByRole('checkbox', { name: 'Select Second.png' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Delete files' }));
-      fireEvent.click(
-        within(screen.getByRole('dialog')).getByRole('button', {
-          name: 'Delete',
-        }),
-      );
+      fireEvent.click(await screen.findByLabelText('Select Quiet afternoon.png'));
+      fireEvent.click(screen.getByText('Select loaded files'));
+      fireEvent.click(screen.getByText('Delete files'));
+      fireEvent.click(within(screen.getByRole('dialog')).getByText('Delete'));
       await screen.findByRole('alert');
       await waitFor(() => expect(state.refresh).toHaveBeenCalled());
       state.revision++;
@@ -219,9 +224,7 @@ describe('new library interactions', () => {
           .getAllByRole('listitem')
           .map((item) => item.textContent),
       ).toEqual(partial ? ['Second.png'] : ['Quiet afternoon.png', 'Second.png']);
-      const previousDeletes = state.api.mock.calls.filter(
-        ([, options]) => options?.method === 'DELETE',
-      ).length;
+      sent.length = 0;
       fail = false;
       fireEvent.click(
         within(dialog).getByRole('button', {
@@ -229,12 +232,14 @@ describe('new library interactions', () => {
         }),
       );
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(
-        state.api.mock.calls
-          .filter(([, options]) => options?.method === 'DELETE')
-          .slice(previousDeletes)
-          .map(([url]) => url),
-      ).toEqual(partial ? ['/api/v1/medias/2'] : ['/api/v1/medias/1', '/api/v1/medias/2']);
+      expect(sent).toEqual([partial ? ['last'] : ['1', 'last']]);
+      // Undo covers everything deleted, the first try included.
+      expect(state.notify).toHaveBeenCalledWith(
+        partial ? '201 files deleted' : '2 files deleted',
+        'success',
+        undefined,
+        expect.anything(),
+      );
       expect(state.notify).not.toHaveBeenCalledWith('0 files deleted');
     },
   );
@@ -954,7 +959,10 @@ describe('new library interactions', () => {
     expect(state.api.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
     await waitFor(() =>
-      expect(state.api).toHaveBeenCalledWith('/api/v1/medias/1', { method: 'DELETE' }),
+      expect(state.api).toHaveBeenCalledWith('/api/v1/medias', {
+        method: 'DELETE',
+        body: JSON.stringify({ ids: ['1'] }),
+      }),
     );
   });
 });

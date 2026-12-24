@@ -87,6 +87,7 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `GET`    | `/medias/:id`               | read    | Get a file                                                                            |
 | `PATCH`  | `/medias/:id`               | write   | Update a file's name or favorite flag                                                 |
 | `DELETE` | `/medias/:id`               | delete  | Delete; the file can be restored for 30 days                                          |
+| `DELETE` | `/medias`                   | delete  | Delete several files; returns {count}                                                 |
 | `POST`   | `/medias/deleted`           | delete  | Restore deleted files; returns {count}                                                |
 | `DELETE` | `/medias/deleted`           | delete  | Delete deleted files for good, now; returns {count}                                   |
 | `POST`   | `/medias/duplicates`        | read    | Check which files are already in the library; returns {matches}                       |
@@ -203,8 +204,9 @@ Work on one file by its ID:
 | `GET` `/medias/:id`    | read   | Returns one file.                                             |
 | `PATCH` `/medias/:id`  | write  | Updates the file.                                             |
 | `DELETE` `/medias/:id` | delete | Deletes it; [restore it](#restore-deleted-files) for 30 days. |
+| `DELETE` `/medias`     | delete | Deletes the 1 to 200 files listed in `ids`, the same way.     |
 
-`GET` and `PATCH` return `{file}`; `DELETE` returns `{}`.
+`GET` and `PATCH` return `{file}`; `DELETE` returns `{}`, or `{count}` for several files.
 
 PATCH request:
 
@@ -214,7 +216,7 @@ PATCH request:
 
 ### Restore deleted files
 
-`DELETE /medias/:id` hides the file everywhere, share links included, and keeps it for 30 days. It still counts towards storage until then. List deleted files with `GET /medias?deleted=true`.
+Deleting hides a file everywhere, share links included, and keeps it for 30 days. It still counts towards storage until then. List deleted files with `GET /medias?deleted=true`.
 
 | Endpoint                   | Scope  | What it does                                                     |
 | -------------------------- | ------ | ---------------------------------------------------------------- |
