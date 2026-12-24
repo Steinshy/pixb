@@ -56,25 +56,23 @@ export function useLibraryDialog({
   const deleted = useRef<string[]>([]);
   const [membershipRevision, setMembershipRevision] = useState(0),
     [membershipPending, setMembershipPending] = useState<string | null>(null),
-    [deletionTargets, setDeletionTargets] = useState<LibraryFile[]>([]),
+    // What delete and organize act on, taken when they open: the library can refresh behind them.
+    [chosen, setChosen] = useState<LibraryFile[]>([]),
     [action, setAction] = useState<LibraryAction>(null),
     [name, setName] = useState(''),
     [collectionDescription, setCollectionDescription] = useState(''),
     [collectionName, setCollectionName] = useState(''),
     [actionError, setActionError] = useState('');
   const targetFiles =
-    action === 'delete'
-      ? deletionTargets
+    action === 'delete' || action === 'organize'
+      ? chosen
       : viewed
         ? [viewed]
         : files.filter((f) => selected.includes(f.id));
-  const targets =
-    action === 'delete' ? deletionTargets.map((file) => file.id) : viewed ? [viewed.id] : selected;
+  const targets = targetFiles.map((file) => file.id);
   function openAction(next: LibraryAction) {
-    if (next === 'delete') {
-      setDeletionTargets(targetFiles);
-      deleted.current = [];
-    }
+    setChosen(targetFiles);
+    deleted.current = [];
     setActionError('');
     setCollectionName('');
     setName(next === 'editCollection' ? activeCollection?.name || '' : viewed?.name || '');
@@ -111,7 +109,7 @@ export function useLibraryDialog({
           await shelfApi(`/api/v1/medias/${id}`, { method: 'DELETE' });
           deleted.current.push(id);
           setFiles((prev) => prev.filter((f) => f.id !== id));
-          setDeletionTargets((prev) => prev.filter((file) => file.id !== id));
+          setChosen((prev) => prev.filter((file) => file.id !== id));
           setSelected((prev) => prev.filter((selectedId) => selectedId !== id));
           setViewed((prev) => (prev?.id === id ? null : prev));
         }
@@ -174,6 +172,7 @@ export function useLibraryDialog({
             }
           : f;
       setFiles((prev) => prev.map(change));
+      setChosen((prev) => prev.map(change));
       setViewed((prev) => (prev ? change(prev) : prev));
       uploads.notify(t('collectionUpdated'));
     } catch (e) {

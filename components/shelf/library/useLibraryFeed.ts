@@ -93,13 +93,17 @@ export function useLibraryFeed({
     )
       setLoading(true);
     setError('');
-    setSelected([]);
-    // A refresh of the same results keeps its length; other results start from their first page.
-    if (loaded.current.address !== address(1)) loaded.current = { address: address(1), pages: 1 };
+    // A refresh of the same results, after every upload for one, keeps its length and what is
+    // selected; other results start from their first page with nothing selected.
+    if (loaded.current.address !== address(1)) {
+      loaded.current = { address: address(1), pages: 1 };
+      setSelected([]);
+    }
     loadPages(address, loaded.current.pages)
       .then((r) => {
         if (version === request.current) {
           setFiles(r.files);
+          setSelected((current) => current.filter((id) => r.files.some((file) => file.id === id)));
           setPage(r.page);
           setViewed((current) =>
             current ? (r.files.find((file) => file.id === current.id) ?? null) : null,
@@ -112,6 +116,7 @@ export function useLibraryFeed({
         if (version === request.current) {
           setError(errorText(e));
           setFiles([]);
+          setSelected([]);
           setViewed(null);
           setMore(false);
         }

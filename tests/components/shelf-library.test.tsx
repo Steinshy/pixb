@@ -855,6 +855,55 @@ describe('new library interactions', () => {
     expect(first).toBeChecked();
     expect(second).toBeChecked();
   });
+  it('keeps the selection and the open organizer through a refresh, minus files that are gone', async () => {
+    const base = state.api.getMockImplementation()!;
+    const files = ['1', '2', '3'].map((id) => ({ ...file, id, name: `File ${id}.png` }));
+    let listed = files;
+    state.api.mockImplementation((url, options) =>
+      url.startsWith('/api/v1/medias?')
+        ? Promise.resolve({ files: listed, page: 1, hasMore: false, total: listed.length })
+        : url === '/api/v1/collections/3/members'
+          ? Promise.resolve({})
+          : base(url, options),
+    );
+    const { rerender } = render(tree());
+    const upload = async (next: LibraryFile[]) => {
+      listed = next;
+      state.revision++;
+      rerender(tree());
+      await waitFor(() => expect(screen.queryByText('Loading…')).not.toBeInTheDocument());
+    };
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select File 1.png' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select File 2.png' }));
+
+    // One upload finishes: the new file joins, the selection stays.
+    await upload([{ ...file, id: '9', name: 'New.png' }, ...files]);
+    await screen.findByRole('checkbox', { name: 'Select New.png' });
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+
+    // Another one finishes while the organizer is open, and a chosen file left the results.
+    fireEvent.click(screen.getByRole('button', { name: 'Add to collection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Add to collection' });
+    await upload([files[0], files[2]]);
+    await waitFor(() => expect(screen.getByText('1 selected')).toBeInTheDocument());
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'Add' }));
+    expect(
+      await within(dialog).findByRole('button', { name: 'Remove from collection' }),
+    ).toBeEnabled();
+    expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3/members', {
+      method: 'POST',
+      body: JSON.stringify({ ids: ['1', '2'] }),
+    });
+  });
+  it('starts with nothing selected under another filter', async () => {
+    render(tree());
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Images' }));
+    await waitFor(() => expect(screen.queryByText('1 selected')).not.toBeInTheDocument());
+    expect(
+      await screen.findByRole('checkbox', { name: 'Select Quiet afternoon.png' }),
+    ).not.toBeChecked();
+  });
   it('switches every delete button off in a browse-only library, and nothing else', async () => {
     state.readOnly = true;
     render(tree({ collectionId: '3' }));
