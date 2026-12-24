@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 
+import { currentPasswordApi, ShelfApiError } from '@/components/shelf/api';
 import { addToast, useDisclosure } from '@/components/ui/primitives';
 import { getApiErrorMessage } from '@/lib/utils/apiErrorMessages';
 
@@ -41,6 +42,8 @@ export function useSecuritySettings() {
   const [passkeys, setPasskeys] = useState<PasskeyItem[]>([]);
   const [passkeysLoading, setPasskeysLoading] = useState(true);
   const [passkeyName, setPasskeyName] = useState('');
+  const [passkeyPassword, setPasskeyPassword] = useState('');
+  const [passkeyPasswordError, setPasskeyPasswordError] = useState('');
   const [passkeySubmitting, setPasskeySubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const setupModal = useDisclosure();
@@ -208,17 +211,19 @@ export function useSecuritySettings() {
     setPasskeySubmitting(true);
     try {
       const { startRegistration } = await import('@simplewebauthn/browser');
-      const optionsRes = await fetch('/api/v1/user/passkeys/register-options', {
-        method: 'POST',
-        credentials: 'include',
-      });
-      if (!optionsRes.ok) {
-        addToast({ title: t('failedStartPasskey'), color: 'danger' });
+      let options: Parameters<typeof startRegistration>[0]['optionsJSON'];
+      try {
+        options = await currentPasswordApi('/api/v1/user/passkeys/register-options', 'POST', {
+          current_password: passkeyPassword,
+        });
+      } catch (error) {
+        // A wrong password, or too many of them, is said where it was typed.
+        if (error instanceof ShelfApiError && (error.items || error.status === 429))
+          setPasskeyPasswordError(getApiErrorMessage(error, tc));
+        else addToast({ title: t('failedStartPasskey'), color: 'danger' });
         setPasskeySubmitting(false);
         return;
       }
-
-      const options = await optionsRes.json();
       const credential = await startRegistration({ optionsJSON: options });
       const verifyRes = await fetch('/api/v1/user/passkeys/register', {
         method: 'POST',
@@ -230,6 +235,7 @@ export function useSecuritySettings() {
       if (verifyRes.ok) {
         addToast({ title: t('passkeyRegistered'), color: 'success' });
         setPasskeyName('');
+        setPasskeyPassword('');
         passkeyModal.onClose();
         void fetchPasskeys();
       } else {
@@ -241,7 +247,14 @@ export function useSecuritySettings() {
       }
     }
     setPasskeySubmitting(false);
-  }, [fetchPasskeys, passkeyModal, passkeyName, t]);
+  }, [fetchPasskeys, passkeyModal, passkeyName, passkeyPassword, t, tc]);
+
+  const openPasskeyModal = useCallback(() => {
+    setPasskeyName('');
+    setPasskeyPassword('');
+    setPasskeyPasswordError('');
+    passkeyModal.onOpen();
+  }, [passkeyModal]);
 
   const handleDeletePasskey = useCallback(
     async (id: string) => {
@@ -327,9 +340,12 @@ export function useSecuritySettings() {
     handleRegenerateCodes,
     handleVerifyTotp,
     isLoading: totpLoading || passkeysLoading,
+    openPasskeyModal,
     openRegenerateModal,
     passkeyModal,
     passkeyName,
+    passkeyPassword,
+    passkeyPasswordError,
     passkeySubmitting,
     passkeys,
     passkeysError,
@@ -348,6 +364,8 @@ export function useSecuritySettings() {
     setDisableCode,
     setDisableError,
     setPasskeyName,
+    setPasskeyPassword,
+    setPasskeyPasswordError,
     setRegenError,
     setRegenPassword,
     setRegenTotpCode,

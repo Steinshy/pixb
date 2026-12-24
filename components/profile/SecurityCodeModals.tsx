@@ -18,6 +18,7 @@ import type { SecuritySettingsState } from '@/components/profile/useSecuritySett
 export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) {
   const t = useTranslations('security');
   const tc = useTranslations('common');
+  const ts = useTranslations('shelf');
 
   return (
     <>
@@ -124,13 +125,27 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               }
               autoFocus
             />
+            <div className="mt-2">
+              <PasswordField
+                label={ts('currentPassword')}
+                autoComplete="current-password"
+                required
+                disabled={state.passkeySubmitting}
+                value={state.passkeyPassword}
+                error={state.passkeyPasswordError}
+                onChange={(event) => {
+                  state.setPasskeyPassword(event.target.value);
+                  if (state.passkeyPasswordError) state.setPasskeyPasswordError('');
+                }}
+              />
+            </div>
           </ModalBody>
           <ModalFooter>
             <Button onPress={state.passkeyModal.onClose}>{tc('cancel')}</Button>
             <Button
               color="primary"
               isLoading={state.passkeySubmitting}
-              isDisabled={!state.passkeyName.trim()}
+              isDisabled={!state.passkeyName.trim() || !state.passkeyPassword}
               onPress={state.handleAddPasskey}
             >
               {tc('add')}

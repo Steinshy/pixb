@@ -122,6 +122,8 @@ function stateFixture() {
     regenPassword: '',
     regenTotpCode: '',
     passkeyName: 'Laptop',
+    passkeyPassword: 'Current123!',
+    passkeyPasswordError: '',
     totpError: 'bad setup',
     disableError: 'bad disable',
     regenError: 'bad regen',
@@ -137,6 +139,8 @@ function stateFixture() {
     setDisableCode: vi.fn(),
     setDisableError: vi.fn(),
     setPasskeyName: vi.fn(),
+    setPasskeyPassword: vi.fn(),
+    setPasskeyPasswordError: vi.fn(),
     setCodesSaved: vi.fn(),
     copySecret: vi.fn(),
     copyRecoveryCodes: vi.fn(),
@@ -228,6 +232,8 @@ it('shows setup and recovery data, forwards edits and actions, and clears displa
   expect(state.disableModal.onClose).toHaveBeenCalled();
   fireEvent.change(passkey.getByRole('textbox'), { target: { value: 'Phone' } });
   expect(state.setPasskeyName).toHaveBeenCalledWith('Phone');
+  fireEvent.change(passkey.getByLabelText('currentPassword'), { target: { value: 'Other123!' } });
+  expect(state.setPasskeyPassword).toHaveBeenCalledWith('Other123!');
   fireEvent.click(passkey.getByText('add'));
   expect(state.handleAddPasskey).toHaveBeenCalled();
   fireEvent.click(passkey.getByText('cancel'));

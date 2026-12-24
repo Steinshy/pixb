@@ -220,11 +220,16 @@ describe('security settings requests and feedback', () => {
   it('registers a named passkey, refreshes the list and removes only the selected key', async () => {
     const { result } = await mount();
     act(() => {
+      result.current.openPasskeyModal();
       result.current.setPasskeyName('  Laptop  ');
-      result.current.passkeyModal.onOpen();
+      result.current.setPasskeyPassword('Current123!');
     });
     mocks.fetch.mockResolvedValueOnce(ok({ challenge: 'challenge' })).mockResolvedValueOnce(ok());
     await act(async () => result.current.handleAddPasskey());
+    expect(mocks.fetch).toHaveBeenCalledWith(
+      '/api/v1/user/passkeys/register-options',
+      expect.objectContaining({ body: JSON.stringify({ current_password: 'Current123!' }) }),
+    );
     expect(mocks.register).toHaveBeenCalledWith({ optionsJSON: { challenge: 'challenge' } });
     expect(mocks.fetch).toHaveBeenCalledWith(
       '/api/v1/user/passkeys/register',
@@ -233,11 +238,32 @@ describe('security settings requests and feedback', () => {
       }),
     );
     expect(result.current.passkeyName).toBe('');
+    expect(result.current.passkeyPassword).toBe('');
     expect(result.current.passkeyModal.isOpen).toBe(false);
     mocks.fetch.mockResolvedValueOnce(ok());
     await act(async () => result.current.handleDeletePasskey('a'));
     expect(result.current.passkeys).toEqual([{ id: 'b' }]);
     expect(result.current.deletingId).toBeNull();
+  });
+  it.each([
+    [403, 'Invalid credentials.', 'fieldValidation.current_password.invalid'],
+    [429, 'Too many requests. Please try again later.', 'apiErrorTooManyRequests'],
+  ])('keeps the passkey dialog open and explains a %s answer', async (status, message, shown) => {
+    const { result } = await mount();
+    act(() => {
+      result.current.openPasskeyModal();
+      result.current.setPasskeyName('Laptop');
+    });
+    mocks.fetch.mockResolvedValueOnce({ ok: false, status, json: async () => ({ message }) });
+    await act(async () => result.current.handleAddPasskey());
+    expect(result.current.passkeyPasswordError).toBe(shown);
+    expect(result.current.passkeyName).toBe('Laptop');
+    expect(result.current.passkeyModal.isOpen).toBe(true);
+    expect(result.current.passkeySubmitting).toBe(false);
+    expect(mocks.register).not.toHaveBeenCalled();
+    expect(mocks.toast).not.toHaveBeenCalled();
+    act(() => result.current.openPasskeyModal());
+    expect(result.current.passkeyPasswordError).toBe('');
   });
   it.each(['options', 'verify', 'exception', 'abort', 'non-error'])(
     'handles passkey registration failure: %s',

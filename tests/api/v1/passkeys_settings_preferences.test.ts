@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const prismaMock = vi.hoisted(() => ({
@@ -85,9 +86,19 @@ vi.mock('@/lib/server/appUrl', () => appUrlMock);
 vi.mock('@/lib/server/serializers/user', () => serializerMock);
 vi.mock('@/lib/server/totp', () => totpMock);
 
+const PASSWORD = 'Current123!';
+const passwordDigest = bcrypt.hashSync(PASSWORD, 4);
+
 function auth(overrides: Partial<Record<string, unknown>> = {}) {
   return {
-    user: { id: 1n, role: 0, username: 'alice', locale: 'en', ...overrides },
+    user: {
+      id: 1n,
+      role: 0,
+      username: 'alice',
+      locale: 'en',
+      password_digest: passwordDigest,
+      ...overrides,
+    },
     session: { id: 10n },
     payload: {},
   };
@@ -301,7 +312,10 @@ describe('passkey APIs', () => {
 
     const listResponse = await list.GET(new Request('http://localhost/api/v1/user/passkeys'));
     const optionsResponse = await options.POST(
-      new Request('http://localhost/api/v1/user/passkeys/register-options', { method: 'POST' }),
+      new Request('http://localhost/api/v1/user/passkeys/register-options', {
+        method: 'POST',
+        body: JSON.stringify({ current_password: PASSWORD }),
+      }),
     );
     const registerResponse = await register.POST(
       new Request('http://localhost/api/v1/user/passkeys/register', {
@@ -326,6 +340,35 @@ describe('passkey APIs', () => {
       }),
     );
     expect(deleteResponse.status).toBe(200);
+  });
+
+  it.each([
+    ['no body', undefined],
+    ['no password', {}],
+    ['a wrong password', { current_password: 'Wrong123!' }],
+  ])('starts no passkey registration with %s', async (_label, body) => {
+    const { POST } = await import('@/app/api/v1/user/passkeys/register-options/route');
+    const response = await POST(
+      new Request('http://localhost/api/v1/user/passkeys/register-options', {
+        method: 'POST',
+        body: body && JSON.stringify(body),
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(prismaMock.authChallenge.create).not.toHaveBeenCalled();
+  });
+
+  it('limits password tries for a new passkey', async () => {
+    rateLimitMock.checkRateLimit.mockReturnValue(false);
+    const { POST } = await import('@/app/api/v1/user/passkeys/register-options/route');
+    const response = await POST(
+      new Request('http://localhost/api/v1/user/passkeys/register-options', {
+        method: 'POST',
+        body: JSON.stringify({ current_password: PASSWORD }),
+      }),
+    );
+    expect(response.status).toBe(429);
+    expect(prismaMock.authChallenge.create).not.toHaveBeenCalled();
   });
 
   it('rejects passkey registration and deletion error states', async () => {
@@ -647,7 +690,13 @@ describe('auth and preference edge cases', () => {
     webauthnMock.generatePasskeyRegistrationOptions.mockResolvedValue({ challenge: 'reg' });
     const options = await import('@/app/api/v1/user/passkeys/register-options/route');
 
-    expect((await options.POST(post('/api/v1/user/passkeys/register-options'))).status).toBe(200);
+    const response = await options.POST(
+      new Request('http://localhost/api/v1/user/passkeys/register-options', {
+        method: 'POST',
+        body: JSON.stringify({ current_password: PASSWORD }),
+      }),
+    );
+    expect(response.status).toBe(200);
     expect(webauthnMock.generatePasskeyRegistrationOptions).toHaveBeenCalledWith(
       expect.objectContaining({
         existingCredentialIds: [Buffer.from('old').toString('base64url')],

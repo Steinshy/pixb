@@ -103,7 +103,7 @@ const SecuritySettings: FC = (): JSX.Element => {
           <Button
             ref={addPasskeyButton}
             startContent={<Plus size={14} />}
-            onPress={security.passkeyModal.onOpen}
+            onPress={security.openPasskeyModal}
             isDisabled={security.passkeysError}
           >
             {t('addPasskey')}

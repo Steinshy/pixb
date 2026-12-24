@@ -429,7 +429,7 @@ These routes need a signed-in session; an API key, even an administrator’s, ge
 
 ### Your account
 
-The `PATCH` endpoints return your user, the same as `GET /user`; `DELETE` returns `{}`. A name or email in use gives HTTP 422 with `has already been taken`. A new email or password, or deleting the account, needs `current_password`: HTTP 403 when it is wrong, and five tries per account every 15 minutes, shared by all three.
+The `PATCH` endpoints return your user, the same as `GET /user`; `DELETE` returns `{}`. A name or email in use gives HTTP 422 with `has already been taken`. A new email or password, or deleting the account, needs `current_password`: HTTP 403 when it is wrong, and five tries per account every 15 minutes, shared by all three and by adding a passkey.
 
 | Endpoint                 | What it does                                                                                                                                              |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |

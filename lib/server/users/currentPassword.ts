@@ -5,7 +5,7 @@ import { jsonError } from '@/lib/server/api';
 import { checkRateLimit, rateLimitResponse } from '@/lib/server/rateLimit';
 
 /**
- * API changes that could hand the account to someone else (password, email) ask for the
+ * API changes that could hand the account to someone else (password, email, passkey) ask for the
  * current password: a stolen session alone must not be enough. Returns the refusal, or null.
  *
  * Every endpoint shares one count, keyed on the account: a client can rotate x-forwarded-for

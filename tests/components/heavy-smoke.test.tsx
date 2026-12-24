@@ -58,6 +58,9 @@ vi.mock('next/link', () => ({
   ),
 }));
 vi.mock('@/components/ui/primitives', () => ({
+  Input: ({ label, value, onChange }: BasicProps & { label?: string }) => (
+    <input aria-label={label} value={value} onChange={onChange} />
+  ),
   Alert: ({ children }: BasicProps) => <div role="alert">{children}</div>,
   Button: ({ children, onPress, onClick, type = 'button', isDisabled }: BasicProps) => (
     <button
@@ -298,6 +301,9 @@ describe('large component smoke coverage', () => {
     fireEvent.click(screen.getByText('addPasskey'));
     fireEvent.change(screen.getByPlaceholderText('passkeyNamePlaceholder'), {
       target: { value: 'Laptop' },
+    });
+    fireEvent.change(screen.getByLabelText('currentPassword'), {
+      target: { value: 'Current123!' },
     });
     fireEvent.click(screen.getByText('add'));
     await waitFor(() =>
