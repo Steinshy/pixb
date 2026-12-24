@@ -4,6 +4,7 @@ import { X } from 'lucide-react';
 import { MotionPresence } from '@/components/ui/MotionPresence';
 import { IconButton } from '@/components/ui/ShelfButtons';
 import type { ImportRun } from '../imports/importRun';
+import { allSettled } from '../imports/types';
 import { useImportProgress } from '../imports/useImportRun';
 import { useImportText } from '../imports/useImportText';
 
@@ -16,7 +17,7 @@ export function ImportBar({ run }: { run: ImportRun }) {
     idle: '',
     running: t('barRunning', counts(progress)),
     paused: t('barRunning', counts(progress)),
-    done: t('barDone'),
+    done: t(allSettled(progress) ? 'barDone' : 'stopped'),
   }[state];
   return (
     <MotionPresence

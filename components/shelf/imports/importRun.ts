@@ -67,6 +67,8 @@ export function createImportRun(refreshLibrary: () => void) {
   let stopped = false;
   let disposed = false;
   let followed = false;
+  let holds = 0;
+  let refreshHeld = false;
   let filling: Promise<string[]> = Promise.resolve([]);
   const sent = new Map<ImportItem, number>();
 
@@ -76,7 +78,10 @@ export function createImportRun(refreshLibrary: () => void) {
     shown = { ...progress, bytesDone, followed };
     for (const listener of listeners) listener();
   });
-  const refresh = spaced(REFRESH_MS, refreshLibrary);
+  const refresh = spaced(REFRESH_MS, () => {
+    refreshHeld = holds > 0;
+    if (!refreshHeld) refreshLibrary();
+  });
   const fillAlbums = spaced(ALBUMS_MS, () => void fill(pauses.attempt));
   const update = (change: Partial<ImportProgress>) => {
     progress = { ...progress, ...change };
@@ -233,6 +238,17 @@ export function createImportRun(refreshLibrary: () => void) {
       return () => void listeners.delete(listener);
     },
     progress: () => shown,
+    /**
+     * Keeps the library as it is while someone selects files or looks at one: enough new files
+     * would push those off the loaded pages. It catches up once released.
+     */
+    holdRefresh: () => {
+      holds++;
+      return () => {
+        holds--;
+        if (!holds && refreshHeld) refresh.now();
+      };
+    },
     /** For the page of the import, as long as it is open. */
     follow: () => {
       followed = true;

@@ -22,3 +22,7 @@ export type ImportProgress = {
   /** Its own page is open, which already says all of this. */
   followed: boolean;
 };
+
+/** False once done when the import was stopped before its last file. */
+export const allSettled = ({ added, existing, failed, total }: ImportProgress) =>
+  added + existing + failed >= total;

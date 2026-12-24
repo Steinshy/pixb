@@ -6,18 +6,9 @@ import { MotionDetails } from '@/components/ui/MotionDetails';
 import { ActionButton } from '@/components/ui/ShelfButtons';
 import { ImportLines } from './ImportLines';
 import type { ImportRun } from './importRun';
-import type { ImportProgress } from './types';
+import { allSettled, type ImportProgress } from './types';
 
-export function ImportResult({
-  run,
-  progress,
-  complete,
-}: {
-  run: ImportRun;
-  progress: ImportProgress;
-  /** Every file was settled; otherwise the import was stopped. */
-  complete: boolean;
-}) {
+export function ImportResult({ run, progress }: { run: ImportRun; progress: ImportProgress }) {
   const t = useTranslations('import');
   const shelf = useTranslations('shelf');
   const router = useRouter();
@@ -33,7 +24,7 @@ export function ImportResult({
           { key: 'failed', count: failed },
         ]}
       />
-      {!complete && <p className="settings-hint">{t('stoppedHint')}</p>}
+      {!allSettled(progress) && <p className="settings-hint">{t('stoppedHint')}</p>}
       {problems.length > 0 && (
         <MotionDetails className="settings-disclosure">
           <summary>

@@ -6,6 +6,7 @@ import { ImportStatus } from '../imports/ImportStatus';
 import { ImportSummary } from '../imports/ImportSummary';
 import { TakeoutPicker } from '../imports/TakeoutPicker';
 import { useImportProgress } from '../imports/useImportRun';
+import { allSettled } from '../imports/types';
 import { useImportText } from '../imports/useImportText';
 import { useShelfUploads } from '../ShelfUploads';
 
@@ -17,21 +18,22 @@ export function ImportSection() {
   const [zips, setZips] = useState<File[]>([]);
   const [plan, setPlan] = useState<TakeoutPlan | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const { state, added, existing, failed, total } = progress;
-  const complete = added + existing + failed >= total;
+  const { state } = progress;
   const view =
     state === 'idle' ? (plan ? 'ready' : 'source') : state !== 'done' ? 'running' : 'done';
   const lastView = useRef(view);
   useEffect(() => importRun.follow(), [importRun]);
   useEffect(() => {
-    // The button that led here is gone: go on from the top of what replaced it.
-    if (lastView.current !== view) heading.current?.focus();
+    // The button that led here is gone: go on from the top of what replaced it. An import that
+    // ends by itself leaves the focus wherever else it is.
+    if (lastView.current !== view && document.activeElement === document.body)
+      heading.current?.focus();
     lastView.current = view;
   }, [view]);
   return (
     <div className="settings-section-content import-view" key={view}>
       <h3 ref={heading} tabIndex={-1}>
-        {t(view === 'done' && !complete ? 'stopped' : view)}
+        {t(view === 'done' && !allSettled(progress) ? 'stopped' : view)}
       </h3>
       {view === 'source' && <TakeoutPicker zips={zips} onZips={setZips} onPlan={setPlan} />}
       {view === 'ready' && plan && (
@@ -45,7 +47,7 @@ export function ImportSection() {
         />
       )}
       {view === 'running' && <ImportStatus run={importRun} progress={progress} />}
-      {view === 'done' && <ImportResult run={importRun} progress={progress} complete={complete} />}
+      {view === 'done' && <ImportResult run={importRun} progress={progress} />}
     </div>
   );
 }

@@ -102,7 +102,7 @@ describe('the result', () => {
     expect(screen.getByText(`${count} couldn’t be added`)).toBeVisible();
     fireEvent.click(screen.getByText('What went wrong'));
     const listed = lines();
-    expect(listed).toContain(`photo-0.jpg${messages.shelf.fileTypeNotAllowed}`);
+    expect(listed).toContain(`photo-1.jpg${messages.shelf.fileTypeNotAllowed}`);
     expect(listed).toHaveLength(count === 101 ? 102 : 101);
     expect(listed.includes('And 1 more')).toBe(count === 101);
     uploader.answer = async () => '1';
@@ -198,6 +198,30 @@ describe('the line on other pages', () => {
     await waitFor(() => expect(bar()).not.toBeNull());
     fireEvent.click(button('Dismiss'));
     await waitFor(() => expect(bar()).toBeNull());
+  });
+
+  it('says when the import was stopped', async () => {
+    uploader.answer = hold;
+    show();
+    await start(await zipOf(2));
+    await running();
+    press('Stop');
+    await heading('Import stopped');
+    press('Change page');
+    expect(await screen.findByRole('link', { name: 'Import stopped' })).toBeVisible();
+  });
+
+  it('leaves the focus alone when the import ends by itself', async () => {
+    let finish!: (id: string) => void;
+    uploader.answer = () => new Promise((resolve) => (finish = resolve));
+    show();
+    await start(await zipOf(1));
+    await running();
+    await waitFor(() => expect(finish).toBeDefined());
+    button('Change page').focus();
+    await act(async () => finish('1'));
+    await heading('All done');
+    expect(button('Change page')).toHaveFocus();
   });
 
   it('keeps a few lines for a thousand files', async () => {

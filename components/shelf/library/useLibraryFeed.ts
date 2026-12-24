@@ -152,6 +152,9 @@ export function useLibraryFeed({
     uploads.revision,
     errorText,
   ]);
+  const busy = selected.length > 0 || viewed !== null;
+  const { importRun } = uploads;
+  useEffect(() => (busy ? importRun.holdRefresh() : undefined), [busy, importRun]);
   async function loadMore() {
     setError('');
     setLoading(true);

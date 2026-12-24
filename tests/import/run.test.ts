@@ -214,6 +214,20 @@ describe('import run', () => {
     expect(refresh.mock.calls.length).toBeLessThanOrEqual(3);
   });
 
+  it('leaves the library alone while someone is busy in it', async () => {
+    const release = run.holdRefresh();
+    const releaseViewer = run.holdRefresh();
+    start(photos(5));
+    await until('done');
+    await settle(20_000);
+    release();
+    expect(refresh).not.toHaveBeenCalled();
+    releaseViewer();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    run.holdRefresh()();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
   it('shows how far a large file is', async () => {
     uploader.auto = null;
     start([photo('large', { size: 1000 })]);

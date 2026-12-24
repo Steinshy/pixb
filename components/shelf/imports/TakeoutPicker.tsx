@@ -1,5 +1,5 @@
 'use client';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, FileArchive } from 'lucide-react';
 import type { TakeoutPlan } from '@/lib/import/takeout/read';
 import { ZipError } from '@/lib/import/zip';
@@ -7,6 +7,7 @@ import { FormError } from '@/components/ui/FormError';
 import { MotionPresence } from '@/components/ui/MotionPresence';
 import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
 import { useShelfUploads } from '../ShelfUploads';
+import { INTERNAL_DRAG_TYPE } from '../uploads/useUploadDrop';
 import { useImportText } from './useImportText';
 
 const HELP = 'https://support.google.com/accounts/answer/3024190';
@@ -34,6 +35,22 @@ export function TakeoutPicker({
     setError('');
     onZips([...zips, ...files.filter((file) => !zips.some((zip) => sameFile(zip, file)))]);
   };
+  const latestAdd = useRef(add);
+  useEffect(() => {
+    latestAdd.current = add;
+  });
+  useEffect(() => {
+    // The whole page says "Release to add them": a ZIP dropped beside the zone is meant for it too,
+    // and would otherwise be uploaded as a file of the library.
+    const drop = (event: DragEvent) => {
+      const { types, files } = event.dataTransfer ?? {};
+      if (!files?.length || types?.includes(INTERNAL_DRAG_TYPE)) return;
+      event.preventDefault();
+      latestAdd.current(Array.from(files));
+    };
+    document.addEventListener('drop', drop, true);
+    return () => document.removeEventListener('drop', drop, true);
+  }, []);
   async function read() {
     setError('');
     setReading({ done: 0, total: 0 });
@@ -56,13 +73,7 @@ export function TakeoutPicker({
     }
   }
   return (
-    <div
-      className="import-view"
-      onDrop={(event) => {
-        event.preventDefault();
-        add(Array.from(event.dataTransfer.files));
-      }}
-    >
+    <div className="import-view">
       <p className="settings-hint">
         {t('intro')}{' '}
         <a className="import-help" href={HELP} target="_blank" rel="noreferrer">

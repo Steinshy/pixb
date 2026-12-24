@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   notify: vi.fn(),
   refresh: vi.fn(),
   revision: 0,
+  importRun: { holdRefresh: () => () => {} },
   push: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: state.push }) }));
@@ -36,6 +37,7 @@ vi.mock('@/components/shelf/api', () => ({
 vi.mock('@/components/shelf/ShelfUploads', () => ({
   useShelfUploads: () => ({
     revision: state.revision,
+    importRun: state.importRun,
     readOnly: state.readOnly,
     choose: state.choose,
     notify: state.notify,

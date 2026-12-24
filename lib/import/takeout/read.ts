@@ -204,6 +204,10 @@ export async function readTakeout(
     plan.missing += sidecars.filter(([, details]) => !details.used && !details.trashed).length;
   }
   const kept = await withoutCopies(found);
+  // The most recent first, as the library shows them: the others then arrive below what someone is
+  // looking at instead of pushing it away.
+  const taken = ({ captured }: ImportItem) => (captured ? Date.parse(captured) : Infinity);
+  kept.sort((a, b) => (taken(a) === taken(b) ? 0 : taken(b) - taken(a)));
   const counts = new Map<string, number>();
   for (const item of kept)
     for (const name of item.albums) counts.set(name, (counts.get(name) ?? 0) + 1);

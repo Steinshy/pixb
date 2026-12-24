@@ -266,8 +266,28 @@ describe('reading a Takeout export', () => {
         [`${ROME}/metadata.json`]: album('', 'x'.repeat(600)),
       }),
     ]);
-    expect(items.map((item) => item.name)).toEqual(['a.jpg', 'b.jpg', 'c.jpg', 'd.jpg', 'e.jpg']);
+    expect(items.map((item) => item.name)).toEqual(['b.jpg', 'c.jpg', 'e.jpg', 'a.jpg', 'd.jpg']);
     expect(albums).toEqual([{ name: 'Rome', description: 'x'.repeat(500), count: 1 }]);
+  });
+
+  it('puts the most recent first, and those without a date before them', async () => {
+    const at = (timestamp: number) => ({ photoTakenTime: { timestamp: String(timestamp) } });
+    const { items } = await readTakeout([
+      await makeZip({
+        [`${YEAR}/old.jpg`]: 'old',
+        [`${YEAR}/old.jpg.json`]: { title: 'old.jpg', ...at(TAKEN - 9000) },
+        [`${YEAR}/undated.jpg`]: 'undated',
+        [`${YEAR}/new.jpg`]: 'new',
+        [`${YEAR}/new.jpg.json`]: { title: 'new.jpg', ...at(TAKEN) },
+        [`${YEAR}/unknown.jpg`]: 'unknown',
+      }),
+    ]);
+    expect(items.map(({ name }) => name)).toEqual([
+      'undated.jpg',
+      'unknown.jpg',
+      'new.jpg',
+      'old.jpg',
+    ]);
   });
 
   it('names an album as a collection can be named', async () => {

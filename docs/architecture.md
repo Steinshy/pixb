@@ -75,6 +75,11 @@ it in for older files, five minutes at a time. Before an upload the browser asks
 in the library (`lib/server/duplicates.ts`), hashes only those files, and asks the person once about the
 real copies. The question lives in `components/shelf/uploads/`.
 
+An import from Google Photos runs in the browser. `lib/import/takeout/` reads the ZIP files and matches
+each photo with its details, and `components/shelf/imports/` sends the files through TUS a few at a time,
+skips the ones already in the library and fills the collections. The server only receives a date and a
+favorite with each upload. The tab has to stay open; adding the same ZIP files again carries on.
+
 ## Data model
 
 Twelve Prisma models: `User`, `Session`, `ApiKey`, `Media`, `Collection` and `CollectionMedia` for the

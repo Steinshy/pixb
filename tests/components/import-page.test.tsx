@@ -75,10 +75,20 @@ describe('choosing the files of an export', () => {
     expect(checks()).toEqual([]);
     expect(added).not.toHaveBeenCalled();
 
+    // The whole page offers to take them, so beside the zone counts too.
+    const second = await makeZip(year(2), { name: 'takeout-002.zip' });
+    fireEvent.drop(document.body, { dataTransfer: { files: [second], types: ['Files'] } });
+    expect(chosen('2 files')).toBeVisible();
+    const own = { files: [second], types: ['Files', 'application/x-pixb-internal-drag'] };
+    fireEvent.drop(document.body, { dataTransfer: own });
+    fireEvent.drop(document.body, { dataTransfer: { files: [], types: ['text/plain'] } });
+    await flush();
+    expect(added).not.toHaveBeenCalled();
+
+    press('Change page');
     const other = new File(['bytes'], 'beach.png', { type: 'image/png' });
     fireEvent.drop(document.body, { dataTransfer: { files: [other], types: ['Files'] } });
     await waitFor(() => expect(added).toHaveBeenCalledExactlyOnceWith('beach.png'));
-    expect(chosen('1 file')).toBeVisible();
   });
 
   it('shows that it is reading and takes nothing more meanwhile', async () => {
