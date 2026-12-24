@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { createWriteStream } from 'node:fs';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { ERRORS, Server, type ServerOptions } from '@tus/server';
+import { ERRORS, Server, Upload, type ServerOptions } from '@tus/server';
 import { FileStore } from '@tus/file-store';
 import { prisma } from '@/lib/db/prisma';
 import { getAuthFromCookieHeader } from '@/lib/server/auth';
@@ -20,6 +20,25 @@ type TusRequest = Parameters<NonNullable<ServerOptions['onUploadCreate']>>[0];
 // Preserve the actual cause so disk-full/permission failures remain actionable,
 // retaining the received prefix for normal TUS HEAD/resume behavior.
 class StorageAwareFileStore extends FileStore {
+  // A saved upload is removed from here, so its library file answers for it: complete. "Not found"
+  // would make a client that lost the last response send the whole file again. A deleted file does
+  // not count, so it can be added again.
+  async getUpload(id: string) {
+    try {
+      return await super.getUpload(id);
+    } catch (error) {
+      if (error !== ERRORS.FILE_NOT_FOUND && error !== ERRORS.FILE_NO_LONGER_EXISTS) throw error;
+      const media = await prisma.media.findFirst({ where: { upload_id: id, deleted_at: null } });
+      if (!media) throw error;
+      const size = Number(media.size);
+      return new Upload({
+        id,
+        size,
+        offset: size,
+        metadata: { pixb_owner: media.user_id.toString() },
+      });
+    }
+  }
   async write(readable: Parameters<FileStore['write']>[0], id: string, offset: number) {
     let received = 0,
       checked = 0;
@@ -44,6 +63,8 @@ class StorageAwareFileStore extends FileStore {
       );
       return offset + received;
     } catch (error) {
+      // Saved and removed meanwhile: a conflict makes the client ask again, and learn it is done.
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') throw ERRORS.INVALID_OFFSET;
       throw storageFailure(error) || error;
     }
   }
@@ -57,16 +78,26 @@ async function owner(req: TusRequest) {
   return auth.user;
 }
 type TusUpload = Parameters<NonNullable<ServerOptions['onUploadFinish']>>[1];
-async function finalizeUpload(req: TusRequest, upload: TusUpload) {
+/** The library file an upload became, or null while it has none. */
+export function uploadedFile(uploadId: string) {
+  return prisma.media.findUnique({ where: { upload_id: uploadId } });
+}
+async function finalizeUpload(store: FileStore, req: TusRequest, upload: TusUpload) {
   const user = await owner(req);
   if (upload.metadata?.pixb_owner !== user.id.toString())
     throw { status_code: 404, body: 'Upload not found' };
-  const existing = await prisma.media.findUnique({ where: { upload_id: upload.id } });
+  // The source has served once its file is saved. What can't be removed now is left to the
+  // stale-upload cleanup.
+  const saved = async (file: { id: bigint }) => {
+    await store.remove(upload.id).catch(() => {});
+    return { headers: { 'X-Pixb-File': file.id.toString() } };
+  };
+  const existing = await uploadedFile(upload.id);
   if (existing) {
     if (existing.user_id !== user.id) throw { status_code: 404, body: 'Upload not found' };
-    return { headers: { 'X-Pixb-File': existing.id.toString() } };
+    return saved(existing);
   }
-  // Keep the tus source until stale-upload cleanup so a lost final response can resume safely.
+  // Copied, not moved: if saving fails, the source is still there for the next attempt.
   const staging = await getTusUploadPath(`finalize-${crypto.randomUUID()}`);
   try {
     await assertStorageCapacity(await getTusStorageDir(), upload.size || 0);
@@ -87,7 +118,12 @@ async function finalizeUpload(req: TusRequest, upload: TusUpload) {
       },
     );
     if ('error' in result) throw { status_code: result.error.status, body: result.error.message };
-    return { headers: { 'X-Pixb-File': result.data.id.toString() } };
+    return await saved(result.data);
+  } catch (error) {
+    // A HEAD can finish the same upload while its last PATCH still does; one of them saved it.
+    const winner = await uploadedFile(upload.id);
+    if (winner?.user_id === user.id) return saved(winner);
+    throw error;
   } finally {
     await unlink(staging).catch(() => {});
   }
@@ -131,7 +167,7 @@ export async function getTusServer(): Promise<Server> {
         // A previous final-copy failure must not let HEAD report a completed
         // upload before its library entry exists. Retry finalization first.
         if (req.method === 'HEAD' && upload.size && upload.offset === upload.size)
-          await finalizeUpload(req, upload);
+          await finalizeUpload(store, req, upload);
       }
       if (req.method === 'PATCH') {
         const size = Number(req.headers.get('content-length') || 0);
@@ -181,7 +217,7 @@ export async function getTusServer(): Promise<Server> {
         },
       };
     },
-    onUploadFinish: finalizeUpload,
+    onUploadFinish: (req, upload) => finalizeUpload(store, req, upload),
   });
   return instance;
 }

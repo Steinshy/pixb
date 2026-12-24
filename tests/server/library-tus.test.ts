@@ -10,6 +10,7 @@ vi.mock('@/lib/server/storageStatus', async () => ({
 const state = vi.hoisted(() => ({
   options: null as ServerOptions | null,
   getUpload: vi.fn(),
+  remove: vi.fn(async () => {}),
   auth: vi.fn(),
   settings: vi.fn(),
   findCollection: vi.fn(),
@@ -30,7 +31,10 @@ vi.mock('@tus/server', async (importOriginal) => ({
 }));
 vi.mock('@tus/file-store', () => ({
   FileStore: class {
-    getUpload = state.getUpload;
+    getUpload(id: string) {
+      return state.getUpload(id);
+    }
+    remove = state.remove;
   },
 }));
 vi.mock('@/lib/db/prisma', () => ({
