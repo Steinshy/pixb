@@ -69,7 +69,7 @@ Library, Favorites and Collections keep everything easy to find.
 - **Passkeys and two-factor.** Sign in with a passkey, or add authenticator codes on top of your password.
 - **Simple administration.** Set storage quotas and a per-file size limit for your accounts.
 - **API access.** Upload, organize and share from scripts and apps with scoped API keys. See the [file API](docs/api.md).
-- **Desktop and mobile.** Light and dark themes, touch-friendly, in English and French. Spotted a clumsy translation? [Corrections are welcome](CONTRIBUTING.md).
+- **Desktop and mobile.** Light and dark themes, touch-friendly, in English, French and German. Spotted a clumsy translation? [Corrections are welcome](CONTRIBUTING.md).
 
 ## Privacy
 
