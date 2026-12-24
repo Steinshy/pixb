@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,15 +8,21 @@ import { serveAvatarFile } from '@/lib/server/avatars/serve';
 const resolveAvatarToken = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/server/avatars/token', () => ({ resolveAvatarToken }));
 
-let directory: string;
-const avatar = (name: string) => ({ avatar_data: path.join(directory, name) });
+let storage: string, directory: string;
+const avatar = (name: string) => ({ id: 1n, avatar_data: path.join(directory, name) });
 
 beforeAll(async () => {
-  directory = await mkdtemp(path.join(tmpdir(), 'pixb-avatar-'));
+  storage = await mkdtemp(path.join(tmpdir(), 'pixb-avatar-'));
+  vi.stubEnv('STORAGE_PATH', storage);
+  directory = path.join(storage, 'uploads', '1', 'profile_picture');
+  await mkdir(directory, { recursive: true });
   const files = ['me_large.webp', 'me_medium.webp', 'me_small.webp', 'photo.PNG', 'plain'];
   await Promise.all(files.map((name) => writeFile(path.join(directory, name), `bytes of ${name}`)));
 });
-afterAll(() => rm(directory, { recursive: true, force: true }));
+afterAll(async () => {
+  vi.unstubAllEnvs();
+  await rm(storage, { recursive: true, force: true });
+});
 beforeEach(() => resolveAvatarToken.mockReset());
 
 describe('serving avatars', () => {
@@ -52,11 +58,31 @@ describe('serving avatars', () => {
 
   it.each([
     ['the token is unknown', () => null],
-    ['the user has no avatar', () => ({ avatar_data: null })],
+    ['the user has no avatar', () => ({ id: 1n, avatar_data: null })],
     ['the file is gone', () => avatar('missing_large.webp')],
   ])('answers 404 when %s', async (_reason, user) => {
     resolveAvatarToken.mockResolvedValue(user());
     const response = await serveAvatarFile('token', 'small');
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe('Avatar not found');
+  });
+
+  it.each([
+    ['outside storage', () => path.join(storage, 'secrets.json')],
+    ['among the original files', () => path.join(storage, 'uploads', '1', 'media', 'private.jpg')],
+    [
+      'in another account',
+      () => path.join(storage, 'uploads', '2', 'profile_picture', 'other_large.webp'),
+    ],
+    [
+      'reached by climbing out of the folder',
+      () => `${directory}${path.sep}..${path.sep}media${path.sep}private.jpg`,
+    ],
+  ])('never sends a file %s', async (_where, target) => {
+    await mkdir(path.dirname(target()), { recursive: true });
+    await writeFile(target(), 'private');
+    resolveAvatarToken.mockResolvedValue({ id: 1n, avatar_data: target() });
+    const response = await serveAvatarFile('token');
     expect(response.status).toBe(404);
     expect(await response.text()).toBe('Avatar not found');
   });

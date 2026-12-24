@@ -4,6 +4,7 @@ import path from 'path';
 import { Readable } from 'stream';
 
 import { resolveAvatarToken } from '@/lib/server/avatars/token';
+import { getAvatarStorageDir, isInside } from '@/lib/server/storagePaths';
 
 const EXTENSION_MIME: Record<string, string> = {
   '.jpg': 'image/jpeg',
@@ -18,14 +19,14 @@ function mimeFromPath(filePath: string) {
   return EXTENSION_MIME[ext] || 'image/webp';
 }
 
+const notFound = () =>
+  new Response('Avatar not found', { status: 404, headers: { 'Content-Type': 'text/plain' } });
+
 export async function serveAvatarFile(token: string, variant?: 'small' | 'medium' | 'large') {
   const user = await resolveAvatarToken(token);
-  if (!user || !user.avatar_data) {
-    return new Response('Avatar not found', {
-      status: 404,
-      headers: { 'Content-Type': 'text/plain' },
-    });
-  }
+  if (!user?.avatar_data) return notFound();
+  // The address opens without signing in, so it only ever leads to this person's own pictures.
+  if (!isInside(await getAvatarStorageDir(user.id), user.avatar_data)) return notFound();
 
   let avatarPath = user.avatar_data;
 
@@ -55,9 +56,6 @@ export async function serveAvatarFile(token: string, variant?: 'small' | 'medium
       },
     });
   } catch {
-    return new Response('Avatar not found', {
-      status: 404,
-      headers: { 'Content-Type': 'text/plain' },
-    });
+    return notFound();
   }
 }

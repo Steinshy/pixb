@@ -57,19 +57,13 @@ describe('avatar profile routes', () => {
     prismaMock.user.update.mockResolvedValue({ id: 1n });
   });
 
-  it('updates current user picture from data urls, string urls, null, and multipart files', async () => {
+  it('updates current user picture from data urls, null, and multipart files', async () => {
     const profilePicture = await import('@/app/api/v1/user/update_profile_picture/route');
 
     const dataUrl = await profilePicture.POST(
       new Request('http://localhost/api/v1/user/update_profile_picture', {
         method: 'POST',
         body: JSON.stringify({ user: { avatar: 'data:image/png;base64,aaa' } }),
-      }),
-    );
-    const url = await profilePicture.POST(
-      new Request('http://localhost/api/v1/user/update_profile_picture', {
-        method: 'POST',
-        body: JSON.stringify({ user: { avatar: 'https://example.com/a.png' } }),
       }),
     );
     const nullAvatar = await profilePicture.POST(
@@ -88,12 +82,28 @@ describe('avatar profile routes', () => {
     );
 
     expect(dataUrl.status).toBe(200);
-    expect(url.status).toBe(200);
     expect(nullAvatar.status).toBe(200);
     expect(file.status).toBe(200);
     expect(avatarStorageMock.storeAvatarDataUrl).toHaveBeenCalled();
     expect(avatarStorageMock.storeAvatarFile).toHaveBeenCalled();
   });
+
+  it.each(['/app/config/secrets.json', 'C:\\secrets.json', 'https://example.com/a.png', 'a.png'])(
+    'refuses the address %s as a picture and keeps the current one',
+    async (avatar) => {
+      const profilePicture = await import('@/app/api/v1/user/update_profile_picture/route');
+      const response = await profilePicture.POST(
+        new Request('http://localhost/api/v1/user/update_profile_picture', {
+          method: 'POST',
+          body: JSON.stringify({ user: { avatar } }),
+        }),
+      );
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({ items: { avatar: ['is invalid'] } });
+      expect(avatarStorageMock.deleteAllUserAvatars).not.toHaveBeenCalled();
+      expect(prismaMock.user.update).not.toHaveBeenCalled();
+    },
+  );
 
   it('rejects current user avatar errors', async () => {
     const profilePicture = await import('@/app/api/v1/user/update_profile_picture/route');

@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { logger } from '@/lib/server/logger';
 import { AVATAR_MAX_BYTES, AVATAR_MIME_EXTENSION_MAP } from '@/lib/utils/avatar';
 
-import { getMediaStorageDir } from '@/lib/server/storagePaths';
+import { getAvatarStorageDir } from '@/lib/server/storagePaths';
 
 // Avatar size configurations
 const AVATAR_SIZES = {
@@ -65,8 +65,7 @@ async function buildAvatarPath(
   extension: string,
   variant: 'small' | 'medium' | 'large',
 ): Promise<string> {
-  const baseDir = await getMediaStorageDir();
-  const dir = path.join(baseDir, userId.toString(), 'profile_picture');
+  const dir = await getAvatarStorageDir(userId);
   const fileName = `${filename}_${variant}${extension}`;
   return path.join(dir, fileName);
 }
@@ -80,9 +79,7 @@ async function processAndSaveAvatar(
   baseName: string,
   extension: string,
 ): Promise<string> {
-  const baseDir = await getMediaStorageDir();
-  const dir = path.join(baseDir, userId.toString(), 'profile_picture');
-  await mkdir(dir, { recursive: true });
+  await mkdir(await getAvatarStorageDir(userId), { recursive: true });
 
   // Determine output format - convert to WebP for better compression, except GIF
   const isGif = extension === '.gif';
@@ -176,8 +173,7 @@ export async function storeAvatarDataUrl(
  */
 export async function deleteAllUserAvatars(userId: bigint): Promise<void> {
   try {
-    const baseDir = await getMediaStorageDir();
-    const avatarDir = path.join(baseDir, userId.toString(), 'profile_picture');
+    const avatarDir = await getAvatarStorageDir(userId);
 
     // Check if directory exists and delete it with all contents
     await rm(avatarDir, { recursive: true, force: true });

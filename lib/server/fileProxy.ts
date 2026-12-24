@@ -1,6 +1,5 @@
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import path from 'node:path';
 import { Readable } from 'node:stream';
 import { prisma } from '@/lib/db/prisma';
 import { authorizeMediaRequestAccess } from '@/lib/server/medias/accessKey';
@@ -10,7 +9,7 @@ import {
   ensureMediaPreview,
 } from '@/lib/server/medias/storage';
 import { findPlaybackCopy } from '@/lib/server/medias/playback';
-import { getMediaStorageDir } from '@/lib/server/storagePaths';
+import { getMediaStorageDir, isInside } from '@/lib/server/storagePaths';
 import { mediaUidFromPath } from '@/lib/server/medias/urls';
 import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
 
@@ -20,15 +19,7 @@ import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
 export type FileVariant = 'original' | 'thumb' | 'cover' | 'preview';
 /** A stored file's path, refused when it leads outside the media folder. */
 export async function mediaFilePath(file: string): Promise<string> {
-  const base = path.resolve(await getMediaStorageDir());
-  const relative = path.relative(base, path.resolve(file));
-  if (
-    !relative ||
-    relative === '..' ||
-    relative.startsWith(`..${path.sep}`) ||
-    path.isAbsolute(relative)
-  )
-    throw new Error('Invalid file path');
+  if (!isInside(await getMediaStorageDir(), file)) throw new Error('Invalid file path');
   return file;
 }
 function disposition(type: 'inline' | 'attachment', filename: string): string {

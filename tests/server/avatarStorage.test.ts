@@ -19,7 +19,7 @@ const sharpMock = vi.hoisted(() => {
 vi.mock('fs/promises', () => fsMock);
 vi.mock('sharp', () => sharpMock);
 vi.mock('@/lib/server/storagePaths', () => ({
-  getMediaStorageDir: vi.fn(async () => '/test/storage'),
+  getAvatarStorageDir: async (userId: bigint) => `/test/storage/${userId}/profile_picture`,
 }));
 
 describe('avatar storage', () => {

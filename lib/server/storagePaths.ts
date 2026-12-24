@@ -10,6 +10,22 @@ export async function getMediaStorageDir(): Promise<string> {
   return path.join(getStorageRoot(), 'uploads');
 }
 
+/** Where one person's profile picture is kept. */
+export async function getAvatarStorageDir(userId: bigint | number | string): Promise<string> {
+  return path.join(await getMediaStorageDir(), userId.toString(), 'profile_picture');
+}
+
+/** Whether a path leads to something inside a folder: not the folder itself, nor out of it. */
+export function isInside(directory: string, candidate: string): boolean {
+  const relative = path.relative(path.resolve(directory), path.resolve(candidate));
+  return (
+    Boolean(relative) &&
+    relative !== '..' &&
+    !relative.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relative)
+  );
+}
+
 export async function getTusStorageDir(): Promise<string> {
   return path.join(getStorageRoot(), 'tus-uploads');
 }

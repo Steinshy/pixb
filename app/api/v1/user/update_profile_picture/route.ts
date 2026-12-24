@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/db/prisma';
 import { getAuthFromRequest } from '@/lib/server/auth';
+import { validationError } from '@/lib/server/api';
 import { getAppUrl } from '@/lib/server/appUrl';
 import { serializeUser } from '@/lib/server/serializers/user';
 import {
@@ -65,9 +66,9 @@ export const POST = withAppRouteLogger(async (request: Request) => {
         await deleteAllUserAvatars(auth.user.id);
         const stored = await storeAvatarDataUrl(avatar, auth.user.id);
         avatarData = stored.path;
-      } else if (typeof avatar === 'string' && /^(\/|https?:\/\/)/.test(avatar)) {
-        await deleteAllUserAvatars(auth.user.id);
-        avatarData = avatar;
+      } else if (typeof avatar === 'string' && avatar) {
+        // Only a picture itself: a path or an address would be stored as the file to serve.
+        return validationError({ avatar: ['is invalid'] });
       } else {
         await deleteAllUserAvatars(auth.user.id);
         avatarData = null;
