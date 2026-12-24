@@ -94,6 +94,7 @@ describe('auth helpers', () => {
     expect(readCookieValue('pixb_session=token=with=equals', 'pixb_session')).toBe(
       'token=with=equals',
     );
+    expect(readCookieValue('pixb_session=old; a=1; pixb_session=new', 'pixb_session')).toBe('new');
     expect(readCookieValue(null, 'pixb_session')).toBeNull();
   });
 

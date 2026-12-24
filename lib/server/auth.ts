@@ -170,14 +170,14 @@ export async function generateUniqueSessionToken(maxAttempts = 5): Promise<strin
 
 export function readCookieValue(cookieHeader: string | null, name: string): string | null {
   if (!cookieHeader) return null;
-  const parts = cookieHeader.split(';');
-  for (const part of parts) {
+  // The last one, like Next's own reader: browsers send the newest last, and a cookie set for the
+  // whole domain by an older version can still be there.
+  let value: string | null = null;
+  for (const part of cookieHeader.split(';')) {
     const [rawName, ...rest] = part.trim().split('=');
-    if (rawName === name) {
-      return rest.join('=') || null;
-    }
+    if (rawName === name) value = rest.join('=') || null;
   }
-  return null;
+  return value;
 }
 
 export async function getAuthFromSessionToken(jwtToken: string | null): Promise<AuthResult | null> {

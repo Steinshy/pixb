@@ -28,7 +28,7 @@ describe('Login/Logout Cookie Consistency', () => {
     vi.mocked(cookies).mockResolvedValue(mockCookies as unknown as CookieStore);
   });
 
-  it('should set cookie with correct domain for public domains', async () => {
+  it('should set cookie without a domain for public addresses', async () => {
     const mockHeaders = new Headers({
       'x-forwarded-host': 'test.example.com',
       'x-forwarded-proto': 'https',
@@ -46,7 +46,7 @@ describe('Login/Logout Cookie Consistency', () => {
       path: '/',
       sameSite: 'lax',
       secure: true,
-      domain: '.test.example.com',
+      domain: undefined,
       maxAge: expect.any(Number),
     });
   });
@@ -73,7 +73,7 @@ describe('Login/Logout Cookie Consistency', () => {
     });
   });
 
-  it('should clear cookie with correct domain for public domains', async () => {
+  it('should clear cookie without a domain for public addresses', async () => {
     const mockHeaders = new Headers({
       'x-forwarded-host': 'test.example.com',
       'x-forwarded-proto': 'https',
@@ -90,7 +90,7 @@ describe('Login/Logout Cookie Consistency', () => {
       path: '/',
       sameSite: 'lax',
       secure: true,
-      domain: '.test.example.com',
+      domain: undefined,
       maxAge: -1,
     });
   });
@@ -116,7 +116,7 @@ describe('Login/Logout Cookie Consistency', () => {
     });
   });
 
-  it('should use same domain logic for set and clear (consistency test)', async () => {
+  it('should use the same attributes for set and clear (consistency test)', async () => {
     const mockHeaders = new Headers({
       'x-forwarded-host': 'pixb.example.com',
       'x-forwarded-proto': 'https',
@@ -143,7 +143,7 @@ describe('Login/Logout Cookie Consistency', () => {
     // CRITICAL: Domain and secure flag must match
     expect(clearDomain).toBe(setDomain);
     expect(clearSecure).toBe(setSecure);
-    expect(clearDomain).toBe('.pixb.example.com');
+    expect(clearDomain).toBeUndefined();
     expect(clearSecure).toBe(true);
   });
 
@@ -166,7 +166,7 @@ describe('Login/Logout Cookie Consistency', () => {
       path: '/',
       sameSite: 'lax',
       secure: true,
-      domain: '.pixb.mydomain.com',
+      domain: undefined,
       maxAge: expect.any(Number),
     });
   });
@@ -191,7 +191,7 @@ describe('Login/Logout Cookie Consistency', () => {
       path: '/',
       sameSite: 'lax',
       secure: true,
-      domain: '.pixb.example.com',
+      domain: undefined,
       maxAge: expect.any(Number),
     });
   });

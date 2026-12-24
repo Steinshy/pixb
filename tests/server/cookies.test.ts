@@ -31,7 +31,12 @@ it('uses secure cookies through an HTTPS proxy even when the backend connection 
     },
   });
   await setPixbSessionCookie('session', new Date(Date.now() + 60000), request);
-  expect(state.set).toHaveBeenCalledWith(
-    expect.objectContaining({ secure: true, domain: '.photos.example.test' }),
-  );
+  expect(state.set).toHaveBeenCalledWith(expect.objectContaining({ secure: true }));
+});
+it('keeps the session on the exact address, never its subdomains', async () => {
+  const request = new Request('https://example.test/api/v1/sessions');
+  await setPixbSessionCookie('session', new Date(Date.now() + 60000), request);
+  await clearPixbSessionCookie(request);
+  expect(state.set).toHaveBeenCalledTimes(2);
+  for (const [cookie] of state.set.mock.calls) expect(cookie.domain).toBeUndefined();
 });
