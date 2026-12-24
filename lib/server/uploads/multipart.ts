@@ -1,3 +1,4 @@
+import { isUtf8 } from 'buffer';
 import crypto from 'crypto';
 import path from 'path';
 import { createWriteStream } from 'fs';
@@ -39,12 +40,25 @@ function getBoundary(contentType: string): string | null {
 
 function parseHeaderBlock(block: Buffer): Map<string, string> {
   const headers = new Map<string, string>();
-  for (const line of block.toString('latin1').split('\r\n')) {
+  // Names are sent as UTF-8; the rare old client that sends another alphabet still gets through.
+  const text = isUtf8(block) ? block.toString('utf8') : block.toString('latin1');
+  for (const line of text.split('\r\n')) {
     const index = line.indexOf(':');
     if (index <= 0) continue;
     headers.set(line.slice(0, index).trim().toLowerCase(), line.slice(index + 1).trim());
   }
   return headers;
+}
+
+/** The `filename*` form, such as UTF-8''%C3%A9t%C3%A9.jpg; anything else is kept as it is. */
+function decodeExtendedName(value: string | undefined): string | undefined {
+  const encoded = /^utf-8'[^']*'(.+)$/i.exec(value ?? '')?.[1];
+  if (!encoded) return value;
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return value;
+  }
 }
 
 function parseContentDisposition(value: string | undefined): {
@@ -53,16 +67,18 @@ function parseContentDisposition(value: string | undefined): {
 } {
   if (!value) return { name: null, filename: null };
   const params = new Map<string, string>();
-  for (const part of value.split(';').slice(1)) {
-    const index = part.indexOf('=');
-    if (index <= 0) continue;
-    const key = part.slice(0, index).trim().toLowerCase();
-    const rawValue = part.slice(index + 1).trim();
-    params.set(key, rawValue.replace(/^"|"$/g, ''));
-  }
+  // A quoted value can hold a semicolon, and a quote or backslash behind a backslash.
+  for (const [, key, quoted, plain] of value.matchAll(
+    /;\s*([^\s=;]+)\s*=\s*(?:"((?:[^"\\]|\\["\\]|\\(?!["\\]))*)"|([^;]*))/g,
+  ))
+    params.set(
+      key.toLowerCase(),
+      quoted?.replace(/\\(["\\])/g, '$1') ?? plain.trim().replace(/^"|"$/g, ''),
+    );
   return {
     name: params.get('name') || null,
-    filename: params.get('filename') || params.get('filename*') || null,
+    // Both can be sent; the encoded one is the exact name.
+    filename: decodeExtendedName(params.get('filename*')) || params.get('filename') || null,
   };
 }
 

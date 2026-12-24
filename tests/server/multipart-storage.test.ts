@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { Writable } from 'node:stream';
 import { beforeEach, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
@@ -68,6 +69,51 @@ it('preserves an asynchronous open error that occurs before the first write', as
     return stream;
   });
   await expect(parseMultipartUpload(request())).rejects.toMatchObject({ code: 'EACCES' });
+});
+
+it.each([
+  ['accents', 'filename="été à Paris.jpg"', 'été à Paris.jpg'],
+  ['another alphabet and an emoji', 'filename="写真 🌅.png"', '写真 🌅.png'],
+  ['a semicolon', 'filename="a;b.jpg"', 'a;b.jpg'],
+  ['an equals sign', 'filename="x=1; name=2.jpg"', 'x=1; name=2.jpg'],
+  ['an escaped quote', 'filename="say \\"hi\\".jpg"', 'say "hi".jpg'],
+  ['no quotes', 'filename=plain.jpg', 'plain.jpg'],
+  ['a backslash at its end', 'filename="odd\\"', path.basename('odd\\')],
+  ['the encoded form', "filename*=UTF-8''%C3%A9t%C3%A9.jpg", 'été.jpg'],
+  ['both forms', 'filename="ete.jpg"; filename*=utf-8\'fr\'%C3%A9t%C3%A9.jpg', 'été.jpg'],
+  ['a broken encoded form', "filename*=UTF-8''%E9.jpg", "UTF-8''%E9.jpg"],
+])('keeps a file name with %s', async (_label, disposition, expected) => {
+  const result = await parseMultipartUpload(
+    rawRequest(
+      `--test-boundary\r\nContent-Disposition: form-data; name="file"; ${disposition}\r\nContent-Type: image/jpeg\r\n\r\nbytes\r\n--test-boundary--\r\n`,
+    ),
+  );
+  expect(result.file?.filename).toBe(expected);
+});
+
+it('reads a hostile name without stalling', async () => {
+  const started = performance.now();
+  await parseMultipartUpload(
+    rawRequest(
+      `--test-boundary\r\nContent-Disposition: form-data; name="file"; filename="${'\\'.repeat(20_001)}\r\n\r\nbytes\r\n--test-boundary--\r\n`,
+    ),
+  );
+  expect(performance.now() - started).toBeLessThan(1000);
+});
+
+it('still reads a name sent in an older encoding', async () => {
+  const body = Buffer.from(
+    '--test-boundary\r\nContent-Disposition: form-data; name="file"; filename="\xe9t\xe9.jpg"\r\n\r\nbytes\r\n--test-boundary--\r\n',
+    'latin1',
+  );
+  const result = await parseMultipartUpload(
+    new Request('http://local/uploads', {
+      method: 'POST',
+      headers: { 'content-type': 'multipart/form-data; boundary=test-boundary' },
+      body,
+    }),
+  );
+  expect(result.file?.filename).toBe('été.jpg');
 });
 
 function rawRequest(
