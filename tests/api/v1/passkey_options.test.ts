@@ -35,6 +35,21 @@ describe('POST /api/v1/sessions/passkey-options', () => {
     expect(prismaMock.passkeyCredential.findMany).not.toHaveBeenCalled();
   });
 
+  it('stops storing challenges for an address that keeps asking, and only for that one', async () => {
+    const { POST } = await import('@/app/api/v1/sessions/passkey-options/route');
+    const ask = (address: string) =>
+      POST(
+        new Request('http://localhost/api/v1/sessions/passkey-options', {
+          method: 'POST',
+          headers: { 'x-forwarded-for': address },
+        }),
+      );
+    for (let visit = 0; visit < 60; visit++) expect((await ask('203.0.113.7')).status).toBe(200);
+    expect((await ask('203.0.113.7')).status).toBe(429);
+    expect(prismaMock.authChallenge.create).toHaveBeenCalledTimes(60);
+    expect((await ask('203.0.113.8')).status).toBe(200);
+  });
+
   it('stores the challenge it hands out', async () => {
     const { POST } = await import('@/app/api/v1/sessions/passkey-options/route');
 
