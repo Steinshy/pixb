@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createTranslator } from 'next-intl';
 import en from '@/messages/en.json';
 import fr from '@/messages/fr.json';
-import { locales } from '@/i18n/config';
+import { locales, type Locale } from '@/i18n/config';
 
 function keys(value: Record<string, unknown>, prefix = ''): string[] {
   return Object.entries(value).flatMap(([key, child]) =>
@@ -17,10 +17,51 @@ it.each(locales)('translates every text into %s', async (locale) => {
   expect(keys(messages).sort()).toEqual(keys(en).sort());
 });
 
-describe.each([
-  ['en', en, 'file', 'files'],
-  ['fr', fr, 'fichier', 'fichiers'],
-] as const)('%s interface copy', (locale, messages, singular, plural) => {
+/** The names of the values and tags a text uses, without the words inside its plural forms. */
+function slots(text: string): string[] {
+  const values = text.matchAll(/(?<!(?:one|other|=\d) )\{(\w+)[},]/g);
+  const tags = text.matchAll(/<(\w+)>/g);
+  return [...new Set([...values, ...tags].map((match) => match[1]))].sort();
+}
+
+it.each(locales)('fills in every text of %s without an error', async (locale) => {
+  const messages = (await import(`../../messages/${locale}.json`)).default;
+  const t = createTranslator({
+    locale,
+    messages,
+    onError: (error) => {
+      throw error;
+    },
+  });
+  const english = createTranslator({ locale: 'en', messages: en });
+  for (const key of keys(en) as Parameters<typeof english.raw>[0][]) {
+    const names = slots(english.raw(key));
+    expect({ key, slots: slots(t.raw(key)) }).toEqual({ key, slots: names });
+    for (const count of [0, 1, 2]) {
+      const values = Object.fromEntries(
+        names.map((name) => [
+          name,
+          name === 'count'
+            ? count
+            : english.raw(key).includes(`<${name}>`)
+              ? (chunks: string) => chunks
+              : `[${name}]`,
+        ]),
+      );
+      const text = t.markup(key, values as never);
+      for (const name of names)
+        if (typeof values[name] === 'string') expect(text).toContain(`[${name}]`);
+    }
+  }
+});
+
+const copy: Record<Locale, { messages: typeof en; file: string; files: string; links: string }> = {
+  en: { messages: en, file: 'file', files: 'files', links: 'Share links' },
+  fr: { messages: fr, file: 'fichier', files: 'fichiers', links: 'liens de partage' },
+};
+
+describe.each(locales)('%s interface copy', (locale) => {
+  const { messages, file: singular, files: plural, links } = copy[locale];
   const t = createTranslator({
     locale,
     messages,
@@ -47,7 +88,7 @@ describe.each([
     expect(t('deleteFiles', { count: 1 })).not.toBe(t('deleteFiles', { count: 2 }));
     expect(t('removed', { count: 2 })).toContain(`2 ${plural}`);
     const warning = t('deleteWarning', { count: 2, days: 30 });
-    expect(warning).toMatch(/share links|liens de partage/i);
+    expect(warning).toContain(links);
     expect(warning).toContain(t('recentlyDeleted'));
     expect(warning).toContain('30');
   });

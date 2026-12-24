@@ -34,6 +34,6 @@ it('falls back to the browser language without a saved preference', async () => 
 
 it('uses English when neither the preference nor the browser match', async () => {
   request.cookie = 'xx';
-  request.language = 'de-DE';
+  request.language = 'ja-JP';
   expect(await loadConfig()).toEqual({ locale: 'en', messages: en });
 });

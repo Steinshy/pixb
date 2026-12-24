@@ -17,7 +17,7 @@ the API and the files, and one container runs PostgreSQL.
 | Server actions           | `lib/actions/`                                                                                                                                                          |
 | JSON shapes              | `lib/server/serializers/`                                                                                                                                               |
 | Database schema          | `prisma/schema.prisma` and `prisma/migrations/`                                                                                                                         |
-| Translations             | `messages/en.json`, `messages/fr.json`, with locale handling in `i18n/`                                                                                                 |
+| Translations             | `messages/`, one file per language, with the list and locale handling in `i18n/`                                                                                        |
 | Styles and motion tokens | `styles/`                                                                                                                                                               |
 | Container startup        | `Dockerfile`, `docker/`                                                                                                                                                 |
 | Tests                    | `tests/`, mirroring the source folders                                                                                                                                  |

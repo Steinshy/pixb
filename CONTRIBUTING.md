@@ -42,7 +42,7 @@ where the code lives and the nearest quick check; run the full checks before ope
 | File API, sharing and file delivery         | `app/api/v1/`, `app/raw/`, `app/dl/`, `app/thumb/`, `app/preview/`      | `npx vitest run tests/api tests/routes`                             |
 | Accounts, sign-in, passkeys and API keys    | `lib/server/auth.ts`, `lib/server/webauthn.ts`, `lib/actions/`          | `npx vitest run tests/auth tests/actions`                           |
 | Uploads, storage, previews and housekeeping | `lib/server/medias/`, `lib/server/tus*.ts`, `lib/server/maintenance.ts` | `npx vitest run tests/server`                                       |
-| Translations                                | `messages/en.json`, `messages/fr.json`                                  | `npx vitest run tests/i18n`                                         |
+| Translations                                | `messages/`, one file per language; the list is in `i18n/config.ts`     | `npx vitest run tests/i18n`                                         |
 | Database schema                             | `prisma/` (add a new migration)                                         | `npm run db:check`                                                  |
 | Container images, startup and backups       | `Dockerfile`, `docker/`, `scripts/`                                     | The [container checks](#container-checks)                           |
 

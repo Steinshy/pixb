@@ -621,7 +621,7 @@ describe('settings and user preference APIs', () => {
     );
   });
 
-  it.each(['xx', 'de', 'es', 'it'])(
+  it.each(['xx', 'ja', 'fr-FR', 'sv'])(
     'rejects locale %s and invalid theme updates',
     async (unsupportedLocale) => {
       const locale = await import('@/app/api/v1/user/update_locale/route');

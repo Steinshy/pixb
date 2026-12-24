@@ -3,6 +3,7 @@ import React from 'react';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import { localeNames } from '@/i18n/config';
 import { ThemeToggle } from '@/components/shelf/AppearanceControls';
 import { LanguageMenu } from '@/components/shelf/LanguageControls';
 import { AccountPreferences } from '@/components/shelf/Preferences';
@@ -88,10 +89,7 @@ describe('appearance preferences', () => {
       // Each language is written, and read aloud, in itself.
       expect(
         screen.getAllByRole('menuitemradio').map((item) => [item.lang, item.textContent]),
-      ).toEqual([
-        ['en', 'English'],
-        ['fr', 'Français'],
-      ]);
+      ).toEqual(Object.entries(localeNames));
       expect(screen.getByRole('menuitemradio', { name: current })).toBeChecked();
       await act(async () => fireEvent.click(screen.getByRole('menuitemradio', { name: choice })));
       expect(document.cookie).toContain(`NEXT_LOCALE=${next}`);
