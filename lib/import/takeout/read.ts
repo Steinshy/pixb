@@ -46,6 +46,15 @@ const parent = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0
 const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
+/** An album's name as a collection can have it: no slashes or control characters, and not too long. */
+const collectionName = (title: string) =>
+  title
+    .replace(/[/\\]/g, '-')
+    .replace(/\p{Cc}+/gu, ' ')
+    .trim()
+    .slice(0, COLLECTION_NAME_MAX_LENGTH)
+    .trim();
+
 async function readJson(item: ZipItem): Promise<Record<string, unknown> | null> {
   if (item.size > JSON_MAX_BYTES) return null;
   const content = await (await item.open()).text();
@@ -97,7 +106,7 @@ async function readFolders(items: ZipItem[], onProgress: (done: number, total: n
       // Told by its content: the name of this file is translated.
       else if (json && 'title' in json && ('date' in json || 'access' in json))
         folder(parent(path)).album = {
-          name: (text(json.title) || basename(parent(path))).slice(0, COLLECTION_NAME_MAX_LENGTH),
+          name: collectionName(text(json.title)) || collectionName(basename(parent(path))),
           description:
             text(json.description).slice(0, COLLECTION_DESCRIPTION_MAX_LENGTH) || undefined,
         };

@@ -270,6 +270,18 @@ describe('reading a Takeout export', () => {
     expect(albums).toEqual([{ name: 'Rome', description: 'x'.repeat(500), count: 1 }]);
   });
 
+  it('names an album as a collection can be named', async () => {
+    const { albums } = await readTakeout([
+      await makeZip({
+        [`${YEAR}/a.jpg`]: 'a',
+        [`${YEAR}/a.jpg.json`]: details('a.jpg'),
+        [`${ROME}/a.jpg`]: 'a',
+        [`${ROME}/metadata.json`]: album(` 2019/2020\\Rome\n${'x'.repeat(84)} and more`),
+      }),
+    ]);
+    expect(albums.map(({ name }) => name)).toEqual([`2019-2020-Rome ${'x'.repeat(84)}`]);
+  });
+
   it('finds nothing in a ZIP without Google Photos', async () => {
     const plan = await readTakeout([await makeZip({ 'holiday/a.jpg': 'a' })]);
     expect(plan).toMatchObject({ items: [], albums: [], otherProducts: 1 });
