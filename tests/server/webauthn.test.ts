@@ -92,6 +92,7 @@ describe('webauthn', () => {
           userName: 'alice',
           attestationType: 'none',
           excludeCredentials: [{ id: 'cred-1' }],
+          authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
         }),
       );
     });
@@ -120,7 +121,7 @@ describe('webauthn', () => {
         expect.objectContaining({
           rpID: 'example.com',
           allowCredentials: [],
-          userVerification: 'preferred',
+          userVerification: 'required',
         }),
       );
     });

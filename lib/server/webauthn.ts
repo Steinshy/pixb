@@ -5,6 +5,11 @@ import {
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
 import { requestOrigin } from '@/lib/server/publicUrl';
+// A passkey replaces the password and the code, so the device must check it is really its owner
+// (PIN, fingerprint, face). Asked for up front: a security key without a PIN then offers to set one,
+// where 'preferred' let it through only for the server to refuse it.
+const USER_VERIFICATION = 'required';
+
 // Types inferred from @simplewebauthn/server (not directly exported)
 type RegistrationResponseJSON = Parameters<typeof verifyRegistrationResponse>[0]['response'];
 type AuthenticationResponseJSON = Parameters<typeof verifyAuthenticationResponse>[0]['response'];
@@ -61,7 +66,7 @@ export async function generatePasskeyRegistrationOptions(opts: {
     })),
     authenticatorSelection: {
       residentKey: 'preferred',
-      userVerification: 'preferred',
+      userVerification: USER_VERIFICATION,
     },
   });
 }
@@ -86,7 +91,7 @@ export async function generatePasskeyAuthenticationOptions(opts: { rpId: string 
   return generateAuthenticationOptions({
     rpID: opts.rpId,
     allowCredentials: [],
-    userVerification: 'preferred',
+    userVerification: USER_VERIFICATION,
   });
 }
 
