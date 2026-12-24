@@ -2,7 +2,7 @@ import type { Import, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { decrypt } from '@/lib/server/encryption';
 import { connectImmich, ImmichError } from '@/lib/server/imports/immich';
-import { ImportStopped, resumeProgress, type ImportFailure } from '@/lib/server/imports/progress';
+import { ImportStopped, resumeProgress } from '@/lib/server/imports/progress';
 import { runImport } from '@/lib/server/imports/run';
 import { getInstanceSettings, invalidateSettingsCache } from '@/lib/server/instance';
 import {
@@ -16,6 +16,7 @@ import {
 } from '@/lib/server/lease';
 import { logger } from '@/lib/server/logger';
 import { storageFailure } from '@/lib/server/storageStatus';
+import type { ImportFailure } from '@/types/import';
 
 // Imports the server carries out by itself, one at a time for everyone, so a big one never takes
 // the network or the disk for itself. The `imports` row says how far it got; it survives restarts.

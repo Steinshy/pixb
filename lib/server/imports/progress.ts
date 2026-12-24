@@ -1,14 +1,6 @@
 import type { Import } from '@prisma/client';
+import type { ImportFailure, ImportProblem } from '@/types/import';
 
-export type ImportFailure =
-  | 'keyRefused'
-  | 'permissionMissing'
-  | 'unreachable'
-  | 'unsupportedVersion'
-  | 'addressChanged'
-  | 'quotaExceeded'
-  | 'storageFull'
-  | 'interrupted';
 /** Ends the import for good: trying again by itself wouldn't help. */
 export class ImportStopped extends Error {
   constructor(readonly code: ImportFailure) {
@@ -17,10 +9,6 @@ export class ImportStopped extends Error {
   }
 }
 
-export type ImportProblem = {
-  name: string;
-  reason: 'unavailable' | 'tooLarge' | 'refused' | 'albumIncomplete';
-};
 const PROBLEMS_KEPT = 100;
 
 type Counts = Pick<Import, 'total' | 'added' | 'existing' | 'left_out' | 'failed'>;

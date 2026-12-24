@@ -7,7 +7,7 @@ import { COLLECTION_DESCRIPTION_MAX_LENGTH } from '@/lib/config/library';
 import { prisma } from '@/lib/db/prisma';
 import { collectionName } from '@/lib/import/collectionName';
 import { ImmichError, type Album, type Asset, type Immich } from '@/lib/server/imports/immich';
-import { ImportStopped, type ImportProblem, type Progress } from '@/lib/server/imports/progress';
+import { ImportStopped, type Progress } from '@/lib/server/imports/progress';
 import { getInstanceSettings } from '@/lib/server/instance';
 import { collectionMembership, LibraryError } from '@/lib/server/library';
 import { readContentHash } from '@/lib/server/medias/contentHash';
@@ -16,6 +16,7 @@ import { BYTES_IN_GB_NUM } from '@/lib/server/medias/quota';
 import { getTusStorageDir } from '@/lib/server/storagePaths';
 import { assertStorageCapacity } from '@/lib/server/storageStatus';
 import { requestBatches } from '@/lib/utils/batches';
+import type { ImportProblem } from '@/types/import';
 
 const PASSES = 3;
 const VISIBILITIES = ['timeline', 'archive'] as const;

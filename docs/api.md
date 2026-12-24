@@ -121,6 +121,10 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `DELETE` | `/user`                     | session | Delete your own account and everything in it; not for administrators                  |
 | `GET`    | `/settings/smtp`            | admin   | SMTP settings; never includes the password                                            |
 | `PUT`    | `/settings/smtp`            | admin   | Save SMTP settings                                                                    |
+| `GET`    | `/imports`                  | session | The address people can import from, and your import                                   |
+| `POST`   | `/imports/check`            | session | Try an Immich key; stores nothing                                                     |
+| `POST`   | `/imports`                  | session | Start importing from Immich; returns 201 {import}                                     |
+| `DELETE` | `/imports`                  | session | Cancel your running import, or clear the result of a finished one                     |
 | `POST`   | `/setup`                    | none    | Create the first administrator (only before one exists); sets the session cookie      |
 | `POST`   | `/sessions`                 | none    | Sign in; sets the session cookie                                                      |
 | `GET`    | `/health`                   | none    | Reports whether the app can reach its database                                        |
@@ -540,6 +544,50 @@ The password is never returned.
 | `secure` | boolean | TLS from the first byte (port 465)   |
 
 It answers `{"message":"SMTP settings saved."}`.
+
+### Import from Immich
+
+A one-time import that the server carries out by itself, one per person at a time. An administrator sets the Immich address first (`settings.immichUrl`).
+
+| Endpoint                | What it does                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET` `/imports`        | Returns `{immichUrl, import}`. `import` is your running or last one, or `null`.                               |
+| `POST` `/imports/check` | Returns what a key gives access to: `{version, albums, bytesUsed}`. `bytesUsed` can be `null`.                |
+| `POST` `/imports`       | Starts one and returns `{import}` with HTTP 201, or HTTP 409 `importRunning`. The key is erased when it ends. |
+| `DELETE` `/imports`     | Cancels a running import, or clears a finished one. Files already added stay. Returns the same as `GET`.      |
+
+Both `POST` requests take the source and a key, and allow 10 tries per person every 15 minutes:
+
+```json
+{ "source": "immich", "key": "YOUR_IMMICH_KEY" }
+```
+
+The key needs `asset.read`, `asset.download`, `album.read` and `user.read`. A key or server that can't be used gives HTTP 422 with `keyRefused`, `permissionMissing` (its name is in `items.permission`), `unsupportedVersion` (2 to 4 work) or `unreachable`.
+
+`import`:
+
+```json
+{
+  "source": "immich",
+  "state": "running",
+  "phase": "files",
+  "counts": { "total": 9812, "added": 3204, "existing": 22, "leftOut": 4, "failed": 1 },
+  "problems": [{ "name": "IMG_2210.mov", "reason": "tooLarge" }],
+  "error": null,
+  "missingBytes": 0,
+  "unsettled": false,
+  "startedAt": "2026-12-24T10:00:00.000Z"
+}
+```
+
+| Field          | Values                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| `state`        | `running`, `done`, `failed` or `cancelled`                                                                      |
+| `phase`        | `counting`, `files` or `albums`                                                                                 |
+| `problems`     | The first 100 files, then albums, each with a reason: `unavailable`, `tooLarge`, `refused` or `albumIncomplete` |
+| `error`        | Why it failed: a code above, `addressChanged`, `quotaExceeded`, `storageFull` or `interrupted`                  |
+| `missingBytes` | How much room was lacking after `quotaExceeded`                                                                 |
+| `unsettled`    | `true` when Immich kept changing until the end, so some files may be missing                                    |
 
 ## API keys
 
