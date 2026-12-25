@@ -85,7 +85,7 @@ async function finish(
           is_shared: options.isShared ?? false,
           is_favorite: options.isFavorite ?? false,
           upload_id: options.uploadId,
-          source_key: options.sourceKey,
+          source_keys: options.sourceKey ? [options.sourceKey] : [],
           created_at: uploadedAt,
           captured_at: capturedAt,
           width: pictureSize?.width,

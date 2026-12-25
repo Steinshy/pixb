@@ -15,8 +15,18 @@ const db = vi.hoisted(() => {
       if (key === 'OR') return (wanted as Row[]).some((part) => matches(row, part));
       const value = row[key];
       if (!wanted || typeof wanted !== 'object' || wanted instanceof Date) return value === wanted;
-      const { in: any, lte, lt, gte } = wanted as Record<string, unknown> & { in?: unknown[] };
+      const {
+        in: any,
+        hasSome,
+        lte,
+        lt,
+        gte,
+      } = wanted as Record<string, unknown> & {
+        in?: unknown[];
+        hasSome?: unknown[];
+      };
       if (any) return any.includes(value);
+      if (hasSome) return hasSome.some((item) => (value as unknown[]).includes(item));
       if (value === null || value === undefined) return false;
       return (
         (lte === undefined || value <= lte!) &&
@@ -34,8 +44,10 @@ const db = vi.hoisted(() => {
       const found = rows.filter((item) => matches(item, where));
       for (const row of found)
         for (const [key, value] of Object.entries(data)) {
-          const step = (value as { increment?: number } | null)?.increment;
-          row[key] = step ? (row[key] as number) + step : structuredClone(value);
+          const { increment, push } = (value ?? {}) as { increment?: number; push?: unknown };
+          if (increment) row[key] = (row[key] as number) + increment;
+          else if (typeof push === 'string') row[key] = [...(row[key] as string[]), push];
+          else row[key] = structuredClone(value);
         }
       for (const row of found)
         if (row.state && row.state !== 'running' && (row.secret !== null || row.lease_id !== null))
@@ -44,10 +56,12 @@ const db = vi.hoisted(() => {
     },
   });
   const user = { id: 1n, quota: 0, cached_quota_used: 0n };
+  const owner = vi.fn(async () => ({ ...user }));
   return {
     tables,
     members,
     user,
+    owner,
     settings: { immichUrl: '', maxUploadSize: 0 },
     client: {
       import: table(tables.import),
@@ -64,7 +78,7 @@ const db = vi.hoisted(() => {
           return row;
         },
       },
-      user: { findUniqueOrThrow: async () => ({ ...user }) },
+      user: { findUniqueOrThrow: owner },
     },
   };
 });
@@ -98,15 +112,17 @@ vi.mock('@/lib/server/medias/create', () => ({ createMediaFromPath: create }));
 import { encrypt } from '@/lib/server/encryption';
 import { dropImport, startImports, stopImports, wakeImports } from '@/lib/server/imports/worker';
 import { LibraryError } from '@/lib/server/library';
+import { logger } from '@/lib/server/logger';
 import { StorageError } from '@/lib/server/storageStatus';
 
+const { owner } = db;
 let server: FakeImmich;
 const row = () => db.tables.import[0];
-const keys = () => db.tables.media.map(({ source_key }) => source_key);
+const keys = () => db.tables.media.flatMap(({ source_keys }) => source_keys);
 const inAlbum = (name: string) => {
   const collection = db.tables.collection.find((item) => item.name === name);
   return [...(db.members.get(collection?.id as bigint) ?? [])].map(
-    (id) => db.tables.media.find((media) => media.id === id)!.source_key,
+    (id) => (db.tables.media.find((media) => media.id === id)!.source_keys as string[])[0],
   );
 };
 
@@ -130,7 +146,7 @@ async function store(
     mime_type: mime,
     size: BigInt(content.length),
     content_hash: options.contentHash,
-    source_key: options.sourceKey,
+    source_keys: [options.sourceKey],
     captured_at: options.serviceDate,
     is_favorite: options.isFavorite,
     created_at: new Date(),
@@ -190,6 +206,7 @@ beforeEach(async () => {
   Object.assign(db.user, { quota: 0, cached_quota_used: 0n });
   Object.assign(db.settings, { immichUrl: server.address, maxUploadSize: 0 });
   create.mockReset().mockImplementation(store);
+  owner.mockReset().mockImplementation(async () => ({ ...db.user }));
   capacity.mockReset().mockResolvedValue();
   membership.mockReset().mockImplementation(async (_user, id: bigint, ids: string[]) => {
     const set = db.members.get(id) ?? new Set();
@@ -247,9 +264,9 @@ describe('importing from Immich', () => {
     expect(row().finished_at).toBeInstanceOf(Date);
     const taken = new Date('2020-05-01T10:00:00Z');
     expect(db.tables.media).toMatchObject([
-      { source_key: 'immich:a', filename: 'a.jpg', is_favorite: true, captured_at: taken },
-      { source_key: 'immich:clip', filename: 'a.mov', is_favorite: true, captured_at: taken },
-      { source_key: 'immich:old', is_favorite: false },
+      { source_keys: ['immich:a'], filename: 'a.jpg', is_favorite: true, captured_at: taken },
+      { source_keys: ['immich:clip'], filename: 'a.mov', is_favorite: true, captured_at: taken },
+      { source_keys: ['immich:old'], is_favorite: false },
     ]);
     expect(db.tables.collection).toMatchObject([{ name: 'Summer-2020', description: 'Sea' }]);
     expect(inAlbum('Summer-2020')).toEqual(['immich:a', 'immich:clip', 'immich:old']);
@@ -277,23 +294,31 @@ describe('importing from Immich', () => {
   });
 
   it('keeps the file that is already here, and still puts it in its albums', async () => {
-    const mine = (id: bigint, content: string, source_key: string | null) => ({
+    const mine = (id: bigint, content: string, source_keys: string[]) => ({
       id,
       user_id: 1n,
       size: BigInt(content.length),
       content_hash: hash(content),
-      source_key,
+      source_keys,
       created_at: new Date(0),
       deleted_at: null,
     });
-    db.tables.media.push(mine(1n, 'photo a', null), mine(2n, 'photo b', 'immich:before'));
+    db.tables.media.push(mine(1n, 'photo a', []), mine(2n, 'photo b', ['immich:before']));
     server.assets = photos('a', 'b');
     server.albums = [{ id: '1', albumName: 'Summer', assets: ['a', 'b'] }];
     await work();
     expect(row()).toMatchObject({ added: 0, existing: 2, total: 2, problems: [] });
-    expect(keys()).toEqual(['immich:a', 'immich:before']);
+    expect(keys()).toEqual(['immich:a', 'immich:before', 'immich:b']);
     expect(inAlbum('Summer')).toEqual(['immich:a', 'immich:before']);
     expect(server.downloads()).toEqual(['a', 'b']);
+    // Both are known from now on, also after a restart: nothing comes over again.
+    server.requests.length = 0;
+    db.members.clear();
+    begin({ cursor: { phase: 'albums', counts: { total: 2, existing: 2 } } });
+    await work();
+    expect(row()).toMatchObject({ state: 'done', existing: 2, problems: [] });
+    expect(inAlbum('Summer')).toEqual(['immich:a', 'immich:before']);
+    expect(server.downloads()).toEqual([]);
   });
 
   it('leaves out a file deleted here while the import runs', async () => {
@@ -363,6 +388,27 @@ describe('files that cannot come over', () => {
     expect(inAlbum('Summer')).toEqual(['immich:live']);
     // Tried twice in each of the two passes.
     expect(server.downloads().filter((id) => id === 'broken')).toHaveLength(4);
+  });
+
+  it('skips a file PixB can never save, and brings over the ones after it', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    const trouble = new Error('bug');
+    server.assets = photos('a', 'cursed', 'b');
+    create.mockImplementation(async (...args: Parameters<typeof store>) => {
+      if (args[2] === 'cursed.jpg') throw trouble;
+      return store(...args);
+    });
+    await work();
+    expect(row()).toMatchObject({
+      state: 'done',
+      secret: null,
+      added: 2,
+      failed: 1,
+      problems: [{ name: 'cursed.jpg', reason: 'refused' }],
+    });
+    expect(keys()).toEqual(['immich:a', 'immich:b']);
+    expect(warn).toHaveBeenCalledWith({ importId: '7', error: trouble }, expect.any(String));
+    warn.mockRestore();
   });
 
   it('keeps a hundred names, and room for the albums', async () => {
@@ -448,6 +494,7 @@ describe('imports that end early', () => {
       id: 1n,
       user_id: 1n,
       size: 30n,
+      source_keys: [],
       deleted_at: null,
       created_at: new Date(0),
     });
@@ -489,6 +536,26 @@ describe('imports that end early', () => {
     await work();
     expect(row()).toMatchObject({ state: 'failed', error: 'unreachable', secret: null });
   });
+  it.each([
+    ['the storage', () => create.mockRejectedValue(new StorageError('storageUnavailable'))],
+    [
+      'the database',
+      () => {
+        create.mockRejectedValue(new Error('connection lost'));
+        owner.mockResolvedValueOnce({ ...db.user }).mockResolvedValueOnce({ ...db.user });
+        owner.mockResolvedValueOnce({ ...db.user }).mockRejectedValue(new Error('connection lost'));
+      },
+    ],
+  ])('blames no file while %s is away, and gives up in the end', async (_what, breakIt) => {
+    server.assets = photos('a', 'b');
+    begin({ attempts: 3 });
+    breakIt();
+    await work();
+    // A download alone is no progress, so the tries add up.
+    expect(row()).toMatchObject({ state: 'running', attempts: 4, failed: 0, problems: [] });
+    await work();
+    expect(row()).toMatchObject({ state: 'failed', error: 'interrupted', secret: null });
+  });
   it('gives up on an import that keeps taking the server down, or fails for a reason of ours', async () => {
     begin({ attempts: 5 });
     await work();
@@ -528,8 +595,8 @@ describe('carrying on', () => {
     server.assets = photos('a', 'b');
     const media = { user_id: 1n, size: 1n, content_hash: null, deleted_at: null };
     db.tables.media.push(
-      { ...media, id: 1n, source_key: 'immich:a', created_at: new Date(Date.now() - 500) },
-      { ...media, id: 2n, source_key: 'immich:b', created_at: new Date() },
+      { ...media, id: 1n, source_keys: ['immich:a'], created_at: new Date(Date.now() - 500) },
+      { ...media, id: 2n, source_keys: ['immich:b'], created_at: new Date() },
     );
     const counts = { total: 1, added: 1, existing: 0, left_out: 0, failed: 0 };
     begin({

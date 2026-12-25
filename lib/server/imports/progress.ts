@@ -51,7 +51,7 @@ export function resumeProgress(row: Pick<Import, 'cursor' | 'problems'>) {
   return {
     at,
     counts,
-    /** True once a file came over: attempts only count up while nothing works. */
+    /** True once a file was settled: attempts only count up while nothing works. */
     moved: () => moved,
     advance: () => {
       moved = true;

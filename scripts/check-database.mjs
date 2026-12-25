@@ -318,8 +318,8 @@ try {
     ],
     [
       'imported',
-      "WHERE user_id = 105 AND deleted_at IS NULL AND source_key IN ('immich:a', 'immich:b')",
-      'medias_user_id_source_key_idx',
+      "WHERE user_id = 105 AND deleted_at IS NULL AND source_keys && ARRAY['immich:a', 'immich:b']::varchar[]",
+      'medias_source_keys_idx',
     ],
     ['deleted', 'WHERE user_id = 105 AND deleted_at IS NOT NULL', 'medias_deleted_idx'],
     [

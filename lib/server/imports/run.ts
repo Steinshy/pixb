@@ -10,11 +10,12 @@ import { ImmichError, type Album, type Asset, type Immich } from '@/lib/server/i
 import { ImportStopped, type Progress } from '@/lib/server/imports/progress';
 import { getInstanceSettings } from '@/lib/server/instance';
 import { collectionMembership, LibraryError } from '@/lib/server/library';
+import { logger } from '@/lib/server/logger';
 import { readContentHash } from '@/lib/server/medias/contentHash';
 import { createMediaFromPath } from '@/lib/server/medias/create';
 import { BYTES_IN_GB_NUM } from '@/lib/server/medias/quota';
 import { getTusStorageDir } from '@/lib/server/storagePaths';
-import { assertStorageCapacity } from '@/lib/server/storageStatus';
+import { assertStorageCapacity, storageFailure } from '@/lib/server/storageStatus';
 import { requestBatches } from '@/lib/utils/batches';
 import type { ImportProblem } from '@/types/import';
 
@@ -33,7 +34,7 @@ const itemsOf = (assets: Asset[]): Item[] =>
 
 /**
  * Brings one person's files and albums over. Everything already here is recognized by its
- * `source_key`, so it can stop anywhere and start again.
+ * `source_keys`, so it can stop anywhere and start again.
  */
 export async function runImport(
   job: Import,
@@ -47,8 +48,6 @@ export async function runImport(
   await mkdir(directory, { recursive: true });
   const { maxUploadSize } = await getInstanceSettings();
   const limit = maxUploadSize > 0 ? maxUploadSize * 1024 * 1024 : Infinity;
-  /** Files whose contents were here under another key, for their albums. */
-  const copies = new Map<string, bigint>();
 
   // Read each time: people keep using their library, and an administrator can change its size.
   const owner = () => prisma.user.findUniqueOrThrow({ where: { id: user_id } });
@@ -65,13 +64,15 @@ export async function runImport(
     const medias = await prisma.media.findMany({
       where: {
         user_id,
-        source_key: { in: keys },
+        source_keys: { hasSome: keys },
         OR: [{ deleted_at: null }, { deleted_at: { gte: job.created_at } }],
       },
-      select: { id: true, source_key: true, created_at: true, deleted_at: true },
+      select: { id: true, source_keys: true, created_at: true, deleted_at: true },
       take: keys.length,
     });
-    return new Map(medias.map((media) => [media.source_key, media]));
+    return new Map(
+      medias.flatMap((media) => media.source_keys.map((key) => [key, media] as const)),
+    );
   }
 
   async function count(): Promise<void> {
@@ -115,7 +116,6 @@ export async function runImport(
       await immich.download(id, source, limit);
       const contentHash = await readContentHash(source);
       signal.throwIfAborted();
-      progress.advance();
       const same =
         contentHash &&
         (await prisma.media.findFirst({
@@ -126,13 +126,15 @@ export async function runImport(
             content_hash: contentHash,
           },
           orderBy: { id: 'asc' },
-          select: { id: true, source_key: true },
+          select: { id: true },
         }));
       if (same) {
         // The date and favorite someone chose here win.
-        copies.set(key, same.id);
-        if (!same.source_key)
-          await prisma.media.updateMany({ where: { id: same.id }, data: { source_key: key } });
+        await prisma.media.updateMany({
+          where: { id: same.id },
+          data: { source_keys: { push: key } },
+        });
+        progress.advance();
         progress.count('existing');
         return null;
       }
@@ -143,6 +145,7 @@ export async function runImport(
         contentHash,
       });
       if ('data' in result) {
+        progress.advance();
         progress.count('added');
         if (!clip) at.bytes -= Math.min(at.bytes, photo.size);
         return null;
@@ -156,19 +159,26 @@ export async function runImport(
     }
   }
 
-  /** One file Immich can't give is skipped, as long as Immich itself still answers. */
+  /**
+   * One file Immich can't give, or PixB can't save, is skipped, as long as Immich, the storage and
+   * the database themselves still work.
+   */
   async function tryAdd(item: Item, user: User): Promise<ImportProblem['reason'] | null> {
     for (let again = true; ; again = false)
       try {
         return await add(item, user);
       } catch (error) {
-        if (!(error instanceof ImmichError)) throw error;
-        if (error.code === 'tooLarge') return 'tooLarge';
-        if (error.code === 'notFound') return 'unavailable';
-        if (error.code !== 'unreachable') throw error;
+        signal.throwIfAborted();
+        if (error instanceof ImportStopped || storageFailure(error)) throw error;
+        const theirs = error instanceof ImmichError;
+        if (theirs && error.code === 'tooLarge') return 'tooLarge';
+        if (theirs && error.code === 'notFound') return 'unavailable';
+        if (theirs && error.code !== 'unreachable') throw error;
         if (!again) {
-          await immich.ping();
-          return 'unavailable';
+          await (theirs ? immich.ping() : owner());
+          if (theirs) return 'unavailable';
+          logger.warn({ importId: job.id.toString(), error }, 'Import could not save a file');
+          return 'refused';
         }
         await sleep(RETRY_FILE_MS, undefined, { signal });
       }
@@ -183,11 +193,11 @@ export async function runImport(
       if (media) {
         // Added by this import just before a restart, or here all along.
         const since = at.pass === 1 ? +job.created_at : at.saved;
-        if (+media.created_at > since) progress.count('added');
+        const first = media.source_keys[0] === item.key;
+        if (first && +media.created_at > since) progress.count('added');
         else if (at.pass === 1) progress.count('existing');
         continue;
       }
-      if (copies.has(item.key)) continue;
       const reason = await tryAdd(item, user);
       if (reason) progress.fail({ name: item.photo.name, reason });
     }
@@ -223,9 +233,8 @@ export async function runImport(
         const ids = new Set<bigint>();
         for (const { key } of items) {
           const media = here.get(key);
-          const id = media ? !media.deleted_at && media.id : copies.get(key);
-          if (id) ids.add(id);
-          else if (id === undefined) complete = false;
+          if (!media) complete = false;
+          else if (!media.deleted_at) ids.add(media.id);
         }
         for (const batch of requestBatches([...ids])) {
           signal.throwIfAborted();

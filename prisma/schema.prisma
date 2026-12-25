@@ -112,8 +112,9 @@ model Media {
   // When the file was deleted; NULL for every other file. Readers of a library, a collection or a
   // link must leave deleted files out (`deleted_at: null`); storage, quota and backups keep them.
   deleted_at  DateTime?
-  // The file of another library it was imported from (`immich:<id>`), so importing again skips it.
-  source_key  String?   @db.VarChar(80)
+  // The files of another library it was imported from (`immich:<id>`), so importing again skips
+  // them: one for each time the same contents came by under another id.
+  source_keys String[]  @default([]) @db.VarChar(80)
 
   user        User              @relation(fields: [user_id], references: [id], onDelete: Cascade)
   collections CollectionMedia[]
@@ -127,7 +128,7 @@ model Media {
   @@index([user_id, is_favorite, timeline_at, id])
   @@index([user_id, is_shared, timeline_at, id])
   @@index([user_id, size, content_hash])
-  @@index([user_id, source_key])
+  @@index([source_keys], type: Gin)
   @@index([filename(ops: raw("gin_trgm_ops"))], type: Gin)
   @@map("medias")
 }

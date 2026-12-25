@@ -38,6 +38,6 @@ CREATE TABLE "imports" (
 );
 CREATE UNIQUE INDEX "imports_user_id_key" ON "imports"("user_id");
 
--- Which file of the other library this one came from, so importing again skips it.
-ALTER TABLE "medias" ADD COLUMN "source_key" VARCHAR(80);
-CREATE INDEX "medias_user_id_source_key_idx" ON "medias"("user_id", "source_key");
+-- Which files of the other library this one came from, so importing again skips them.
+ALTER TABLE "medias" ADD COLUMN "source_keys" VARCHAR(80)[] NOT NULL DEFAULT ARRAY[]::VARCHAR(80)[];
+CREATE INDEX "medias_source_keys_idx" ON "medias" USING GIN ("source_keys");

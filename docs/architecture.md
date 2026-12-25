@@ -82,7 +82,7 @@ favorite with each upload. The tab has to stay open; adding the same ZIP files a
 
 An import from Immich runs on the server (`lib/server/imports/`), one at a time, from the `imports` table,
 so the browser can be closed and a restart carries on at the same page. Each file remembers the one it
-came from (`source_key`), which is how it is skipped the next time. The key is stored encrypted, only
+came from (`source_keys`), which is how it is skipped the next time. The key is stored encrypted, only
 while the import runs, and only goes to the address an administrator chose.
 
 ## Data model

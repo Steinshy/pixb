@@ -100,7 +100,7 @@ describe('validated upload finalization', () => {
       contentHash,
     });
     expect(state.create.mock.calls[0][0].data).toMatchObject({
-      source_key: 'immich:1',
+      source_keys: ['immich:1'],
       content_hash: contentHash,
     });
   });
