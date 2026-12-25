@@ -580,6 +580,72 @@ describe('import albums', () => {
     expect(run.progress()).toMatchObject({ added: 1, problems: [] });
     expect(pixb.collections).toMatchObject([{ name: 'Rome', members: ['new-one'] }]);
   });
+
+  describe('when PixB saved a file without saying which one it is', () => {
+    let refusals = Infinity;
+    beforeEach(() => {
+      refusals = Infinity;
+      uploader.auto = async ({ key }) => {
+        pixb.files.push({ id: `saved-${key}`, size: key.length, hash: hash(key) });
+        return null;
+      };
+      pixb.refuse = (url) =>
+        url.endsWith('duplicates') && pixb.files.length && refusals-- > 0
+          ? answer(500, { code: 'requestFailed' })
+          : null;
+    });
+
+    it('says that its albums are incomplete, and completes them on the next try', async () => {
+      start([photo('one', { albums: ['Rome', 'Spring'] })], [album]);
+      await until('done');
+      expect(run.progress()).toMatchObject({ added: 1, failed: 0 });
+      expect(run.progress().problems).toEqual([
+        { name: 'Rome', reason: 'collectionAddFailed' },
+        { name: 'Spring', reason: 'collectionAddFailed' },
+      ]);
+      run.retryFailed();
+      await until('done');
+      expect(run.progress().problems).toHaveLength(2);
+      refusals = 0;
+      run.retryFailed();
+      await until('done');
+      expect(run.progress()).toMatchObject({ added: 1, failed: 0, problems: [] });
+      expect(pixb.collections).toMatchObject([
+        { name: 'Rome', members: ['saved-one'] },
+        { name: 'Spring', members: ['saved-one'] },
+      ]);
+    });
+
+    it('names an album once, however many of its files are missing', async () => {
+      start(photos(150, { albums: ['Rome'] }), [album]);
+      await until('done');
+      expect(run.progress().added).toBe(150);
+      expect(run.progress().problems).toEqual([{ name: 'Rome', reason: 'collectionAddFailed' }]);
+    });
+
+    it('looks again at the end before saying so', async () => {
+      refusals = 3;
+      start([photo('one', { albums: ['Rome'] })], [album]);
+      await until('done');
+      expect(run.progress()).toMatchObject({ added: 1, problems: [] });
+      expect(pixb.collections).toMatchObject([{ name: 'Rome', members: ['saved-one'] }]);
+    });
+
+    it('has nothing to say about a file without an album', async () => {
+      start([photo('one')]);
+      await until('done');
+      expect(run.progress()).toMatchObject({ added: 1, failed: 0, problems: [] });
+    });
+
+    it('forgets the albums of an import that was cleared', async () => {
+      start([photo('one', { albums: ['Rome'] })], [album]);
+      await until('done');
+      run.clear();
+      start([]);
+      await until('done');
+      expect(run.progress().problems).toEqual([]);
+    });
+  });
 });
 
 describe('stopping an import', () => {
