@@ -1,4 +1,5 @@
 'use client';
+import { useRef } from 'react';
 import { MotionPresence } from '@/components/ui/MotionPresence';
 import { ActionButton } from '@/components/ui/ShelfButtons';
 import { ImportProgressBar } from './ImportProgressBar';
@@ -9,6 +10,7 @@ import { useImportText } from './useImportText';
 /** How far a running import is, and why it waits when it does. */
 export function ImportStatus({ run, progress }: { run: ImportRun; progress: ImportProgress }) {
   const { t, counts } = useImportText();
+  const stop = useRef<HTMLButtonElement>(null);
   const { pause, bytesDone, bytesTotal } = progress;
   const waitsForSpace = pause !== null && pause !== 'offline' && pause !== 'unauthorized';
   return (
@@ -25,8 +27,14 @@ export function ImportStatus({ run, progress }: { run: ImportRun; progress: Impo
       </MotionPresence>
       <p className="settings-hint">{t('keepOpen')}</p>
       <div className="dialog-actions">
-        <ActionButton onClick={run.stop}>{t('stop')}</ActionButton>
-        <MotionPresence className="motion-presence-inline" present={waitsForSpace}>
+        <ActionButton ref={stop} onClick={run.stop}>
+          {t('stop')}
+        </ActionButton>
+        <MotionPresence
+          className="motion-presence-inline"
+          present={waitsForSpace}
+          getExitFocus={() => stop.current}
+        >
           <ActionButton primary onClick={run.resume}>
             {t('carryOn')}
           </ActionButton>

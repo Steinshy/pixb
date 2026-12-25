@@ -71,6 +71,8 @@ export function useLibraryFeed({
   const fetching = useRef(false);
   // How far the list was loaded, and for which results.
   const loaded = useRef({ address: address(1), pages: 1 });
+  // Which results the files on screen are: the old ones until the first answer for new filters.
+  const shown = useRef(address(1));
   const initialRequest = useRef(Boolean(initialData) && hydrated);
   const initialRevalidation = useRef(Boolean(initialData) && !hydrated);
   const initialContext = useRef({ favorites, collectionId });
@@ -97,7 +99,7 @@ export function useLibraryFeed({
     const version = ++request.current;
     fetching.current = true;
     // A refresh of what is on screen happens behind it: nothing is taken away meanwhile.
-    const refreshing = loaded.current.address === address(1) && latest.current.files.length > 0;
+    const refreshing = shown.current === address(1) && latest.current.files.length > 0;
     if (
       !initialRevalidation.current ||
       search ||
@@ -117,6 +119,7 @@ export function useLibraryFeed({
     loadPages(address, loaded.current.pages)
       .then((r) => {
         if (version === request.current) {
+          shown.current = address(1);
           setFiles(r.files);
           setSelected((current) => current.filter((id) => r.files.some((file) => file.id === id)));
           setPage(r.page);
