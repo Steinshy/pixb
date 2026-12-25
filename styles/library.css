@@ -1701,7 +1701,7 @@ img[data-priority] {
     font-size: var(--text-small);
     letter-spacing: 0;
   }
-  .import-line {
+  :where(.import-lines) > .import-line {
     flex-direction: column;
   }
   .import-view .dialog-actions {
