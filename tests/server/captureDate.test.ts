@@ -174,7 +174,7 @@ describe('EXIF capture dates', () => {
     await expect(readCaptureDate(broken, 'image/jpeg')).resolves.toBeNull();
     await expect(readCaptureDate(broken, 'application/pdf')).resolves.toBeNull();
     await expect(readCaptureDate(broken, 'image/svg+xml')).resolves.toBeNull();
-    expect(dateFromExif(Buffer.from('Exif\0\0XX*\0'))).toBeNull();
+    await expect(dateFromExif(Buffer.from('Exif\0\0XX*\0'))).resolves.toBeNull();
   });
 
   it('reads the Exif item of a HEIC photo', async () => {
@@ -204,6 +204,103 @@ describe('EXIF capture dates', () => {
     const file = path.join(dir, 'no-exif.heic');
     await writeFile(file, Buffer.from('\0\0\0\x10ftypheicmif1'));
     await expect(readCaptureDate(file, 'image/heif')).resolves.toBeNull();
+  });
+});
+
+/** A TIFF's bytes: header, picture, then the EXIF directory, its texts and the first directory. */
+function tiffWithDates(
+  dates: Record<number, string>,
+  { big = false, picture = 16, magic = 42, entries = 0 } = {},
+) {
+  const u16 = (value: number) => {
+    const b = Buffer.alloc(2);
+    return (big ? b.writeUInt16BE(value) : b.writeUInt16LE(value), b);
+  };
+  const u32 = (value: number) => {
+    const b = Buffer.alloc(4);
+    return (big ? b.writeUInt32BE(value) : b.writeUInt32LE(value), b);
+  };
+  const directory = (tags: Buffer[], count = tags.length) =>
+    Buffer.concat([u16(count), ...tags, u32(0)]);
+  const texts = Object.entries(dates).map(
+    ([tag, text]) => [Number(tag), Buffer.from(`${text}\0`)] as const,
+  );
+  const exifAt = 8 + picture;
+  let textAt = exifAt + 2 + texts.length * 12 + 4;
+  const tags = texts.map(([tag, text]) => {
+    const entry = Buffer.concat([u16(tag), u16(2), u32(text.length), u32(textAt)]);
+    textAt += text.length;
+    return entry;
+  });
+  const pointer = Buffer.concat([u16(0x8769), u16(4), u32(1), u32(exifAt)]);
+  return Buffer.concat([
+    Buffer.from(big ? 'MM' : 'II'),
+    u16(magic),
+    u32(textAt),
+    Buffer.alloc(picture),
+    directory(tags),
+    ...texts.map(([, text]) => text),
+    directory([pointer], entries || 1),
+  ]);
+}
+
+describe('TIFF capture dates', () => {
+  const taken = { 0x9003: '2021:05:06 07:08:09', 0x9011: '+02:00', 0x9004: '2023:01:01 00:00:00' };
+  const moment = new Date('2021-05-06T05:08:09Z');
+  const read = async (bytes: Buffer) => {
+    const file = path.join(dir, 'scan.tif');
+    await writeFile(file, bytes);
+    return readCaptureDate(file, 'image/tiff');
+  };
+
+  it.each([
+    ['little-endian', {}],
+    ['big-endian', { big: true }],
+    ['at the very end of a large file', { picture: 40_000_000 }],
+    ['behind a directory that says it is endless', { entries: 65_535 }],
+  ])('reads the date and its offset: %s', async (_, shape) => {
+    expect(await read(tiffWithDates(taken, shape))).toEqual(moment);
+  });
+
+  it('reads the directory at the start of a file too', async () => {
+    const bytes = tiffWithDates(taken, { picture: 0 });
+    expect(await read(Buffer.concat([bytes, Buffer.alloc(100_000)]))).toEqual(moment);
+  });
+
+  it('falls back to the date it was scanned', async () => {
+    expect(await read(tiffWithDates({ 0x9004: '2023:01:01 00:00:00' }))).toEqual(
+      new Date('2023-01-01T00:00:00Z'),
+    );
+  });
+
+  it('has no date for a BigTIFF, a plain scan or an unusable date', async () => {
+    expect(await read(tiffWithDates(taken, { magic: 43 }))).toBeNull();
+    expect(await read(tiffWithDates({}))).toBeNull();
+    expect(await read(tiffWithDates({ 0x9003: '0000:00:00 00:00:00' }))).toBeNull();
+    const plain = sharp({ create: { width: 8, height: 8, channels: 3, background: '#c84' } });
+    expect(await read(await plain.tiff().toBuffer())).toBeNull();
+  });
+
+  it('has no date for a TIFF cut short anywhere, and never fails', async () => {
+    const bytes = tiffWithDates(taken);
+    // The first directory comes last, and its closing four bytes are never read.
+    for (let end = 0; end < bytes.length - 4; end++)
+      expect(await read(bytes.subarray(0, end))).toBeNull();
+  });
+
+  it('reads only small pieces, whatever offsets and sizes a file claims', async () => {
+    const bytes = tiffWithDates(taken);
+    const alloc = vi.spyOn(Buffer, 'alloc');
+    try {
+      for (let at = 4; at < bytes.length; at++) {
+        const wrong = Buffer.from(bytes);
+        wrong.fill(0xff, at, Math.min(at + 4, bytes.length));
+        await read(wrong);
+      }
+      expect(Math.max(...alloc.mock.calls.map(([size]) => size))).toBe(12_000);
+    } finally {
+      alloc.mockRestore();
+    }
   });
 });
 
