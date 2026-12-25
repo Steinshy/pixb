@@ -1,6 +1,7 @@
 // The import page inside the real upload provider, and the made-up exports it is given.
 import React, { useState } from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { expect } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '@/messages/en.json';
 import UserContext from '@/lib/contexts/UserContext';
@@ -20,9 +21,10 @@ function Pages() {
     </>
   );
 }
-export function show({ signedIn = true } = {}) {
-  const data = { id: '1', attributes: { quota: quota() } } as UserResponseType;
-  return render(
+/** Opens the page, and waits for what it can offer. */
+export async function show({ signedIn = true, role = 'user' } = {}) {
+  const data = { id: '1', attributes: { quota: quota(), role } } as UserResponseType;
+  const view = render(
     <NextIntlClientProvider locale="en" messages={messages}>
       <UserContext.Provider
         value={{
@@ -39,6 +41,8 @@ export function show({ signedIn = true } = {}) {
       </UserContext.Provider>
     </NextIntlClientProvider>,
   );
+  await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
+  return view;
 }
 
 const YEAR = 'Takeout/Google Photos/Photos from 2023';

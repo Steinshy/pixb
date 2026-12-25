@@ -333,6 +333,47 @@ it('keeps the inherited installation address out of the editable override when s
   expect(payload.settings).toMatchObject({ publicUrl: '', maxUploadSize: 25 });
 });
 
+it('saves the Immich address, shows it as the server kept it, and clears it', async () => {
+  const user = userEvent.setup();
+  let immichUrl = 'https://immich.example.com';
+  state.api.mockReset();
+  state.api.mockImplementation(async (url, options) => {
+    if (options?.method === 'PATCH')
+      immichUrl = JSON.parse(options.body).settings.immichUrl.replace(/\/$/, '');
+    if (url === '/api/v1/instance')
+      return {
+        settings: {
+          publicUrl: '',
+          publicUrlOverride: '',
+          installationUrl: '',
+          maxUploadSize: 0,
+          immichUrl,
+        },
+      };
+    return { host: '', port: 587, user: '', from: '', secure: false };
+  });
+  render(settingsTree());
+  fireEvent.click(screen.getByRole('button', { name: 'Server' }));
+  const address = await screen.findByRole('textbox', { name: 'Immich address' });
+  expect(address).toHaveValue('https://immich.example.com');
+  expect(address).toHaveAccessibleDescription(messages.shelf.immichAddressHint);
+  const save = screen.getAllByRole('button', { name: 'Save' })[0];
+  await user.clear(address);
+  // Without http:// too: the server chooses, not the browser.
+  await user.type(address, '192.168.1.20:2283');
+  expect(address).toBeValid();
+  await user.click(save);
+  await waitFor(() => expect(immichUrl).toBe('192.168.1.20:2283'));
+  await user.clear(address);
+  await user.type(address, 'http://nas.local:2283/');
+  await user.click(save);
+  await waitFor(() => expect(address).toHaveValue('http://nas.local:2283'));
+  await user.clear(address);
+  await user.click(save);
+  await waitFor(() => expect(immichUrl).toBe(''));
+  expect(address).toHaveValue('');
+});
+
 it('lets the mobile picker leave a pending section without trapping Account or Security in loading', async () => {
   const user = userEvent.setup();
   state.api.mockImplementation(() => new Promise(() => {}));
@@ -615,7 +656,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
     expect(state.api).toHaveBeenCalledWith('/api/v1/instance', {
       method: 'PATCH',
       body: JSON.stringify({
-        settings: { publicUrl: 'https://photos.example.com', maxUploadSize: 0 },
+        settings: { publicUrl: 'https://photos.example.com', maxUploadSize: 0, immichUrl: '' },
       }),
     }),
   );
@@ -977,9 +1018,12 @@ it('offers no import in the read-only demo, not even through a link', async () =
 });
 
 it('switches to the import when a link to it is followed inside Settings', async () => {
+  state.api.mockReset();
+  state.api.mockResolvedValue({ immichUrl: '', import: null });
   const view = render(settings({ initialTab: 'security' }));
   expect(screen.getByRole('heading', { name: 'Security' })).toBeVisible();
   state.search = 'tab=import';
   view.rerender(settings({ initialTab: 'security' }));
-  expect(await screen.findByRole('button', { name: /Drop your ZIP files here/ })).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose Google Photos' }));
+  expect(screen.getByRole('button', { name: /Drop your ZIP files here/ })).toBeVisible();
 });

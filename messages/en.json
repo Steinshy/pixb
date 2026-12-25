@@ -755,6 +755,9 @@
     "perFileUploadLimit": "File upload size",
     "perFileUploadLimitHint": "Control the maximum size of individual uploaded files.",
     "unlimitedUploadSize": "No file size limit is configured.",
+    "immichAddress": "Immich address",
+    "immichAddressHint": "Lets everyone here bring their photos over from this Immich server. Leave it empty to turn this off.",
+    "immichAddressPlaceholder": "http://192.168.1.20:2283",
     "setUploadLimit": "Limit the size of uploaded files",
     "maxUploadSize": "Maximum upload size",
     "uploadSizeUnit": "MB",
@@ -951,6 +954,52 @@
     "library": "See your library",
     "barRunning": "Importing · {done} of {total}",
     "barDone": "Import finished",
-    "dismiss": "Dismiss"
+    "dismiss": "Dismiss",
+    "sources": "Where are your photos?",
+    "sourcesHint": "Bring them over from another service, once. Your originals stay as they are.",
+    "googleHint": "From the ZIP files Google Takeout gives you",
+    "immichHint": "From your Immich server, with a key you create",
+    "choose": "Choose",
+    "chooseSource": "Choose {source}",
+    "setAddress": "Set the address",
+    "back": "Back",
+    "immich": {
+      "name": "Immich",
+      "noAddress": "Add the address of your Immich server first",
+      "intro": "In Immich, open Account settings, then API keys. Create a key that allows:",
+      "key": "Immich key",
+      "forget": "PixB forgets the key when the import ends.",
+      "connect": "Connect",
+      "room": "About {size} in Immich · you have {free} free",
+      "size": "About {size} in Immich",
+      "tight": "This may not all fit. The import stops when your storage is full, and you can carry on later.",
+      "later": "Only your own photos and albums are imported, not those shared with you. We’ll count your photos once the import starts.",
+      "running": "Importing from Immich",
+      "counting": "Counting your photos…",
+      "albums": "Filling your collections…",
+      "turn": "Your import starts as soon as no other import is running.",
+      "retry": "The import is paused. We’ll try again in a few minutes.",
+      "close": "You can close PixB. The import carries on.",
+      "unsettled": "Your Immich library kept changing, so some photos may be missing. Import again to add them.",
+      "cancelled": "Enter your key again to carry on. What is already here won’t be added twice.",
+      "error": {
+        "keyRefused": "Immich didn’t accept this key.",
+        "permissionMissing": "This key needs one more permission: {name}",
+        "keyChanged": "Your key no longer allows everything the import needs.",
+        "unreachable": "We can’t reach Immich right now.",
+        "unsupportedVersion": "This version of Immich isn’t supported. Versions 2 to 4 work.",
+        "addressChanged": "The Immich address changed, so the import stopped.",
+        "quotaExceeded": "There’s no room left. You need {size} more. Free some space, then enter your key again to carry on.",
+        "storageFull": "PixB has no room left. Ask the administrator to free some space, then enter your key again to carry on.",
+        "interrupted": "Something went wrong on our side. Enter your key again to carry on.",
+        "importRunning": "An import is already running."
+      },
+      "problem": {
+        "unavailable": "Immich couldn’t send this file.",
+        "tooLarge": "This file is larger than the upload limit.",
+        "refused": "This file can’t be added.",
+        "albumIncomplete": "Some files of this album are missing."
+      }
+    }
   }
 }

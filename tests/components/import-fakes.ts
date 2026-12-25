@@ -1,6 +1,7 @@
 // The network and the uploader of the import page tests. No app code here: the mocks load this.
 import { vi } from 'vitest';
 import type { ImportItem } from '@/lib/import/types';
+import type { ImportsResponse } from '@/types/import';
 
 export const navigation = { path: '/settings', push: vi.fn() };
 export const navigationModule = {
@@ -44,6 +45,8 @@ export const library = {
   checkFails: false,
   refuseCollections: false,
   calls: [] as string[],
+  /** The Immich server of the instance, and what the server imports from it. */
+  immich: { immichUrl: '', import: null } as ImportsResponse,
 };
 export const quota = () => ({
   used: library.quota?.used ?? 0,
@@ -58,6 +61,7 @@ export async function server(url: string, { body }: RequestInit = {}) {
   if (library.down) throw new TypeError('Failed to fetch');
   if (library.signedOut) return Response.json({ message: 'Unauthorized' }, { status: 401 });
   if (url === '/api/v1/user') return Response.json({ id: '1', attributes: { quota: quota() } });
+  if (url === '/api/v1/imports') return Response.json(library.immich);
   if (url === '/api/v1/medias/duplicates') {
     if (library.checkFails) return Response.json({ code: 'invalidInput' }, { status: 422 });
     const { files } = JSON.parse(String(body)) as { files: { size: number }[] };
@@ -98,5 +102,6 @@ export function reset() {
     checkFails: false,
     refuseCollections: false,
     calls: [],
+    immich: { immichUrl: '', import: null },
   });
 }

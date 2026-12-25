@@ -1647,6 +1647,38 @@ img[data-priority] {
   color: var(--muted);
   font-size: var(--text-small);
 }
+.import-sources > .import-line {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.import-sources small {
+  display: block;
+  margin-top: 4px;
+}
+.import-sources button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.import-back {
+  align-self: flex-start;
+}
+.import-back > svg {
+  display: inline;
+  margin-right: 2px;
+  vertical-align: -3px;
+}
+.import-permissions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--heading);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: var(--text-small);
+}
 .import-warning {
   margin: 0;
   color: var(--heading);
@@ -1999,6 +2031,10 @@ img[data-priority] {
 .settings-instance-address-input {
   margin: 4px 0 0 var(--instance-indent);
   max-width: min(28rem, calc(100% - var(--instance-indent)));
+}
+/* Without a choice above it, the field starts where its title does. */
+.settings-instance-controls > .settings-instance-address-input {
+  margin-left: 0;
 }
 .settings-panel .shelf-form .settings-instance-option {
   flex-direction: row;

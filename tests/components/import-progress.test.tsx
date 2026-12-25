@@ -34,7 +34,7 @@ describe('a running import', () => {
     let finish!: (id: string) => void;
     uploader.answer = (item) =>
       item.name === 'photo-0.jpg' ? new Promise((resolve) => (finish = resolve)) : hold();
-    show();
+    await show();
     await start(await zipOf(2));
     expect(await running()).toHaveFocus();
     expect(screen.getByText('0 of 2')).toBeVisible();
@@ -54,7 +54,7 @@ describe('a running import', () => {
   });
 
   it('pauses while offline and carries on by itself', async () => {
-    show();
+    await show();
     await check(await zipOf(1));
     library.down = true;
     press('Start import');
@@ -67,7 +67,7 @@ describe('a running import', () => {
 
   it('waits for room until asked to carry on', async () => {
     uploader.answer = refuse(507, 'storageFull');
-    show();
+    await show();
     await start(await zipOf(1));
     expect(await screen.findByText(pause.storageFull)).toBeVisible();
     press('Change page');
@@ -88,7 +88,7 @@ describe('a running import', () => {
 describe('the result', () => {
   it('counts added and already saved files, then leads to the library', async () => {
     library.sizes = [16];
-    show();
+    await show();
     await start(await zipOf(1));
     expect(await heading('All done')).toHaveFocus();
     expect(lines()).toEqual(['1 already here']);
@@ -100,7 +100,7 @@ describe('the result', () => {
 
   it.each([100, 101])('lists up to a hundred of %i failures and tries again', async (count) => {
     uploader.answer = refuse(415, 'File type not allowed');
-    show();
+    await show();
     await start(await zipOf(count));
     await heading('All done');
     expect(screen.getByText(`${count} couldn’t be added`)).toBeVisible();
@@ -119,7 +119,7 @@ describe('the result', () => {
     uploader.answer = refuse(415, 'File type not allowed');
     library.refuseCollections = true;
     library.sizes = [3];
-    show();
+    await show();
     // The only photo of the album is already saved, so it is its collection that fails.
     await start(
       await makeZip({
@@ -140,7 +140,7 @@ describe('the result', () => {
 
   it('can try again when only a collection could not be filled', async () => {
     library.refuseCollections = true;
-    show();
+    await show();
     await start(
       await makeZip({
         ...year(1),
@@ -163,7 +163,7 @@ describe('the result', () => {
   it('refuses an empty file without sending it', async () => {
     let begin!: () => void;
     uploader.ready = new Promise((resolve) => (begin = resolve));
-    show();
+    await show();
     await start(await makeZip(year(1, { 'photo-0.jpg': '' })));
     await running();
     expect(screen.getByRole('progressbar')).toHaveAttribute('max', '1');
@@ -181,11 +181,12 @@ describe('the line on other pages', () => {
   it('follows the import everywhere but on its own page', async () => {
     let finish!: (id: string) => void;
     uploader.answer = () => new Promise((resolve) => (finish = resolve));
-    show();
+    await show();
     expect(bar()).toBeNull();
     press('Change page');
     expect(bar()).toBeNull();
     press('Change page');
+    await heading('Google Photos');
     await start(await zipOf(1));
     await running();
     expect(bar()).toBeNull();
@@ -206,7 +207,7 @@ describe('the line on other pages', () => {
 
   it('opens in another tab while signed out, so the import is not lost', async () => {
     uploader.answer = refuse(401, 'Unauthorized');
-    show();
+    await show();
     await check(await zipOf(1));
     library.signedOut = true;
     press('Start import');
@@ -224,7 +225,7 @@ describe('the line on other pages', () => {
 
   it('says when the import was stopped', async () => {
     uploader.answer = hold;
-    show();
+    await show();
     await start(await zipOf(2));
     await running();
     press('Stop');
@@ -236,7 +237,7 @@ describe('the line on other pages', () => {
   it('leaves the focus alone when the import ends by itself', async () => {
     let finish!: (id: string) => void;
     uploader.answer = () => new Promise((resolve) => (finish = resolve));
-    show();
+    await show();
     await start(await zipOf(1));
     await running();
     await waitFor(() => expect(finish).toBeDefined());
@@ -248,7 +249,7 @@ describe('the line on other pages', () => {
 
   it('keeps a few lines for a thousand files', async () => {
     uploader.answer = hold;
-    show();
+    await show();
     await check(await zipOf(1000));
     expect(lines()).toHaveLength(2);
     expect(screen.queryByText(/photo-\d/)).toBeNull();

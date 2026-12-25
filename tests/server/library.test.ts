@@ -69,6 +69,7 @@ function file(extra: Record<string, unknown> = {}) {
     content_hash: null,
     share_password_digest: null,
     share_expires_at: null,
+    source_keys: [],
     created_at: new Date('2026-01-01'),
     updated_at: new Date('2026-01-01'),
     is_shared: false,

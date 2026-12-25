@@ -1,7 +1,5 @@
-import {
-  COLLECTION_DESCRIPTION_MAX_LENGTH,
-  COLLECTION_NAME_MAX_LENGTH,
-} from '@/lib/config/library';
+import { COLLECTION_DESCRIPTION_MAX_LENGTH } from '@/lib/config/library';
+import { collectionName } from '@/lib/import/collectionName';
 import { cutText } from '@/lib/utils/cutText';
 import { fileHash } from '@/lib/utils/fileHash';
 import { guessMimeType } from '@/lib/utils/mimeTypes';
@@ -46,16 +44,6 @@ const isPhotoOrVideo = (name: string) => /^(image|video)\//.test(guessMimeType(n
 /** The same for two files with the same contents, almost certainly. */
 const contentKey = ({ size, crc32 }: { size: number; crc32: number }) => `${size}:${crc32}`;
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
-
-/** An album's name as a collection can have it: no slashes or control characters, and not too long. */
-const collectionName = (title: string) =>
-  cutText(
-    title
-      .replace(/[/\\]/g, '-')
-      .replace(/\p{Cc}+/gu, ' ')
-      .trim(),
-    COLLECTION_NAME_MAX_LENGTH,
-  ).trim();
 
 type Json = Record<string, unknown>;
 const record = (value: unknown) =>

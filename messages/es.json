@@ -755,6 +755,9 @@
     "perFileUploadLimit": "Tamaño de las subidas",
     "perFileUploadLimitHint": "Decide cuánto puede ocupar cada archivo subido.",
     "unlimitedUploadSize": "No hay ningún límite de tamaño.",
+    "immichAddress": "Dirección de Immich",
+    "immichAddressHint": "Permite que todos aquí traigan sus fotos desde este servidor de Immich. Déjala vacía para desactivarlo.",
+    "immichAddressPlaceholder": "http://192.168.1.20:2283",
     "setUploadLimit": "Limitar el tamaño de los archivos subidos",
     "maxUploadSize": "Tamaño máximo de subida",
     "uploadSizeUnit": "MB",
@@ -951,6 +954,52 @@
     "library": "Ver tu biblioteca",
     "barRunning": "Importando · {done} de {total}",
     "barDone": "Importación terminada",
-    "dismiss": "Cerrar"
+    "dismiss": "Cerrar",
+    "sources": "¿Dónde están tus fotos?",
+    "sourcesHint": "Tráelas desde otro servicio, una sola vez. Tus originales se quedan como están.",
+    "googleHint": "Desde los archivos ZIP que te da Google Takeout",
+    "immichHint": "Desde tu servidor de Immich, con una clave que tú creas",
+    "choose": "Elegir",
+    "chooseSource": "Elegir {source}",
+    "setAddress": "Indicar la dirección",
+    "back": "Volver",
+    "immich": {
+      "name": "Immich",
+      "noAddress": "Añade primero la dirección de tu servidor de Immich",
+      "intro": "En Immich, abre los ajustes de la cuenta y luego las claves API. Crea una clave que permita:",
+      "key": "Clave de Immich",
+      "forget": "PixB olvida la clave cuando termina la importación.",
+      "connect": "Conectar",
+      "room": "Unos {size} en Immich · tienes {free} libres",
+      "size": "Unos {size} en Immich",
+      "tight": "Puede que no quepa todo. La importación se detiene cuando tu espacio se llena, y podrás continuar más tarde.",
+      "later": "Solo se importan tus propias fotos y álbumes, no los compartidos contigo. Contaremos tus fotos cuando empiece la importación.",
+      "running": "Importando desde Immich",
+      "counting": "Contando tus fotos…",
+      "albums": "Llenando tus colecciones…",
+      "turn": "Tu importación empieza en cuanto no haya otra en curso.",
+      "retry": "La importación está en pausa. Lo intentaremos de nuevo en unos minutos.",
+      "close": "Puedes cerrar PixB. La importación continúa.",
+      "unsettled": "Tu biblioteca de Immich cambió mientras tanto, así que pueden faltar fotos. Importa otra vez para añadirlas.",
+      "cancelled": "Escribe tu clave otra vez para continuar. Lo que ya está aquí no se añadirá dos veces.",
+      "error": {
+        "keyRefused": "Immich no aceptó esta clave.",
+        "permissionMissing": "A esta clave le falta un permiso: {name}",
+        "keyChanged": "Tu clave ya no permite todo lo que necesita la importación.",
+        "unreachable": "Ahora mismo no podemos conectar con Immich.",
+        "unsupportedVersion": "Esta versión de Immich no es compatible. Funcionan las versiones 2 a 4.",
+        "addressChanged": "La dirección de Immich cambió, así que la importación se detuvo.",
+        "quotaExceeded": "No queda espacio. Necesitas {size} más. Libera espacio y escribe tu clave otra vez para continuar.",
+        "storageFull": "PixB no tiene más espacio. Pide a la administración que libere espacio y escribe tu clave otra vez para continuar.",
+        "interrupted": "Algo falló por nuestra parte. Escribe tu clave otra vez para continuar.",
+        "importRunning": "Ya hay una importación en curso."
+      },
+      "problem": {
+        "unavailable": "Immich no pudo enviar este archivo.",
+        "tooLarge": "Este archivo supera el límite de tamaño.",
+        "refused": "Este archivo no se puede añadir.",
+        "albumIncomplete": "Faltan algunos archivos de este álbum."
+      }
+    }
   }
 }

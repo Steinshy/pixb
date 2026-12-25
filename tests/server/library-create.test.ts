@@ -93,6 +93,17 @@ describe('validated upload finalization', () => {
       [serviceDate, true],
     ]);
   });
+  it('remembers which file of another library it is, with the hash the import has read', async () => {
+    const contentHash = 'a'.repeat(64);
+    await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png', {
+      sourceKey: 'immich:1',
+      contentHash,
+    });
+    expect(state.create.mock.calls[0][0].data).toMatchObject({
+      source_keys: ['immich:1'],
+      content_hash: contentHash,
+    });
+  });
   it('places a file without any date by its upload time, and not as a favorite', async () => {
     await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
     const { data } = state.create.mock.calls[0][0];
