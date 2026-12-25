@@ -45,8 +45,6 @@ describe('upload content checks', () => {
 
   it.each([
     ['DSC0663.NEF', tiff],
-    ['photo.avif', avif],
-    ['scan.tif', tiff],
     ['photo.jpg.exe', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64)])],
   ])('keeps %s, which the browser gave no type, as a plain file', async (name, bytes) => {
     expect(resolveUploadMimeType(name, '')).toBe('application/octet-stream');
@@ -64,6 +62,14 @@ describe('upload content checks', () => {
       await expect(check(name, bytes)).resolves.toBe(real);
     },
   );
+
+  it.each([
+    ['photo.avif', avif, 'image/avif'],
+    ['scan.tif', tiff, 'image/tiff'],
+    ['SCAN.TIFF', tiff, 'image/tiff'],
+  ])('knows %s by its name when no type comes with it', async (name, bytes, type) => {
+    await expect(check(name, bytes)).resolves.toBe(type);
+  });
 
   it('keeps the declared type when a video is in a sibling container', async () => {
     await expect(check('clip.mov', ftyp('isom', ['isom', 'mp41']))).resolves.toBe(

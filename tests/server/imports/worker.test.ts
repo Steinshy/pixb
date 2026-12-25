@@ -227,7 +227,7 @@ afterEach(async () => {
 describe('importing from Immich', () => {
   it.each([
     ['a drawing, whose type Immich calls by another name', 'a.svg', 'image/svg', 'image/svg+xml'],
-    ['a name PixB knows no type for', 'a.tif', 'image/tiff', 'image/tiff'],
+    ['a name PixB knows no type for', 'a.jxl', 'image/jxl', 'image/jxl'],
   ])('gives %s the right type', async (_, name, theirs, type) => {
     server.assets = [{ id: 'a', originalFileName: name, originalMimeType: theirs, content: 'a' }];
     await work();

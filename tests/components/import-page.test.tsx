@@ -158,9 +158,11 @@ describe('choosing the files of an export', () => {
 
   it('says when there are no photos in the files', async () => {
     await show();
-    pick(await makeZip({ 'Takeout/Mail/notes.txt': 'hello' }));
+    pick(await makeZip({ 'Takeout/Drive/holiday.jpg': 'sea' }));
     press('Continue');
-    expect(await screen.findByRole('alert')).toHaveTextContent('We found no photos');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'We found nothing from Google Photos',
+    );
     expect(chosen('1 file')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Google Photos' })).toBeVisible();
   });
@@ -184,12 +186,14 @@ describe('what was found', () => {
 
   it('counts one of each in the singular', async () => {
     await show();
-    await check(await makeZip({ ...year(1, trash(['a'])), ...album(['Rome']) }));
+    const drive = { 'Takeout/Drive/sea.jpg': 'sea' };
+    await check(await makeZip({ ...year(1, trash(['a'])), ...album(['Rome']), ...drive }));
     expect(lines()).toEqual([
       expect.stringMatching(/^2 photos and videos\d+B$/),
       '1 albumbecomes a collection',
       '1 without details from Googlekeeps the date in the file',
       '1 in Google’s trashleft out',
+      '1 outside Google Photosleft out',
     ]);
   });
 
