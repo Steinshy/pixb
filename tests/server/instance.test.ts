@@ -175,6 +175,15 @@ describe('essential instance settings', () => {
       expect.objectContaining({ where: expect.objectContaining({ address: { not: '' } }) }),
     );
   });
+  it('chooses http for an Immich at home, only there, and keeps it when saved again', async () => {
+    const save = async (address: string) =>
+      (await updateInstanceSettings({ immichUrl: address, publicUrl: 'nas:3000' })).immichUrl;
+    expect(await save('nas:2283')).toBe('http://nas:2283');
+    expect(await save('http://nas:2283')).toBe('http://nas:2283');
+    expect(await save('photos.example.com')).toBe('https://photos.example.com');
+    expect((await getInstanceSettings()).publicUrl).toBe('https://nas:3000');
+  });
+
   it('leaves running imports alone when the Immich address is not part of the change or is refused', async () => {
     await updateInstanceSettings({ maxUploadSize: 5 });
     await expect(

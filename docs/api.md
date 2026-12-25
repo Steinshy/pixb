@@ -491,13 +491,13 @@ Both return the fields below, wrapped in `{settings}`.
 | `GET` `/instance`   | admin | Reads the settings.                    |
 | `PATCH` `/instance` | admin | Changes the addresses or upload limit. |
 
-| Field                        | Details | Description                                                                            |
-| ---------------------------- | ------- | -------------------------------------------------------------------------------------- |
-| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear.                             |
-| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only                                    |
-| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                                                    |
-| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                                            |
-| `settings.immichUrl`         | string  | The Immich server people can import from, or empty. Changing it stops running imports. |
+| Field                        | Details | Description                                                                                                                                                                                     |
+| ---------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear.                                                                                                                                      |
+| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only                                                                                                                                             |
+| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                                                                                                                                                             |
+| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                                                                                                                                                     |
+| `settings.immichUrl`         | string  | The Immich server people can import from, or empty. Changing it stops running imports. Without `http://` or `https://`, a home address such as `nas:2283` gets `http://`, any other `https://`. |
 
 PATCH request:
 

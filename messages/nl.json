@@ -757,6 +757,7 @@
     "unlimitedUploadSize": "Er is geen limiet voor de grootte ingesteld.",
     "immichAddress": "Immich-adres",
     "immichAddressHint": "Hiermee kan iedereen hier foto’s overhalen van deze Immich-server. Laat het leeg om dit uit te zetten.",
+    "immichAddressPlaceholder": "http://192.168.1.20:2283",
     "setUploadLimit": "Grootte van uploads beperken",
     "maxUploadSize": "Maximale uploadgrootte",
     "uploadSizeUnit": "MB",

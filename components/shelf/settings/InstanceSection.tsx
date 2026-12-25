@@ -167,10 +167,12 @@ export function InstanceSection({
           <div className="settings-instance-controls">
             <Input
               className="settings-instance-address-input"
-              type="url"
+              type="text"
               aria-label={t('immichAddress')}
               aria-describedby="instance-immich-hint"
+              inputMode="url"
               autoComplete="off"
+              placeholder={t('immichAddressPlaceholder')}
               maxLength={2000}
               value={immichAddress}
               onValueChange={setImmichAddress}

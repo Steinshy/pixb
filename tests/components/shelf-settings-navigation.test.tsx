@@ -359,10 +359,11 @@ it('saves the Immich address, shows it as the server kept it, and clears it', as
   expect(address).toHaveAccessibleDescription(messages.shelf.immichAddressHint);
   const save = screen.getAllByRole('button', { name: 'Save' })[0];
   await user.clear(address);
-  await user.type(address, 'not an address');
-  expect(address).toBeInvalid();
+  // Without http:// too: the server chooses, not the browser.
+  await user.type(address, '192.168.1.20:2283');
+  expect(address).toBeValid();
   await user.click(save);
-  expect(immichUrl).toBe('https://immich.example.com');
+  await waitFor(() => expect(immichUrl).toBe('192.168.1.20:2283'));
   await user.clear(address);
   await user.type(address, 'http://nas.local:2283/');
   await user.click(save);

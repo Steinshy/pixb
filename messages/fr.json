@@ -757,6 +757,7 @@
     "unlimitedUploadSize": "Aucune limite de taille n’est configurée.",
     "immichAddress": "Adresse d’Immich",
     "immichAddressHint": "Permet à chacun ici de récupérer ses photos depuis ce serveur Immich. Laissez vide pour désactiver.",
+    "immichAddressPlaceholder": "http://192.168.1.20:2283",
     "setUploadLimit": "Limiter la taille des fichiers envoyés",
     "maxUploadSize": "Taille maximale d’envoi",
     "uploadSizeUnit": "Mo",
