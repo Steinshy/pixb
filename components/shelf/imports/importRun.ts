@@ -64,6 +64,8 @@ export function createImportRun(refreshLibrary: () => void) {
   let pauses: ImportPauses;
   let uploader: ImportUploader | undefined;
   let failedItems: ImportItem[] = [];
+  /** Added, but PixB couldn't say as which file, so their albums still miss them. */
+  let unplaced: ImportItem[] = [];
   let stopped = false;
   let disposed = false;
   let followed = false;
@@ -94,6 +96,7 @@ export function createImportRun(refreshLibrary: () => void) {
 
   const finished = (item: ImportItem, id: string | null) => {
     if (id) albums.add(item.albums, id);
+    else if (item.albums.length) unplaced.push(item);
     update({ bytesDone: progress.bytesDone + item.size });
     fillAlbums.ask();
   };
@@ -126,6 +129,19 @@ export function createImportRun(refreshLibrary: () => void) {
         return match ? [[item, match.id] as const] : [];
       }),
     );
+  }
+  /** Looks once more for the files their albums still miss. */
+  async function place() {
+    const items = unplaced;
+    unplaced = [];
+    for (const batch of checkBatches(items)) {
+      const found = await known(batch).catch(() => null);
+      for (const item of batch) {
+        const id = found?.get(item);
+        if (id) albums.add(item.albums, id);
+        else unplaced.push(item);
+      }
+    }
   }
   async function* missing(items: ImportItem[]): AsyncGenerator<ImportItem> {
     for (const batch of checkBatches(items)) {
@@ -206,10 +222,12 @@ export function createImportRun(refreshLibrary: () => void) {
       for (const item of items) fail(item, cause);
     } finally {
       fillAlbums.cancel();
+      if (!disposed) await place();
       // Stopped: what was added still joins its albums, if PixB answers.
       const left = disposed ? [] : await fill(stopped ? (step) => step() : pauses.attempt);
+      const incomplete = new Set([...left, ...unplaced.flatMap((item) => item.albums)]);
       // First, so that many files with a problem never hide them.
-      const unfilled = left.slice(0, PROBLEMS_KEPT);
+      const unfilled = [...incomplete].slice(0, PROBLEMS_KEPT);
       update({
         problems: [
           ...unfilled.map((name) => ({ name, reason: 'collectionAddFailed' as const })),
@@ -265,6 +283,7 @@ export function createImportRun(refreshLibrary: () => void) {
       if (active()) return;
       user = userId;
       albums = createImportAlbums(plan);
+      unplaced = [];
       progress = {
         ...IDLE,
         state: 'running',
@@ -292,7 +311,7 @@ export function createImportRun(refreshLibrary: () => void) {
     clear: () => {
       if (progress.state !== 'done') return;
       progress = IDLE;
-      failedItems = [];
+      failedItems = unplaced = [];
       publish.now();
     },
     dispose: () => {
