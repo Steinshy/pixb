@@ -8,6 +8,9 @@ import { runFfprobe } from '@/lib/server/medias/storage';
 
 const HEIF_META_BYTES = 1024 * 1024;
 const EXIF_MAX_BYTES = 256 * 1024;
+const IFD_MAX_ENTRIES = 1000;
+// "YYYY:MM:DD HH:MM:SS" takes 20 bytes, an offset 7.
+const EXIF_DATE_BYTES = 64;
 // The widest time zone offset: dates this close can be the same moment written in two zones.
 const ZONE_SPREAD_MS = 14 * 60 * 60 * 1000;
 
@@ -44,51 +47,59 @@ export function exifDateToDate(value: string, offset?: string | null): Date | nu
   return plausibleDate(local - shift * 60_000);
 }
 
-/** DateTimeOriginal (else DateTimeDigitized) from a TIFF-structured EXIF block. */
-export function dateFromExif(exif: Buffer): Date | null {
+/** Bytes at a place in a file or a buffer; fewer when it ends there. */
+type ReadBytes = (at: number, length: number) => Promise<Buffer>;
+
+/**
+ * DateTimeOriginal (else DateTimeDigitized) from an EXIF block or a TIFF file, which are built the
+ * same way. Every offset and count comes from the file, so each read is small whatever they say.
+ */
+async function dateFromTiff(read: ReadBytes): Promise<Date | null> {
+  const header = await read(0, 8);
+  const order = header.toString('latin1', 0, 2);
+  if (header.length < 8 || (order !== 'II' && order !== 'MM')) return null;
+  const little = order === 'II';
+  const u16 = (b: Buffer, at: number) => (little ? b.readUInt16LE(at) : b.readUInt16BE(at));
+  const u32 = (b: Buffer, at: number) => (little ? b.readUInt32LE(at) : b.readUInt32BE(at));
+  // Not 43, a BigTIFF: its offsets are written differently.
+  if (u16(header, 2) !== 42) return null;
+
+  const readIfd = async (offset: number) => {
+    const tags = new Map<number, { type: number; count: number; value: Buffer }>();
+    const size = await read(offset, 2);
+    if (size.length < 2) return tags;
+    const entries = await read(offset + 2, Math.min(u16(size, 0), IFD_MAX_ENTRIES) * 12);
+    for (let at = 0; at + 12 <= entries.length; at += 12)
+      tags.set(u16(entries, at), {
+        type: u16(entries, at + 2),
+        count: u32(entries, at + 4),
+        value: entries.subarray(at + 8, at + 12),
+      });
+    return tags;
+  };
+  const ascii = async (tags: Awaited<ReturnType<typeof readIfd>>, tag: number) => {
+    const entry = tags.get(tag);
+    if (entry?.type !== 2) return null;
+    const length = Math.min(entry.count, EXIF_DATE_BYTES);
+    // Values over four bytes are stored at an offset; shorter ones inline.
+    const text = length > 4 ? await read(u32(entry.value, 0), length) : entry.value;
+    return text.length < length ? null : text.toString('latin1', 0, length).replace(/\0.*$/s, '');
+  };
+
+  const exifPointer = (await readIfd(u32(header, 4))).get(0x8769);
+  if (!exifPointer) return null;
+  const exifIfd = await readIfd(u32(exifPointer.value, 0));
+  const original = await ascii(exifIfd, 0x9003);
+  if (original) return exifDateToDate(original, await ascii(exifIfd, 0x9011));
+  const digitized = await ascii(exifIfd, 0x9004);
+  return digitized ? exifDateToDate(digitized, await ascii(exifIfd, 0x9012)) : null;
+}
+
+export function dateFromExif(exif: Buffer): Promise<Date | null> {
   // Sharp and HEIF Exif items may prefix the TIFF header with "Exif\0\0".
   const start = exif.subarray(0, 6).toString('latin1') === 'Exif\0\0' ? 6 : 0;
   const tiff = exif.subarray(start);
-  if (tiff.length < 8) return null;
-  const order = tiff.toString('latin1', 0, 2);
-  if (order !== 'II' && order !== 'MM') return null;
-  const little = order === 'II';
-  const u16 = (at: number) => (little ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at));
-  const u32 = (at: number) => (little ? tiff.readUInt32LE(at) : tiff.readUInt32BE(at));
-  if (u16(2) !== 42) return null;
-
-  const readIfd = (offset: number) => {
-    const tags = new Map<number, { type: number; count: number; at: number }>();
-    if (offset + 2 > tiff.length) return tags;
-    const count = u16(offset);
-    for (let i = 0; i < count; i++) {
-      const entry = offset + 2 + i * 12;
-      if (entry + 12 > tiff.length) break;
-      const type = u16(entry + 2);
-      const n = u32(entry + 4);
-      // ASCII values over four bytes are stored at an offset; shorter ones inline.
-      tags.set(u16(entry), {
-        type,
-        count: n,
-        at: type === 2 && n > 4 ? u32(entry + 8) : entry + 8,
-      });
-    }
-    return tags;
-  };
-  const ascii = (tags: ReturnType<typeof readIfd>, tag: number) => {
-    const entry = tags.get(tag);
-    if (!entry || entry.type !== 2 || entry.at + entry.count > tiff.length) return null;
-    return tiff.toString('latin1', entry.at, entry.at + entry.count).replace(/\0.*$/s, '');
-  };
-
-  const ifd0 = readIfd(u32(4));
-  const exifPointer = ifd0.get(0x8769);
-  if (!exifPointer) return null;
-  const exifIfd = readIfd(u32(exifPointer.at));
-  const original = ascii(exifIfd, 0x9003);
-  if (original) return exifDateToDate(original, ascii(exifIfd, 0x9011));
-  const digitized = ascii(exifIfd, 0x9004);
-  return digitized ? exifDateToDate(digitized, ascii(exifIfd, 0x9012)) : null;
+  return dateFromTiff(async (at, length) => tiff.subarray(at, at + length));
 }
 
 type Box = { type: string; body: number; end: number };
@@ -173,15 +184,27 @@ async function heifExifDate(sourcePath: string): Promise<Date | null> {
     const { bytesRead: exifBytes } = await file.read(data, 0, data.length, item.offset);
     // The item starts with the offset of the TIFF header within the rest of it.
     const tiffStart = 4 + data.readUInt32BE(0);
-    return tiffStart < exifBytes ? dateFromExif(data.subarray(tiffStart, exifBytes)) : null;
+    if (tiffStart >= exifBytes) return null;
+    return await dateFromExif(data.subarray(tiffStart, exifBytes));
+  } finally {
+    await file.close();
+  }
+}
+
+async function tiffDate(sourcePath: string): Promise<Date | null> {
+  const file = await open(sourcePath, 'r');
+  try {
+    return await dateFromTiff(async (at, length) => {
+      const { bytesRead, buffer } = await file.read(Buffer.alloc(length), 0, length, at);
+      return buffer.subarray(0, bytesRead);
+    });
   } finally {
     await file.close();
   }
 }
 
 async function photoExifDate(sourcePath: string): Promise<Date | null> {
-  // Sharp reads the EXIF block of JPEG, PNG, WebP and AVIF without decoding the image. It gives
-  // none for a TIFF.
+  // Sharp reads the EXIF block of JPEG, PNG, WebP and AVIF without decoding the image.
   const sharp = (await import('sharp')).default;
   const { exif } = await sharp(sourcePath).metadata();
   return exif ? dateFromExif(exif) : null;
@@ -219,6 +242,8 @@ async function videoDate(sourcePath: string): Promise<Date | null> {
 export async function readCaptureDate(sourcePath: string, mimeType: string): Promise<Date | null> {
   try {
     if (isHeif(mimeType)) return await heifExifDate(sourcePath);
+    // Sharp gives no EXIF block for a TIFF.
+    if (mimeType === 'image/tiff') return await tiffDate(sourcePath);
     if (mimeType.startsWith('image/') && mimeType !== 'image/svg+xml')
       return await photoExifDate(sourcePath);
     if (mimeType.startsWith('video/')) return await videoDate(sourcePath);
