@@ -976,7 +976,7 @@
       "counting": "We tellen je foto’s…",
       "albums": "We vullen je collecties…",
       "turn": "Je import begint zodra er geen andere meer loopt.",
-      "retry": "Immich antwoordt niet. We proberen het over een paar minuten opnieuw.",
+      "retry": "Het importeren is gepauzeerd. We proberen het over een paar minuten opnieuw.",
       "close": "Je kunt PixB sluiten. Het importeren gaat door.",
       "leftOut": "{count, plural, one {# overgeslagen} other {# overgeslagen}}",
       "leftOutHint": "in de prullenbak van Immich, of daar niet meer aanwezig",

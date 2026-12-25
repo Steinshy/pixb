@@ -976,7 +976,7 @@
       "counting": "Counting your photos…",
       "albums": "Filling your collections…",
       "turn": "Your import starts as soon as no other import is running.",
-      "retry": "Immich isn’t answering. We’ll try again in a few minutes.",
+      "retry": "The import is paused. We’ll try again in a few minutes.",
       "close": "You can close PixB. The import carries on.",
       "leftOut": "{count, plural, one {# left out} other {# left out}}",
       "leftOutHint": "in Immich’s trash, or missing there",

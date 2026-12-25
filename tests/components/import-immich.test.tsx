@@ -187,7 +187,7 @@ describe('following an import', () => {
     await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
     expect(await screen.findByText('Filling your collections…')).toBeVisible();
     expect(screen.getByRole('progressbar')).toHaveValue(1);
-    expect(screen.getByText(/Immich isn’t answering/)).toBeVisible();
+    expect(screen.getByText(/The import is paused/)).toBeVisible();
     library.down = true;
     await act(() => vi.advanceTimersByTimeAsync(3_000));
     expect(screen.getByText('Filling your collections…')).toBeVisible();
