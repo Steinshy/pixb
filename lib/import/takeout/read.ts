@@ -76,8 +76,9 @@ function photoDetails(json: Json): Details | null {
   };
 }
 
-/** The same photo in two folders, told by its details. */
-const photoKey = ({ title, captured }: Details) => `${title}\0${captured}`;
+/** The same photo in two folders, told by its details; null when they say too little. */
+const photoKey = ({ title, captured }: Details) =>
+  title && captured ? `${title}\0${captured}` : null;
 
 /** Google cuts long names and replaces some characters; the title still has the real one. */
 function originalName(name: string, title: string): string {
@@ -199,14 +200,16 @@ export async function readTakeout(
       };
       found.push(photo);
       if (!details) withoutDetails.add(photo);
-      else byPhoto.set(photoKey(details), [...(byPhoto.get(photoKey(details)) ?? []), photo]);
+      const known = details && photoKey(details);
+      if (known) byPhoto.set(known, [...(byPhoto.get(known) ?? []), photo]);
     }
   }
   // An album can hold only the details of a photo, which is itself in its year's folder.
   for (const { sidecars, album } of folders.values())
     for (const [, details] of sidecars) {
       if (details.used || details.trashed) continue;
-      const photos = album && byPhoto.get(photoKey(details));
+      const known = album && photoKey(details);
+      const photos = known && byPhoto.get(known);
       if (!photos) missing++;
       else for (const photo of photos) photo.albums = [...new Set([...photo.albums, album.name])];
     }
