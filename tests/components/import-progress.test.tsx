@@ -205,6 +205,24 @@ describe('the line on other pages', () => {
     await waitFor(() => expect(bar()).toBeNull());
   });
 
+  it('opens in another tab while signed out, so the import is not lost', async () => {
+    uploader.answer = refuse(401, 'Unauthorized');
+    show();
+    await check(await zipOf(1));
+    library.signedOut = true;
+    press('Start import');
+    expect(await screen.findByText(pause.unauthorized)).toBeVisible();
+    press('Change page');
+    const link = await screen.findByRole('link', { name: /Importing · 0 of 1/ });
+    expect(link).toHaveAttribute('target', '_blank');
+    library.signedOut = false;
+    uploader.answer = async () => '1';
+    fireEvent(window, new Event('online'));
+    expect(await screen.findByRole('link', { name: 'Import finished' })).not.toHaveAttribute(
+      'target',
+    );
+  });
+
   it('says when the import was stopped', async () => {
     uploader.answer = hold;
     await show();

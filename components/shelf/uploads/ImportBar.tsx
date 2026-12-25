@@ -27,7 +27,8 @@ export function ImportBar({ run }: { run: ImportRun }) {
       aria-label={t('source')}
     >
       <div className="import-bar-line">
-        <Link href="/settings?tab=import">
+        {/* Signed out, this page would give way to the sign-in page, and the import with it. */}
+        <Link href="/settings?tab=import" target={pause === 'unauthorized' ? '_blank' : undefined}>
           <span>{text}</span>
           <MotionPresence present={!!pause}>
             <small role="status">{pause && t(`pause.${pause}`)}</small>

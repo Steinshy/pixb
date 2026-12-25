@@ -41,6 +41,7 @@ export const library = {
   sizes: [] as number[],
   quota: null as null | { used: number; total: number },
   down: false,
+  signedOut: false,
   checkFails: false,
   refuseCollections: false,
   calls: [] as string[],
@@ -58,6 +59,7 @@ export const quota = () => ({
 export async function server(url: string, { body }: RequestInit = {}) {
   library.calls.push(url);
   if (library.down) throw new TypeError('Failed to fetch');
+  if (library.signedOut) return Response.json({ message: 'Unauthorized' }, { status: 401 });
   if (url === '/api/v1/user') return Response.json({ id: '1', attributes: { quota: quota() } });
   if (url === '/api/v1/imports') return Response.json(library.immich);
   if (url === '/api/v1/medias/duplicates') {
@@ -96,6 +98,7 @@ export function reset() {
     sizes: [],
     quota: null,
     down: false,
+    signedOut: false,
     checkFails: false,
     refuseCollections: false,
     calls: [],

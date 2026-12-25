@@ -102,7 +102,7 @@ describe('reading a Takeout export', () => {
           [`${YEAR}/IMG_1.jpg.supplemental-metadata.json`]: details('IMG_1.jpg', {
             favorited: true,
           }),
-          [`${YEAR}/${cutPhoto.slice(0, 46)}.json`]: details(longTitle, { archived: true }),
+          [`${YEAR}/${cutPhoto.slice(0, 46)}.json`]: details(longTitle),
           [`${ROME}/IMG_1.jpg`]: 'one',
           [`${ROME}/IMG_1.jpg.supplemental-metadata.json`]: details('IMG_1.jpg'),
         },
@@ -124,11 +124,8 @@ describe('reading a Takeout export', () => {
     expect(await (await items[0].open()).text()).toBe('one');
     expect(rest).toEqual({
       albums: [{ name: 'Rome, été', description: 'Nos vacances', count: 1 }],
-      archived: 1,
       withoutDetails: 0,
-      copies: 1,
       trashed: 0,
-      otherProducts: 0,
       missing: 0,
     });
   });
@@ -142,7 +139,7 @@ describe('reading a Takeout export', () => {
           content,
         ]),
       );
-    const { items, albums, copies } = await readTakeout([
+    const { items, albums } = await readTakeout([
       await makeZip({
         ...folder('Rom', { ...copy, 'Metadaten.json': album('Rom') }),
         ...folder('Beste', { ...copy, 'Metadaten.json': album('Beste') }),
@@ -155,11 +152,10 @@ describe('reading a Takeout export', () => {
       ['Rom', 1],
       ['Beste', 1],
     ]);
-    expect(copies).toBe(2);
   });
 
   it('joins the same contents under two names, but never two photos that share a name', async () => {
-    const { items, copies } = await readTakeout([
+    const { items } = await readTakeout([
       await makeZip({
         [`${YEAR}/IMG_1.jpg`]: 'same',
         [`${YEAR}/IMG_1.jpg.json`]: details('IMG_1.jpg'),
@@ -177,7 +173,6 @@ describe('reading a Takeout export', () => {
       'same',
       'else',
     ]);
-    expect(copies).toBe(1);
   });
 
   it('keeps edited copies and clips under their own names, with the date of the photo', async () => {
@@ -215,13 +210,45 @@ describe('reading a Takeout export', () => {
     ]);
     expect(plan).toMatchObject({
       trashed: 1,
-      otherProducts: 1,
       missing: 0,
       withoutDetails: 1,
       albums: [],
     });
     expect(plan.items.map((item) => item.name)).toEqual(['IMG_3.jpg']);
     expect(plan.items[0].captured).toBeUndefined();
+  });
+
+  it('fills an album that holds only the details of a photo', async () => {
+    const { items, albums, missing } = await readTakeout([
+      await makeZip({
+        [`${ROME}/metadata.json`]: { albumData: album('Rome', 'Spring') },
+        [`${ROME}/IMG_1.jpg.json`]: details('IMG_1.jpg'),
+        [`${ROME}/IMG_2.jpg.json`]: details('IMG_2.jpg'),
+        [`${YEAR}/IMG_1.jpg`]: 'one',
+        [`${YEAR}/IMG_1.jpg.json`]: details('IMG_1.jpg'),
+        [`${YEAR}/IMG_1.mp4`]: 'its clip',
+        [`${YEAR}/IMG_1(1).jpg`]: 'another day',
+        [`${YEAR}/IMG_1.jpg(1).json`]: details('IMG_1.jpg', { photoTakenTime: { timestamp: '1' } }),
+      }),
+    ]);
+    expect(items.map((item) => [item.size, item.albums])).toEqual([
+      [3, ['Rome']],
+      [8, ['Rome']],
+      [11, []],
+    ]);
+    expect(albums).toEqual([{ name: 'Rome', description: 'Spring', count: 2 }]);
+    expect(missing).toBe(1);
+  });
+
+  it('never cuts an emoji of an album in half', async () => {
+    const { albums } = await readTakeout([
+      await makeZip({
+        [`${ROME}/metadata.json`]: album(`${'a'.repeat(99)}🌊`, `${'b'.repeat(499)}🌊`),
+        [`${ROME}/IMG_1.jpg`]: 'one',
+        [`${ROME}/IMG_1.jpg.json`]: details('IMG_1.jpg'),
+      }),
+    ]);
+    expect(albums).toEqual([{ name: 'a'.repeat(99), description: 'b'.repeat(499), count: 1 }]);
   });
 
   it('counts details whose photo is in none of the ZIPs', async () => {
@@ -304,7 +331,7 @@ describe('reading a Takeout export', () => {
 
   it('finds nothing in a ZIP without Google Photos', async () => {
     const plan = await readTakeout([await makeZip({ 'holiday/a.jpg': 'a' })]);
-    expect(plan).toMatchObject({ items: [], albums: [], otherProducts: 1 });
+    expect(plan).toMatchObject({ items: [], albums: [] });
     expect((await readTakeout([])).items).toEqual([]);
   });
 

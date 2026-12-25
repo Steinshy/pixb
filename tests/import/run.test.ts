@@ -608,6 +608,25 @@ describe('stopping an import', () => {
     expect(leave()).toBe(false);
   });
 
+  it('opens no more files to compare', async () => {
+    pixb.files = [{ id: 'old', size: 7, hash: 'other' }];
+    const opened: string[] = [];
+    let unpacked = (_: Blob) => {};
+    const packed = (key: string) =>
+      photo(key, {
+        open: () => {
+          opened.push(key);
+          return new Promise((resolve) => (unpacked = resolve));
+        },
+      });
+    start([packed('photo-1'), packed('photo-2')]);
+    await settle(300);
+    run.stop();
+    unpacked(new Blob(['photo-1']));
+    await until('done');
+    expect(opened).toEqual(['photo-1']);
+  });
+
   it('stops while paused, and can start again', async () => {
     pixb.account = null;
     uploader.auto = async () => {

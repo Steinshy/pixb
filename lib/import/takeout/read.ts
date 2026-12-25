@@ -1,5 +1,6 @@
 import { COLLECTION_DESCRIPTION_MAX_LENGTH } from '@/lib/config/library';
 import { collectionName } from '@/lib/import/collectionName';
+import { cutText } from '@/lib/utils/cutText';
 import { fileHash } from '@/lib/utils/fileHash';
 import { plausibleDate } from '@/lib/utils/plausibleDate';
 import type { ImportAlbum, ImportItem } from '../types';
@@ -11,7 +12,6 @@ type Details = {
   captured?: string;
   favorite: boolean;
   trashed: boolean;
-  archived: boolean;
   used?: boolean;
 };
 type Folder = {
@@ -23,15 +23,10 @@ type Folder = {
 export type TakeoutPlan = {
   items: ImportItem[];
   albums: ImportAlbum[];
-  /** Imported, but archived in Google Photos. */
-  archived: number;
   /** Imported with the date in the file, because Google gave no details for them. */
   withoutDetails: number;
-  /** The same photo found again, in an album or under another name. */
-  copies: number;
-  /** Left out: in Google's trash, or from another Google product. */
+  /** Left out: in Google's trash. */
   trashed: number;
-  otherProducts: number;
   /** Details whose photo is in none of the ZIPs; more than a few mean that one is missing. */
   missing: number;
 };
@@ -44,18 +39,21 @@ const parent = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0
 const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
-async function readJson(item: ZipItem): Promise<Record<string, unknown> | null> {
+type Json = Record<string, unknown>;
+const record = (value: unknown) =>
+  value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : null;
+
+async function readJson(item: ZipItem): Promise<Json | null> {
   if (item.size > JSON_MAX_BYTES) return null;
   const content = await (await item.open()).text();
   try {
-    const value = JSON.parse(content);
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    return record(JSON.parse(content));
   } catch {
     return null;
   }
 }
 
-function photoDetails(json: Record<string, unknown>): Details | null {
+function photoDetails(json: Json): Details | null {
   const taken = json.photoTakenTime as { timestamp?: unknown } | undefined;
   if (!taken || typeof taken !== 'object') return null;
   return {
@@ -63,9 +61,11 @@ function photoDetails(json: Record<string, unknown>): Details | null {
     captured: plausibleDate(Number(taken.timestamp ?? NaN) * 1000)?.toISOString(),
     favorite: json.favorited === true,
     trashed: json.trashed === true,
-    archived: json.archived === true,
   };
 }
+
+/** The same photo in two folders, told by its details. */
+const photoKey = ({ title, captured }: Details) => `${title}\0${captured}`;
 
 /** Google cuts long names and replaces some characters; the title still has the real one. */
 function originalName(name: string, title: string): string {
@@ -91,13 +91,14 @@ async function readFolders(items: ZipItem[], onProgress: (done: number, total: n
     batch.forEach(({ path }, index) => {
       const json = contents[index];
       const details = json && photoDetails(json);
+      // An album is told by its content: the name of this file is translated. Older exports wrap it.
+      const about = record(json?.albumData) ?? json;
       if (details) folder(parent(path)).sidecars.push([basename(path), details]);
-      // Told by its content: the name of this file is translated.
-      else if (json && 'title' in json && ('date' in json || 'access' in json))
+      else if (about && 'title' in about && ('date' in about || 'access' in about))
         folder(parent(path)).album = {
-          name: collectionName(text(json.title)) || collectionName(basename(parent(path))),
+          name: collectionName(text(about.title)) || collectionName(basename(parent(path))),
           description:
-            text(json.description).slice(0, COLLECTION_DESCRIPTION_MAX_LENGTH) || undefined,
+            cutText(text(about.description), COLLECTION_DESCRIPTION_MAX_LENGTH) || undefined,
         };
     });
     onProgress(Math.min(start + JSON_AT_ONCE, jsons.length), jsons.length);
@@ -151,31 +152,29 @@ export async function readTakeout(
   const products = new Set<string>();
   for (const [path, { sidecars }] of folders) if (sidecars.length) products.add(parent(path));
 
-  const plan = { trashed: 0, otherProducts: 0, missing: 0 };
+  let trashed = 0;
+  let missing = 0;
   const found: ImportItem[] = [];
-  const archived = new Set<ImportItem>();
   const withoutDetails = new Set<ImportItem>();
+  const byPhoto = new Map<string, ImportItem[]>();
   const descriptions = new Map<string, string | undefined>();
   // Folders by year come first: their details win over those of an album's copy.
   const ordered = [...folders].sort(([, a], [, b]) => Number(!!a.album) - Number(!!b.album));
   for (const [path, { sidecars, files, album }] of ordered) {
-    if (!products.has(parent(path))) {
-      plan.otherProducts += files.length;
-      continue;
-    }
+    if (!products.has(parent(path))) continue;
     const names = new SidecarNames(
       sidecars,
       files.map((file) => file.name),
     );
+    if (album && !descriptions.get(album.name)) descriptions.set(album.name, album.description);
     for (const { name, item } of files) {
       const own = names.own(name);
       if (own) own.used = true;
       const details = own ?? names.borrowed(name);
       if (details?.trashed) {
-        plan.trashed++;
+        trashed++;
         continue;
       }
-      if (album && !descriptions.get(album.name)) descriptions.set(album.name, album.description);
       const photo: ImportItem = {
         key: item.path,
         name: own ? originalName(name, own.title) : name,
@@ -188,10 +187,17 @@ export async function readTakeout(
       };
       found.push(photo);
       if (!details) withoutDetails.add(photo);
-      if (details?.archived) archived.add(photo);
+      else byPhoto.set(photoKey(details), [...(byPhoto.get(photoKey(details)) ?? []), photo]);
     }
-    plan.missing += sidecars.filter(([, details]) => !details.used && !details.trashed).length;
   }
+  // An album can hold only the details of a photo, which is itself in its year's folder.
+  for (const { sidecars, album } of folders.values())
+    for (const [, details] of sidecars) {
+      if (details.used || details.trashed) continue;
+      const photos = album && byPhoto.get(photoKey(details));
+      if (!photos) missing++;
+      else for (const photo of photos) photo.albums = [...new Set([...photo.albums, album.name])];
+    }
   const kept = await withoutCopies(found);
   // The most recent first, as the library shows them: the others then arrive below what someone is
   // looking at instead of pushing it away.
@@ -201,15 +207,14 @@ export async function readTakeout(
   for (const item of kept)
     for (const name of item.albums) counts.set(name, (counts.get(name) ?? 0) + 1);
   return {
-    ...plan,
     items: kept,
     albums: [...counts].map(([name, count]) => ({
       name,
       description: descriptions.get(name),
       count,
     })),
-    archived: kept.filter((item) => archived.has(item)).length,
     withoutDetails: kept.filter((item) => withoutDetails.has(item)).length,
-    copies: found.length - kept.length,
+    trashed,
+    missing,
   };
 }
