@@ -740,6 +740,7 @@ img[data-priority] {
 }
 .settings-confirm-actions,
 .dialog-actions {
+  --presence-gap: 10px;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -749,9 +750,14 @@ img[data-priority] {
   max-width: 100%;
   margin-left: auto;
   align-items: stretch;
-  gap: 10px;
+  gap: var(--presence-gap);
+}
+/* Equal columns would keep the room of a button that comes or goes until the very end. */
+.dialog-actions:has(> .motion-presence-inline) {
+  display: flex;
 }
 .dialog-actions > :is(button, a),
+.dialog-actions > .motion-presence > .motion-presence-body > button,
 .settings-confirm-actions > :is(button, a) {
   width: 100%;
   height: auto;
@@ -763,6 +769,12 @@ img[data-priority] {
   line-height: 1.4;
   white-space: normal;
   text-align: center;
+}
+.dialog-actions:has(> .motion-presence-inline) > button {
+  width: auto;
+}
+.dialog-actions > .motion-presence-inline > .motion-presence-body > button {
+  min-width: max-content;
 }
 .settings-role-trigger[aria-invalid='true'] {
   border-color: var(--color-danger);
@@ -1149,9 +1161,10 @@ img[data-priority] {
   min-height: 0;
 }
 .import-bar-line {
+  --presence-gap: 7px;
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: var(--presence-gap);
   padding: 6px;
 }
 .import-bar-line > a {
@@ -1685,6 +1698,17 @@ img[data-priority] {
   .import-view .dialog-actions {
     grid-auto-flow: row;
     width: 100%;
+  }
+  .import-view .dialog-actions:has(> .motion-presence-inline) {
+    flex-direction: column;
+  }
+  /* The buttons are above each other here, so this one opens downwards. */
+  .import-view
+    .dialog-actions
+    > .motion-presence-inline:is([data-presence='entering'], [data-presence='closed']) {
+    grid-template-rows: 0fr;
+    grid-template-columns: 1fr;
+    margin: calc(-1 * var(--presence-gap)) 0 0;
   }
 }
 .settings-panel

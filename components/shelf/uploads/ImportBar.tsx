@@ -29,16 +29,18 @@ export function ImportBar({ run }: { run: ImportRun }) {
       <div className="import-bar-line">
         <Link href="/settings?tab=import">
           <span>{text}</span>
-          {pause && <small role="status">{t(`pause.${pause}`)}</small>}
-          {state !== 'done' && (
+          <MotionPresence present={!!pause}>
+            <small role="status">{pause && t(`pause.${pause}`)}</small>
+          </MotionPresence>
+          <MotionPresence present={state !== 'done'}>
             <progress max={bytesTotal || 1} value={bytesDone} aria-label={t('running')} />
-          )}
+          </MotionPresence>
         </Link>
-        {state === 'done' && (
+        <MotionPresence className="motion-presence-inline" present={state === 'done'}>
           <IconButton aria-label={t('dismiss')} onClick={run.clear}>
             <X size={15} />
           </IconButton>
-        )}
+        </MotionPresence>
       </div>
     </MotionPresence>
   );
