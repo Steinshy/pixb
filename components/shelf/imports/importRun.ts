@@ -111,6 +111,7 @@ export function createImportRun(refreshLibrary: () => void) {
     const sizes = await pauses.attempt(() => findMatches(items.map(({ size }) => ({ size }))));
     const hashed: { item: ImportItem; size: number; hash: string }[] = [];
     for (const item of items.filter((_, index) => sizes[index])) {
+      if (stopped) break;
       // One that can't be read says so when its turn to be sent comes.
       const data = await item.open().catch(() => null);
       const hash = data && (await fileHash(data, () => stopped).catch(() => null));
