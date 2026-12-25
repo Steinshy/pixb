@@ -196,6 +196,8 @@ describe('EXIF capture dates', () => {
     await expect(readCaptureDate(file, 'image/heic')).resolves.toEqual(
       new Date('2025-08-14T00:30:00Z'),
     );
+    // Only HEIC and HEIF go to this reader, though a TIFF gets a preview like them.
+    await expect(readCaptureDate(file, 'image/tiff')).resolves.toBeNull();
   });
 
   it('has no date for a HEIC without an Exif item', async () => {

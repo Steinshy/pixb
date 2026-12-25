@@ -1687,11 +1687,12 @@
                       <tr>
                         <td colspan="2">
                           Media supports byte ranges. <code>/preview/:uid</code> serves what a
-                          browser can show: a PDF as itself, a WebP for HEIC images, and for a video
-                          its playable H.264 copy, or the original until one exists. For videos, the
-                          <code>X-PixB-Playback</code> header says which: <code>ready</code>,
-                          <code>pending</code> (with <code>X-PixB-Playback-Progress</code> in
-                          percent once known) or <code>original</code>.
+                          browser can show: a PDF as itself, a WebP for HEIC and TIFF images, and
+                          for a video its playable H.264 copy, or the original until one exists. For
+                          videos, the <code>X-PixB-Playback</code> header says which:
+                          <code>ready</code>, <code>pending</code> (with
+                          <code>X-PixB-Playback-Progress</code> in percent once known) or
+                          <code>original</code>.
                         </td>
                       </tr>
                     </tfoot>

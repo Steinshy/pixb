@@ -4,7 +4,12 @@ import { copyFile, mkdir, open, readdir, rename, rm, stat, unlink, writeFile } f
 import path from 'path';
 import { fileTypeFromBuffer } from 'file-type';
 
-import { IMAGE_TYPES, MIME_EXTENSION_MAP, needsBrowserPreview } from '@/lib/utils/mimeTypes';
+import {
+  IMAGE_TYPES,
+  isHeif,
+  MIME_EXTENSION_MAP,
+  needsBrowserPreview,
+} from '@/lib/utils/mimeTypes';
 import { toSdrFilter, type VideoColor } from '@/lib/server/medias/hdr';
 import { renderPdfPage } from '@/lib/server/medias/pdfPage';
 import { acquirePreviewSlot, releasePreviewSlot } from '@/lib/server/medias/previews';
@@ -18,7 +23,7 @@ import { assertStorageCapacity } from '@/lib/server/storageStatus';
 const THUMB_SIZE = 200;
 // Text needs more pixels than a photo to look like text.
 const PDF_THUMB = { width: 400, height: 566 }; // A4
-// Long edge of the browser preview made for images browsers can't display (HEIC).
+// Long edge of the browser preview made for images browsers can't display (HEIC, TIFF).
 const PREVIEW_EDGE = 2048;
 // Long edge of a video's poster. The poster keeps the video's own shape: a browser sizes the player
 // by its poster until playback starts, so a cropped one would show a portrait video in a
@@ -121,6 +126,7 @@ export class MagicByteError extends Error {
 }
 
 type SharpModule = typeof import('sharp');
+type Sharp = import('sharp').Sharp;
 type SharpFactory = SharpModule extends { default: infer T } ? T : SharpModule;
 let sharpFactoryPromise: Promise<SharpFactory> | null = null;
 
@@ -191,7 +197,7 @@ export async function ensureMediaPreview(
 
   await acquirePreviewSlot();
   try {
-    await createBrowserPreviews(storagePath);
+    await (isHeif(mimeType) ? createHeifPreviews(storagePath) : createImagePreview(storagePath));
     return previewPath;
   } finally {
     releasePreviewSlot();
@@ -580,8 +586,25 @@ async function decodeToRaster(
   }
 }
 
+async function writePreview(image: Sharp, sourcePath: string): Promise<void> {
+  const previewPath = getMediaPreviewPath(sourcePath);
+  await mkdir(path.dirname(previewPath), { recursive: true });
+  await image
+    .resize(PREVIEW_EDGE, PREVIEW_EDGE, { fit: 'inside', withoutEnlargement: true })
+    .toFormat('webp', { quality: 82 })
+    .toFile(previewPath);
+}
+
+/** The preview of an image Sharp reads itself (TIFF): its first page, upright. */
+async function createImagePreview(sourcePath: string): Promise<void> {
+  const sharp = await getSharpFactory();
+  return coalescePreviewJob(sourcePath, () =>
+    writePreview(sharp(sourcePath, { failOn: 'error' }).autoOrient(), sourcePath),
+  );
+}
+
 // One decode makes both the grid thumbnail and the viewer's preview.
-async function writeBrowserPreviews(sourcePath: string): Promise<void> {
+async function writeHeifPreviews(sourcePath: string): Promise<void> {
   const thumbPath = getMediaThumbnailPath(sourcePath);
   const previewPath = getMediaPreviewPath(sourcePath);
   await mkdir(path.dirname(thumbPath), { recursive: true });
@@ -592,15 +615,12 @@ async function writeBrowserPreviews(sourcePath: string): Promise<void> {
       .resize(THUMB_SIZE, THUMB_SIZE, { fit: 'cover', position: 'centre' })
       .toFormat('webp', { quality: 70 })
       .toFile(thumbPath);
-    await sharp(raster)
-      .resize(PREVIEW_EDGE, PREVIEW_EDGE, { fit: 'inside', withoutEnlargement: true })
-      .toFormat('webp', { quality: 82 })
-      .toFile(previewPath);
+    await writePreview(sharp(raster), sourcePath);
   });
 }
 
-async function createBrowserPreviews(sourcePath: string): Promise<void> {
-  return coalescePreviewJob(sourcePath, () => writeBrowserPreviews(sourcePath));
+async function createHeifPreviews(sourcePath: string): Promise<void> {
+  return coalescePreviewJob(sourcePath, () => writeHeifPreviews(sourcePath));
 }
 
 function shouldGenerateImageThumbnail(mimeType: string): boolean {
@@ -640,8 +660,8 @@ async function createThumbnailForMedia(
     await coalescePreviewJob(storagePath, () => writePdfThumbnail(storagePath, thumbPath));
     return;
   }
-  if (needsBrowserPreview(mimeType)) {
-    await createBrowserPreviews(storagePath);
+  if (isHeif(mimeType)) {
+    await createHeifPreviews(storagePath);
     return;
   }
   if (shouldGenerateImageThumbnail(mimeType)) {

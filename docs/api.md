@@ -349,7 +349,7 @@ A password or expiry also closes `rawUrl` and the file's other direct addresses,
 | Anyone with the link | The shared file, once they give its password if it has one   |
 | Everyone else        | HTTP 404 for private files, previews and thumbnails included |
 
-Media supports byte ranges. `/preview/:uid` serves what a browser can show: a PDF as itself, a WebP for HEIC images, and for a video its playable H.264 copy, or the original until one exists. For videos, the `X-PixB-Playback` header says which: `ready`, `pending` (with `X-PixB-Playback-Progress` in percent once known) or `original`.
+Media supports byte ranges. `/preview/:uid` serves what a browser can show: a PDF as itself, a WebP for HEIC and TIFF images, and for a video its playable H.264 copy, or the original until one exists. For videos, the `X-PixB-Playback` header says which: `ready`, `pending` (with `X-PixB-Playback-Progress` in percent once known) or `original`.
 
 ## Collections
 

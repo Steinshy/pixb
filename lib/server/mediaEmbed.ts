@@ -9,8 +9,8 @@ type EmbedFile = {
 };
 
 // What a chat app embeds for a pasted link: the picture itself (originals, so animations play;
-// the WebP preview for HEIC, which chat apps can't show), a video with its poster frame, or the
-// audio. Crawlers need absolute URLs.
+// the WebP preview for HEIC and TIFF, which chat apps can't show), a video with its poster frame,
+// or the audio. Crawlers need absolute URLs.
 export function mediaEmbed(file: EmbedFile, base = '') {
   const absolute = (url: string) => (/^https?:\/\//.test(url) ? url : `${base}${url}`);
   const images =

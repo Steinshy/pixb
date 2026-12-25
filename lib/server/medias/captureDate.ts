@@ -1,5 +1,5 @@
 import { open } from 'fs/promises';
-import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
+import { isHeif } from '@/lib/utils/mimeTypes';
 import { plausibleDate } from '@/lib/utils/plausibleDate';
 import { runFfprobe } from '@/lib/server/medias/storage';
 
@@ -180,7 +180,8 @@ async function heifExifDate(sourcePath: string): Promise<Date | null> {
 }
 
 async function photoExifDate(sourcePath: string): Promise<Date | null> {
-  // Sharp reads the EXIF block of JPEG, PNG, WebP, TIFF and AVIF without decoding the image.
+  // Sharp reads the EXIF block of JPEG, PNG, WebP and AVIF without decoding the image. It gives
+  // none for a TIFF.
   const sharp = (await import('sharp')).default;
   const { exif } = await sharp(sourcePath).metadata();
   return exif ? dateFromExif(exif) : null;
@@ -217,7 +218,7 @@ async function videoDate(sourcePath: string): Promise<Date | null> {
 /** When the photo or video was taken; null when the file has no usable date (or isn't media). */
 export async function readCaptureDate(sourcePath: string, mimeType: string): Promise<Date | null> {
   try {
-    if (needsBrowserPreview(mimeType)) return await heifExifDate(sourcePath);
+    if (isHeif(mimeType)) return await heifExifDate(sourcePath);
     if (mimeType.startsWith('image/') && mimeType !== 'image/svg+xml')
       return await photoExifDate(sourcePath);
     if (mimeType.startsWith('video/')) return await videoDate(sourcePath);
