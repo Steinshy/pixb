@@ -911,7 +911,7 @@
     "notZip": "{name} n’est pas un fichier ZIP. Demandez plutôt des fichiers ZIP à Google Takeout.",
     "damaged": "{name} est illisible. Téléchargez-le à nouveau, puis ajoutez-le ici.",
     "unreadable": "Vos fichiers ne sont plus lisibles. Ajoutez-les à nouveau.",
-    "empty": "Aucune photo trouvée dans ces fichiers. Google Photos faisait-il partie de votre exportation ?",
+    "empty": "Aucune photo trouvée dans ces fichiers. Google Photos faisait-il partie de votre exportation ?",
     "ready": "Prêt à importer",
     "photos": "{count, plural, one {# photo ou vidéo} other {# photos et vidéos}}",
     "room": "{size} · vous avez {free} libres",
@@ -921,7 +921,7 @@
     "withoutDetailsHint": "{count, plural, one {garde la date inscrite dans le fichier} other {gardent la date inscrite dans le fichier}}",
     "trashed": "{count, plural, one {# dans la corbeille Google} other {# dans la corbeille Google}}",
     "trashedHint": "non pris en compte",
-    "missing": "Il semble manquer des photos. Avez-vous ajouté tous les fichiers ZIP ?",
+    "missing": "Il semble manquer des photos. Avez-vous ajouté tous les fichiers ZIP ?",
     "noRoom": "Il vous faut {size}, et vous avez {free} libres. L’importation patientera quand votre stockage sera plein.",
     "cancel": "Annuler",
     "start": "Lancer l’importation",
@@ -933,9 +933,9 @@
     "pause": {
       "offline": "En pause. Nous reprendrons dès que PixB sera de nouveau joignable.",
       "unauthorized": "En pause. Reconnectez-vous dans un autre onglet et nous reprendrons.",
-      "storageFull": "En pause : il n’y a plus de place. Libérez de l’espace, puis reprenez.",
-      "quotaExceeded": "En pause : il n’y a plus de place. Libérez de l’espace, puis reprenez.",
-      "storageUnavailable": "En pause : PixB ne peut pas enregistrer de fichiers pour le moment. Demandez à l’administrateur de le vérifier, puis reprenez."
+      "storageFull": "En pause : il n’y a plus de place. Libérez de l’espace, puis reprenez.",
+      "quotaExceeded": "En pause : il n’y a plus de place. Libérez de l’espace, puis reprenez.",
+      "storageUnavailable": "En pause : PixB ne peut pas enregistrer de fichiers pour le moment. Demandez à l’administrateur de le vérifier, puis reprenez."
     },
     "done": "Terminé",
     "stopped": "Importation arrêtée",

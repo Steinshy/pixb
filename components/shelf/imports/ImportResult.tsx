@@ -17,6 +17,7 @@ export function ImportResult({ run, progress }: { run: ImportRun; progress: Impo
   const more = failed - problems.filter(({ reason }) => reason !== 'collectionAddFailed').length;
   return (
     <>
+      {!allSettled(progress) && <p className="import-warning">{t('stoppedHint')}</p>}
       <ImportLines
         lines={[
           { key: 'added', count: added },
@@ -24,7 +25,6 @@ export function ImportResult({ run, progress }: { run: ImportRun; progress: Impo
           { key: 'failed', count: failed },
         ]}
       />
-      {!allSettled(progress) && <p className="settings-hint">{t('stoppedHint')}</p>}
       {problems.length > 0 && (
         <MotionDetails className="settings-disclosure">
           <summary>
