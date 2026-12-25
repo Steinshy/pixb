@@ -1648,12 +1648,17 @@ img[data-priority] {
   font-size: var(--text-small);
 }
 .import-sources > .import-line {
+  flex-direction: row;
   flex-wrap: nowrap;
   align-items: center;
 }
 .import-sources small {
   display: block;
   margin-top: 4px;
+}
+.import-sources button {
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 .import-back {
   align-self: flex-start;
@@ -1690,10 +1695,14 @@ img[data-priority] {
   font-weight: 550;
 }
 @media (max-width: 600px) {
-  .import-computer {
+  .import-drop .import-computer {
     display: block;
     color: var(--muted);
     font-size: var(--text-small);
+    letter-spacing: 0;
+  }
+  .import-line {
+    flex-direction: column;
   }
   .import-view .dialog-actions {
     grid-auto-flow: row;
@@ -1860,7 +1869,7 @@ img[data-priority] {
   margin: 0 var(--disclosure-bleed) 6px;
   background: var(--border);
 }
-.settings-list > .settings-disclosure {
+:is(.settings-list, .import-view) > .settings-disclosure {
   margin-top: 0;
 }
 .settings-disclosure > summary {

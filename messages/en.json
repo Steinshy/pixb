@@ -987,7 +987,7 @@
         "unreachable": "We can’t reach Immich right now.",
         "unsupportedVersion": "This version of Immich isn’t supported. Versions 2 to 4 work.",
         "addressChanged": "The Immich address changed, so the import stopped.",
-        "quotaExceeded": "There’s no room left: {size} are missing. Free some space, then enter your key again to carry on.",
+        "quotaExceeded": "There’s no room left. You need {size} more. Free some space, then enter your key again to carry on.",
         "storageFull": "PixB has no room left. Ask the administrator to free some space, then enter your key again to carry on.",
         "interrupted": "Something went wrong on our side. Enter your key again to carry on.",
         "importRunning": "An import is already running."

@@ -987,7 +987,7 @@
         "unreachable": "Não conseguimos acessar o Immich agora.",
         "unsupportedVersion": "Esta versão do Immich não é compatível. As versões 2 a 4 funcionam.",
         "addressChanged": "O endereço do Immich mudou, então a importação parou.",
-        "quotaExceeded": "Não há mais espaço: faltam {size}. Libere espaço e digite sua chave de novo para continuar.",
+        "quotaExceeded": "Não há mais espaço. Você precisa de mais {size}. Libere espaço e digite sua chave de novo para continuar.",
         "storageFull": "O PixB não tem mais espaço. Peça à administração para liberar espaço e digite sua chave de novo para continuar.",
         "interrupted": "Algo deu errado do nosso lado. Digite sua chave de novo para continuar.",
         "importRunning": "Já há uma importação em andamento."

@@ -987,7 +987,7 @@
         "unreachable": "Immich ist gerade nicht erreichbar.",
         "unsupportedVersion": "Diese Immich-Version wird nicht unterstützt. Die Versionen 2 bis 4 funktionieren.",
         "addressChanged": "Die Immich-Adresse hat sich geändert, darum wurde der Import gestoppt.",
-        "quotaExceeded": "Kein Platz mehr: Es fehlen {size}. Schaffe Platz und gib dann deinen Schlüssel noch einmal ein, um weiterzumachen.",
+        "quotaExceeded": "Kein Platz mehr. Du brauchst noch {size}. Schaffe Platz und gib dann deinen Schlüssel noch einmal ein, um weiterzumachen.",
         "storageFull": "PixB hat keinen Platz mehr. Bitte die Administration, Platz zu schaffen, und gib dann deinen Schlüssel noch einmal ein.",
         "interrupted": "Bei uns ist etwas schiefgegangen. Gib deinen Schlüssel noch einmal ein, um weiterzumachen.",
         "importRunning": "Es läuft bereits ein Import."

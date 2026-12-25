@@ -46,11 +46,13 @@ export function ImmichStatus({ current, end }: Props) {
   const share = phase === 'albums' ? 1 : total ? (added + existing + failed) / total : 0;
   return (
     <>
-      <ImportProgressBar
-        share={share}
-        label={t('immich.running')}
-        text={phase === 'files' ? t('progress', counts(current.counts)) : t(`immich.${phase}`)}
-      />
+      <MotionPresence present={waiting !== 'turn'}>
+        <ImportProgressBar
+          share={share}
+          label={t('immich.running')}
+          text={phase === 'files' ? t('progress', counts(current.counts)) : t(`immich.${phase}`)}
+        />
+      </MotionPresence>
       <MotionPresence present={!!waiting}>
         <p className="import-warning" role="status">
           {waiting && t(`immich.${waiting}`)}
@@ -88,6 +90,8 @@ export function ImmichResult({
         : state === 'cancelled'
           ? t('immich.cancelled')
           : unsettled && t('immich.unsettled');
+  // Someone whose import isn't finished most likely wants to go on.
+  const carryOn = onAgain && state !== 'done';
   return (
     <>
       {note && <p className="import-warning">{note}</p>}
@@ -109,14 +113,23 @@ export function ImmichResult({
         <ActionButton disabled={ending} onClick={() => void run()}>
           {t('more')}
         </ActionButton>
-        {onAgain && (state !== 'done' || failed > 0) && (
+        {onAgain && state === 'done' && failed > 0 && (
           <ActionButton disabled={ending} onClick={() => void run(onAgain)}>
-            {t(state === 'done' ? 'retry' : 'carryOn')}
+            {t('retry')}
           </ActionButton>
         )}
-        <ActionButton primary disabled={ending} onClick={() => void run(() => router.push('/'))}>
+        <ActionButton
+          primary={!carryOn}
+          disabled={ending}
+          onClick={() => void run(() => router.push('/'))}
+        >
           {t('library')}
         </ActionButton>
+        {carryOn && (
+          <ActionButton primary disabled={ending} onClick={() => void run(onAgain)}>
+            {t('carryOn')}
+          </ActionButton>
+        )}
       </div>
     </>
   );

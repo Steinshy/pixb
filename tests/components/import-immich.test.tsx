@@ -121,7 +121,7 @@ describe('connecting', () => {
     await waitFor(() => button('Start import'));
     press('Start import');
     expect(await heading('Importing from Immich')).toBeVisible();
-    expect(screen.getByText('Counting your photos…')).toBeVisible();
+    expect(screen.queryByRole('progressbar')).toBeNull();
     expect(
       screen.getByText('Your import starts as soon as no other import is running.'),
     ).toBeVisible();
@@ -280,7 +280,7 @@ describe('the result', () => {
     ['unreachable', 'We can’t reach Immich right now.'],
     ['unsupportedVersion', /isn’t supported/],
     ['addressChanged', /address changed/],
-    ['quotaExceeded', /12(\.0)? GB are missing/],
+    ['quotaExceeded', /You need 12(\.0)? GB more/],
     ['storageFull', /Ask the administrator/],
     ['interrupted', /wrong on our side/],
   ] as const)('explains why it ended: %s', async (error, text) => {
@@ -288,6 +288,8 @@ describe('the result', () => {
     await show();
     expect(await heading('Import stopped')).toBeVisible();
     expect(screen.getByText(text)).toBeVisible();
+    expect(button('Carry on')).toHaveClass('primary-button');
+    expect(button('See your library')).not.toHaveClass('primary-button');
     press('Carry on');
     expect(await heading('Immich')).toBeVisible();
   });

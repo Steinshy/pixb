@@ -987,7 +987,7 @@
         "unreachable": "We kunnen Immich nu niet bereiken.",
         "unsupportedVersion": "Deze versie van Immich wordt niet ondersteund. Versies 2 tot en met 4 werken.",
         "addressChanged": "Het Immich-adres is veranderd, dus het importeren is gestopt.",
-        "quotaExceeded": "Er is geen ruimte meer: er ontbreekt {size}. Maak ruimte vrij en voer je sleutel opnieuw in om verder te gaan.",
+        "quotaExceeded": "Er is geen ruimte meer. Je hebt nog {size} nodig. Maak ruimte vrij en voer je sleutel opnieuw in om verder te gaan.",
         "storageFull": "PixB heeft geen ruimte meer. Vraag de beheerder om ruimte vrij te maken en voer je sleutel opnieuw in om verder te gaan.",
         "interrupted": "Er ging iets mis aan onze kant. Voer je sleutel opnieuw in om verder te gaan.",
         "importRunning": "Er loopt al een import."
