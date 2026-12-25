@@ -225,6 +225,15 @@ afterEach(async () => {
 });
 
 describe('importing from Immich', () => {
+  it.each([
+    ['a drawing, whose type Immich calls by another name', 'a.svg', 'image/svg', 'image/svg+xml'],
+    ['a name PixB knows no type for', 'a.tif', 'image/tiff', 'image/tiff'],
+  ])('gives %s the right type', async (_, name, theirs, type) => {
+    server.assets = [{ id: 'a', originalFileName: name, originalMimeType: theirs, content: 'a' }];
+    await work();
+    expect(create.mock.calls.map((call) => call.slice(2, 4))).toEqual([[name, type]]);
+  });
+
   it('brings over files with their date and favorite, albums, archive and Live Photo clips', async () => {
     server.assets = [
       { id: 'a', content: 'photo a', isFavorite: true, livePhotoVideoId: 'clip' },

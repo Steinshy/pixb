@@ -18,6 +18,7 @@ import { getTusStorageDir } from '@/lib/server/storagePaths';
 import { assertStorageCapacity, storageFailure } from '@/lib/server/storageStatus';
 import { requestBatches } from '@/lib/utils/batches';
 import { cutText } from '@/lib/utils/cutText';
+import { guessMimeType } from '@/lib/utils/mimeTypes';
 import type { ImportProblem } from '@/types/import';
 
 const PASSES = 3;
@@ -135,7 +136,9 @@ export async function runImport(
         progress.count('existing');
         return null;
       }
-      const result = await createMediaFromPath(user, source, file.name, file.mime, {
+      // Immich has types of its own, such as `image/svg`: only for a name PixB can't tell one from.
+      const type = guessMimeType(file.name) ?? file.mime;
+      const result = await createMediaFromPath(user, source, file.name, type, {
         serviceDate: photo.takenAt,
         isFavorite: photo.favorite,
         sourceKey: key,
