@@ -978,8 +978,6 @@
       "turn": "Your import starts as soon as no other import is running.",
       "retry": "The import is paused. We’ll try again in a few minutes.",
       "close": "You can close PixB. The import carries on.",
-      "leftOut": "{count, plural, one {# left out} other {# left out}}",
-      "leftOutHint": "in Immich’s trash, or missing there",
       "unsettled": "Your Immich library kept changing, so some photos may be missing. Import again to add them.",
       "cancelled": "Enter your key again to carry on. What is already here won’t be added twice.",
       "error": {

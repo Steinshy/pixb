@@ -17,6 +17,7 @@ import { BYTES_IN_GB_NUM } from '@/lib/server/medias/quota';
 import { getTusStorageDir } from '@/lib/server/storagePaths';
 import { assertStorageCapacity, storageFailure } from '@/lib/server/storageStatus';
 import { requestBatches } from '@/lib/utils/batches';
+import { cutText } from '@/lib/utils/cutText';
 import type { ImportProblem } from '@/types/import';
 
 const PASSES = 3;
@@ -76,13 +77,10 @@ export async function runImport(
   }
 
   async function count(): Promise<void> {
-    Object.assign(counts, { total: 0, left_out: 0 });
-    at.bytes = 0;
+    counts.total = at.bytes = 0;
     for (const visibility of VISIBILITIES)
-      for await (const { assets } of immich.pages({ visibility })) {
-        const own = mine(assets);
-        const items = itemsOf(own.filter(({ gone }) => !gone));
-        progress.count('left_out', own.filter(({ gone }) => gone).length);
+      for await (const { assets } of immich.pages({ visibility, sizes: true })) {
+        const items = itemsOf(mine(assets));
         counts.total += items.length;
         // A file here with the very same size is most likely the same one, so it needs no room.
         const here = await known(items);
@@ -109,11 +107,10 @@ export async function runImport(
     user: User,
   ): Promise<ImportProblem['reason'] | null> {
     const file = clip ? await immich.asset(id) : photo;
-    if (file.size > limit) return 'tooLarge';
-    await assertStorageCapacity(directory, file.size);
     const source = path.join(directory, `import-${randomUUID()}`);
     try {
-      await immich.download(id, source, limit);
+      await immich.download(id, source, limit, (bytes) => assertStorageCapacity(directory, bytes));
+      const { size } = await stat(source);
       const contentHash = await readContentHash(source);
       signal.throwIfAborted();
       const same =
@@ -122,7 +119,7 @@ export async function runImport(
           where: {
             user_id,
             deleted_at: null,
-            size: BigInt((await stat(source)).size),
+            size: BigInt(size),
             content_hash: contentHash,
           },
           orderBy: { id: 'asc' },
@@ -147,12 +144,12 @@ export async function runImport(
       if ('data' in result) {
         progress.advance();
         progress.count('added');
-        if (!clip) at.bytes -= Math.min(at.bytes, photo.size);
+        if (!clip) at.bytes -= Math.min(at.bytes, size);
         return null;
       }
       if (result.error.message !== 'Quota exceeded')
         return result.error.status === 413 ? 'tooLarge' : 'refused';
-      at.missing = await lacking(Math.max(file.size, at.bytes));
+      at.missing = await lacking(Math.max(size, at.bytes));
       throw new ImportStopped('quotaExceeded');
     } finally {
       await rm(source, { force: true });
@@ -185,7 +182,7 @@ export async function runImport(
   }
 
   async function addPage(assets: Asset[]): Promise<void> {
-    const items = itemsOf(mine(assets).filter(({ gone }) => !gone));
+    const items = itemsOf(mine(assets));
     const [here, user] = await Promise.all([known(items), owner()]);
     for (const item of items) {
       signal.throwIfAborted();
@@ -228,7 +225,7 @@ export async function runImport(
     let complete = true;
     for (const visibility of VISIBILITIES)
       for await (const { assets } of immich.pages({ visibility, albumId: album.id })) {
-        const items = itemsOf(mine(assets).filter(({ gone }) => !gone));
+        const items = itemsOf(mine(assets));
         const here = await known(items);
         const ids = new Set<bigint>();
         for (const { key } of items) {
@@ -252,7 +249,7 @@ export async function runImport(
       select: { id: true },
     });
     if (same) return same.id;
-    const description = about.trim().slice(0, COLLECTION_DESCRIPTION_MAX_LENGTH).trim() || null;
+    const description = cutText(about.trim(), COLLECTION_DESCRIPTION_MAX_LENGTH).trim() || null;
     return (await prisma.collection.create({ data: { user_id, name, description } })).id;
   }
 

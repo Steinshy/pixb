@@ -171,7 +171,6 @@ function begin(fields: Row = {}) {
     total: 0,
     added: 0,
     existing: 0,
-    left_out: 0,
     failed: 0,
     problems: [],
     error: null,
@@ -256,7 +255,6 @@ describe('importing from Immich', () => {
       total: 3,
       added: 3,
       existing: 0,
-      left_out: 2,
       failed: 0,
       problems: [],
       cursor: { phase: 'albums', unsettled: false },
@@ -273,6 +271,14 @@ describe('importing from Immich', () => {
     expect(new Set(server.searches().map(({ visibility }) => visibility))).toEqual(
       new Set(['timeline', 'archive']),
     );
+  });
+
+  it('brings over files Immich has not read the details of yet', async () => {
+    server.assets = [...photos('a'), { id: 'unread', content: 'unread', exifInfo: null }];
+    server.albums = [{ id: '1', albumName: 'Summer', assets: ['a', 'unread'] }];
+    await work();
+    expect(row()).toMatchObject({ state: 'done', total: 2, added: 2, problems: [] });
+    expect(inAlbum('Summer')).toEqual(['immich:a', 'immich:unread']);
   });
 
   it('ends quietly with an empty Immich', async () => {
@@ -361,15 +367,20 @@ describe('files that cannot come over', () => {
   it('goes on without them and says why', async () => {
     db.settings.maxUploadSize = 1;
     server.assets = [
-      { id: 'big', size: 2 * 1024 * 1024, content: 'x' },
-      { id: 'liar', content: 'x'.repeat(1024 * 1024 + 1), size: 1 },
+      { id: 'big', content: 'x'.repeat(1024 * 1024 + 1) },
+      { id: 'silent', content: 'x' },
       { id: 'empty', content: '' },
       { id: 'broken', content: 'broken' },
       { id: 'live', content: 'live', livePhotoVideoId: 'nothing' },
     ];
     server.albums = [{ id: '1', albumName: 'Summer', assets: ['broken', 'live'] }];
     server.intercept = (url, response) =>
-      url.includes('/broken/') ? response.writeHead(500).end() : false;
+      url.includes('/broken/')
+        ? response.writeHead(500).end()
+        : url.includes('/silent/')
+          ? // Without saying how large it is.
+            (response.write('x'.repeat(1024 * 1024)), response.end('x'))
+          : false;
     await work();
     expect(row()).toMatchObject({
       state: 'done',
@@ -378,7 +389,7 @@ describe('files that cannot come over', () => {
       failed: 5,
       problems: [
         { name: 'big.jpg', reason: 'tooLarge' },
-        { name: 'liar.jpg', reason: 'tooLarge' },
+        { name: 'silent.jpg', reason: 'tooLarge' },
         { name: 'empty.jpg', reason: 'refused' },
         { name: 'broken.jpg', reason: 'unavailable' },
         { name: 'live.jpg', reason: 'unavailable' },
@@ -517,7 +528,7 @@ describe('imports that end early', () => {
     expect(row()).toMatchObject({
       state: 'failed',
       error: 'quotaExceeded',
-      cursor: { missing: 2 },
+      cursor: { missing: 7 },
     });
   });
   it('stops when the disk is full', async () => {
@@ -598,7 +609,7 @@ describe('carrying on', () => {
       { ...media, id: 1n, source_keys: ['immich:a'], created_at: new Date(Date.now() - 500) },
       { ...media, id: 2n, source_keys: ['immich:b'], created_at: new Date() },
     );
-    const counts = { total: 1, added: 1, existing: 0, left_out: 0, failed: 0 };
+    const counts = { total: 1, added: 1, existing: 0, failed: 0 };
     begin({
       cursor: {
         phase: 'files',

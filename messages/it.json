@@ -978,8 +978,6 @@
       "turn": "La tua importazione inizia appena non ce ne sono altre in corso.",
       "retry": "L’importazione è in pausa. Riproveremo tra qualche minuto.",
       "close": "Puoi chiudere PixB. L’importazione continua.",
-      "leftOut": "{count, plural, one {# escluso} other {# esclusi}}",
-      "leftOutHint": "nel cestino di Immich, o non più presenti lì",
       "unsettled": "La tua libreria Immich è cambiata nel frattempo, quindi potrebbero mancare delle foto. Importa di nuovo per aggiungerle.",
       "cancelled": "Inserisci di nuovo la chiave per continuare. Quello che è già qui non verrà aggiunto due volte.",
       "error": {

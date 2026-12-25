@@ -11,8 +11,8 @@ export class ImportStopped extends Error {
 
 const PROBLEMS_KEPT = 100;
 
-type Counts = Pick<Import, 'total' | 'added' | 'existing' | 'left_out' | 'failed'>;
-const NOTHING: Counts = { total: 0, added: 0, existing: 0, left_out: 0, failed: 0 };
+type Counts = Pick<Import, 'total' | 'added' | 'existing' | 'failed'>;
+const NOTHING: Counts = { total: 0, added: 0, existing: 0, failed: 0 };
 const START = {
   phase: 'counting' as 'counting' | 'files' | 'albums',
   /** The list is gone through again until that adds nothing: files can slip between pages. */
@@ -56,8 +56,8 @@ export function resumeProgress(row: Pick<Import, 'cursor' | 'problems'>) {
     advance: () => {
       moved = true;
     },
-    count(kind: 'added' | 'existing' | 'left_out', by = 1) {
-      counts[kind] += by;
+    count(kind: 'added' | 'existing') {
+      counts[kind]++;
       if (kind === 'added') at.grew++;
     },
     fail(problem: ImportProblem) {

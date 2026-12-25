@@ -572,7 +572,7 @@ The key needs `asset.read`, `asset.download`, `album.read` and `user.read`. A ke
   "state": "running",
   "phase": "files",
   "waiting": null,
-  "counts": { "total": 9812, "added": 3204, "existing": 22, "leftOut": 4, "failed": 1 },
+  "counts": { "total": 9812, "added": 3204, "existing": 22, "failed": 1 },
   "problems": [{ "name": "IMG_2210.mov", "reason": "tooLarge" }],
   "error": null,
   "missingBytes": 0,

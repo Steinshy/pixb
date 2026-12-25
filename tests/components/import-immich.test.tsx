@@ -15,7 +15,7 @@ const running = (fields: Partial<ServerImport> = {}): ServerImport => ({
   state: 'running',
   phase: 'files',
   waiting: null,
-  counts: { total: 9812, added: 3204, existing: 0, leftOut: 0, failed: 0 },
+  counts: { total: 9812, added: 3204, existing: 0, failed: 0 },
   problems: [],
   error: null,
   missingBytes: 0,
@@ -236,7 +236,7 @@ describe('the result', () => {
     library.immich.import = running({
       state: 'done',
       unsettled: true,
-      counts: { total: 130, added: 5, existing: 2, leftOut: 3, failed: 4 },
+      counts: { total: 130, added: 5, existing: 2, failed: 4 },
       problems: [
         { name: 'a.mov', reason: 'tooLarge' },
         { name: 'b.jpg', reason: 'unavailable' },
@@ -247,14 +247,9 @@ describe('the result', () => {
     await show();
     expect(await heading('All done')).toBeVisible();
     expect(screen.getByText(/some photos may be missing/)).toBeVisible();
-    expect(lines().slice(0, 4)).toEqual([
-      '5 files added',
-      '2 already here',
-      '3 left outin Immich’s trash, or missing there',
-      '4 couldn’t be added',
-    ]);
+    expect(lines().slice(0, 3)).toEqual(['5 files added', '2 already here', '4 couldn’t be added']);
     fireEvent.click(screen.getByText('What went wrong'));
-    expect(lines().slice(4)).toEqual([
+    expect(lines().slice(3)).toEqual([
       'a.movThis file is larger than the upload limit.',
       'b.jpgImmich couldn’t send this file.',
       'c.jpgThis file can’t be added.',

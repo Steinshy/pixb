@@ -78,7 +78,7 @@ export function ImmichResult({
   const router = useRouter();
   const { ending, run } = useEnd(end);
   const { state, error, problems, missingBytes, unsettled } = current;
-  const { added, existing, leftOut, failed } = current.counts;
+  const { added, existing, failed } = current.counts;
   const more = failed - problems.filter(({ reason }) => reason !== 'albumIncomplete').length;
   const note =
     error === 'permissionMissing'
@@ -95,7 +95,6 @@ export function ImmichResult({
         lines={[
           { key: 'added', count: added },
           { key: 'existing', count: existing },
-          { key: 'immich.leftOut', count: leftOut, hint: t('immich.leftOutHint') },
           { key: 'failed', count: failed },
         ]}
       />

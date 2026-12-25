@@ -13,7 +13,6 @@ CREATE TABLE "imports" (
     "total" INTEGER NOT NULL DEFAULT 0,
     "added" INTEGER NOT NULL DEFAULT 0,
     "existing" INTEGER NOT NULL DEFAULT 0,
-    "left_out" INTEGER NOT NULL DEFAULT 0,
     "failed" INTEGER NOT NULL DEFAULT 0,
     "problems" JSONB NOT NULL DEFAULT '[]',
     "error" VARCHAR(32),

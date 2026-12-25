@@ -39,17 +39,20 @@ export type Asset = {
   ownerId: string;
   name: string;
   mime: string;
-  /** In bytes; 0 when Immich doesn't know. */
+  /** In bytes; 0 when Immich doesn't know, or wasn't asked. */
   size: number;
   takenAt: Date | null;
   favorite: boolean;
   /** The moving part of a Live Photo, a file of its own that no search lists. */
   clipId: string | null;
-  /** In the trash, or its file is missing over there. */
-  gone: boolean;
 };
 export type Album = { id: string; name: string; description: string };
-export type Search = { visibility: 'timeline' | 'archive'; albumId?: string };
+export type Search = {
+  visibility: 'timeline' | 'archive';
+  albumId?: string;
+  /** Asks for the sizes too. Immich then leaves out the files it hasn't read the details of yet. */
+  sizes?: boolean;
+};
 
 type Json = Record<string, unknown>;
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -70,7 +73,6 @@ function toAsset(raw: Json): Asset {
     takenAt: plausibleDate(Date.parse(text(raw.fileCreatedAt))),
     favorite: raw.isFavorite === true,
     clipId: text(raw.livePhotoVideoId) || null,
-    gone: raw.isTrashed === true || raw.isOffline === true,
   };
 }
 
@@ -120,6 +122,7 @@ export async function connectImmich(address: string, key: string, signal?: Abort
         timer = setTimeout(() => silence.abort(), SILENCE_MS);
       });
     } catch (error) {
+      silence.abort();
       signal?.throwIfAborted();
       // A full disk is ours to report, not Immich's.
       if (error instanceof ImmichError || storageFailure(error)) throw error;
@@ -141,13 +144,13 @@ export async function connectImmich(address: string, key: string, signal?: Abort
   if (missing) throw new ImmichError('permissionMissing', missing);
   const me = await get('/users/me', 'user.read');
 
-  async function listPage({ visibility, albumId }: Search, page: number) {
+  async function listPage({ visibility, albumId, sizes }: Search, page: number) {
     const body = {
       visibility,
       page,
       size: PAGE_SIZE,
       order: 'asc',
-      withExif: true,
+      withExif: !!sizes,
       ...(albumId && { albumIds: [albumId] }),
     };
     const answer = record(
@@ -192,12 +195,23 @@ export async function connectImmich(address: string, key: string, signal?: Abort
     asset: async (id: string) =>
       toAsset(await get(`/assets/${encodeURIComponent(id)}`, 'asset.read')),
 
-    /** Saves the original in a new file; gives up on a larger one than `limit` bytes. */
-    async download(id: string, path: string, limit = Infinity): Promise<void> {
+    /**
+     * Saves the original in a new file; gives up on a larger one than `limit` bytes. `makeRoom`
+     * hears how large it is before it comes, or 0 when Immich doesn't say.
+     */
+    async download(
+      id: string,
+      path: string,
+      limit = Infinity,
+      makeRoom?: (bytes: number) => Promise<void>,
+    ): Promise<void> {
       await call(
         `/assets/${encodeURIComponent(id)}/original`,
         async (response, quiet) => {
           if (!response.body) throw new ImmichError('unreachable');
+          const announced = Number(response.headers.get('content-length')) || 0;
+          if (announced > limit) throw new ImmichError('tooLarge');
+          await makeRoom?.(announced);
           let size = 0;
           quiet();
           await pipeline(

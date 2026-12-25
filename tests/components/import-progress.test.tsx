@@ -207,7 +207,7 @@ describe('the line on other pages', () => {
 
   it('opens in another tab while signed out, so the import is not lost', async () => {
     uploader.answer = refuse(401, 'Unauthorized');
-    show();
+    await show();
     await check(await zipOf(1));
     library.signedOut = true;
     press('Start import');

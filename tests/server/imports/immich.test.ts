@@ -1,8 +1,9 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { connectImmich } from '@/lib/server/imports/immich';
+import { StorageError } from '@/lib/server/storageStatus';
 import { fakeImmich, type FakeImmich } from './fakeImmich';
 
 let server: FakeImmich;
@@ -116,7 +117,7 @@ describe('listing', () => {
       page: 1,
       size: 1000,
       order: 'asc',
-      withExif: true,
+      withExif: false,
     });
     const page = (nextPage: string) =>
       JSON.stringify({ assets: { items: [{ id: 'a' }], nextPage } });
@@ -130,6 +131,22 @@ describe('listing', () => {
     expect(await read()).toEqual([['a', 0]]);
     server.intercept = (_url, response) => response.end('{"assets":{}}');
     await expect(read()).rejects.toMatchObject({ code: 'unreachable' });
+  });
+  it('lists every file, and only asks for sizes when they matter', async () => {
+    server.assets = [
+      { id: 'a', content: 'abc' },
+      { id: 'unread', content: 'abc', exifInfo: null },
+    ];
+    const immich = await connect();
+    const read = async (sizes: boolean) => {
+      for await (const { assets } of immich.pages({ visibility: 'timeline', sizes }))
+        return assets.map(({ id, size }) => [id, size]);
+    };
+    expect(await read(false)).toEqual([
+      ['a', 0],
+      ['unread', 0],
+    ]);
+    expect(await read(true)).toEqual([['a', 3]]);
   });
   it('describes a file, whatever Immich leaves out', async () => {
     server.assets = [
@@ -147,15 +164,13 @@ describe('listing', () => {
       takenAt: new Date('2020-05-01T10:00:00Z'),
       favorite: true,
       clipId: 'clip',
-      gone: false,
     });
     expect(await immich.asset('b')).toMatchObject({
       name: 'b',
       size: 0,
       takenAt: null,
-      gone: true,
     });
-    expect(await immich.asset('c')).toMatchObject({ size: 0, gone: true });
+    expect(await immich.asset('c')).toMatchObject({ size: 0 });
     await expect(immich.asset('missing')).rejects.toMatchObject({ code: 'notFound' });
   });
   it('asks only for their own albums where others would be listed too', async () => {
@@ -181,6 +196,13 @@ describe('downloading', () => {
       code: 'tooLarge',
     });
     await immich.download('a', path.join(folder, 'c'), 8);
+    // Told how large it is first, so a disk without that room never gets to fill up.
+    const makeRoom = vi.fn().mockRejectedValue(new StorageError('storageFull'));
+    await expect(immich.download('a', path.join(folder, 'd'), 8, makeRoom)).rejects.toThrow(
+      StorageError,
+    );
+    expect(makeRoom).toHaveBeenCalledExactlyOnceWith(8);
+    expect(await readdir(folder)).toEqual(['a', 'c']);
   });
   it('gives up on a cut or silent download, but not on a slow one', async () => {
     const immich = await connect();

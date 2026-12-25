@@ -15,7 +15,6 @@ export function serializeImport(row: Import): ServerImport {
       total: row.total,
       added: row.added,
       existing: row.existing,
-      leftOut: row.left_out,
       failed: row.failed,
     },
     problems: row.problems as ImportProblem[],

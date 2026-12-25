@@ -130,10 +130,10 @@ async function run(job: Import, stop: AbortSignal, cancelled: AbortSignal): Prom
     });
   } catch (error) {
     if (cancelled.aborted) {
-      const { total, added, existing, left_out, failed, problems } = progress.live();
+      const { total, added, existing, failed, problems } = progress.live();
       await prisma.import.updateMany({
         where: { id: job.id, state: 'cancelled' },
-        data: { total, added, existing, left_out, failed, problems },
+        data: { total, added, existing, failed, problems },
       });
       return;
     }

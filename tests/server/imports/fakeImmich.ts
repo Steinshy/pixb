@@ -76,11 +76,17 @@ export async function fakeImmich() {
       const album = immich.albums.find((item) => item.id === body.albumIds?.[0]);
       const found = immich.assets.filter(
         (asset) =>
+          // As the real one: never the trash, and with details only the files that have some.
+          !asset.isTrashed &&
+          !asset.isOffline &&
+          !(body.withExif && asset.exifInfo === null) &&
           (asset.visibility ?? 'timeline') === body.visibility &&
           (!album || album.assets.includes(asset.id)),
       );
       const from = (body.page - 1) * immich.pageSize;
-      const items = found.slice(from, from + immich.pageSize).map(shown);
+      const items = found
+        .slice(from, from + immich.pageSize)
+        .map((asset) => ({ ...shown(asset), ...(!body.withExif && { exifInfo: undefined }) }));
       const nextPage = found.length > from + immich.pageSize ? String(body.page + 1) : null;
       return json({ assets: { items, nextPage } });
     }

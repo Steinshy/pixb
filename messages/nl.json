@@ -978,8 +978,6 @@
       "turn": "Je import begint zodra er geen andere meer loopt.",
       "retry": "Het importeren is gepauzeerd. We proberen het over een paar minuten opnieuw.",
       "close": "Je kunt PixB sluiten. Het importeren gaat door.",
-      "leftOut": "{count, plural, one {# overgeslagen} other {# overgeslagen}}",
-      "leftOutHint": "in de prullenbak van Immich, of daar niet meer aanwezig",
       "unsettled": "Je Immich-bibliotheek veranderde ondertussen, dus er ontbreken misschien foto’s. Importeer opnieuw om ze toe te voegen.",
       "cancelled": "Voer je sleutel opnieuw in om verder te gaan. Wat hier al is, wordt niet dubbel toegevoegd.",
       "error": {
