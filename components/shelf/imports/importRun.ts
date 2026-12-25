@@ -16,7 +16,7 @@ const OPEN_BYTES = 1024 ** 3;
 const CHECK_BYTES = 512 * 1024 ** 2;
 const PROBLEMS_KEPT = 100;
 const PUBLISH_MS = 200;
-const REFRESH_MS = 5_000;
+const REFRESH_MS = 15_000;
 const ALBUMS_MS = 10_000;
 
 const IDLE: ImportProgress = {
@@ -67,7 +67,7 @@ export function createImportRun(refreshLibrary: () => void) {
   let stopped = false;
   let disposed = false;
   let followed = false;
-  let holds = 0;
+  const holds = { busy: 0, scrolled: 0 };
   let refreshHeld = false;
   let filling: Promise<string[]> = Promise.resolve([]);
   const sent = new Map<ImportItem, number>();
@@ -78,8 +78,10 @@ export function createImportRun(refreshLibrary: () => void) {
     shown = { ...progress, bytesDone, followed };
     for (const listener of listeners) listener();
   });
+  const active = () => progress.state === 'running' || progress.state === 'paused';
   const refresh = spaced(REFRESH_MS, () => {
-    refreshHeld = holds > 0;
+    // Someone far down the list gets the new files once, at the end: each refresh loads all of it.
+    refreshHeld = holds.busy > 0 || (holds.scrolled > 0 && active());
     if (!refreshHeld) refreshLibrary();
   });
   const fillAlbums = spaced(ALBUMS_MS, () => void fill(pauses.attempt));
@@ -224,7 +226,6 @@ export function createImportRun(refreshLibrary: () => void) {
       }
     }
   }
-  const active = () => progress.state === 'running' || progress.state === 'paused';
   const stop = () => {
     if (!active()) return;
     stopped = true;
@@ -240,13 +241,14 @@ export function createImportRun(refreshLibrary: () => void) {
     progress: () => shown,
     /**
      * Keeps the library as it is while someone selects files or looks at one: enough new files
-     * would push those off the loaded pages. It catches up once released.
+     * would push those off the loaded pages. It catches up once released. `scrolled` is for someone
+     * who loaded more than the first page, and only lasts until the import ends.
      */
-    holdRefresh: () => {
-      holds++;
+    holdRefresh: (reason: keyof typeof holds = 'busy') => {
+      holds[reason]++;
       return () => {
-        holds--;
-        if (!holds && refreshHeld) refresh.now();
+        holds[reason]--;
+        if (refreshHeld) refresh.now();
       };
     },
     /** For the page of the import, as long as it is open. */

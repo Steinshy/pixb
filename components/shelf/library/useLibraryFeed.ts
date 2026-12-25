@@ -62,6 +62,11 @@ export function useLibraryFeed({
       `/api/v1/medias?${filters}${month ? `&from=${month}` : ''}${nextPage > 1 ? `&page=${nextPage}` : ''}`,
     [filters, month],
   );
+  // For what goes on after a request: more files may have been loaded than when it started.
+  const latest = useRef({ files, more, order });
+  useLayoutEffect(() => {
+    latest.current = { files, more, order };
+  });
   const request = useRef(0);
   const fetching = useRef(false);
   // How far the list was loaded, and for which results.
@@ -91,6 +96,8 @@ export function useLibraryFeed({
     initialRequest.current = false;
     const version = ++request.current;
     fetching.current = true;
+    // A refresh of what is on screen happens behind it: nothing is taken away meanwhile.
+    const refreshing = loaded.current.address === address(1) && latest.current.files.length > 0;
     if (
       !initialRevalidation.current ||
       search ||
@@ -99,7 +106,7 @@ export function useLibraryFeed({
       sharedOnly ||
       month
     )
-      setLoading(true);
+      setLoading((current) => current || !refreshing);
     setError('');
     // A refresh of the same results, after every upload for one, keeps its length and what is
     // selected; other results start from their first page with nothing selected.
@@ -124,6 +131,7 @@ export function useLibraryFeed({
       .catch((e) => {
         if (version === request.current) {
           setError(errorText(e));
+          if (refreshing) return;
           setFiles([]);
           setSelected([]);
           setViewed(null);
@@ -155,20 +163,29 @@ export function useLibraryFeed({
   const busy = selected.length > 0 || viewed !== null;
   const { importRun } = uploads;
   useEffect(() => (busy ? importRun.holdRefresh() : undefined), [busy, importRun]);
+  const scrolled = page > 1;
+  useEffect(
+    () => (scrolled ? importRun.holdRefresh('scrolled') : undefined),
+    [scrolled, importRun],
+  );
   async function loadMore() {
     setError('');
     setLoading(true);
     const version = request.current;
+    // A refresh that takes over meanwhile loads this page too.
+    loaded.current.pages = page + 1;
     try {
       const r = await shelfApi<LibraryPage>(address(page + 1));
       if (version === request.current) {
         setFiles((prev) => appendFiles(prev, r.files));
         setPage(r.page);
-        loaded.current.pages = r.page;
         setMore(r.hasMore);
       }
     } catch (e) {
-      if (version === request.current) setError(errorText(e));
+      if (version === request.current) {
+        loaded.current.pages = page;
+        setError(errorText(e));
+      }
     } finally {
       if (version === request.current) setLoading(false);
     }
@@ -201,11 +218,6 @@ export function useLibraryFeed({
     if (favorites && !changes.favorite)
       setSelected((prev) => prev.filter((id) => !changed.has(id)));
   }
-  // Read after a move is saved, when more files may have been loaded than when it started.
-  const latest = useRef({ files, more, order });
-  useLayoutEffect(() => {
-    latest.current = { files, more, order };
-  });
   /** Shows files in the place they were moved to; false when only a refresh can. */
   function place(ids: string[], to: Destination) {
     const now = latest.current;

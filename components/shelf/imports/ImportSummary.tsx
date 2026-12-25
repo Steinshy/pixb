@@ -3,6 +3,7 @@ import { useContext, useEffect, useState } from 'react';
 import type { TakeoutPlan } from '@/lib/import/takeout/read';
 import type { ImportItem } from '@/lib/import/types';
 import UserContext from '@/lib/contexts/UserContext';
+import { MotionPresence } from '@/components/ui/MotionPresence';
 import { ActionButton } from '@/components/ui/ShelfButtons';
 import { useShelfUploads } from '../ShelfUploads';
 import { findMatches } from '../uploads/useDuplicates';
@@ -79,11 +80,11 @@ export function ImportSummary({
           {t('missing')}
         </p>
       )}
-      {tight && needed > free && (
+      <MotionPresence present={tight && needed > free}>
         <p className="import-warning" role="status">
-          {t('noRoom', { size: size(needed), free: size(free) })}
+          {t('noRoom', { size: size(needed), free: size(free ?? 0) })}
         </p>
-      )}
+      </MotionPresence>
       <div className="dialog-actions">
         <ActionButton onClick={onCancel}>{t('cancel')}</ActionButton>
         <ActionButton

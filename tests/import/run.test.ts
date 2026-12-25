@@ -203,15 +203,43 @@ describe('import run', () => {
   it('refreshes the library now and then, and once at the end', async () => {
     uploader.auto = (item) =>
       new Promise((resolve) => setTimeout(() => resolve(`new-${item.key}`), 1000));
-    start(photos(60));
-    await settle(4_900);
+    start(photos(150));
+    await settle(14_900);
     expect(refresh).not.toHaveBeenCalled();
     await settle(1_500);
     expect(refresh).toHaveBeenCalledTimes(1);
     await until('done');
-    expect(refresh.mock.calls.length).toBeLessThanOrEqual(3);
+    const total = refresh.mock.calls.length;
+    expect(total).toBeGreaterThan(1);
+    expect(total).toBeLessThanOrEqual(4);
+    await settle(40_000);
+    expect(refresh).toHaveBeenCalledTimes(total);
+  });
+
+  it('refreshes once, at the end, for someone who loaded more of the library', async () => {
+    uploader.auto = (item) =>
+      new Promise((resolve) => setTimeout(() => resolve(`new-${item.key}`), 1000));
+    const release = run.holdRefresh('scrolled');
+    start(photos(150));
     await settle(20_000);
-    expect(refresh.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(run.progress().state).toBe('running');
+    expect(refresh).not.toHaveBeenCalled();
+    await until('done');
+    await settle(40_000);
+    expect(refresh).toHaveBeenCalledTimes(1);
+    release();
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('still waits at the end for someone who loaded more and is busy', async () => {
+    run.holdRefresh('scrolled');
+    const release = run.holdRefresh();
+    start(photos(5));
+    await until('done');
+    await settle(40_000);
+    expect(refresh).not.toHaveBeenCalled();
+    release();
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 
   it('leaves the library alone while someone is busy in it', async () => {

@@ -31,11 +31,11 @@ export function ImportStatus({ run, progress }: { run: ImportRun; progress: Impo
       <p className="settings-hint">{t('keepOpen')}</p>
       <div className="dialog-actions">
         <ActionButton onClick={run.stop}>{t('stop')}</ActionButton>
-        {waitsForSpace && (
+        <MotionPresence className="motion-presence-inline" present={waitsForSpace}>
           <ActionButton primary onClick={run.resume}>
             {t('carryOn')}
           </ActionButton>
-        )}
+        </MotionPresence>
       </div>
     </>
   );

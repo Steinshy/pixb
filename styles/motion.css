@@ -43,6 +43,22 @@
 .motion-presence[data-presence='closed'] > .motion-presence-body {
   overflow: hidden;
 }
+/* One more control in a row: it opens sideways, and its neighbors slide over. */
+.motion-presence-inline {
+  grid-template-columns: 1fr;
+}
+.motion-presence-inline:is([data-presence='entering'], [data-presence='closed']) {
+  grid-template-rows: 1fr;
+  grid-template-columns: 0fr;
+  margin-left: calc(-1 * var(--presence-gap));
+  translate: 0 0;
+}
+.motion-presence-inline:not([data-presence='open']) > .motion-presence-body {
+  overflow: hidden;
+}
+.motion-presence-inline > .motion-presence-body {
+  min-width: 0;
+}
 .upload-queue > .motion-presence-body {
   display: flex;
   flex-direction: column;
@@ -61,6 +77,13 @@
   }
   .motion-presence[data-presence='closed'] {
     transition-duration: 180ms;
+  }
+  .motion-presence-inline {
+    transition:
+      grid-template-columns var(--motion-fast) var(--motion-ease),
+      grid-template-rows var(--motion-fast) var(--motion-ease),
+      margin var(--motion-fast) var(--motion-ease),
+      opacity var(--motion-fast) var(--motion-ease);
   }
   .settings-section-content,
   .collection-gallery .collection-card,

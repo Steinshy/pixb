@@ -14,7 +14,8 @@ const state = vi.hoisted(() => ({
   notify: vi.fn(),
   refresh: vi.fn(),
   revision: 0,
-  importRun: { holdRefresh: () => () => {} },
+  releaseRefresh: vi.fn(),
+  importRun: { holdRefresh: vi.fn() },
   push: vi.fn(),
 }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: state.push }) }));
@@ -108,6 +109,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.readOnly = false;
   state.revision = 0;
+  state.importRun.holdRefresh.mockReturnValue(state.releaseRefresh);
   state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
     if (isCollectionList(url)) return collectionPage([collection]);
     if (url === '/api/v1/collections/3' && !options.method) return { collection };
@@ -1885,6 +1887,80 @@ describe('library edge cases', () => {
     await act(async () => finish({ collection }));
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+  describe('while the library refreshes behind what is on screen', () => {
+    const second = { ...file, id: '2', name: 'Second.png' };
+    const added = { ...file, id: '9', name: 'Just added.png' };
+    const pending: Array<{
+      url: string;
+      resolve: (value: unknown) => void;
+      reject: (error: unknown) => void;
+    }> = [];
+    const answer = (index: number, files: LibraryFile[], page: number, hasMore: boolean) =>
+      act(async () => pending[index].resolve({ files, page, total: 3, hasMore }));
+    async function open() {
+      pending.length = 0;
+      state.api.mockImplementation((url: string) => {
+        if (isCollectionList(url)) return Promise.resolve(collectionPage([]));
+        return new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
+      });
+      const view = render(tree());
+      await waitFor(() => expect(pending).toHaveLength(1));
+      await answer(0, [file], 1, true);
+      return () => {
+        state.revision++;
+        view.rerender(tree());
+      };
+    }
+    const tile = (name: string) => screen.queryByRole('button', { name: `Open ${name}` });
+
+    it('shows no loading, and the new files when they arrive', async () => {
+      const refresh = await open();
+      const before = document.body.textContent;
+      refresh();
+      await waitFor(() => expect(pending).toHaveLength(2));
+      expect(document.body.textContent).toBe(before);
+      expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled();
+      await answer(1, [added, file], 1, true);
+      expect(tile('Just added.png')).toBeInTheDocument();
+    });
+
+    it('keeps the files and the selection when it fails', async () => {
+      const refresh = await open();
+      fireEvent.click(screen.getByRole('checkbox', { name: `Select ${file.name}` }));
+      refresh();
+      await waitFor(() => expect(pending).toHaveLength(2));
+      await act(async () => pending[1].reject(new Error('offline')));
+      expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+      expect(tile(file.name)).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: `Select ${file.name}` })).toBeChecked();
+    });
+
+    it('also loads the page that was on its way', async () => {
+      const refresh = await open();
+      fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+      await waitFor(() => expect(pending).toHaveLength(2));
+      refresh();
+      await waitFor(() => expect(pending).toHaveLength(3));
+      await answer(1, [second], 2, false);
+      await answer(2, [added, file], 1, true);
+      await waitFor(() => expect(pending).toHaveLength(4));
+      expect(pending[3].url).toContain('page=2');
+      await answer(3, [second], 2, false);
+      for (const { name } of [added, file, second]) expect(tile(name)).toBeInTheDocument();
+    });
+
+    it('asks an import to wait once more than the first page is loaded', async () => {
+      await open();
+      expect(state.importRun.holdRefresh).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+      await waitFor(() => expect(pending).toHaveLength(2));
+      await answer(1, [second], 2, false);
+      expect(state.importRun.holdRefresh).toHaveBeenCalledExactlyOnceWith('scrolled');
+      expect(state.releaseRefresh).not.toHaveBeenCalled();
+      cleanup();
+      expect(state.releaseRefresh).toHaveBeenCalledOnce();
+    });
   });
   it('ignores a stale pagination failure after the search changes', async () => {
     const pending: Array<{
