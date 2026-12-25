@@ -67,6 +67,9 @@ Object.assign(EXTENSION_MIME_MAP, {
   // Also a Mega Drive game's extension; the upload check tells them apart by their content.
   '.md': 'text/markdown',
   '.hif': 'image/heif',
+  '.avif': 'image/avif',
+  '.tif': 'image/tiff',
+  '.tiff': 'image/tiff',
   '.mkv': 'video/x-matroska',
   '.m4v': 'video/mp4',
   '.avi': 'video/x-msvideo',
