@@ -1,4 +1,5 @@
 'use client';
+import { useRef } from 'react';
 import { useFormatter } from 'next-intl';
 import { MotionPresence } from '@/components/ui/MotionPresence';
 import { ActionButton } from '@/components/ui/ShelfButtons';
@@ -10,6 +11,7 @@ import { useImportText } from './useImportText';
 export function ImportStatus({ run, progress }: { run: ImportRun; progress: ImportProgress }) {
   const { t, counts } = useImportText();
   const format = useFormatter();
+  const stop = useRef<HTMLButtonElement>(null);
   const { pause, bytesDone, bytesTotal } = progress;
   const share = bytesTotal ? bytesDone / bytesTotal : 0;
   const waitsForSpace = pause !== null && pause !== 'offline' && pause !== 'unauthorized';
@@ -30,8 +32,14 @@ export function ImportStatus({ run, progress }: { run: ImportRun; progress: Impo
       </MotionPresence>
       <p className="settings-hint">{t('keepOpen')}</p>
       <div className="dialog-actions">
-        <ActionButton onClick={run.stop}>{t('stop')}</ActionButton>
-        <MotionPresence className="motion-presence-inline" present={waitsForSpace}>
+        <ActionButton ref={stop} onClick={run.stop}>
+          {t('stop')}
+        </ActionButton>
+        <MotionPresence
+          className="motion-presence-inline"
+          present={waitsForSpace}
+          getExitFocus={() => stop.current}
+        >
           <ActionButton primary onClick={run.resume}>
             {t('carryOn')}
           </ActionButton>

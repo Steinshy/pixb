@@ -74,8 +74,12 @@ describe('a running import', () => {
     const link = await screen.findByRole('link', { name: /Importing · 0 of 1/ });
     expect(link).toHaveTextContent(pause.storageFull);
     press('Change page');
-    uploader.answer = async () => '1';
+    let finish = (_id: string) => {};
+    uploader.answer = () => new Promise((resolve) => (finish = resolve));
+    button('Carry on').focus();
     press('Carry on');
+    await waitFor(() => expect(button('Stop')).toHaveFocus());
+    finish('1');
     expect(await heading('All done')).toBeVisible();
     expect(lines()).toEqual(['1 file added']);
   });

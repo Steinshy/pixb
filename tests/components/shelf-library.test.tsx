@@ -1936,6 +1936,17 @@ describe('library edge cases', () => {
       expect(screen.getByRole('checkbox', { name: `Select ${file.name}` })).toBeChecked();
     });
 
+    it('never leaves the files of other filters on screen when it fails', async () => {
+      const refresh = await open();
+      fireEvent.click(screen.getByRole('button', { name: 'Videos' }));
+      await waitFor(() => expect(pending).toHaveLength(2));
+      refresh();
+      await waitFor(() => expect(pending).toHaveLength(3));
+      await act(async () => pending[2].reject(new Error('offline')));
+      expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+      expect(tile(file.name)).not.toBeInTheDocument();
+    });
+
     it('also loads the page that was on its way', async () => {
       const refresh = await open();
       fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
