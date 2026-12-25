@@ -10,6 +10,7 @@ import type { LibraryFile } from '@/types/library';
 
 const uploads = vi.hoisted(() => ({
   revision: 0,
+  importRun: { holdRefresh: () => () => {} },
   readOnly: false,
   choose: vi.fn(),
   notify: vi.fn(),

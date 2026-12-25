@@ -18,7 +18,8 @@ async function inBatches<T, R>(items: T[], send: (batch: T[]) => Promise<R[]>): 
   for (const batch of requestBatches(items)) results.push(...(await send(batch)));
   return results;
 }
-const findMatches = (files: { size: number; hash?: string }[]) =>
+/** For each file, the one already in the library with that size, or with those contents. */
+export const findMatches = (files: { size: number; hash?: string }[]) =>
   inBatches(files, async (batch) => {
     const { matches } = await shelfApi<{ matches: Match[] }>('/api/v1/medias/duplicates', {
       method: 'POST',

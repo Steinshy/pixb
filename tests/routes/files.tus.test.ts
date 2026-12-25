@@ -8,6 +8,7 @@ const getTusServerMock = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/server/tusServer', () => ({
   getTusServer: getTusServerMock,
+  uploadedFile: vi.fn(),
 }));
 vi.mock('@/lib/server/tusActivity', () => ({
   withTusActivity: (request: Request, handle: (request: Request) => Promise<Response>) =>

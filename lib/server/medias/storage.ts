@@ -60,6 +60,17 @@ async function validateTextFile(filePath: string): Promise<void> {
   }
 }
 
+async function detectType(filePath: string) {
+  const fh = await open(filePath, 'r');
+  try {
+    const buffer = Buffer.alloc(4100);
+    await fh.read(buffer, 0, 4100, 0);
+    return await fileTypeFromBuffer(buffer);
+  } finally {
+    await fh.close();
+  }
+}
+
 /**
  * Checks the file's first bytes against its declared type and returns the type to store.
  * Throws MagicByteError when the bytes contradict the declared kind of file.
@@ -75,35 +86,31 @@ export async function validateMagicBytes(filePath: string, declaredMime: string)
       // Mega Drive games are named .md too, and aren't text.
       if (declaredMime === 'text/markdown' && error instanceof MagicByteError)
         return 'application/x-genesis-rom';
+      // Google Photos turns an SVG into a PNG and keeps its name.
+      const picture = declaredMime === 'image/svg+xml' && (await detectType(filePath))?.mime;
+      if (picture && IMAGE_TYPES.includes(picture)) return picture;
       throw error;
     }
     return declaredMime;
   }
 
-  const fh = await open(filePath, 'r');
-  try {
-    const buffer = Buffer.alloc(4100);
-    await fh.read(buffer, 0, 4100, 0);
-    const result = await fileTypeFromBuffer(buffer);
-    if (result && result.mime !== declaredMime) {
-      // Allow close MIME variants (e.g., video/mp4 vs video/quicktime)
-      const declaredCategory = declaredMime.split('/')[0];
-      const detectedCategory = result.mime.split('/')[0];
-      // WebM has one header for sound and video, always detected as video.
-      const isWebmAudio = declaredMime === 'audio/webm' && result.mime === 'video/webm';
-      if (declaredCategory !== detectedCategory && !isWebmAudio) {
-        throw new MagicByteError(
-          `File content (${result.mime}) does not match declared type (${declaredMime})`,
-        );
-      }
-      // A picture saved under another image extension (an iPhone HEIC named .jpg) is kept as what
-      // it is, so it gets the previews its real format needs.
-      if (detectedCategory === 'image' && IMAGE_TYPES.includes(result.mime)) return result.mime;
+  const result = await detectType(filePath);
+  if (result && result.mime !== declaredMime) {
+    // Allow close MIME variants (e.g., video/mp4 vs video/quicktime)
+    const declaredCategory = declaredMime.split('/')[0];
+    const detectedCategory = result.mime.split('/')[0];
+    // WebM has one header for sound and video, always detected as video.
+    const isWebmAudio = declaredMime === 'audio/webm' && result.mime === 'video/webm';
+    if (declaredCategory !== detectedCategory && !isWebmAudio) {
+      throw new MagicByteError(
+        `File content (${result.mime}) does not match declared type (${declaredMime})`,
+      );
     }
-    return declaredMime;
-  } finally {
-    await fh.close();
+    // A picture saved under another image extension (an iPhone HEIC named .jpg) is kept as what
+    // it is, so it gets the previews its real format needs.
+    if (detectedCategory === 'image' && IMAGE_TYPES.includes(result.mime)) return result.mime;
   }
+  return declaredMime;
 }
 
 export class MagicByteError extends Error {

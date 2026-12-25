@@ -11,8 +11,12 @@ const state = vi.hoisted(() => ({
   refresh: vi.fn(),
   notify: vi.fn(),
   routerRefresh: vi.fn(),
+  search: '',
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: state.routerRefresh }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: state.routerRefresh }),
+  useSearchParams: () => new URLSearchParams(state.search),
+}));
 vi.mock('@/lib/contexts/UserContext', async () => {
   const { createContext } = await import('react');
   return {
@@ -41,13 +45,18 @@ vi.mock('@/components/ui/primitives', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/ui/primitives')>()),
   ToastProvider: () => null,
 }));
-vi.mock('@/components/shelf/ShelfUploads', () => ({
-  useShelfUploads: () => ({ notify: state.notify, refresh: state.refresh }),
-}));
+vi.mock('@/components/shelf/ShelfUploads', async () => {
+  const { createImportRun } = await import('@/components/shelf/imports/importRun');
+  const importRun = createImportRun(() => {});
+  return {
+    useShelfUploads: () => ({ notify: state.notify, refresh: state.refresh, importRun }),
+  };
+});
 vi.mock('@/components/shelf/api', () => ({ shelfApi: state.api }));
 import { ShelfSettings } from '@/components/shelf/ShelfSettings';
 beforeEach(() => {
   state.role = 'admin';
+  state.search = '';
   window.history.replaceState(null, '', '/settings');
   vi.stubGlobal(
     'ResizeObserver',
@@ -335,7 +344,7 @@ it('lets the mobile picker leave a pending section without trapping Account or S
   const picker = screen.getByRole('button', { name: 'Settings section' });
   const choose = async (name: string) => {
     await user.click(picker);
-    expect(screen.getAllByRole('menuitemradio')).toHaveLength(6);
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(7);
     await user.click(screen.getByRole('menuitemradio', { name }));
   };
   await choose('Users');
@@ -890,7 +899,7 @@ it('keeps what administrators change for everyone apart from their own settings'
         <ShelfSettings />
       </NextIntlClientProvider>,
     );
-  const own = ['Account', 'Security', 'Sessions', 'API keys'];
+  const own = ['Account', 'Security', 'Sessions', 'API keys', 'Import'];
   const names = (items: HTMLElement[]) => items.map((item) => item.textContent);
   show();
   const nav = within(screen.getByRole('navigation', { name: 'Settings' }));
@@ -944,4 +953,33 @@ it('lets a demo visitor browse every section without changing anything', async (
   await user.click(screen.getByRole('button', { name: messages.shelf.nextPage }));
   await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/api_keys?page=2'));
   expect(state.api.mock.calls.every(([, options]) => !options)).toBe(true);
+});
+
+const settings = (props: { initialTab?: string; readOnly?: boolean } = {}) => (
+  <NextIntlClientProvider locale="en" messages={messages}>
+    <ShelfSettings {...props} />
+  </NextIntlClientProvider>
+);
+const importTab = () => screen.queryByRole('menuitemradio', { name: 'Import' });
+
+it.each(['user', 'admin'])('offers the import to a %s', async (role) => {
+  state.role = role;
+  render(settings());
+  await userEvent.click(screen.getByRole('button', { name: 'Settings section' }));
+  expect(importTab()).toBeInTheDocument();
+});
+
+it('offers no import in the read-only demo, not even through a link', async () => {
+  render(settings({ initialTab: 'import', readOnly: true }));
+  expect(screen.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Settings section' }));
+  expect(importTab()).toBeNull();
+});
+
+it('switches to the import when a link to it is followed inside Settings', async () => {
+  const view = render(settings({ initialTab: 'security' }));
+  expect(screen.getByRole('heading', { name: 'Security' })).toBeVisible();
+  state.search = 'tab=import';
+  view.rerender(settings({ initialTab: 'security' }));
+  expect(await screen.findByRole('button', { name: /Drop your ZIP files here/ })).toBeVisible();
 });

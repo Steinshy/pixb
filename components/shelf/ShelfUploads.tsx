@@ -10,6 +10,7 @@ import {
 import UserContext from '@/lib/contexts/UserContext';
 import type { QuotaType, UserResponseType } from '@/types';
 import { shelfApi } from './api';
+import { useImportRun } from './imports/useImportRun';
 import { DuplicatesDialog } from './uploads/DuplicatesDialog';
 import { UploadQueue } from './uploads/UploadQueue';
 import type { QueueItem, StorageState } from './uploads/types';
@@ -34,6 +35,7 @@ type UploadContext = {
   quotaIssue: boolean;
   dismissQuotaIssue: () => void;
   refreshQuota: () => Promise<void>;
+  importRun: ReturnType<typeof useImportRun>;
 };
 const Context = createContext<UploadContext | null>(null);
 export function useShelfUploads() {
@@ -112,6 +114,7 @@ export function ShelfUploads({
     notify,
     setQuotaIssue,
   });
+  const importRun = useImportRun(refresh);
   const dragging = useUploadDrop(add, !readOnly);
   useEffect(() => {
     mounted.current = true;
@@ -164,6 +167,7 @@ export function ShelfUploads({
         quotaIssue,
         dismissQuotaIssue: () => setQuotaIssue(false),
         refreshQuota,
+        importRun,
       }}
     >
       {children}
@@ -187,6 +191,7 @@ export function ShelfUploads({
         uppy={uppy}
         clearButton={clearButton}
         retry={retry}
+        importRun={importRun}
       />
       <DuplicatesDialog duplicates={duplicates} refresh={refresh} notify={notify} />
       <ToastProvider />

@@ -8,6 +8,8 @@ import type { LibraryFile } from '@/types/library';
 
 const uploads = vi.hoisted(() => ({
   revision: 0,
+  released: vi.fn(),
+  importRun: { holdRefresh: vi.fn((): (() => void) => () => uploads.released()) },
   readOnly: false,
   dragging: false,
   choose: vi.fn(),
@@ -88,6 +90,17 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it('keeps an import from reloading the library under a selection', async () => {
+  show();
+  await select(1, 2);
+  expect(uploads.importRun.holdRefresh).toHaveBeenCalledOnce();
+  expect(uploads.released).not.toHaveBeenCalled();
+  await select(1);
+  expect(uploads.released).not.toHaveBeenCalled();
+  await select(2);
+  expect(uploads.released).toHaveBeenCalledOnce();
 });
 
 it('adds a mixed selection to favorites, then offers to take it out', async () => {

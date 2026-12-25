@@ -7,7 +7,7 @@ import {
   MagicByteError,
 } from '@/lib/server/medias/storage';
 import { finalizeWithUserQuota } from '@/lib/server/medias/quota';
-import { readCaptureDate } from '@/lib/server/medias/captureDate';
+import { chooseCaptureDate, readCaptureDate } from '@/lib/server/medias/captureDate';
 import { readContentHash } from '@/lib/server/medias/contentHash';
 import { hasDocumentText } from '@/lib/server/medias/documentText';
 import { readMediaSize } from '@/lib/server/medias/dimensions';
@@ -26,6 +26,9 @@ type Options = {
   uploadId?: string;
   filename?: string | null;
   knownSize?: number;
+  /** When the photo was taken, according to the service it is imported from. */
+  serviceDate?: Date | null;
+  isFavorite?: boolean;
 };
 // Pictures, videos and PDFs get a thumbnail (and a poster or browser preview); other files, SVG
 // drawings included, show a drawn tile. A video browsers can't play as it is also gets a playable
@@ -55,7 +58,8 @@ async function finish(
     const uid = await generateUniqueMediaUid();
     // Read before the insert, so the file lands at its place in the timeline straight away.
     const uploadedAt = new Date();
-    const capturedAt = (await readCaptureDate(stored.path, stored.mimeType)) ?? uploadedAt;
+    const ownDate = await readCaptureDate(stored.path, stored.mimeType);
+    const capturedAt = chooseCaptureDate(ownDate, options.serviceDate) ?? uploadedAt;
     const pictureSize = await readMediaSize(stored.path, stored.mimeType);
     const contentHash = await readContentHash(stored.path);
     const jobs = await jobsFor(stored.path, stored.mimeType);
@@ -75,6 +79,7 @@ async function finish(
           file_data: stored.path,
           content_hash: contentHash,
           is_shared: options.isShared ?? false,
+          is_favorite: options.isFavorite ?? false,
           upload_id: options.uploadId,
           created_at: uploadedAt,
           captured_at: capturedAt,

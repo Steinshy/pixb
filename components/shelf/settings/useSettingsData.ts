@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { shelfApi } from '../api';
 import type {
@@ -13,7 +14,8 @@ import type {
   UserAttributes,
 } from './types';
 
-const isStatic = (value: Section) => value === 'account' || value === 'security';
+const isStatic = (value: Section) =>
+  value === 'account' || value === 'security' || value === 'import';
 
 async function fetchPage<A>(path: string, key: string, page: number) {
   const r = await shelfApi<Record<string, unknown>>(`/api/v1/${path}?page=${page}`);
@@ -93,6 +95,13 @@ export function useSettingsData(initialTab: string | undefined, sections: readon
     },
     [section],
   );
+  // A link to a section while Settings is already open.
+  const linkedTab = useSearchParams()?.get('tab');
+  useEffect(() => {
+    if (!linkedTab) return;
+    setRequestedTab(linkedTab);
+    setPage(1);
+  }, [linkedTab]);
   useEffect(() => {
     const restoreSection = () => {
       const tab = new URLSearchParams(window.location.search).get('tab');

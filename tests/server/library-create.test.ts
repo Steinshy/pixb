@@ -25,7 +25,10 @@ vi.mock('@/lib/server/medias/storage', () => ({
 vi.mock('@/lib/server/medias/quota', () => ({ finalizeWithUserQuota: state.finalize }));
 vi.mock('@/lib/server/medias/uid', () => ({ generateUniqueMediaUid: async () => 'new-uid' }));
 vi.mock('@/lib/server/medias/jobs', () => ({ wakeMediaJobs: state.queue }));
-vi.mock('@/lib/server/medias/captureDate', () => ({ readCaptureDate: state.captureDate }));
+vi.mock('@/lib/server/medias/captureDate', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/server/medias/captureDate')>()),
+  readCaptureDate: state.captureDate,
+}));
 vi.mock('@/lib/server/medias/dimensions', () => ({ readMediaSize: state.mediaSize }));
 vi.mock('@/lib/server/medias/playback', () => ({ needsPlaybackCopy: state.needsCopy }));
 import { createMediaFromPath } from '@/lib/server/medias/create';
@@ -66,6 +69,35 @@ describe('validated upload finalization', () => {
     expect(data.captured_at).toEqual(taken);
     expect(data.created_at).toBeInstanceOf(Date);
     expect(data.created_at.getTime()).toBeGreaterThan(taken.getTime());
+  });
+  it('keeps the date and favorite an imported file had in its photo service', async () => {
+    const serviceDate = new Date('2019-05-01T10:00:00Z');
+    const create = () =>
+      createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png', {
+        serviceDate,
+        isFavorite: true,
+      });
+    await create();
+    const sameDay = new Date('2019-05-01T12:00:00Z');
+    state.captureDate.mockResolvedValue(sameDay);
+    await create();
+    state.captureDate.mockResolvedValue(new Date('2024-07-04T16:22:10Z'));
+    await create();
+    const stored = state.create.mock.calls.map(([{ data }]) => [
+      data.captured_at,
+      data.is_favorite,
+    ]);
+    expect(stored).toEqual([
+      [serviceDate, true],
+      [sameDay, true],
+      [serviceDate, true],
+    ]);
+  });
+  it('places a file without any date by its upload time, and not as a favorite', async () => {
+    await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
+    const { data } = state.create.mock.calls[0][0];
+    expect(data.captured_at).toEqual(data.created_at);
+    expect(data.is_favorite).toBe(false);
   });
   it('stores the size a photo is shown at in the same insert, read from the stored file', async () => {
     state.mediaSize.mockResolvedValue({ width: 3024, height: 4032 });
