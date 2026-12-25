@@ -125,6 +125,7 @@ describe('reading a Takeout export', () => {
     expect(rest).toEqual({
       albums: [{ name: 'Rome, été', description: 'Nos vacances', count: 1 }],
       withoutDetails: 0,
+      outside: 0,
       trashed: 0,
       missing: 0,
     });
@@ -210,6 +211,7 @@ describe('reading a Takeout export', () => {
     ]);
     expect(plan).toMatchObject({
       trashed: 1,
+      outside: 1,
       missing: 0,
       withoutDetails: 1,
       albums: [],
@@ -347,9 +349,26 @@ describe('reading a Takeout export', () => {
   });
 
   it('finds nothing in a ZIP without Google Photos', async () => {
-    const plan = await readTakeout([await makeZip({ 'holiday/a.jpg': 'a' })]);
-    expect(plan).toMatchObject({ items: [], albums: [] });
-    expect((await readTakeout([])).items).toEqual([]);
+    const plan = await readTakeout([await makeZip({ 'Takeout/Drive/a.jpg': 'a' })]);
+    expect(plan).toMatchObject({ items: [], albums: [], outside: 1 });
+    expect(await readTakeout([])).toMatchObject({ items: [], outside: 0 });
+  });
+
+  it('counts the photos and videos of other products, unless they are in Google Photos too', async () => {
+    const plan = await readTakeout([
+      await makeZip({
+        [`${YEAR}/a.jpg`]: 'in both',
+        [`${YEAR}/a.jpg.json`]: details('a.jpg'),
+        'Takeout/Drive/a (1).jpg': 'in both',
+        'Takeout/Drive/Trip/b.HEIC': 'only in Drive',
+        'Takeout/Drive/Trip/copy of b.HEIC': 'only in Drive',
+        'Takeout/Drive/clip.mp4': 'film',
+        'Takeout/Drive/report.pdf': 'document',
+        'Takeout/Drive/no extension': 'something',
+      }),
+    ]);
+    expect(plan).toMatchObject({ outside: 2, trashed: 0, withoutDetails: 0 });
+    expect(plan.items.map((item) => item.name)).toEqual(['a.jpg']);
   });
 
   it('reads 10,000 photos quickly, and reports its progress', async () => {

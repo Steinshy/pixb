@@ -4,6 +4,7 @@ import {
 } from '@/lib/config/library';
 import { cutText } from '@/lib/utils/cutText';
 import { fileHash } from '@/lib/utils/fileHash';
+import { guessMimeType } from '@/lib/utils/mimeTypes';
 import { plausibleDate } from '@/lib/utils/plausibleDate';
 import type { ImportAlbum, ImportItem } from '../types';
 import { listZip, type ZipItem } from '../zip';
@@ -29,6 +30,8 @@ export type TakeoutPlan = {
   withoutDetails: number;
   /** Left out: in Google's trash. */
   trashed: number;
+  /** Left out: photos and videos of other Google products, such as Drive. */
+  outside: number;
   /** Details whose photo is in none of the ZIPs; more than a few mean that one is missing. */
   missing: number;
 };
@@ -39,6 +42,9 @@ const JUNK = /(^|\/)(__MACOSX\/|\._|\.DS_Store$|Thumbs\.db$|archive_browser\.htm
 
 const parent = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
 const basename = (path: string) => path.slice(path.lastIndexOf('/') + 1);
+const isPhotoOrVideo = (name: string) => /^(image|video)\//.test(guessMimeType(name) ?? '');
+/** The same for two files with the same contents, almost certainly. */
+const contentKey = ({ size, crc32 }: { size: number; crc32: number }) => `${size}:${crc32}`;
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
 /** An album's name as a collection can have it: no slashes or control characters, and not too long. */
@@ -123,7 +129,7 @@ async function readFolders(items: ZipItem[], onProgress: (done: number, total: n
 async function withoutCopies(found: ImportItem[]): Promise<ImportItem[]> {
   const similar = new Map<string, ImportItem[]>();
   for (const item of found) {
-    const key = `${item.size}:${item.crc32}`;
+    const key = contentKey(item);
     similar.set(key, [...(similar.get(key) ?? []), item]);
   }
   const join = (group: Map<string, ImportItem>, key: string, item: ImportItem) => {
@@ -167,6 +173,7 @@ export async function readTakeout(
 
   let trashed = 0;
   let missing = 0;
+  const outside = new Set<string>();
   const found: ImportItem[] = [];
   const withoutDetails = new Set<ImportItem>();
   const byPhoto = new Map<string, ImportItem[]>();
@@ -174,7 +181,10 @@ export async function readTakeout(
   // Folders by year come first: their details win over those of an album's copy.
   const ordered = [...folders].sort(([, a], [, b]) => Number(!!a.album) - Number(!!b.album));
   for (const [path, { sidecars, files, album }] of ordered) {
-    if (!products.has(parent(path))) continue;
+    if (!products.has(parent(path))) {
+      for (const { name, item } of files) if (isPhotoOrVideo(name)) outside.add(contentKey(item));
+      continue;
+    }
     const names = new SidecarNames(
       sidecars,
       files.map((file) => file.name),
@@ -213,6 +223,8 @@ export async function readTakeout(
       if (!photos) missing++;
       else for (const photo of photos) photo.albums = [...new Set([...photo.albums, album.name])];
     }
+  // One that is in Google Photos too isn't left out.
+  for (const item of found) outside.delete(contentKey(item));
   const kept = await withoutCopies(found);
   // The most recent first, as the library shows them: the others then arrive below what someone is
   // looking at instead of pushing it away.
@@ -230,6 +242,7 @@ export async function readTakeout(
     })),
     withoutDetails: kept.filter((item) => withoutDetails.has(item)).length,
     trashed,
+    outside: outside.size,
     missing,
   };
 }

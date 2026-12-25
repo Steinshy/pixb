@@ -34,7 +34,7 @@ export function ImportSummary({
   const { importRun, quota } = useShelfUploads();
   const userId = useContext(UserContext).data?.id;
   const [needed, setNeeded] = useState(0);
-  const { items, albums, withoutDetails, trashed, missing } = plan;
+  const { items, albums, withoutDetails, trashed, outside, missing } = plan;
   const bytes = bytesOf(items);
   const free =
     quota && !quota.unlimited && quota.total !== null
@@ -72,7 +72,8 @@ export function ImportSummary({
             count: withoutDetails,
             hint: t('withoutDetailsHint', { count: withoutDetails }),
           },
-          { key: 'trashed', count: trashed, hint: t('trashedHint') },
+          { key: 'trashed', count: trashed, hint: t('leftOut') },
+          { key: 'outside', count: outside, hint: t('leftOut') },
         ]}
       />
       {missing > MISSING_WORTH_A_WARNING && (
