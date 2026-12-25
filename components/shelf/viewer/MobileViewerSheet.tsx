@@ -48,6 +48,8 @@ export function MobileViewerSheet({
   const t = useTranslations('shelf'),
     tc = useTranslations('common'),
     locale = useLocale();
+  // The stored size is the file's own; what loaded can be a smaller preview of it.
+  const shownDimensions = file.dimensions ?? (dimensions?.id === file.id ? dimensions : null);
   const shared = 'shared' in file && file.shared === true;
   const shareUrl =
     'share' in file.links && typeof file.links.share === 'string' ? file.links.share : null;
@@ -79,10 +81,10 @@ export function MobileViewerSheet({
                 })}
               </dd>
             </div>
-            {dimensions?.id === file.id && (
+            {shownDimensions && (
               <div>
                 <dt>{t('viewerResolution')}</dt>
-                <dd>{t('viewerDimensions', dimensions)}</dd>
+                <dd>{t('viewerDimensions', shownDimensions)}</dd>
               </div>
             )}
           </dl>

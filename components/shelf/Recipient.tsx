@@ -48,6 +48,8 @@ function RecipientViewer({ file }: { file: LibraryFile }) {
       {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
     </IconButton>
   );
+  // The stored size is the file's own; what loaded can be a smaller preview of it.
+  const shownDimensions = file.dimensions ?? dimensions;
   const formattedSize = formatFileSize(file.size, locale);
   const format =
     (
@@ -94,7 +96,8 @@ function RecipientViewer({ file }: { file: LibraryFile }) {
             <h1 title={file.name}>{file.name}</h1>
             <p>
               {format}
-              {dimensions && <> · {t('viewerDimensions', dimensions)}</>} · {formattedSize}
+              {shownDimensions && <> · {t('viewerDimensions', shownDimensions)}</>} ·{' '}
+              {formattedSize}
             </p>
           </div>
           <a className="button primary-button" href={file.links.download}>

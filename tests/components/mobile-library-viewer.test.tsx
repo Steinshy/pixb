@@ -172,6 +172,13 @@ it('requires the explicit copy action before creating a share link', async () =>
   expect(onCopy).toHaveBeenCalledOnce();
 });
 
+it('gives the size of the photo itself, not of the smaller preview that loaded', async () => {
+  setup({ file: { ...file, dimensions: { width: 6000, height: 4000 } } });
+  await userEvent.click(screen.getByRole('button', { name: `File details: ${file.name}` }));
+  const sheet = screen.getByRole('dialog', { name: 'File details' });
+  expect(within(sheet).getByText('6000 × 4000')).toBeInTheDocument();
+});
+
 it('reveals complete metadata and routes management actions without performing them directly', async () => {
   const user = userEvent.setup();
   const { onAction } = setup();
