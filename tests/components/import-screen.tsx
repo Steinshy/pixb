@@ -70,6 +70,8 @@ export const pick = (...files: File[]) => fireEvent.change(fileInput(), { target
 export const button = (name: string | RegExp) => screen.getByRole('button', { name });
 export const press = (name: string | RegExp) => fireEvent.click(button(name));
 export const heading = (name: string) => screen.findByRole('heading', { name });
+/** Waits for the page to move the focus, which it does just after showing what gets it. */
+export const focused = (element: HTMLElement) => waitFor(() => expect(element).toHaveFocus());
 /** Picks the files and waits for what was found in them. */
 export async function check(...files: File[]) {
   pick(...files);
