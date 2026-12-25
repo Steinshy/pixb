@@ -240,6 +240,23 @@ describe('reading a Takeout export', () => {
     expect(missing).toBe(1);
   });
 
+  it('puts no photo in an album when the details say too little', async () => {
+    const undated = { photoTakenTime: { timestamp: '0' } };
+    const { items, missing } = await readTakeout([
+      await makeZip({
+        [`${ROME}/metadata.json`]: album('Rome'),
+        [`${ROME}/image.jpg.json`]: details('image.jpg', undated),
+        [`${ROME}/untitled.jpg.json`]: details(''),
+        [`${YEAR}/image.jpg`]: 'another image',
+        [`${YEAR}/image.jpg.json`]: details('image.jpg', undated),
+        [`${YEAR}/unnamed.jpg`]: 'another one',
+        [`${YEAR}/unnamed.jpg.json`]: details(''),
+      }),
+    ]);
+    expect(items.map((item) => item.albums)).toEqual([[], []]);
+    expect(missing).toBe(2);
+  });
+
   it('never cuts an emoji of an album in half', async () => {
     const { albums } = await readTakeout([
       await makeZip({
