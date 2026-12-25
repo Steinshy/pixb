@@ -102,15 +102,17 @@ it('shows the browser preview of a HEIC photo instead of the original browsers c
   expect(screen.queryByText(messages.shelf.previewFallback)).not.toBeInTheDocument();
 });
 
-it('gives the size of the photo itself, not of the smaller preview that loaded', () => {
-  setup({
-    ...file,
-    name: 'scan.tif',
-    mime: 'image/tiff',
-    dimensions: { width: 6000, height: 3000 },
-    links: { ...file.links, preview: '/preview/test' },
-  });
-  expect(screen.getByText('TIFF · 6000 × 3000 · 2 MB')).toBeInTheDocument();
+const preview = { ...file.links, preview: '/preview/test' };
+it.each([
+  ['TIFF · 6000 × 3000 · 2 MB', 'image/tiff', { width: 6000, height: 3000 }, preview],
+  ['HEIC · 3024 × 4032 · 2 MB', 'image/heic', { width: 3024, height: 4032 }, preview],
+  // Unknown: the preview that loaded says nothing about the photo.
+  ['HEIC · 2 MB', 'image/heic', null, preview],
+  ['JPEG · 2400 × 1200 · 2 MB', 'image/jpeg', { width: 2400, height: 1200 }, file.links],
+  ['JPEG · 2400 × 1200 · 2 MB', 'image/jpeg', null, file.links],
+])('gives the size of the photo, not of its preview: %s', (line, mime, dimensions, links) => {
+  setup({ ...file, mime, dimensions, links });
+  expect(screen.getByText(line)).toBeInTheDocument();
 });
 
 it('fits a loaded image before the first ResizeObserver notification', () => {

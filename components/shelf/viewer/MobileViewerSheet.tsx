@@ -18,6 +18,7 @@ import type { MediaDisplayFile } from '@/types/library';
 import { Dialog } from '../Dialog';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import type { MediaDimensions } from '../RecipientImage';
+import { shownDimensions } from './shownDimensions';
 import type { FileAction } from '../library/useLibraryDialog';
 
 export function MobileViewerSheet({
@@ -48,8 +49,7 @@ export function MobileViewerSheet({
   const t = useTranslations('shelf'),
     tc = useTranslations('common'),
     locale = useLocale();
-  // The stored size is the file's own; what loaded can be a smaller preview of it.
-  const shownDimensions = file.dimensions ?? (dimensions?.id === file.id ? dimensions : null);
+  const size = shownDimensions(file, dimensions?.id === file.id ? dimensions : null);
   const shared = 'shared' in file && file.shared === true;
   const shareUrl =
     'share' in file.links && typeof file.links.share === 'string' ? file.links.share : null;
@@ -81,10 +81,10 @@ export function MobileViewerSheet({
                 })}
               </dd>
             </div>
-            {shownDimensions && (
+            {size && (
               <div>
                 <dt>{t('viewerResolution')}</dt>
-                <dd>{t('viewerDimensions', shownDimensions)}</dd>
+                <dd>{t('viewerDimensions', size)}</dd>
               </div>
             )}
           </dl>
