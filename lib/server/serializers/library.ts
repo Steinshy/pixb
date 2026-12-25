@@ -3,7 +3,7 @@ import type { FileKind, LibraryFile } from '@/types/library';
 import { mediaUrlExtension } from '@/lib/server/medias/urls';
 import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
 
-/** PDFs open in the browser's reader, HEIC as a WebP made from it, a video as its playable copy. */
+/** PDFs open in the browser's reader, HEIC and TIFF as a WebP, a video as its playable copy. */
 export function hasBrowserPreview(mime: string): boolean {
   return mime === 'application/pdf' || mime.startsWith('video/') || needsBrowserPreview(mime);
 }

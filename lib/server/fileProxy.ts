@@ -14,8 +14,8 @@ import { mediaUidFromPath } from '@/lib/server/medias/urls';
 import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
 
 // `preview` is what a browser can show in place of the original: a PDF as itself, a WebP made
-// from an image browsers can't display (HEIC), or for a video its playable copy once made, else
-// the original. Anything else has no preview.
+// from an image browsers can't display (HEIC, TIFF), or for a video its playable copy once made,
+// else the original. Anything else has no preview.
 export type FileVariant = 'original' | 'thumb' | 'cover' | 'preview';
 /** A stored file's path, refused when it leads outside the media folder. */
 export async function mediaFilePath(file: string): Promise<string> {

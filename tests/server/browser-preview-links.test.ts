@@ -33,6 +33,8 @@ describe('browser previews for images browsers cannot display', () => {
   it.each([
     ['image/heic', true],
     ['image/heif', true],
+    ['image/tiff', true],
+    ['application/octet-stream', false],
     ['application/pdf', true],
     ['image/jpeg', false],
     ['image/avif', false],
@@ -51,6 +53,16 @@ describe('browser previews for images browsers cannot display', () => {
     expect(file.links.original).toBe('/raw/abc.heic');
     expect(file.links.download).toBe('/dl/abc.heic');
     expect(libraryFile(media('image/jpeg', 'a.jpg')).links.preview).toBeNull();
+  });
+
+  it('shows a TIFF by its preview everywhere, and downloads the TIFF', () => {
+    const file = libraryFile(media('image/tiff', 'scan.tif'));
+    expect(file.kind).toBe('image');
+    expect(file.links.preview).toBe('/preview/abc');
+    expect(file.links.download).toBe('/dl/abc.tif');
+    expect(mediaEmbed(file).openGraph.images).toEqual([
+      { url: '/preview/abc', type: 'image/webp', alt: 'scan.tif' },
+    ]);
   });
 
   it('embeds the WebP preview for HEIC and the original for other pictures', () => {

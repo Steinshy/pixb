@@ -10,10 +10,15 @@ export const IMAGE_TYPES: string[] = [
 ];
 
 /** Images most browsers can't display: the viewer shows a WebP preview made from them instead. */
-const BROWSER_PREVIEW_TYPES = new Set(['image/heic', 'image/heif']);
+const BROWSER_PREVIEW_TYPES = new Set(['image/heic', 'image/heif', 'image/tiff']);
 
 export function needsBrowserPreview(mimeType: string): boolean {
   return BROWSER_PREVIEW_TYPES.has(mimeType);
+}
+
+/** Sharp can't decode these or read their EXIF block, as it does for other images. */
+export function isHeif(mimeType: string): boolean {
+  return mimeType === 'image/heic' || mimeType === 'image/heif';
 }
 
 export const MIME_EXTENSION_MAP: Record<string, string> = {
