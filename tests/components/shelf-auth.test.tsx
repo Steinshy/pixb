@@ -13,9 +13,11 @@ const state = vi.hoisted(() => ({
   autofill: vi.fn(),
   cancel: vi.fn(),
 }));
-vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: state.replace, refresh: state.refresh }),
-}));
+// One router for every render, as Next.js gives: another one each time would start signing in again.
+vi.mock('next/navigation', () => {
+  const router = { replace: state.replace, refresh: state.refresh };
+  return { useRouter: () => router };
+});
 vi.mock('next/link', () => ({
   default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
     <a {...props}>{children}</a>
@@ -325,6 +327,7 @@ describe('minimal authentication forms', () => {
     fail();
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(state.cancel).not.toHaveBeenCalled();
+    expect(state.fetch).toHaveBeenCalledTimes(2);
   });
   it.each([
     ['options', [new Response(null, { status: 503 })]],

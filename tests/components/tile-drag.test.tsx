@@ -75,8 +75,10 @@ beforeEach(() => {
       ? document.body
       : document.querySelectorAll('.picture')[Math.floor(x / WIDTH)];
 });
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  // A drag swallows the click that ends it until the next turn: not the first one of the next test.
+  await new Promise((resolve) => setTimeout(resolve));
   vi.unstubAllGlobals();
   Reflect.deleteProperty(document, 'elementFromPoint');
 });

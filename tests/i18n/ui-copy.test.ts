@@ -22,6 +22,11 @@ it.each(locales)('translates every text into %s', async (locale) => {
   expect(keys(messages).sort()).toEqual(keys(en).sort());
 });
 
+it('keeps French punctuation on the line of its word', () => {
+  const texts = JSON.stringify(fr, null, 1).split('\n');
+  expect(texts.filter((text) => / [:;?!%»]|« /.test(text))).toEqual([]);
+});
+
 /** The names of the values and tags a text uses, without the words inside its plural forms. */
 function slots(text: string): string[] {
   const values = text.matchAll(/(?<!(?:one|other|=\d) )\{(\w+)[},]/g);
