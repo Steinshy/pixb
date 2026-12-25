@@ -1634,6 +1634,33 @@ img[data-priority] {
   color: var(--muted);
   font-size: var(--text-small);
 }
+.import-sources > .import-line {
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.import-sources small {
+  display: block;
+  margin-top: 4px;
+}
+.import-back {
+  align-self: flex-start;
+}
+.import-back > svg {
+  display: inline;
+  margin-right: 2px;
+  vertical-align: -3px;
+}
+.import-permissions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--heading);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: var(--text-small);
+}
 .import-warning {
   margin: 0;
   color: var(--heading);

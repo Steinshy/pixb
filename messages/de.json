@@ -952,6 +952,54 @@
     "library": "Zur Bibliothek",
     "barRunning": "Import läuft · {done} von {total}",
     "barDone": "Import abgeschlossen",
-    "dismiss": "Schließen"
+    "dismiss": "Schließen",
+    "sources": "Wo sind deine Fotos?",
+    "sourcesHint": "Hol sie einmalig von einem anderen Dienst herüber. Deine Originale bleiben, wie sie sind.",
+    "googleHint": "Aus den ZIP-Dateien von Google Takeout",
+    "immichHint": "Von deinem Immich-Server, mit einem Schlüssel, den du erstellst",
+    "choose": "Auswählen",
+    "chooseSource": "{source} auswählen",
+    "setAddress": "Adresse festlegen",
+    "back": "Zurück",
+    "immich": {
+      "name": "Immich",
+      "noAddress": "Füge zuerst die Adresse deines Immich-Servers hinzu",
+      "intro": "Öffne in Immich die Kontoeinstellungen, dann API-Schlüssel. Erstelle einen Schlüssel, der Folgendes erlaubt:",
+      "key": "Immich-Schlüssel",
+      "forget": "PixB vergisst den Schlüssel, wenn der Import endet.",
+      "connect": "Verbinden",
+      "room": "Etwa {size} in Immich · du hast {free} frei",
+      "size": "Etwa {size} in Immich",
+      "tight": "Vielleicht passt nicht alles. Der Import stoppt, wenn dein Speicher voll ist, und du kannst später weitermachen.",
+      "later": "Wir zählen deine Fotos, sobald der Import beginnt.",
+      "running": "Import aus Immich",
+      "counting": "Wir zählen deine Fotos…",
+      "albums": "Wir füllen deine Sammlungen…",
+      "turn": "Dein Import beginnt gleich.",
+      "retry": "Immich antwortet nicht. Wir versuchen es in ein paar Minuten noch einmal.",
+      "close": "Du kannst PixB schließen. Der Import läuft weiter.",
+      "leftOut": "{count, plural, one {# ausgelassen} other {# ausgelassen}}",
+      "leftOutHint": "im Papierkorb von Immich oder dort nicht mehr vorhanden",
+      "unsettled": "Deine Immich-Bibliothek hat sich währenddessen verändert, darum fehlen vielleicht Fotos. Importiere noch einmal, um sie hinzuzufügen.",
+      "cancelled": "Gib deinen Schlüssel noch einmal ein, um weiterzumachen. Was schon hier ist, wird nicht doppelt hinzugefügt.",
+      "error": {
+        "keyRefused": "Immich hat diesen Schlüssel nicht angenommen.",
+        "permissionMissing": "Diesem Schlüssel fehlt noch eine Berechtigung: {name}",
+        "keyChanged": "Dein Schlüssel erlaubt nicht mehr alles, was der Import braucht.",
+        "unreachable": "Immich ist gerade nicht erreichbar.",
+        "unsupportedVersion": "Diese Immich-Version wird nicht unterstützt. Die Versionen 2 bis 4 funktionieren.",
+        "addressChanged": "Die Immich-Adresse hat sich geändert, darum wurde der Import gestoppt.",
+        "quotaExceeded": "Kein Platz mehr: Es fehlen {size}. Schaffe Platz und gib dann deinen Schlüssel noch einmal ein, um weiterzumachen.",
+        "storageFull": "PixB hat keinen Platz mehr. Bitte die Administration, Platz zu schaffen, und gib dann deinen Schlüssel noch einmal ein.",
+        "interrupted": "Bei uns ist etwas schiefgegangen. Gib deinen Schlüssel noch einmal ein, um weiterzumachen.",
+        "importRunning": "Es läuft bereits ein Import."
+      },
+      "problem": {
+        "unavailable": "Immich konnte diese Datei nicht senden.",
+        "tooLarge": "Diese Datei ist größer als erlaubt.",
+        "refused": "Diese Datei kann nicht hinzugefügt werden.",
+        "albumIncomplete": "In diesem Album fehlen einige Dateien."
+      }
+    }
   }
 }

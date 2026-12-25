@@ -952,6 +952,54 @@
     "library": "Naar je bibliotheek",
     "barRunning": "Importeren · {done} van {total}",
     "barDone": "Importeren voltooid",
-    "dismiss": "Sluiten"
+    "dismiss": "Sluiten",
+    "sources": "Waar zijn je foto’s?",
+    "sourcesHint": "Haal ze één keer over van een andere dienst. Je originelen blijven zoals ze zijn.",
+    "googleHint": "Uit de ZIP-bestanden van Google Takeout",
+    "immichHint": "Van je Immich-server, met een sleutel die je zelf maakt",
+    "choose": "Kiezen",
+    "chooseSource": "{source} kiezen",
+    "setAddress": "Adres instellen",
+    "back": "Terug",
+    "immich": {
+      "name": "Immich",
+      "noAddress": "Voeg eerst het adres van je Immich-server toe",
+      "intro": "Open in Immich de accountinstellingen en dan API-sleutels. Maak een sleutel die dit toestaat:",
+      "key": "Immich-sleutel",
+      "forget": "PixB vergeet de sleutel als het importeren klaar is.",
+      "connect": "Verbinden",
+      "room": "Ongeveer {size} in Immich · je hebt {free} vrij",
+      "size": "Ongeveer {size} in Immich",
+      "tight": "Misschien past niet alles. Het importeren stopt als je opslag vol is, en je kunt later verdergaan.",
+      "later": "We tellen je foto’s zodra het importeren begint.",
+      "running": "Importeren uit Immich",
+      "counting": "We tellen je foto’s…",
+      "albums": "We vullen je collecties…",
+      "turn": "Je import begint zo.",
+      "retry": "Immich antwoordt niet. We proberen het over een paar minuten opnieuw.",
+      "close": "Je kunt PixB sluiten. Het importeren gaat door.",
+      "leftOut": "{count, plural, one {# overgeslagen} other {# overgeslagen}}",
+      "leftOutHint": "in de prullenbak van Immich, of daar niet meer aanwezig",
+      "unsettled": "Je Immich-bibliotheek veranderde ondertussen, dus er ontbreken misschien foto’s. Importeer opnieuw om ze toe te voegen.",
+      "cancelled": "Voer je sleutel opnieuw in om verder te gaan. Wat hier al is, wordt niet dubbel toegevoegd.",
+      "error": {
+        "keyRefused": "Immich accepteerde deze sleutel niet.",
+        "permissionMissing": "Deze sleutel mist nog een recht: {name}",
+        "keyChanged": "Je sleutel staat niet meer alles toe wat nodig is voor het importeren.",
+        "unreachable": "We kunnen Immich nu niet bereiken.",
+        "unsupportedVersion": "Deze versie van Immich wordt niet ondersteund. Versies 2 tot en met 4 werken.",
+        "addressChanged": "Het Immich-adres is veranderd, dus het importeren is gestopt.",
+        "quotaExceeded": "Er is geen ruimte meer: er ontbreekt {size}. Maak ruimte vrij en voer je sleutel opnieuw in om verder te gaan.",
+        "storageFull": "PixB heeft geen ruimte meer. Vraag de beheerder om ruimte vrij te maken en voer je sleutel opnieuw in om verder te gaan.",
+        "interrupted": "Er ging iets mis aan onze kant. Voer je sleutel opnieuw in om verder te gaan.",
+        "importRunning": "Er loopt al een import."
+      },
+      "problem": {
+        "unavailable": "Immich kon dit bestand niet sturen.",
+        "tooLarge": "Dit bestand is groter dan de limiet.",
+        "refused": "Dit bestand kan niet worden toegevoegd.",
+        "albumIncomplete": "Er ontbreken bestanden uit dit album."
+      }
+    }
   }
 }

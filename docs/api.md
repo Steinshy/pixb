@@ -571,6 +571,7 @@ The key needs `asset.read`, `asset.download`, `album.read` and `user.read`. A ke
   "source": "immich",
   "state": "running",
   "phase": "files",
+  "waiting": null,
   "counts": { "total": 9812, "added": 3204, "existing": 22, "leftOut": 4, "failed": 1 },
   "problems": [{ "name": "IMG_2210.mov", "reason": "tooLarge" }],
   "error": null,
@@ -584,6 +585,7 @@ The key needs `asset.read`, `asset.download`, `album.read` and `user.read`. A ke
 | -------------- | --------------------------------------------------------------------------------------------------------------- |
 | `state`        | `running`, `done`, `failed` or `cancelled`                                                                      |
 | `phase`        | `counting`, `files` or `albums`                                                                                 |
+| `waiting`      | `turn` while another import goes first, `retry` after a failed try, else `null`                                 |
 | `problems`     | The first 100 files, then albums, each with a reason: `unavailable`, `tooLarge`, `refused` or `albumIncomplete` |
 | `error`        | Why it failed: a code above, `addressChanged`, `quotaExceeded`, `storageFull` or `interrupted`                  |
 | `missingBytes` | How much room was lacking after `quotaExceeded`                                                                 |

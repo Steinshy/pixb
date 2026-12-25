@@ -11,7 +11,12 @@ export function useImportText() {
     t,
     size: (bytes: number) => formatFileSize(bytes, locale),
     /** "3,204" and "9,812": files that are settled, one way or another, and all of them. */
-    counts: ({ added, existing, failed, total }: ImportProgress) => ({
+    counts: ({
+      added,
+      existing,
+      failed,
+      total,
+    }: Pick<ImportProgress, 'added' | 'existing' | 'failed' | 'total'>) => ({
       done: format.number(added + existing + failed),
       total: format.number(total),
     }),

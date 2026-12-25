@@ -1,10 +1,9 @@
 'use client';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { ChevronDown } from 'lucide-react';
-import { MotionDetails } from '@/components/ui/MotionDetails';
 import { ActionButton } from '@/components/ui/ShelfButtons';
 import { ImportLines } from './ImportLines';
+import { ImportProblems } from './ImportProblems';
 import type { ImportRun } from './importRun';
 import { allSettled, type ImportProgress } from './types';
 
@@ -25,24 +24,10 @@ export function ImportResult({ run, progress }: { run: ImportRun; progress: Impo
         ]}
       />
       {!allSettled(progress) && <p className="settings-hint">{t('stoppedHint')}</p>}
-      {problems.length > 0 && (
-        <MotionDetails className="settings-disclosure">
-          <summary>
-            {t('problems')}
-            <ChevronDown size={18} aria-hidden="true" />
-          </summary>
-          <ul className="import-lines settings-disclosure-body">
-            {problems.map(({ name, reason }, index) => (
-              // Two files can share a name and a reason; the list never changes order.
-              <li className="import-line" key={`${index}:${name}`}>
-                <strong>{name}</strong>
-                <small>{shelf(reason)}</small>
-              </li>
-            ))}
-            {more > 0 && <li className="import-line">{t('problemsMore', { count: more })}</li>}
-          </ul>
-        </MotionDetails>
-      )}
+      <ImportProblems
+        problems={problems.map(({ name, reason }) => ({ name, text: shelf(reason) }))}
+        more={more}
+      />
       <div className="dialog-actions">
         <ActionButton onClick={run.clear}>{t('more')}</ActionButton>
         {problems.length > 0 && <ActionButton onClick={run.retryFailed}>{t('retry')}</ActionButton>}

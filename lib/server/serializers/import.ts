@@ -9,6 +9,8 @@ export function serializeImport(row: Import): ServerImport {
     source: 'immich',
     state: row.state as ServerImport['state'],
     phase: at.phase ?? 'counting',
+    waiting:
+      row.state === 'running' && !row.lease_id ? (row.attempts > 0 ? 'retry' : 'turn') : null,
     counts: {
       total: row.total,
       added: row.added,

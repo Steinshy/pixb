@@ -1,6 +1,14 @@
 import { useTranslations } from 'next-intl';
 
-type LineKey = 'photos' | 'albums' | 'withoutDetails' | 'trashed' | 'added' | 'existing' | 'failed';
+type LineKey =
+  | 'photos'
+  | 'albums'
+  | 'withoutDetails'
+  | 'trashed'
+  | 'added'
+  | 'existing'
+  | 'immich.leftOut'
+  | 'failed';
 
 /** One line per number, without the zeros. */
 export function ImportLines({

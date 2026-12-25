@@ -4,7 +4,7 @@ import { jsonOk, requireApiAuth } from '@/lib/server/api';
 import { isDemoLocked } from '@/lib/server/demo';
 import { encrypt } from '@/lib/server/encryption';
 import { openImmich } from '@/lib/server/imports/access';
-import { wakeImports } from '@/lib/server/imports/worker';
+import { dropImport, wakeImports } from '@/lib/server/imports/worker';
 import { getInstanceSettings } from '@/lib/server/instance';
 import { RELEASED } from '@/lib/server/lease';
 import { withAppRouteLogger } from '@/lib/server/logger';
@@ -63,6 +63,7 @@ export const DELETE = withAppRouteLogger(async (request) => {
     where: { user_id, state: 'running' },
     data: { ...RELEASED, state: 'cancelled', secret: null, finished_at: new Date() },
   });
-  if (!count) await prisma.import.deleteMany({ where: { user_id } });
+  if (count) await dropImport(user_id);
+  else await prisma.import.deleteMany({ where: { user_id } });
   return jsonOk(await current(auth.user));
 });

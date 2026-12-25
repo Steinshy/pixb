@@ -41,7 +41,7 @@ const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 
 describe('choosing the files of an export', () => {
   it('adds more files, counts the same one once and removes them all', async () => {
-    show();
+    await show();
     expect(await heading('Google Photos')).not.toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
     const first = await zipOf(1);
@@ -63,7 +63,7 @@ describe('choosing the files of an export', () => {
   });
 
   it('takes dropped files for the import and leaves the library alone', async () => {
-    show();
+    await show();
     const zip = await zipOf(1);
     const dataTransfer = { files: [zip], types: ['Files'] };
     const zone = button(/Drop your ZIP files here/);
@@ -92,7 +92,7 @@ describe('choosing the files of an export', () => {
   });
 
   it('shows that it is reading and takes nothing more meanwhile', async () => {
-    show();
+    await show();
     pick(await zipOf(1));
     press('Continue');
     expect(screen.getByRole('progressbar', { name: /Looking through/ })).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe('choosing the files of an export', () => {
   });
 
   it('names a file that is not a ZIP and takes it out of the list', async () => {
-    show();
+    await show();
     pick(await zipOf(1), new File(['plain words'], 'export.tgz'));
     press('Continue');
     const alert = await screen.findByRole('alert');
@@ -116,7 +116,7 @@ describe('choosing the files of an export', () => {
   });
 
   it('names a damaged ZIP so that a good copy can be added', async () => {
-    show();
+    await show();
     const good = await zipOf(2);
     pick(new File([good.slice(0, 80)], good.name));
     press('Continue');
@@ -129,7 +129,7 @@ describe('choosing the files of an export', () => {
   });
 
   it('takes out only the damaged one of two files with the same name', async () => {
-    show();
+    await show();
     const good = await zipOf(2);
     pick(good, new File([good.slice(0, 80)], good.name));
     press('Continue');
@@ -140,7 +140,7 @@ describe('choosing the files of an export', () => {
   });
 
   it('asks for the files again when they can no longer be read', async () => {
-    show();
+    await show();
     const gone = await zipOf(1);
     // Moved or deleted since it was picked: every read of it fails from now on.
     const read = () => Promise.reject(new DOMException('Gone', 'NotFoundError'));
@@ -157,7 +157,7 @@ describe('choosing the files of an export', () => {
   });
 
   it('says when there are no photos in the files', async () => {
-    show();
+    await show();
     pick(await makeZip({ 'Takeout/Mail/notes.txt': 'hello' }));
     press('Continue');
     expect(await screen.findByRole('alert')).toHaveTextContent('We found no photos');
@@ -183,7 +183,7 @@ describe('what was found', () => {
     );
 
   it('counts one of each in the singular', async () => {
-    show();
+    await show();
     await check(await makeZip({ ...year(1, trash(['a'])), ...album(['Rome']) }));
     expect(lines()).toEqual([
       expect.stringMatching(/^2 photos and videos\d+B$/),
@@ -194,7 +194,7 @@ describe('what was found', () => {
   });
 
   it('counts several in the plural', async () => {
-    show();
+    await show();
     await check(await makeZip({ ...year(1, trash(['a', 'b'])), ...album(['Rome', 'Oslo']) }));
     expect(lines()).toEqual([
       expect.stringMatching(/^3 photos and videos/),
@@ -205,7 +205,7 @@ describe('what was found', () => {
   });
 
   it('leaves out the lines with nothing to count', async () => {
-    show();
+    await show();
     await check(await zipOf(1));
     expect(lines()).toEqual([expect.stringMatching(/^1 photo or video\d+B$/)]);
   });
@@ -214,7 +214,7 @@ describe('what was found', () => {
     [5, false],
     [6, true],
   ])('with %i details without a photo, warns: %s', async (count, warned) => {
-    show();
+    await show();
     const orphans = Object.fromEntries(
       Array.from({ length: count }, (_, index) => [
         `lost-${index}.jpg.json`,
@@ -227,7 +227,7 @@ describe('what was found', () => {
 
   it('shows the room left and warns when the new files do not fit', async () => {
     library.quota = { used: 90, total: 100 };
-    show();
+    await show();
     await check(await zipOf(3));
     expect(lines()[0]).toMatch(/48B · you have 10B free$/);
     expect(await screen.findByText(/^You need 48B, and 10B are free\./)).toBeVisible();
@@ -239,7 +239,7 @@ describe('what was found', () => {
   ])('has no room warning when %s', async (_case, change) => {
     library.quota = { used: 90, total: 100 };
     Object.assign(library, change);
-    show();
+    await show();
     await check(await zipOf(3));
     await waitFor(() => expect(checks()).toHaveLength(1));
     await flush();
@@ -251,7 +251,7 @@ describe('what was found', () => {
     ['everything fits', { used: 0, total: 1000 }],
   ])('does not check for room when %s', async (_case, limit) => {
     library.quota = limit;
-    show();
+    await show();
     await check(await zipOf(1));
     expect(lines()[0]).toMatch(limit ? /you have 1,000B free$/ : /video\d+B$/);
     await flush();
@@ -259,7 +259,7 @@ describe('what was found', () => {
   });
 
   it('goes back on Cancel with the files still chosen', async () => {
-    show();
+    await show();
     await check(await zipOf(1));
     expect(screen.getByRole('heading', { name: 'Ready to import' })).toHaveFocus();
     press('Cancel');
@@ -268,7 +268,7 @@ describe('what was found', () => {
   });
 
   it('cannot start without an account', async () => {
-    show({ signedIn: false });
+    await show({ signedIn: false });
     await check(await zipOf(1));
     expect(button('Start import')).toBeDisabled();
   });

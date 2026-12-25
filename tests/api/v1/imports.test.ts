@@ -17,7 +17,8 @@ vi.mock('@/lib/server/auth', () => auth);
 const settings = vi.hoisted(() => ({ immichUrl: '' }));
 vi.mock('@/lib/server/instance', () => ({ getInstanceSettings: async () => settings }));
 const wake = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/server/imports/worker', () => ({ wakeImports: wake }));
+const drop = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/server/imports/worker', () => ({ wakeImports: wake, dropImport: drop }));
 
 import { DELETE, GET, POST } from '@/app/api/v1/imports/route';
 import { POST as CHECK } from '@/app/api/v1/imports/check/route';
@@ -40,6 +41,7 @@ const row = (fields: object = {}) => ({
   failed: 0,
   problems: [],
   error: null,
+  attempts: 0,
   lease_id: null,
   created_at: new Date('2026-12-24T10:00:00Z'),
   ...fields,
@@ -156,6 +158,7 @@ describe('starting, following and ending an import', () => {
       source: 'immich',
       state: 'running',
       phase: 'counting',
+      waiting: 'turn',
       counts: { total: 0, added: 0, existing: 0, leftOut: 0, failed: 0 },
       problems: [],
       error: null,
@@ -208,6 +211,7 @@ describe('starting, following and ending an import', () => {
         source: 'immich',
         state: 'failed',
         phase: 'files',
+        waiting: null,
         counts: { total: 9, added: 4, existing: 2, leftOut: 3, failed: 1 },
         problems: [{ name: 'a.jpg', reason: 'tooLarge' }],
         error: 'quotaExceeded',
@@ -216,6 +220,14 @@ describe('starting, following and ending an import', () => {
         startedAt: '2026-12-24T10:00:00.000Z',
       },
     });
+  });
+  it('tells an import at work from one that waits', async () => {
+    const waiting = async (fields: object) => {
+      db.import.findUnique.mockResolvedValueOnce(row(fields));
+      return (await (await GET(ask(undefined, 'GET'))).json()).import.waiting;
+    };
+    expect(await waiting({ attempts: 1, lease_id: 'lease' })).toBeNull();
+    expect(await waiting({ attempts: 1 })).toBe('retry');
   });
   it('cancels a running one and forgets its key, or clears a finished one', async () => {
     db.import.updateMany.mockResolvedValueOnce({ count: 1 });
@@ -232,6 +244,7 @@ describe('starting, following and ending an import', () => {
         finished_at: expect.any(Date),
       },
     });
+    expect(drop).toHaveBeenCalledExactlyOnceWith(userId);
     expect(db.import.deleteMany).not.toHaveBeenCalled();
     expect((await (await DELETE(ask(undefined, 'DELETE'))).json()).import).toBeNull();
     expect(db.import.deleteMany).toHaveBeenCalledWith({ where: { user_id: userId } });

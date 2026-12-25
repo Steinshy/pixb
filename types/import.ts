@@ -19,6 +19,8 @@ export type ServerImport = {
   source: 'immich';
   state: 'running' | 'done' | 'failed' | 'cancelled';
   phase: 'counting' | 'files' | 'albums';
+  /** Not at work right now: another import goes first, or the last try failed. */
+  waiting: 'turn' | 'retry' | null;
   counts: { total: number; added: number; existing: number; leftOut: number; failed: number };
   /** The first files that couldn't be added, then the albums that miss some. */
   problems: ImportProblem[];

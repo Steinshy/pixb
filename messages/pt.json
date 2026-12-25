@@ -952,6 +952,54 @@
     "library": "Ver sua biblioteca",
     "barRunning": "Importando · {done} de {total}",
     "barDone": "Importação concluída",
-    "dismiss": "Fechar"
+    "dismiss": "Fechar",
+    "sources": "Onde estão suas fotos?",
+    "sourcesHint": "Traga-as de outro serviço, uma única vez. Seus originais ficam como estão.",
+    "googleHint": "Dos arquivos ZIP que o Google Takeout fornece",
+    "immichHint": "Do seu servidor Immich, com uma chave que você cria",
+    "choose": "Escolher",
+    "chooseSource": "Escolher {source}",
+    "setAddress": "Definir o endereço",
+    "back": "Voltar",
+    "immich": {
+      "name": "Immich",
+      "noAddress": "Adicione primeiro o endereço do seu servidor Immich",
+      "intro": "No Immich, abra as configurações da conta e depois as chaves de API. Crie uma chave que permita:",
+      "key": "Chave do Immich",
+      "forget": "O PixB esquece a chave quando a importação termina.",
+      "connect": "Conectar",
+      "room": "Cerca de {size} no Immich · você tem {free} livres",
+      "size": "Cerca de {size} no Immich",
+      "tight": "Talvez não caiba tudo. A importação para quando seu armazenamento enche, e você pode continuar depois.",
+      "later": "Contaremos suas fotos quando a importação começar.",
+      "running": "Importando do Immich",
+      "counting": "Contando suas fotos…",
+      "albums": "Preenchendo suas coleções…",
+      "turn": "Sua importação começa em instantes.",
+      "retry": "O Immich não está respondendo. Tentaremos de novo em alguns minutos.",
+      "close": "Você pode fechar o PixB. A importação continua.",
+      "leftOut": "{count, plural, one {# deixado de fora} other {# deixados de fora}}",
+      "leftOutHint": "na lixeira do Immich, ou não estão mais lá",
+      "unsettled": "Sua biblioteca do Immich mudou enquanto isso, então podem faltar fotos. Importe de novo para adicioná-las.",
+      "cancelled": "Digite sua chave de novo para continuar. O que já está aqui não será adicionado duas vezes.",
+      "error": {
+        "keyRefused": "O Immich não aceitou esta chave.",
+        "permissionMissing": "Falta uma permissão a esta chave: {name}",
+        "keyChanged": "Sua chave não permite mais tudo o que a importação precisa.",
+        "unreachable": "Não conseguimos acessar o Immich agora.",
+        "unsupportedVersion": "Esta versão do Immich não é compatível. As versões 2 a 4 funcionam.",
+        "addressChanged": "O endereço do Immich mudou, então a importação parou.",
+        "quotaExceeded": "Não há mais espaço: faltam {size}. Libere espaço e digite sua chave de novo para continuar.",
+        "storageFull": "O PixB não tem mais espaço. Peça à administração para liberar espaço e digite sua chave de novo para continuar.",
+        "interrupted": "Algo deu errado do nosso lado. Digite sua chave de novo para continuar.",
+        "importRunning": "Já há uma importação em andamento."
+      },
+      "problem": {
+        "unavailable": "O Immich não conseguiu enviar este arquivo.",
+        "tooLarge": "Este arquivo é maior que o limite.",
+        "refused": "Este arquivo não pode ser adicionado.",
+        "albumIncomplete": "Faltam alguns arquivos deste álbum."
+      }
+    }
   }
 }

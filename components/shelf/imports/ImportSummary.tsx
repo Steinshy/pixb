@@ -7,6 +7,7 @@ import { ActionButton } from '@/components/ui/ShelfButtons';
 import { useShelfUploads } from '../ShelfUploads';
 import { findMatches } from '../uploads/useDuplicates';
 import { ImportLines } from './ImportLines';
+import { useFreeSpace } from './useFreeSpace';
 import { useImportText } from './useImportText';
 
 /** Details without a photo happen; more than this and a ZIP file was probably left out. */
@@ -30,15 +31,12 @@ export function ImportSummary({
   onStarted: () => void;
 }) {
   const { t, size } = useImportText();
-  const { importRun, quota } = useShelfUploads();
+  const { importRun } = useShelfUploads();
   const userId = useContext(UserContext).data?.id;
   const [needed, setNeeded] = useState(0);
   const { items, albums, withoutDetails, trashed, missing } = plan;
   const bytes = bytesOf(items);
-  const free =
-    quota && !quota.unlimited && quota.total !== null
-      ? Math.max(0, quota.total - quota.used)
-      : null;
+  const free = useFreeSpace();
   const tight = free !== null && bytes > free;
   useEffect(() => {
     if (!tight) return;

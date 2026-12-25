@@ -1017,9 +1017,12 @@ it('offers no import in the read-only demo, not even through a link', async () =
 });
 
 it('switches to the import when a link to it is followed inside Settings', async () => {
+  state.api.mockReset();
+  state.api.mockResolvedValue({ immichUrl: '', import: null });
   const view = render(settings({ initialTab: 'security' }));
   expect(screen.getByRole('heading', { name: 'Security' })).toBeVisible();
   state.search = 'tab=import';
   view.rerender(settings({ initialTab: 'security' }));
-  expect(await screen.findByRole('button', { name: /Drop your ZIP files here/ })).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose Google Photos' }));
+  expect(screen.getByRole('button', { name: /Drop your ZIP files here/ })).toBeVisible();
 });

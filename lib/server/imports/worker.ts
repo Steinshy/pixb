@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Import, Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { decrypt } from '@/lib/server/encryption';
@@ -22,14 +23,30 @@ import type { ImportFailure } from '@/types/import';
 // the network or the disk for itself. The `imports` row says how far it got; it survives restarts.
 
 const POLL_MS = 5_000;
+const DROP_WAIT_MS = 2_000;
 
-type WorkerState = { loop?: Promise<void>; waiters: Set<() => void>; abort?: AbortController };
+type WorkerState = {
+  loop?: Promise<void>;
+  waiters: Set<() => void>;
+  abort?: AbortController;
+  /** The import at work, to stop it without waiting for its next heartbeat. */
+  current?: { userId: bigint; cancel: AbortController; ended: Promise<void> };
+};
 const runtime = globalThis as typeof globalThis & { pixbImports?: WorkerState };
 const state = (runtime.pixbImports ??= { waiters: new Set() });
 
 /** Starts a new import now instead of at the next poll. */
 export function wakeImports(): void {
   for (const wake of [...state.waiters]) wake();
+}
+
+/** Stops the work of an import that was just cancelled, and waits a moment for its last numbers. */
+export async function dropImport(userId: bigint): Promise<void> {
+  const { current } = state;
+  if (current?.userId !== userId) return;
+  current.cancel.abort();
+  // A large file being put away can't be interrupted; the answer doesn't wait for that.
+  await Promise.race([current.ended, sleep(DROP_WAIT_MS, undefined, { ref: false })]);
 }
 
 /** Every way an import can end forgets its key. */
@@ -83,7 +100,7 @@ function readKey(secret: string | null): string {
   }
 }
 
-async function run(job: Import, stop: AbortSignal): Promise<void> {
+async function run(job: Import, stop: AbortSignal, cancelled: AbortSignal): Promise<void> {
   const owned = { id: job.id, lease_id: job.lease_id };
   const progress = resumeProgress(job);
   const lease = keepLease(
@@ -91,7 +108,7 @@ async function run(job: Import, stop: AbortSignal): Promise<void> {
       prisma.import.updateMany({ where: owned, data: { ...renewed, ...progress.live() } }),
     (error) => logger.warn({ error }, 'Import heartbeat failed'),
   );
-  const signal = AbortSignal.any([stop, lease.lost]);
+  const signal = AbortSignal.any([stop, lease.lost, cancelled]);
   try {
     // Read from the database, not from the cache of up to a minute ago.
     invalidateSettingsCache();
@@ -112,7 +129,15 @@ async function run(job: Import, stop: AbortSignal): Promise<void> {
       data: { ...progress.live(), ...progress.position(), ...ended('done') },
     });
   } catch (error) {
-    // Cancelled, or replaced by another import: the row is no longer ours to change.
+    if (cancelled.aborted) {
+      const { total, added, existing, left_out, failed, problems } = progress.live();
+      await prisma.import.updateMany({
+        where: { id: job.id, state: 'cancelled' },
+        data: { total, added, existing, left_out, failed, problems },
+      });
+      return;
+    }
+    // Ended elsewhere, or replaced by another import: the row is no longer ours to change.
     if (lease.lost.aborted) return;
     if (stop.aborted) {
       // Stopped by shutdown, which is no failed attempt.
@@ -145,10 +170,17 @@ async function worker(stop: AbortSignal): Promise<void> {
     let job: Import | null | undefined = null;
     try {
       job = await claim();
-      if (job) await run(job, stop);
+      if (job) {
+        const cancel = new AbortController();
+        const ended = run(job, stop, cancel.signal);
+        state.current = { userId: job.user_id, cancel, ended: ended.catch(() => {}) };
+        await ended;
+      }
     } catch (error) {
       logger.error({ error }, 'Import worker could not reach the database');
       job = null;
+    } finally {
+      state.current = undefined;
     }
     if (job === null && !stop.aborted) await idle(state.waiters, POLL_MS);
   }

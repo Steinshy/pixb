@@ -80,7 +80,12 @@ vi.mock('@/lib/server/storageStatus', async (original) => ({
   ...(await original<typeof import('@/lib/server/storageStatus')>()),
   assertStorageCapacity: capacity,
 }));
-const sleep = vi.hoisted(() => vi.fn(async () => {}));
+// Pauses between two tries are over at once; the long wait for a cancelled one isn't.
+const sleep = vi.hoisted(() =>
+  vi.fn((_ms: number, _value: undefined, { ref = true }: { ref?: boolean }) =>
+    ref ? Promise.resolve() : new Promise(() => {}),
+  ),
+);
 vi.mock('node:timers/promises', () => ({ setTimeout: sleep }));
 const membership = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/server/library', async () => {
@@ -91,7 +96,7 @@ const create = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/server/medias/create', () => ({ createMediaFromPath: create }));
 
 import { encrypt } from '@/lib/server/encryption';
-import { startImports, stopImports, wakeImports } from '@/lib/server/imports/worker';
+import { dropImport, startImports, stopImports, wakeImports } from '@/lib/server/imports/worker';
 import { LibraryError } from '@/lib/server/library';
 import { StorageError } from '@/lib/server/storageStatus';
 
@@ -577,6 +582,23 @@ describe('carrying on', () => {
     await stopImports();
     expect(row()).toMatchObject({ ...cancelled, added: 1 });
     expect(keys()).toEqual(['immich:a']);
+  });
+  it('stops at once when cancelled here, with its last numbers', async () => {
+    server.assets = photos('a', 'b');
+    const asked = new Promise<void>((resolve) => {
+      server.intercept = (url) => (url.includes('/b/') ? resolve() : false);
+    });
+    startImports();
+    await asked;
+    expect(row().added).toBe(0);
+    Object.assign(row(), { state: 'cancelled', secret: null, lease_id: null, locked_until: null });
+    await dropImport(2n);
+    expect(row().added).toBe(0);
+    await dropImport(1n);
+    expect(row()).toMatchObject({ state: 'cancelled', added: 1, total: 2, secret: null });
+    expect(await readdir(folder.path)).toEqual([]);
+    await stopImports();
+    await dropImport(1n);
   });
   it('starts a new import when woken, and survives a database that is away', async () => {
     db.tables.import.length = 0;

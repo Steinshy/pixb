@@ -1,7 +1,7 @@
 'use client';
-import { useFormatter } from 'next-intl';
 import { MotionPresence } from '@/components/ui/MotionPresence';
 import { ActionButton } from '@/components/ui/ShelfButtons';
+import { ImportProgressBar } from './ImportProgressBar';
 import type { ImportRun } from './importRun';
 import type { ImportProgress } from './types';
 import { useImportText } from './useImportText';
@@ -9,20 +9,15 @@ import { useImportText } from './useImportText';
 /** How far a running import is, and why it waits when it does. */
 export function ImportStatus({ run, progress }: { run: ImportRun; progress: ImportProgress }) {
   const { t, counts } = useImportText();
-  const format = useFormatter();
   const { pause, bytesDone, bytesTotal } = progress;
-  const share = bytesTotal ? bytesDone / bytesTotal : 0;
   const waitsForSpace = pause !== null && pause !== 'offline' && pause !== 'unauthorized';
   return (
     <>
-      <div className="import-progress">
-        <progress max={bytesTotal || 1} value={bytesDone} aria-label={t('running')} />
-        <strong>{t('progress', counts(progress))}</strong>
-        {/* Every tenth is enough to hear. */}
-        <span className="sr-only" role="status">
-          {format.number(Math.floor(share * 10) / 10, { style: 'percent' })}
-        </span>
-      </div>
+      <ImportProgressBar
+        share={bytesTotal ? bytesDone / bytesTotal : 0}
+        label={t('running')}
+        text={t('progress', counts(progress))}
+      />
       <MotionPresence present={!!pause}>
         <p className="import-warning" role="status">
           {pause && t(`pause.${pause}`)}
