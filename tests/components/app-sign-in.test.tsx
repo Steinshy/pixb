@@ -135,7 +135,8 @@ describe('the app sign-in page', () => {
 
   it('speaks French', async () => {
     await open(undefined, 'fr');
-    expect(screen.getByRole('heading')).toHaveTextContent(fr.shelf.appSignInTitle);
+    // toHaveTextContent turns the non-breaking space into a plain one, on one side only.
+    expect(screen.getByRole('heading').textContent).toBe(fr.shelf.appSignInTitle);
     expect(screen.getByText(/compte alice/)).toBeVisible();
   });
 
