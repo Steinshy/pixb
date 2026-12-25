@@ -9,6 +9,7 @@ import {
   check,
   details,
   fileInput,
+  focused,
   heading,
   pick,
   press,
@@ -265,9 +266,9 @@ describe('what was found', () => {
   it('goes back on Cancel with the files still chosen', async () => {
     await show();
     await check(await zipOf(1));
-    expect(screen.getByRole('heading', { name: 'Ready to import' })).toHaveFocus();
+    await focused(await heading('Ready to import'));
     press('Cancel');
-    expect(await heading('Google Photos')).toHaveFocus();
+    await focused(await heading('Google Photos'));
     expect(chosen('1 file')).toBeVisible();
   });
 

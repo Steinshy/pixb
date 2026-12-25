@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServerImport } from '@/types/import';
 import { library, navigation, reset, server } from './import-fakes';
-import { button, heading, press, show } from './import-screen';
+import { button, focused, heading, press, show } from './import-screen';
 
 vi.mock('next/navigation', async () => (await import('./import-fakes')).navigationModule);
 vi.mock('@uppy/core', async () => ({ default: (await import('./import-fakes')).FakeUppy }));
@@ -69,7 +69,7 @@ describe('choosing a source', () => {
     expect(await heading('Where are your photos?')).toBeVisible();
     button('Choose Google Photos').focus();
     press('Choose Google Photos');
-    expect(await heading('Google Photos')).toHaveFocus();
+    await focused(await heading('Google Photos'));
     press('Back');
     press('Choose Immich');
     expect(await heading('Immich')).toBeVisible();
@@ -160,7 +160,7 @@ describe('connecting', () => {
     await connect();
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(text);
-    expect(alert).toHaveFocus();
+    await focused(alert);
     expect(screen.getByLabelText('Immich key')).toHaveValue('my-key');
     expect(button('Connect')).toBeEnabled();
   });

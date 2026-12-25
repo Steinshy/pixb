@@ -4,7 +4,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '@/messages/en.json';
 import { makeZip } from '../import/zips';
 import { hold, library, navigation, refuse, reset, server, uploader } from './import-fakes';
-import { ALBUM, button, check, heading, press, show, start, year, zipOf } from './import-screen';
+import {
+  ALBUM,
+  button,
+  check,
+  focused,
+  heading,
+  press,
+  show,
+  start,
+  year,
+  zipOf,
+} from './import-screen';
 
 vi.mock('next/navigation', async () => (await import('./import-fakes')).navigationModule);
 vi.mock('@uppy/core', async () => ({ default: (await import('./import-fakes')).FakeUppy }));
@@ -36,7 +47,7 @@ describe('a running import', () => {
       item.name === 'photo-0.jpg' ? new Promise((resolve) => (finish = resolve)) : hold();
     await show();
     await start(await zipOf(2));
-    expect(await running()).toHaveFocus();
+    await focused(await running());
     expect(screen.getByText('0 of 2')).toBeVisible();
     await waitFor(() => expect(finish).toBeDefined());
     await act(async () => finish('1'));
@@ -44,7 +55,7 @@ describe('a running import', () => {
     expect(screen.getByText(messages.import.keepOpen)).toBeVisible();
     noButton('Carry on');
     press('Stop');
-    expect(await heading('Import stopped')).toHaveFocus();
+    await focused(await heading('Import stopped'));
     expect(screen.getByText(messages.import.stoppedHint)).toBeVisible();
     expect(lines()).toEqual(['1 file added']);
     noButton('Try again');
@@ -90,7 +101,7 @@ describe('the result', () => {
     library.sizes = [16];
     await show();
     await start(await zipOf(1));
-    expect(await heading('All done')).toHaveFocus();
+    await focused(await heading('All done'));
     expect(lines()).toEqual(['1 already here']);
     expect(screen.queryByText('What went wrong')).toBeNull();
     press('See your library');
