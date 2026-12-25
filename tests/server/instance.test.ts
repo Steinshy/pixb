@@ -4,6 +4,7 @@ const state = vi.hoisted(() => ({
   db: {
     setting: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn() },
     user: { count: vi.fn() },
+    import: { updateMany: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
@@ -149,6 +150,47 @@ describe('essential instance settings', () => {
   it('does not reopen setup after it has completed', async () => {
     state.rows.set('instance.setup_completed', 'true');
     expect((await getSetupStatus()).required).toBe(false);
+  });
+  it('saves the Immich address and stops imports from any other one in the same transaction', async () => {
+    expect((await getInstanceSettings()).immichUrl).toBe('');
+    const stopped = Symbol('stopped');
+    state.db.import.updateMany.mockReturnValue(stopped);
+    expect(await updateInstanceSettings({ immichUrl: ' http://nas.local:2283/ ' })).toMatchObject({
+      immichUrl: 'http://nas.local:2283',
+    });
+    expect(state.db.$transaction.mock.calls[0][0]).toContain(stopped);
+    expect(state.db.import.updateMany).toHaveBeenCalledWith({
+      where: { source: 'immich', state: 'running', address: { not: 'http://nas.local:2283' } },
+      data: {
+        state: 'failed',
+        error: 'addressChanged',
+        secret: null,
+        lease_id: null,
+        locked_until: null,
+        finished_at: expect.any(Date),
+      },
+    });
+    expect(await updateInstanceSettings({ immichUrl: '' })).toMatchObject({ immichUrl: '' });
+    expect(state.db.import.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ address: { not: '' } }) }),
+    );
+  });
+  it('chooses http for an Immich at home, only there, and keeps it when saved again', async () => {
+    const save = async (address: string) =>
+      (await updateInstanceSettings({ immichUrl: address, publicUrl: 'nas:3000' })).immichUrl;
+    expect(await save('nas:2283')).toBe('http://nas:2283');
+    expect(await save('http://nas:2283')).toBe('http://nas:2283');
+    expect(await save('photos.example.com')).toBe('https://photos.example.com');
+    expect((await getInstanceSettings()).publicUrl).toBe('https://nas:3000');
+  });
+
+  it('leaves running imports alone when the Immich address is not part of the change or is refused', async () => {
+    await updateInstanceSettings({ maxUploadSize: 5 });
+    await expect(
+      updateInstanceSettings({ immichUrl: 'https://example.com/immich' }),
+    ).rejects.toThrow();
+    expect(state.db.import.updateMany).not.toHaveBeenCalled();
+    expect(state.rows.has('instance.immich_url')).toBe(false);
   });
   it('persists the optional upload limit', async () => {
     const s = await updateInstanceSettings({

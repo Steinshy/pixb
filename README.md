@@ -66,6 +66,7 @@ Library, Favorites and Collections keep everything easy to find.
 - **Previews in the browser.** Photos, videos, audio and PDFs open right there. The original is always a click away.
 - **Revocable share links.** Share a file or a whole collection, with an optional password and expiry date for collections. Turn a link off and the old address stops working for good.
 - **Resumable uploads.** Big file, shaky connection? Interrupted uploads carry on from where they stopped.
+- **Move in from Google Photos or Immich.** A one-time import: add the ZIP files from Google Takeout, or connect your Immich server, and your photos arrive with their dates, favorites and albums.
 - **Passkeys and two-factor.** Sign in with a passkey, or add authenticator codes on top of your password.
 - **Simple administration.** Set storage quotas and a per-file size limit for your accounts.
 - **API access.** Upload, organize and share from scripts and apps with scoped API keys. See the [file API](docs/api.md).

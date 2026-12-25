@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePathname } from 'next/navigation';
 
+/** Marks what is dragged from the page itself, such as a photo. */
+export const INTERNAL_DRAG_TYPE = 'application/x-pixb-internal-drag';
+
 export function useUploadDrop(
   add: (files: File[], target?: string) => Promise<void> | undefined,
   enabled = true,
@@ -16,12 +19,11 @@ export function useUploadDrop(
     // Without uploads, a dropped file falls through to the browser as on any other page.
     if (!enabled) return;
     const activeCollection = () => /^\/collections\/(\d+)$/.exec(pathRef.current)?.[1];
-    const internalDragType = 'application/x-pixb-internal-drag';
-    const isInternalDrag = (e: DragEvent) => e.dataTransfer?.types?.includes(internalDragType);
+    const isInternalDrag = (e: DragEvent) => e.dataTransfer?.types?.includes(INTERNAL_DRAG_TYPE);
     // Browsers can expose dragged page images as Files, just like an OS drop.
     // Mark their origin on the drag itself so cancellation cannot leave stale state.
     const start = (e: DragEvent) => {
-      if (!e.defaultPrevented) e.dataTransfer?.setData(internalDragType, '1');
+      if (!e.defaultPrevented) e.dataTransfer?.setData(INTERNAL_DRAG_TYPE, '1');
     };
     const resetDrag = () => {
       dragDepth.current = 0;
@@ -45,7 +47,8 @@ export function useUploadDrop(
     };
     const drop = (e: DragEvent) => {
       resetDrag();
-      if (!e.dataTransfer?.files.length) return;
+      // Already taken by a place of its own, such as the ZIP files of an import.
+      if (e.defaultPrevented || !e.dataTransfer?.files.length) return;
       e.preventDefault();
       if (isInternalDrag(e)) return;
       void add(Array.from(e.dataTransfer.files), activeCollection());

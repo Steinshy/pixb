@@ -16,6 +16,10 @@ function ftyp(major: string, compatible: string[]): Buffer {
   return Buffer.concat([size, Buffer.from(`ftyp${brands}`, 'latin1'), Buffer.alloc(64)]);
 }
 const avif = ftyp('avif', ['avif', 'mif1', 'miaf']);
+const png = Buffer.concat([
+  Buffer.from('\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR', 'latin1'),
+  Buffer.alloc(64),
+]);
 const zip = Buffer.concat([Buffer.from('PK\x03\x04', 'latin1'), Buffer.alloc(64)]);
 const webm = Buffer.concat([
   Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x87, 0x42, 0x82, 0x84]),
@@ -41,8 +45,6 @@ describe('upload content checks', () => {
 
   it.each([
     ['DSC0663.NEF', tiff],
-    ['photo.avif', avif],
-    ['scan.tif', tiff],
     ['photo.jpg.exe', Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64)])],
   ])('keeps %s, which the browser gave no type, as a plain file', async (name, bytes) => {
     expect(resolveUploadMimeType(name, '')).toBe('application/octet-stream');
@@ -51,17 +53,23 @@ describe('upload content checks', () => {
 
   it.each([
     ['IMG_2682.jpg', ftyp('heic', ['mif1', 'heic']), 'image/heic'],
-    [
-      'png-named-as.jpg',
-      Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR', 'latin1'), Buffer.alloc(64)]),
-      'image/png',
-    ],
+    ['png-named-as.jpg', png, 'image/png'],
+    // What Google Photos gives back for an SVG.
+    ['drawing-from-google.svg', png, 'image/png'],
   ])(
     'stores %s, a picture under another image extension, as what it is',
     async (name, bytes, real) => {
       await expect(check(name, bytes)).resolves.toBe(real);
     },
   );
+
+  it.each([
+    ['photo.avif', avif, 'image/avif'],
+    ['scan.tif', tiff, 'image/tiff'],
+    ['SCAN.TIFF', tiff, 'image/tiff'],
+  ])('knows %s by its name when no type comes with it', async (name, bytes, type) => {
+    await expect(check(name, bytes)).resolves.toBe(type);
+  });
 
   it('keeps the declared type when a video is in a sibling container', async () => {
     await expect(check('clip.mov', ftyp('isom', ['isom', 'mp41']))).resolves.toBe(

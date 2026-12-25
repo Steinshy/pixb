@@ -740,6 +740,7 @@ img[data-priority] {
 }
 .settings-confirm-actions,
 .dialog-actions {
+  --presence-gap: 10px;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -749,9 +750,14 @@ img[data-priority] {
   max-width: 100%;
   margin-left: auto;
   align-items: stretch;
-  gap: 10px;
+  gap: var(--presence-gap);
+}
+/* Equal columns would keep the room of a button that comes or goes until the very end. */
+.dialog-actions:has(> .motion-presence-inline) {
+  display: flex;
 }
 .dialog-actions > :is(button, a),
+.dialog-actions > .motion-presence > .motion-presence-body > button,
 .settings-confirm-actions > :is(button, a) {
   width: 100%;
   height: auto;
@@ -763,6 +769,12 @@ img[data-priority] {
   line-height: 1.4;
   white-space: normal;
   text-align: center;
+}
+.dialog-actions:has(> .motion-presence-inline) > button {
+  width: auto;
+}
+.dialog-actions > .motion-presence-inline > .motion-presence-body > button {
+  min-width: max-content;
 }
 .settings-role-trigger[aria-invalid='true'] {
   border-color: var(--color-danger);
@@ -1120,20 +1132,55 @@ img[data-priority] {
 .membership-create > .button {
   align-self: flex-end;
 }
-.upload-queue {
+/* The line of an import and the upload queue share one corner, one above the other. */
+.upload-dock {
   display: flex;
   flex-direction: column;
+  gap: 10px;
   position: fixed;
   bottom: 24px;
   right: max(24px, calc((100vw - var(--page-max-width)) / 2 + var(--page-gutter)));
   z-index: 35;
   width: min(360px, calc(100vw - 36px));
+  max-height: 40dvh;
+}
+.import-bar,
+.upload-queue {
   border: 1px solid var(--border);
   background: var(--raised);
   color: var(--text);
   border-radius: 13px;
-  max-height: 40dvh;
   overflow: hidden;
+}
+.import-bar {
+  flex-shrink: 0;
+}
+.upload-queue {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.import-bar-line {
+  --presence-gap: 7px;
+  display: flex;
+  align-items: center;
+  gap: var(--presence-gap);
+  padding: 6px;
+}
+.import-bar-line > a {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: var(--text-small);
+  text-decoration: none;
+}
+.import-bar-line small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: var(--text-small);
 }
 .upload-queue header {
   flex-shrink: 0;
@@ -1172,12 +1219,25 @@ img[data-priority] {
   display: block;
   margin-top: 4px;
 }
-.queue-item progress {
+:is(.import-bar, .import-progress, .queue-item) progress {
   display: block;
   width: 100%;
   height: 3px;
-  accent-color: var(--accent);
   margin-top: 8px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: var(--border);
+}
+:is(.import-bar, .import-progress, .queue-item) progress::-webkit-progress-bar {
+  background: var(--border);
+}
+:is(.import-bar, .import-progress, .queue-item) progress::-webkit-progress-value {
+  background: var(--accent);
+}
+:is(.import-bar, .import-progress, .queue-item) progress::-moz-progress-bar {
+  background: var(--accent);
 }
 .queue-item[data-failed='true'] small {
   color: var(--danger);
@@ -1508,6 +1568,158 @@ img[data-priority] {
   justify-content: flex-end;
   margin-top: 12px;
 }
+.import-view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.import-view h3 {
+  color: var(--heading);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.import-view .settings-hint {
+  margin: 0;
+}
+.shelf .drop-card.import-drop {
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 18px;
+  width: 100%;
+  height: auto;
+  min-height: 96px;
+  aspect-ratio: auto;
+  padding: 20px 24px;
+  text-align: left;
+}
+.import-drop > svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.import-drop > span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: var(--text-small);
+}
+.import-drop strong {
+  font-size: var(--text-ui);
+}
+.import-help {
+  color: var(--accent);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.import-help > svg {
+  display: inline;
+  margin-left: 2px;
+  vertical-align: -2px;
+}
+.import-computer {
+  display: none;
+}
+.import-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.import-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  font-size: var(--text-small);
+}
+.import-lines > .import-line {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.import-lines > .import-line:last-child {
+  border-bottom: 0;
+}
+.import-line strong {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.import-line small {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.import-sources > .import-line {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+.import-sources small {
+  display: block;
+  margin-top: 4px;
+}
+.import-sources button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.import-back {
+  align-self: flex-start;
+}
+.import-back > svg {
+  display: inline;
+  margin-right: 2px;
+  vertical-align: -3px;
+}
+.import-permissions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--heading);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: var(--text-small);
+}
+.import-warning {
+  margin: 0;
+  color: var(--heading);
+  font-size: var(--text-small);
+  line-height: 1.65;
+}
+.import-progress {
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+.import-progress > strong {
+  display: block;
+  margin-top: 10px;
+  font-weight: 550;
+}
+@media (max-width: 600px) {
+  .import-drop .import-computer {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-small);
+    letter-spacing: 0;
+  }
+  :where(.import-lines) > .import-line {
+    flex-direction: column;
+  }
+  .import-view .dialog-actions {
+    grid-auto-flow: row;
+    width: 100%;
+  }
+  .import-view .dialog-actions:has(> .motion-presence-inline) {
+    flex-direction: column;
+  }
+  /* The buttons are above each other here, so this one opens downwards. */
+  .import-view
+    .dialog-actions
+    > .motion-presence-inline:is([data-presence='entering'], [data-presence='closed']) {
+    grid-template-rows: 0fr;
+    grid-template-columns: 1fr;
+    margin: calc(-1 * var(--presence-gap)) 0 0;
+  }
+}
 .settings-panel
   :is(.settings-input-label, .shelf-form label, .password-field .auth-label-row label) {
   font-size: var(--text-small);
@@ -1657,7 +1869,7 @@ img[data-priority] {
   margin: 0 var(--disclosure-bleed) 6px;
   background: var(--border);
 }
-.settings-list > .settings-disclosure {
+:is(.settings-list, .import-view) > .settings-disclosure {
   margin-top: 0;
 }
 .settings-disclosure > summary {
@@ -1819,6 +2031,10 @@ img[data-priority] {
 .settings-instance-address-input {
   margin: 4px 0 0 var(--instance-indent);
   max-width: min(28rem, calc(100% - var(--instance-indent)));
+}
+/* Without a choice above it, the field starts where its title does. */
+.settings-instance-controls > .settings-instance-address-input {
+  margin-left: 0;
 }
 .settings-panel .shelf-form .settings-instance-option {
   flex-direction: row;
@@ -2531,7 +2747,7 @@ img[data-priority] {
     min-height: 44px;
     padding: 10px 14px;
   }
-  .upload-queue {
+  .upload-dock {
     right: 18px;
     bottom: 18px;
     max-height: 30dvh;

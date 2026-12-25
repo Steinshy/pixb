@@ -75,10 +75,20 @@ it in for older files, five minutes at a time. Before an upload the browser asks
 in the library (`lib/server/duplicates.ts`), hashes only those files, and asks the person once about the
 real copies. The question lives in `components/shelf/uploads/`.
 
+An import from Google Photos runs in the browser. `lib/import/takeout/` reads the ZIP files and matches
+each photo with its details, and `components/shelf/imports/` sends the files through TUS a few at a time,
+skips the ones already in the library and fills the collections. The server only receives a date and a
+favorite with each upload. The tab has to stay open; adding the same ZIP files again carries on.
+
+An import from Immich runs on the server (`lib/server/imports/`), one at a time, from the `imports` table,
+so the browser can be closed and a restart carries on at the same page. Each file remembers the one it
+came from (`source_keys`), which is how it is skipped the next time. The key is stored encrypted, only
+while the import runs, and only goes to the address an administrator chose.
+
 ## Data model
 
-Twelve Prisma models: `User`, `Session`, `ApiKey`, `Media`, `Collection` and `CollectionMedia` for the
-library; `TotpSecret`, `RecoveryCode`, `PasskeyCredential`, `AuthChallenge` and `PasswordReset` for
-sign-in; and `Setting` for instance settings. The first migration also installs the `citext` and
+Sixteen Prisma models: `User`, `Session`, `ApiKey`, `Media`, `MediaText`, `MediaJob`, `Import`,
+`Collection`, `CollectionShare` and `CollectionMedia` for the library; `TotpSecret`, `RecoveryCode`,
+`PasskeyCredential`, `AuthChallenge` and `PasswordReset` for sign-in; and `Setting` for instance settings. The first migration also installs the `citext` and
 `pg_trgm` extensions and SQL constraints Prisma can't describe, which is why the schema is applied
 with `npm run db:init` and never `prisma db push`.

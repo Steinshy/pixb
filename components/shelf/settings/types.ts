@@ -1,8 +1,16 @@
 import type { InstanceSettings } from '@/lib/server/instance';
 
-export type Section = 'account' | 'security' | 'sessions' | 'api' | 'instance' | 'users';
-export const ACCOUNT_SECTIONS: readonly Section[] = ['account', 'security', 'sessions', 'api'];
+export type Section = 'account' | 'security' | 'sessions' | 'api' | 'import' | 'instance' | 'users';
+export const ACCOUNT_SECTIONS: readonly Section[] = [
+  'account',
+  'security',
+  'sessions',
+  'api',
+  'import',
+];
 export const ADMIN_SECTIONS: readonly Section[] = [...ACCOUNT_SECTIONS, 'instance', 'users'];
+/** A demo takes no files, so there is nothing to import. */
+export const DEMO_SECTIONS: readonly Section[] = ADMIN_SECTIONS.filter((item) => item !== 'import');
 export type Item<T> = { id: string; attributes: T };
 export type KeyAttributes = {
   name: string;

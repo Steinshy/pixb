@@ -11,8 +11,12 @@ const state = vi.hoisted(() => ({
   refresh: vi.fn(),
   notify: vi.fn(),
   routerRefresh: vi.fn(),
+  search: '',
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: state.routerRefresh }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: state.routerRefresh }),
+  useSearchParams: () => new URLSearchParams(state.search),
+}));
 vi.mock('@/lib/contexts/UserContext', async () => {
   const { createContext } = await import('react');
   return {
@@ -41,13 +45,18 @@ vi.mock('@/components/ui/primitives', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/ui/primitives')>()),
   ToastProvider: () => null,
 }));
-vi.mock('@/components/shelf/ShelfUploads', () => ({
-  useShelfUploads: () => ({ notify: state.notify, refresh: state.refresh }),
-}));
+vi.mock('@/components/shelf/ShelfUploads', async () => {
+  const { createImportRun } = await import('@/components/shelf/imports/importRun');
+  const importRun = createImportRun(() => {});
+  return {
+    useShelfUploads: () => ({ notify: state.notify, refresh: state.refresh, importRun }),
+  };
+});
 vi.mock('@/components/shelf/api', () => ({ shelfApi: state.api }));
 import { ShelfSettings } from '@/components/shelf/ShelfSettings';
 beforeEach(() => {
   state.role = 'admin';
+  state.search = '';
   window.history.replaceState(null, '', '/settings');
   vi.stubGlobal(
     'ResizeObserver',
@@ -324,6 +333,47 @@ it('keeps the inherited installation address out of the editable override when s
   expect(payload.settings).toMatchObject({ publicUrl: '', maxUploadSize: 25 });
 });
 
+it('saves the Immich address, shows it as the server kept it, and clears it', async () => {
+  const user = userEvent.setup();
+  let immichUrl = 'https://immich.example.com';
+  state.api.mockReset();
+  state.api.mockImplementation(async (url, options) => {
+    if (options?.method === 'PATCH')
+      immichUrl = JSON.parse(options.body).settings.immichUrl.replace(/\/$/, '');
+    if (url === '/api/v1/instance')
+      return {
+        settings: {
+          publicUrl: '',
+          publicUrlOverride: '',
+          installationUrl: '',
+          maxUploadSize: 0,
+          immichUrl,
+        },
+      };
+    return { host: '', port: 587, user: '', from: '', secure: false };
+  });
+  render(settingsTree());
+  fireEvent.click(screen.getByRole('button', { name: 'Server' }));
+  const address = await screen.findByRole('textbox', { name: 'Immich address' });
+  expect(address).toHaveValue('https://immich.example.com');
+  expect(address).toHaveAccessibleDescription(messages.shelf.immichAddressHint);
+  const save = screen.getAllByRole('button', { name: 'Save' })[0];
+  await user.clear(address);
+  // Without http:// too: the server chooses, not the browser.
+  await user.type(address, '192.168.1.20:2283');
+  expect(address).toBeValid();
+  await user.click(save);
+  await waitFor(() => expect(immichUrl).toBe('192.168.1.20:2283'));
+  await user.clear(address);
+  await user.type(address, 'http://nas.local:2283/');
+  await user.click(save);
+  await waitFor(() => expect(address).toHaveValue('http://nas.local:2283'));
+  await user.clear(address);
+  await user.click(save);
+  await waitFor(() => expect(immichUrl).toBe(''));
+  expect(address).toHaveValue('');
+});
+
 it('lets the mobile picker leave a pending section without trapping Account or Security in loading', async () => {
   const user = userEvent.setup();
   state.api.mockImplementation(() => new Promise(() => {}));
@@ -335,7 +385,7 @@ it('lets the mobile picker leave a pending section without trapping Account or S
   const picker = screen.getByRole('button', { name: 'Settings section' });
   const choose = async (name: string) => {
     await user.click(picker);
-    expect(screen.getAllByRole('menuitemradio')).toHaveLength(6);
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(7);
     await user.click(screen.getByRole('menuitemradio', { name }));
   };
   await choose('Users');
@@ -606,7 +656,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
     expect(state.api).toHaveBeenCalledWith('/api/v1/instance', {
       method: 'PATCH',
       body: JSON.stringify({
-        settings: { publicUrl: 'https://photos.example.com', maxUploadSize: 0 },
+        settings: { publicUrl: 'https://photos.example.com', maxUploadSize: 0, immichUrl: '' },
       }),
     }),
   );
@@ -890,7 +940,7 @@ it('keeps what administrators change for everyone apart from their own settings'
         <ShelfSettings />
       </NextIntlClientProvider>,
     );
-  const own = ['Account', 'Security', 'Sessions', 'API keys'];
+  const own = ['Account', 'Security', 'Sessions', 'API keys', 'Import'];
   const names = (items: HTMLElement[]) => items.map((item) => item.textContent);
   show();
   const nav = within(screen.getByRole('navigation', { name: 'Settings' }));
@@ -944,4 +994,36 @@ it('lets a demo visitor browse every section without changing anything', async (
   await user.click(screen.getByRole('button', { name: messages.shelf.nextPage }));
   await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/api_keys?page=2'));
   expect(state.api.mock.calls.every(([, options]) => !options)).toBe(true);
+});
+
+const settings = (props: { initialTab?: string; readOnly?: boolean } = {}) => (
+  <NextIntlClientProvider locale="en" messages={messages}>
+    <ShelfSettings {...props} />
+  </NextIntlClientProvider>
+);
+const importTab = () => screen.queryByRole('menuitemradio', { name: 'Import' });
+
+it.each(['user', 'admin'])('offers the import to a %s', async (role) => {
+  state.role = role;
+  render(settings());
+  await userEvent.click(screen.getByRole('button', { name: 'Settings section' }));
+  expect(importTab()).toBeInTheDocument();
+});
+
+it('offers no import in the read-only demo, not even through a link', async () => {
+  render(settings({ initialTab: 'import', readOnly: true }));
+  expect(screen.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Settings section' }));
+  expect(importTab()).toBeNull();
+});
+
+it('switches to the import when a link to it is followed inside Settings', async () => {
+  state.api.mockReset();
+  state.api.mockResolvedValue({ immichUrl: '', import: null });
+  const view = render(settings({ initialTab: 'security' }));
+  expect(screen.getByRole('heading', { name: 'Security' })).toBeVisible();
+  state.search = 'tab=import';
+  view.rerender(settings({ initialTab: 'security' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose Google Photos' }));
+  expect(screen.getByRole('button', { name: /Drop your ZIP files here/ })).toBeVisible();
 });

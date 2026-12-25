@@ -13,9 +13,11 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   refresh: vi.fn(),
   fetch: vi.fn(),
+  search: '',
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: state.replace, refresh: state.refresh }),
+  useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock('@/lib/contexts/UserContext', async () => {
   const { createContext } = await import('react');
@@ -38,6 +40,7 @@ const answer = (status: number, body: unknown = {}) => Response.json(body, { sta
 beforeEach(() => {
   vi.clearAllMocks();
   state.role = 'user';
+  state.search = '';
   state.quota = { count: 28 };
   window.history.replaceState(null, '', '/settings');
   vi.stubGlobal('fetch', state.fetch);

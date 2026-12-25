@@ -10,6 +10,7 @@ vi.mock('@/lib/server/storageStatus', async () => ({
 const state = vi.hoisted(() => ({
   options: null as ServerOptions | null,
   getUpload: vi.fn(),
+  remove: vi.fn(async () => {}),
   auth: vi.fn(),
   settings: vi.fn(),
   findCollection: vi.fn(),
@@ -30,7 +31,10 @@ vi.mock('@tus/server', async (importOriginal) => ({
 }));
 vi.mock('@tus/file-store', () => ({
   FileStore: class {
-    getUpload = state.getUpload;
+    getUpload(id: string) {
+      return state.getUpload(id);
+    }
+    remove = state.remove;
   },
 }));
 vi.mock('@/lib/db/prisma', () => ({
@@ -47,6 +51,8 @@ vi.mock('@/lib/server/tusStorage', () => ({
   getTusUploadPath: async (id: string) => `/test/tus/${id}`,
 }));
 vi.mock('@/lib/server/medias/create', () => ({ createMediaFromPath: state.create }));
+// Only the date rules are used here; reading files (and ffprobe with it) stays out.
+vi.mock('@/lib/server/medias/storage', () => ({ runFfprobe: vi.fn() }));
 vi.mock('@/lib/server/medias/quota', () => ({ checkUserQuotaSnapshot: state.quota }));
 vi.mock('node:fs/promises', () => ({ copyFile: state.copy, unlink: state.unlink }));
 vi.mock('node:fs', () => ({ createWriteStream: state.write }));
@@ -193,7 +199,13 @@ describe('resumable uploads for the new library', () => {
       expect.any(String),
       'upload',
       'application/octet-stream',
-      { isShared: false, collectionId: undefined, uploadId: 'up1' },
+      {
+        isShared: false,
+        collectionId: undefined,
+        uploadId: 'up1',
+        serviceDate: null,
+        isFavorite: false,
+      },
     );
   });
   it('does not retry finalization on incomplete or unsized HEAD requests', async () => {
@@ -407,9 +419,43 @@ describe('resumable uploads for the new library', () => {
       expect.stringContaining('finalize-'),
       'test.png',
       'image/png',
-      { isShared: false, collectionId: 3n, uploadId: 'up1' },
+      { isShared: false, collectionId: 3n, uploadId: 'up1', serviceDate: null, isFavorite: false },
     );
     expect(result.headers).toEqual({ 'X-Pixb-File': '4' });
+  });
+  it('carries an imported date and favorite from creation to the saved file', async () => {
+    const options = await boot();
+    const { metadata } = await options.onUploadCreate!(
+      new Request('http://local/files'),
+      upload({ captured: '2019-05-01T10:00:00Z', favorite: 'true' }),
+    );
+    await options.onUploadFinish!(
+      new Request('http://local/files/up1'),
+      withUpload({ metadata: metadata as Record<string, string> }),
+    );
+    expect(state.create.mock.calls[0][4]).toMatchObject({
+      serviceDate: new Date('2019-05-01T10:00:00Z'),
+      isFavorite: true,
+    });
+  });
+  it('treats an empty date and favorite as not sent', async () => {
+    const options = await boot();
+    const { metadata } = await options.onUploadCreate!(
+      new Request('http://local/files'),
+      upload({ captured: '', favorite: '' }),
+    );
+    expect(metadata).toEqual({ filename: 'test.png', filetype: 'image/png', pixb_owner: '1' });
+  });
+  it.each<Record<string, string>>([
+    { captured: 'undefined' },
+    { captured: '1899-12-31T00:00:00Z' },
+    { favorite: 'yes' },
+    { favorite: 'false' },
+  ])('refuses %j before receiving any data', async (metadata) => {
+    const options = await boot();
+    await expect(
+      options.onUploadCreate!(new Request('http://local/files'), upload(metadata)),
+    ).rejects.toMatchObject({ status_code: 422 });
   });
   it('handles a lost final response without creating a second file', async () => {
     const options = await boot();

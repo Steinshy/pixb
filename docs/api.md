@@ -121,6 +121,10 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `DELETE` | `/user`                     | session | Delete your own account and everything in it; not for administrators                  |
 | `GET`    | `/settings/smtp`            | admin   | SMTP settings; never includes the password                                            |
 | `PUT`    | `/settings/smtp`            | admin   | Save SMTP settings                                                                    |
+| `GET`    | `/imports`                  | session | The address people can import from, and your import                                   |
+| `POST`   | `/imports/check`            | session | Try an Immich key; stores nothing                                                     |
+| `POST`   | `/imports`                  | session | Start importing from Immich; returns 201 {import}                                     |
+| `DELETE` | `/imports`                  | session | Cancel your running import, or clear the result of a finished one                     |
 | `POST`   | `/setup`                    | none    | Create the first administrator (only before one exists); sets the session cookie      |
 | `POST`   | `/sessions`                 | none    | Sign in; sets the session cookie                                                      |
 | `GET`    | `/health`                   | none    | Reports whether the app can reach its database                                        |
@@ -345,7 +349,7 @@ A password or expiry also closes `rawUrl` and the file's other direct addresses,
 | Anyone with the link | The shared file, once they give its password if it has one   |
 | Everyone else        | HTTP 404 for private files, previews and thumbnails included |
 
-Media supports byte ranges. `/preview/:uid` serves what a browser can show: a PDF as itself, a WebP for HEIC images, and for a video its playable H.264 copy, or the original until one exists. For videos, the `X-PixB-Playback` header says which: `ready`, `pending` (with `X-PixB-Playback-Progress` in percent once known) or `original`.
+Media supports byte ranges. `/preview/:uid` serves what a browser can show: a PDF as itself, a WebP for HEIC and TIFF images, and for a video its playable H.264 copy, or the original until one exists. For videos, the `X-PixB-Playback` header says which: `ready`, `pending` (with `X-PixB-Playback-Progress` in percent once known) or `original`.
 
 ## Collections
 
@@ -482,17 +486,18 @@ Request (`PATCH /user/password`):
 
 Both return the fields below, wrapped in `{settings}`.
 
-| Endpoint            | Scope | What it does                         |
-| ------------------- | ----- | ------------------------------------ |
-| `GET` `/instance`   | admin | Reads the settings.                  |
-| `PATCH` `/instance` | admin | Changes the address or upload limit. |
+| Endpoint            | Scope | What it does                           |
+| ------------------- | ----- | -------------------------------------- |
+| `GET` `/instance`   | admin | Reads the settings.                    |
+| `PATCH` `/instance` | admin | Changes the addresses or upload limit. |
 
-| Field                        | Details | Description                                                |
-| ---------------------------- | ------- | ---------------------------------------------------------- |
-| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear. |
-| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only        |
-| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                        |
-| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                |
+| Field                        | Details | Description                                                                                                                                                                                     |
+| ---------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear.                                                                                                                                      |
+| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only                                                                                                                                             |
+| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                                                                                                                                                             |
+| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                                                                                                                                                     |
+| `settings.immichUrl`         | string  | The Immich server people can import from, or empty. Changing it stops running imports. Without `http://` or `https://`, a home address such as `nas:2283` gets `http://`, any other `https://`. |
 
 PATCH request:
 
@@ -500,7 +505,8 @@ PATCH request:
 {
   "settings": {
     "publicUrl": "https://files.example.com",
-    "maxUploadSize": 0
+    "maxUploadSize": 0,
+    "immichUrl": "https://immich.example.com"
   }
 }
 ```
@@ -538,6 +544,52 @@ The password is never returned.
 | `secure` | boolean | TLS from the first byte (port 465)   |
 
 It answers `{"message":"SMTP settings saved."}`.
+
+### Import from Immich
+
+A one-time import that the server carries out by itself, one per person at a time. An administrator sets the Immich address first (`settings.immichUrl`).
+
+| Endpoint                | What it does                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET` `/imports`        | Returns `{immichUrl, import}`. `import` is your running or last one, or `null`.                               |
+| `POST` `/imports/check` | Returns what a key gives access to: `{version, albums, bytesUsed}`. `bytesUsed` can be `null`.                |
+| `POST` `/imports`       | Starts one and returns `{import}` with HTTP 201, or HTTP 409 `importRunning`. The key is erased when it ends. |
+| `DELETE` `/imports`     | Cancels a running import, or clears a finished one. Files already added stay. Returns the same as `GET`.      |
+
+Both `POST` requests take the source and a key, and allow 10 tries per person every 15 minutes:
+
+```json
+{ "source": "immich", "key": "YOUR_IMMICH_KEY" }
+```
+
+The key needs `asset.read`, `asset.download`, `album.read` and `user.read`. A key or server that can't be used gives HTTP 422 with `keyRefused`, `permissionMissing` (its name is in `items.permission`), `unsupportedVersion` (2 to 4 work) or `unreachable`.
+
+`import`:
+
+```json
+{
+  "source": "immich",
+  "state": "running",
+  "phase": "files",
+  "waiting": null,
+  "counts": { "total": 9812, "added": 3204, "existing": 22, "failed": 1 },
+  "problems": [{ "name": "IMG_2210.mov", "reason": "tooLarge" }],
+  "error": null,
+  "missingBytes": 0,
+  "unsettled": false,
+  "startedAt": "2026-12-24T10:00:00.000Z"
+}
+```
+
+| Field          | Values                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| `state`        | `running`, `done`, `failed` or `cancelled`                                                                      |
+| `phase`        | `counting`, `files` or `albums`                                                                                 |
+| `waiting`      | `turn` while another import goes first, `retry` after a failed try, else `null`                                 |
+| `problems`     | The first 100 files, then albums, each with a reason: `unavailable`, `tooLarge`, `refused` or `albumIncomplete` |
+| `error`        | Why it failed: a code above, `addressChanged`, `quotaExceeded`, `storageFull` or `interrupted`                  |
+| `missingBytes` | How much room was lacking after `quotaExceeded`                                                                 |
+| `unsettled`    | `true` when Immich kept changing until the end, so some files may be missing                                    |
 
 ## API keys
 
