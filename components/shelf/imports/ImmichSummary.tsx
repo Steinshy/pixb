@@ -1,5 +1,6 @@
 'use client';
 import { LoadingMark } from '@/components/ui/LoadingMark';
+import { MotionPresence } from '@/components/ui/MotionPresence';
 import { ActionButton } from '@/components/ui/ShelfButtons';
 import type { ImmichCheck } from '@/types/import';
 import { ImportLines } from './ImportLines';
@@ -32,11 +33,11 @@ export function ImmichSummary({
             : t('immich.room', { size: size(bytesUsed), free: size(free) })}
         </p>
       )}
-      {bytesUsed !== null && free !== null && bytesUsed > free && (
+      <MotionPresence present={bytesUsed !== null && free !== null && bytesUsed > free}>
         <p className="import-warning" role="status">
           {t('immich.tight')}
         </p>
-      )}
+      </MotionPresence>
       <p className="settings-hint">{t('immich.later')}</p>
       <div className="dialog-actions">
         <ActionButton disabled={busy} onClick={onCancel}>
