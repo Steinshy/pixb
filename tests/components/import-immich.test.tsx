@@ -122,7 +122,9 @@ describe('connecting', () => {
     press('Start import');
     expect(await heading('Importing from Immich')).toBeVisible();
     expect(screen.getByText('Counting your photos…')).toBeVisible();
-    expect(screen.getByText('Your import starts in a moment.')).toBeVisible();
+    expect(
+      screen.getByText('Your import starts as soon as no other import is running.'),
+    ).toBeVisible();
     expect(sent).toHaveBeenLastCalledWith('POST', URL, { source: 'immich', key: 'my-key' });
     press('Stop');
     await heading('Where are your photos?');
