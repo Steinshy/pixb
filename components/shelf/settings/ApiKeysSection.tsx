@@ -57,6 +57,7 @@ export function ApiKeysSection({
             </span>
             <IconButton
               disabled={busy}
+              className="danger-button"
               aria-label={t('revokeKey')}
               aria-busy={removing === `/api/v1/api_keys/${key.id}` || undefined}
               onClick={() =>

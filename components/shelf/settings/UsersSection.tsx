@@ -54,6 +54,7 @@ export function UsersSection({
               </IconButton>
               {item.id !== currentUserId && (
                 <IconButton
+                  className="danger-button"
                   aria-label={t('deleteUser')}
                   aria-busy={removing === `/api/v1/users/${item.id}/delete` || undefined}
                   disabled={busy}

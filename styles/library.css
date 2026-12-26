@@ -1441,7 +1441,7 @@ img[data-priority] {
   margin-top: 5px;
   font-size: var(--text-small);
 }
-.settings-row button {
+.settings-row button:not(.icon-button) {
   background: var(--panel);
 }
 .settings-hint {
@@ -2310,6 +2310,10 @@ img[data-priority] {
     padding: 15px;
     flex-wrap: wrap;
     gap: 12px;
+  }
+  /* A lone icon stays beside its text, as on a wide screen. */
+  .settings-panel .settings-row:has(> .icon-button) {
+    flex-wrap: nowrap;
   }
   .settings-badge {
     margin-left: 33px;
