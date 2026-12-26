@@ -17,7 +17,17 @@ const state = vi.hoisted(() => ({
   releaseRefresh: vi.fn(),
   importRun: { holdRefresh: vi.fn() },
   push: vi.fn(),
+  filesPerRequest: undefined as number | undefined,
 }));
+vi.mock('@/lib/config/library', async (importOriginal) => {
+  const config = await importOriginal<typeof import('@/lib/config/library')>();
+  return {
+    ...config,
+    get FILE_IDS_PER_REQUEST() {
+      return state.filesPerRequest ?? config.FILE_IDS_PER_REQUEST;
+    },
+  };
+});
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock('next/link', () => ({
   default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -109,6 +119,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.readOnly = false;
   state.revision = 0;
+  state.filesPerRequest = undefined;
   state.importRun.holdRefresh.mockReturnValue(state.releaseRefresh);
   state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
     if (isCollectionList(url)) return collectionPage([collection]);
@@ -187,14 +198,12 @@ describe('new library interactions', () => {
   it.each([false, true])(
     'retries only remaining bulk deletion targets after partial success %s',
     async (partial) => {
-      // One request takes 200 files, so only a longer list can succeed in part.
+      // Only a list longer than one request can succeed in part. Two per request keeps it short:
+      // drawing 201 tiles took seconds on a busy computer.
+      state.filesPerRequest = 2;
       const last = { ...file, id: 'last', name: 'Second.png' };
-      const others = Array.from({ length: partial ? 199 : 0 }, (_, index) => ({
-        ...file,
-        id: `other-${index}`,
-        name: `Other ${index}.png`,
-      }));
-      let files = [file, ...others, last];
+      const other = { ...file, id: 'other', name: 'Other.png' };
+      let files = partial ? [file, other, last] : [file, last];
       let fail = true;
       const sent: string[][] = [];
       state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
@@ -239,7 +248,7 @@ describe('new library interactions', () => {
       expect(sent).toEqual([partial ? ['last'] : ['1', 'last']]);
       // Undo covers everything deleted, the first try included.
       expect(state.notify).toHaveBeenCalledWith(
-        partial ? '201 files deleted' : '2 files deleted',
+        partial ? '3 files deleted' : '2 files deleted',
         'success',
         undefined,
         expect.anything(),
