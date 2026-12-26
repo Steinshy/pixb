@@ -90,7 +90,8 @@
   .library-empty,
   .form-error,
   .form-field-error,
-  .settings-immich-status {
+  .settings-immich-status,
+  .import-drop > span {
     animation: workspace-enter var(--motion-surface) var(--motion-ease) both;
   }
   .collection-cover-photo {

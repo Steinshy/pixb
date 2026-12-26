@@ -1611,6 +1611,9 @@ img[data-priority] {
   flex-shrink: 0;
   color: var(--accent);
 }
+.shelf .drop-card.import-drop[data-filled] {
+  border-style: solid;
+}
 .import-drop > span {
   display: flex;
   flex-direction: column;
@@ -3211,12 +3214,12 @@ img[data-priority] {
   font-weight: 500;
   line-height: 20px;
 }
-.shelf[data-dragging='true'] .drop-card {
+.shelf[data-dragging='true'] .drop-card:not(:disabled) {
   border-color: var(--accent-soft);
   border-style: solid;
   background: var(--tint-hover);
 }
-.shelf[data-dragging='true'] .drop-card strong {
+.shelf[data-dragging='true'] .drop-card:not(:disabled) strong {
   color: var(--accent);
 }
 .shelf[data-dragging='true'] .upload-button {

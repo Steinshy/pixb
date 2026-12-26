@@ -909,6 +909,7 @@
     "release": "Loslassen zum Hinzufügen",
     "browse": "oder wähle sie aus",
     "computer": "Am besten geht das am Computer.",
+    "addMore": "Weitere hinzufügen",
     "chosen": "{count, plural, one {# Datei} other {# Dateien}} · {size}",
     "removeAll": "Alle entfernen",
     "continue": "Weiter",

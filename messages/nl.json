@@ -909,6 +909,7 @@
     "release": "Laat los om ze toe te voegen",
     "browse": "of kies ze",
     "computer": "Dit werkt het best op een computer.",
+    "addMore": "Meer toevoegen",
     "chosen": "{count, plural, one {# bestand} other {# bestanden}} · {size}",
     "removeAll": "Alles verwijderen",
     "continue": "Doorgaan",

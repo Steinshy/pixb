@@ -5,7 +5,7 @@ import type { TakeoutPlan } from '@/lib/import/takeout/read';
 import { ZipError } from '@/lib/import/zip';
 import { FormError } from '@/components/ui/FormError';
 import { MotionPresence } from '@/components/ui/MotionPresence';
-import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
+import { ActionButton } from '@/components/ui/ShelfButtons';
 import { useShelfUploads } from '../ShelfUploads';
 import { INTERNAL_DRAG_TYPE } from '../uploads/useUploadDrop';
 import { useImportText } from './useImportText';
@@ -30,6 +30,11 @@ export function TakeoutPicker({
   const zone = useRef<HTMLButtonElement>(null);
   const [reading, setReading] = useState<{ done: number; total: number } | null>(null);
   const [error, setError] = useState('');
+  const filled = zips.length > 0;
+  const chosen = t('chosen', {
+    count: zips.length,
+    size: size(zips.reduce((total, zip) => total + zip.size, 0)),
+  });
   const add = (files: File[]) => {
     if (reading || !files.length) return;
     setError('');
@@ -85,14 +90,15 @@ export function TakeoutPicker({
         ref={zone}
         type="button"
         className="drop-card import-drop"
+        data-filled={filled || undefined}
         disabled={!!reading}
         onClick={() => input.current?.click()}
       >
         <FileArchive size={24} strokeWidth={1.4} aria-hidden="true" />
-        <span>
-          <strong>{t(dragging ? 'release' : 'drop')}</strong>
-          <u>{t('browse')}</u>
-          <small className="import-computer">{t('computer')}</small>
+        <span key={zips.length}>
+          <strong>{dragging && !reading ? t('release') : filled ? chosen : t('drop')}</strong>
+          <u>{t(filled ? 'addMore' : 'browse')}</u>
+          {!filled && <small className="import-computer">{t('computer')}</small>}
         </span>
       </button>
       <input
@@ -107,19 +113,8 @@ export function TakeoutPicker({
         }}
       />
       {error && <FormError key={error} message={error} />}
-      <MotionPresence present={zips.length > 0} getExitFocus={() => zone.current}>
+      <MotionPresence present={filled} getExitFocus={() => zone.current}>
         <div className="import-view">
-          <div className="import-line">
-            <strong>
-              {t('chosen', {
-                count: zips.length,
-                size: size(zips.reduce((total, zip) => total + zip.size, 0)),
-              })}
-            </strong>
-            <TextButton disabled={!!reading} onClick={() => onZips([])}>
-              {t('removeAll')}
-            </TextButton>
-          </div>
           <MotionPresence present={!!reading}>
             <div className="import-progress">
               <span role="status">{t('reading')}</span>
@@ -131,6 +126,15 @@ export function TakeoutPicker({
             </div>
           </MotionPresence>
           <div className="dialog-actions">
+            <ActionButton
+              disabled={!!reading}
+              onClick={() => {
+                setError('');
+                onZips([]);
+              }}
+            >
+              {t('removeAll')}
+            </ActionButton>
             <ActionButton primary disabled={!!reading} onClick={() => void read()}>
               {t('continue')}
             </ActionButton>

@@ -909,6 +909,7 @@
     "release": "Release to add them",
     "browse": "or choose them",
     "computer": "This works best on a computer.",
+    "addMore": "Add more",
     "chosen": "{count, plural, one {# file} other {# files}} · {size}",
     "removeAll": "Remove all",
     "continue": "Continue",

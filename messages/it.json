@@ -909,6 +909,7 @@
     "release": "Rilascia per aggiungerli",
     "browse": "oppure sceglili",
     "computer": "Funziona meglio da computer.",
+    "addMore": "Aggiungine altri",
     "chosen": "{count, plural, one {# file} other {# file}} · {size}",
     "removeAll": "Rimuovi tutti",
     "continue": "Continua",
