@@ -146,7 +146,7 @@ it('opens a deleted file to look at it, with arrow keys and no download', async 
 it('tells a failed load from an empty list', async () => {
   request.mockResolvedValueOnce(Response.json({}, { status: 500 }));
   show(<RecentlyDeleted />);
-  expect(await screen.findByRole('alert')).toHaveTextContent(en.shelf.requestFailed);
+  expect(await screen.findByRole('alert')).toHaveTextContent(en.shelf.loadFailed);
   expect(screen.queryByText('Nothing deleted recently')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: en.shelf.retry }));
   expect(uploads.refresh).toHaveBeenCalled();

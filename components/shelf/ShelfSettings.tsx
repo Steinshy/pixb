@@ -8,8 +8,9 @@ import UpdateProfile from '@/components/profile/UpdateProfile';
 import UpdatePassword from '@/components/profile/UpdatePassword';
 import UpdateProfilePicture from '@/components/profile/UpdateProfilePicture';
 import SecuritySettings from '@/components/profile/SecuritySettings';
+import { LoadError } from './LoadError';
 import { useShelfUploads } from './ShelfUploads';
-import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
+import { ActionButton } from '@/components/ui/ShelfButtons';
 import { ApiKeysSection } from './settings/ApiKeysSection';
 import { DeleteAccount } from './settings/DeleteAccount';
 import { ImportSection } from './settings/ImportSection';
@@ -61,11 +62,7 @@ export function ShelfSettings({
         <SettingsNav sections={sections} section={section} onChange={data.changeSection} />
         <section className="settings-panel">
           <h2>{t(`${section}Settings`)}</h2>
-          {error && !dialog && (
-            <p className="shelf-error" role="alert">
-              {error} <TextButton onClick={reload}>{t('retry')}</TextButton>
-            </p>
-          )}
+          <LoadError message={dialog ? '' : error} onRetry={reload} />
           {data.loading ? (
             <LoadingState />
           ) : !data.loadFailed ? (

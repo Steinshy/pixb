@@ -5,7 +5,12 @@ import { ShelfApiError } from '../api';
 export function useErrorText() {
   const t = useTranslations('shelf');
   return useCallback(
-    (e: unknown) => t(e instanceof ShelfApiError && t.has(e.code) ? e.code : 'requestFailed'),
+    (e: unknown, fallback = 'requestFailed') =>
+      t(
+        e instanceof ShelfApiError && e.code !== 'requestFailed' && t.has(e.code)
+          ? e.code
+          : fallback,
+      ),
     [t],
   );
 }

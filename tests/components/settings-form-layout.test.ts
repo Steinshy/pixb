@@ -9,10 +9,11 @@ const rule = (selector: string) => {
 };
 
 describe('settings form layout', () => {
-  it('draws dividers between settings, never above the save button', () => {
+  it('draws dividers between settings, and above a save button only when it saves several', () => {
     expect(rule('.settings-profile-form .settings-form-actions')).not.toContain('border');
     expect(rule('.settings-instance-row')).not.toContain('border-bottom');
     expect(rule('.settings-instance-row + .settings-instance-row')).toContain('border-top');
+    expect(rule('.settings-instance-row:has(+ .button)')).toContain('border-bottom');
   });
 
   it('gives the password tick slot a real width, which Firefox needs to fit each label', () => {

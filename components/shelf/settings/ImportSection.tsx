@@ -6,6 +6,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { TextButton } from '@/components/ui/ShelfButtons';
 import UserContext from '@/lib/contexts/UserContext';
 import type { TakeoutPlan } from '@/lib/import/takeout/read';
+import { LoadError } from '../LoadError';
 import { ImmichConnect } from '../imports/ImmichConnect';
 import { ImmichResult, ImmichStatus } from '../imports/ImmichProgress';
 import { ImportResult } from '../imports/ImportResult';
@@ -84,11 +85,10 @@ export function ImportSection() {
         </h3>
         {view === 'immich' && <small>{new URL(immichUrl).host}</small>}
       </div>
-      {server.failed && view === 'source' && (
-        <p className="shelf-error" role="alert">
-          {shelf('requestFailed')} <TextButton onClick={server.load}>{shelf('retry')}</TextButton>
-        </p>
-      )}
+      <LoadError
+        message={server.failed && view === 'source' ? shelf('loadFailed') : ''}
+        onRetry={server.load}
+      />
       {view === 'sources' && <ImportSources immichReady={!!immichUrl} onChoose={setSource} />}
       {view === 'source' && <TakeoutPicker zips={zips} onZips={setZips} onPlan={setPlan} />}
       {view === 'ready' && plan && (
