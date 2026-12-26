@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { RELEASED } from '@/lib/server/lease';
-import { normalizePublicUrl, normalizeServerUrl } from '@/lib/server/publicUrl';
+import { immichAddress, immichVersion } from '@/lib/server/imports/immich';
+import { normalizePublicUrl } from '@/lib/server/publicUrl';
 export type InstanceSettings = {
   publicUrl: string;
   publicUrlOverride: string;
@@ -77,7 +78,7 @@ export async function updateInstanceSettings(
     if (input[field] === undefined) continue;
     let value = String(input[field]).trim();
     if (field !== 'maxUploadSize' && value) {
-      value = field === 'immichUrl' ? normalizeServerUrl(value) : normalizePublicUrl(value);
+      value = field === 'immichUrl' ? immichAddress(value) : normalizePublicUrl(value);
     }
     if (field === 'maxUploadSize') {
       const n = Number(value);
@@ -86,6 +87,9 @@ export async function updateInstanceSettings(
     updates.push({ key: keys[field], value });
   }
   const immich = updates.find(({ key }) => key === keys.immichUrl);
+  // Only a new address has to answer: with Immich off, the other settings can still be saved.
+  if (immich?.value && immich.value !== (await getInstanceSettings()).immichUrl)
+    await immichVersion(immich.value);
   await prisma.$transaction([
     ...updates.map(({ key, value }) =>
       prisma.setting.upsert({ where: { key }, update: { value }, create: { key, value } }),

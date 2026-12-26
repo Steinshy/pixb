@@ -22,9 +22,13 @@ const HOME_HOST = /^(\[.+\]|[\d.]+|[^.]+)$|\.(local|lan|home\.arpa|internal)$/;
 /** Another server: at home, one written without `http://` or `https://` seldom has a certificate. */
 export function normalizeServerUrl(value: string): string {
   const address = normalizePublicUrl(value);
+  if (!address) return '';
   const typed = value.trim();
-  if (!address || /^https?:\/\//i.test(typed) || !HOME_HOST.test(new URL(address).hostname))
-    return address;
+  const { hostname } = new URL(address);
+  // A URL reads "11111" as 0.0.43.103: an IP address has to be written out in full.
+  const [host] = typed.replace(/^https?:\/\//i, '').split(/[:/]/);
+  if (/^[\d.]+$/.test(hostname) && host !== hostname) throw new Error('Invalid IP address');
+  if (/^https?:\/\//i.test(typed) || !HOME_HOST.test(hostname)) return address;
   return normalizePublicUrl(`http://${typed}`);
 }
 

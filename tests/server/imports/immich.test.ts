@@ -2,7 +2,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { connectImmich } from '@/lib/server/imports/immich';
+import { connectImmich, immichVersion } from '@/lib/server/imports/immich';
 import { StorageError } from '@/lib/server/storageStatus';
 import { fakeImmich, type FakeImmich } from './fakeImmich';
 
@@ -18,6 +18,24 @@ afterEach(async () => {
   await rm(folder, { recursive: true, force: true });
 });
 const connect = (signal?: AbortSignal) => connectImmich(server.address, 'my-key', signal);
+
+describe('checking an address', () => {
+  it('asks for the version only, without any key', async () => {
+    expect(await immichVersion(server.address)).toBe('4.0.1');
+    expect(server.requests).toMatchObject([{ url: '/api/server/version', key: undefined }]);
+  });
+  it('tells a version PixB cannot use from a server that is not Immich', async () => {
+    server.version = { major: 1, minor: 0, patch: 0 };
+    await expect(immichVersion(server.address)).rejects.toMatchObject({
+      code: 'unsupportedVersion',
+    });
+    server.intercept = (_url, response) => {
+      response.statusCode = 401;
+      response.end();
+    };
+    await expect(immichVersion(server.address)).rejects.toMatchObject({ code: 'unreachable' });
+  });
+});
 
 describe('connecting to Immich', () => {
   it('sends the key with every call and tells who it belongs to', async () => {

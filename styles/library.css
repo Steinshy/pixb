@@ -2036,6 +2036,35 @@ img[data-priority] {
 .settings-instance-controls > .settings-instance-address-input {
   margin-left: 0;
 }
+/* The loader and the tick share one slot, so an answer moves nothing. */
+.settings-immich-mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.settings-immich-tick {
+  color: var(--success);
+}
+.settings-immich-mark > svg {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+}
+.settings-immich-mark[data-state='looking'] > .pixb-loader-mark,
+.settings-immich-mark[data-state='online'] > .settings-immich-tick {
+  opacity: 1;
+  visibility: visible;
+}
+.settings-instance-controls .settings-immich-status {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+.settings-instance-controls .settings-immich-status[data-state='refused'] {
+  color: var(--danger);
+}
 .settings-panel .shelf-form .settings-instance-option {
   flex-direction: row;
   align-items: center;
