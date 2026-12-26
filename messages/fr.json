@@ -369,7 +369,7 @@
     "recoverTitle": "Récupération admin",
     "forgotPasswordTitle": "Mot de passe oublié",
     "resetPasswordTitle": "Réinitialiser le mot de passe",
-    "apiDocsTitle": "Docs API"
+    "apiDocsTitle": "Documentation API"
   },
   "validation": {
     "usernameRequired": "Le nom d'utilisateur est requis",
