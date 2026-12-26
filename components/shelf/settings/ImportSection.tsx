@@ -34,11 +34,12 @@ export function ImportSection() {
   const heading = useRef<HTMLHeadingElement>(null);
   const { current, immichUrl } = server;
   // Without Immich there is nothing to choose; an administrator is told how to add it.
-  const choice = !server.failed && (!!immichUrl || admin);
+  const choice = !!immichUrl || admin;
 
   const view = (() => {
     if (progress.state !== 'idle') return progress.state === 'done' ? 'done' : 'running';
     if (server.loading) return 'loading';
+    if (server.failed) return 'failed';
     if (current) return current.state === 'running' ? 'immichRunning' : 'immichDone';
     if (choice && !source) return 'sources';
     if (source === 'immich' && immichUrl) return 'immich';
@@ -48,6 +49,7 @@ export function ImportSection() {
     done: t(allSettled(progress) ? 'done' : 'stopped'),
     running: t('running'),
     loading: '',
+    failed: '',
     immichRunning: t('immich.running'),
     immichDone: t(current?.state === 'done' ? 'done' : 'stopped'),
     sources: t('sources'),
@@ -71,6 +73,7 @@ export function ImportSection() {
   }, [view]);
 
   if (view === 'loading') return <LoadingState />;
+  if (view === 'failed') return <LoadError message={shelf('loadFailed')} onRetry={server.load} />;
   return (
     <div className="settings-section-content import-view" key={view}>
       {choice && (view === 'source' || view === 'immich') && (
@@ -85,10 +88,6 @@ export function ImportSection() {
         </h3>
         {view === 'immich' && <small>{new URL(immichUrl).host}</small>}
       </div>
-      <LoadError
-        message={server.failed && view === 'source' ? shelf('loadFailed') : ''}
-        onRetry={server.load}
-      />
       {view === 'sources' && <ImportSources immichReady={!!immichUrl} onChoose={setSource} />}
       {view === 'source' && <TakeoutPicker zips={zips} onZips={setZips} onPlan={setPlan} />}
       {view === 'ready' && plan && (

@@ -1,4 +1,5 @@
 'use client';
+import { FileArchive, Server } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { ActionButton } from '@/components/ui/ShelfButtons';
 import { useImportText } from './useImportText';
@@ -25,6 +26,7 @@ export function ImportSources({
       <p className="settings-hint">{t('sourcesHint')}</p>
       <ul className="import-lines import-sources">
         <li className="import-line">
+          <FileArchive size={24} strokeWidth={1.4} aria-hidden="true" />
           <div>
             <strong>{t('source')}</strong>
             <small>{t('googleHint')}</small>
@@ -32,6 +34,7 @@ export function ImportSources({
           {choose('google', t('source'))}
         </li>
         <li className="import-line">
+          <Server size={24} strokeWidth={1.4} aria-hidden="true" />
           <div>
             <strong>{t('immich.name')}</strong>
             <small>{t(immichReady ? 'immichHint' : 'immich.noAddress')}</small>

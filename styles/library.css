@@ -1666,6 +1666,15 @@ img[data-priority] {
   flex-direction: row;
   flex-wrap: nowrap;
   align-items: center;
+  gap: 16px;
+}
+.import-sources svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.import-sources .import-line > div {
+  flex: 1;
+  min-width: 0;
 }
 .import-sources small {
   display: block;
