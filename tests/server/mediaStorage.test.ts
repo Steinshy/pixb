@@ -193,6 +193,17 @@ describe('media storage helpers', () => {
     expect(sharpInstance.toFile).toHaveBeenCalledTimes(2);
   });
 
+  // A random name would leave the first file behind for good; the file's own name gets overwritten.
+  it.each([
+    ['video frame', 'mp4', 'video/mp4', '.frame-'],
+    ['decoded photo', 'heic', 'image/heic', '.raster-'],
+  ])('replaces the %s a crashed server left behind', async (_, ext, type, prefix) => {
+    const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+    for (const name of ['one', 'other']) await generateMediaPreview(`/tmp/${name}.${ext}`, type);
+    const written = ffmpegCalls().map(([, args]) => path.basename(args.at(-1)!));
+    expect(written).toEqual([`${prefix}one.png`, `${prefix}other.png`]);
+  });
+
   it('cleans up the intermediate if image processing fails', async () => {
     sharpInstance.toFile.mockRejectedValueOnce(new Error('disk full'));
     const { generateMediaPreview } = await import('@/lib/server/medias/storage');

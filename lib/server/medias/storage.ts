@@ -466,7 +466,8 @@ async function writeVideoPreviews(sourcePath: string): Promise<void> {
   const coverPath = getMediaCoverPath(sourcePath);
   await mkdir(path.dirname(thumbPath), { recursive: true });
   await mkdir(path.dirname(coverPath), { recursive: true });
-  const framePath = path.join(path.dirname(coverPath), `.frame-${randomName()}.png`);
+  // Named after its video: a server that died here left its frame behind, and this run replaces it.
+  const framePath = path.join(path.dirname(coverPath), `.frame-${path.parse(coverPath).name}.png`);
   const toSdr = await probeSdrFilter(sourcePath);
   const extract = (timestamp: string, filter: string) =>
     runFfmpeg(
@@ -557,7 +558,8 @@ async function decodeToRaster(
   workDir: string,
   use: (rasterPath: string) => Promise<void>,
 ): Promise<void> {
-  const rasterPath = path.join(workDir, `.raster-${randomName()}.png`);
+  // Named after its image, like a video's frame: a leftover from a crash is replaced.
+  const rasterPath = path.join(workDir, `.raster-${path.parse(sourcePath).name}.png`);
   try {
     await runFfmpeg(
       [
