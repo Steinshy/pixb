@@ -16,6 +16,11 @@ describe('settings form layout', () => {
     expect(rule('.settings-instance-row:has(+ .button)')).toContain('border-bottom');
   });
 
+  it('keeps a delete icon red, which the look of an icon button would undo when it came later', () => {
+    const shelf = readFileSync('styles/shelf.css', 'utf8');
+    expect(shelf.indexOf('\n.danger-button {')).toBeGreaterThan(shelf.indexOf('\n.icon-button {'));
+  });
+
   it('gives the password tick slot a real width, which Firefox needs to fit each label', () => {
     const mark = rule('.password-rule-mark');
     expect(mark).toMatch(/\n\s*width: 13px/);
