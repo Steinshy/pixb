@@ -11,8 +11,10 @@ import { RadioOption } from '@/components/ui/RadioOption';
 import { ActionButton } from '@/components/ui/ShelfButtons';
 import { shelfApi } from '../api';
 import { useShelfUploads } from '../ShelfUploads';
+import { ImmichAddress } from './ImmichAddress';
 import { MailForm } from './MailForm';
 import type { InstanceData, InstanceResponse, SubmitForm } from './types';
+import { useImmichCheck } from './useImmichCheck';
 
 export function InstanceSection({
   data,
@@ -35,20 +37,30 @@ export function InstanceSection({
       settings.maxUploadSize > 0 ? String(settings.maxUploadSize) : '',
     ),
     [hasUploadLimit, setHasUploadLimit] = useState(settings.maxUploadSize > 0),
-    [immichAddress, setImmichAddress] = useState(settings.immichUrl ?? '');
+    [immichUrl, setImmichUrl] = useState(settings.immichUrl ?? '');
+  const immich = useImmichCheck(immichUrl);
+  const [saved, setSaved] = useState(settings);
+  const next = {
+    publicUrl: useCustomAddress ? customAddress.trim() : '',
+    maxUploadSize: hasUploadLimit ? Number(uploadLimit) : 0,
+    immichUrl: immichUrl.trim(),
+  };
+  // A new Immich address has to answer first; an old one that is off holds nothing else back.
+  const canSave =
+    next.immichUrl !== (saved.immichUrl ?? '')
+      ? !next.immichUrl || !!immich.version
+      : next.publicUrl !== (saved.publicUrlOverride ?? '') ||
+        next.maxUploadSize !== saved.maxUploadSize;
   const saveInstance = async () => {
-    const { settings: saved } = await shelfApi<InstanceResponse>('/api/v1/instance', {
+    const answer = await shelfApi<InstanceResponse>('/api/v1/instance', {
       method: 'PATCH',
-      body: JSON.stringify({
-        settings: {
-          publicUrl: useCustomAddress ? customAddress.trim() : '',
-          maxUploadSize: hasUploadLimit ? Number(uploadLimit) : 0,
-          immichUrl: immichAddress.trim(),
-        },
-      }),
-    });
-    if (saved.publicUrlOverride) setCustomAddress(saved.publicUrlOverride);
-    setImmichAddress(saved.immichUrl ?? '');
+      body: JSON.stringify({ settings: next }),
+    }).catch(immich.refused);
+    if (!answer) return;
+    const { settings: kept } = answer;
+    setSaved(kept);
+    if (kept.publicUrlOverride) setCustomAddress(kept.publicUrlOverride);
+    setImmichUrl(kept.immichUrl ?? '');
     uploads.notify(t('profileSaved'));
     router.refresh();
   };
@@ -158,28 +170,13 @@ export function InstanceSection({
             </MotionPresence>
           </div>
         </fieldset>
-        <fieldset className="settings-instance-row" disabled={busy}>
-          <legend className="sr-only">{t('immichAddress')}</legend>
-          <div className="settings-instance-copy">
-            <h3 aria-hidden="true">{t('immichAddress')}</h3>
-            <p id="instance-immich-hint">{t('immichAddressHint')}</p>
-          </div>
-          <div className="settings-instance-controls">
-            <Input
-              className="settings-instance-address-input"
-              type="text"
-              aria-label={t('immichAddress')}
-              aria-describedby="instance-immich-hint"
-              inputMode="url"
-              autoComplete="off"
-              placeholder={t('immichAddressPlaceholder')}
-              maxLength={2000}
-              value={immichAddress}
-              onValueChange={setImmichAddress}
-            />
-          </div>
-        </fieldset>
-        <ActionButton disabled={busy} aria-busy={busy || undefined} primary type="submit">
+        <ImmichAddress value={immichUrl} onChange={setImmichUrl} check={immich} busy={busy} />
+        <ActionButton
+          disabled={busy || !canSave}
+          aria-busy={busy || undefined}
+          primary
+          type="submit"
+        >
           {busy && <LoadingMark size={18} />}
           {tc('save')}
         </ActionButton>

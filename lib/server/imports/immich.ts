@@ -1,6 +1,7 @@
 import { createWriteStream } from 'node:fs';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { normalizeServerUrl } from '@/lib/server/publicUrl';
 import { storageFailure } from '@/lib/server/storageStatus';
 import { plausibleDate } from '@/lib/utils/plausibleDate';
 
@@ -12,11 +13,14 @@ const PERMISSIONS = ['asset.read', 'asset.download', 'album.read', 'user.read'];
 const SUPPORTED = { from: 2, to: 4 };
 const PAGE_SIZE = 1000;
 const ANSWER_MS = 30_000;
+/** Someone is waiting next to the address they typed. */
+const CHECK_MS = 5_000;
 const SILENCE_MS = 60_000;
 /** A page of 1,000 files is about 2 MB; long descriptions can make it a few times larger. */
 const ANSWER_BYTES = 20 * 1024 * 1024;
 
 export type ImmichProblem =
+  | 'invalidAddress'
   | 'keyRefused'
   | 'permissionMissing'
   | 'unreachable'
@@ -87,10 +91,8 @@ async function readJson(response: Response): Promise<unknown> {
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
 
-/** Opens Immich with someone's key, after checking that it can do everything an import needs. */
-export async function connectImmich(address: string, key: string, signal?: AbortSignal) {
-  if (!/^[\x21-\x7e]{1,500}$/.test(key)) throw new ImmichError('keyRefused');
-
+type Caller = { key?: string; signal?: AbortSignal; answerMs?: number };
+function immichCalls(address: string, { key, signal, answerMs = ANSWER_MS }: Caller) {
   /** Everything that isn't a clear refusal counts as "can't be reached", and is worth a retry. */
   async function call<T>(
     path: string,
@@ -98,12 +100,12 @@ export async function connectImmich(address: string, key: string, signal?: Abort
     { body, permission }: { body?: Json; permission?: string } = {},
   ): Promise<T> {
     const silence = new AbortController();
-    let timer = setTimeout(() => silence.abort(), ANSWER_MS);
+    let timer = setTimeout(() => silence.abort(), answerMs);
     try {
       const response = await fetch(`${address}/api${path}`, {
         method: body ? 'POST' : 'GET',
         // Without this type, Immich 3.1 answered every search with its first page.
-        headers: { 'x-api-key': key, 'content-type': 'application/json' },
+        headers: { ...(key && { 'x-api-key': key }), 'content-type': 'application/json' },
         body: body && JSON.stringify(body),
         redirect: 'manual',
         cache: 'no-store',
@@ -133,13 +135,45 @@ export async function connectImmich(address: string, key: string, signal?: Abort
   }
   const get = async (path: string, permission?: string) =>
     record(await call(path, readJson, { permission }));
+  /** Refuses a version PixB can't work with. */
+  async function version() {
+    const { major, minor, patch } = await get('/server/version');
+    if (!(Number(major) >= SUPPORTED.from && Number(major) <= SUPPORTED.to))
+      throw new ImmichError('unsupportedVersion');
+    return { major: Number(major), name: `${major}.${minor}.${patch}` };
+  }
+  return { call, get, version };
+}
 
-  const { major, minor, patch } = await get('/server/version');
-  if (!(Number(major) >= SUPPORTED.from && Number(major) <= SUPPORTED.to))
-    throw new ImmichError('unsupportedVersion');
+/** The address of an Immich server, from what someone typed. */
+export function immichAddress(typed: string): string {
+  try {
+    return normalizeServerUrl(typed);
+  } catch {
+    throw new ImmichError('invalidAddress');
+  }
+}
+
+/** The version of the Immich at this address, which it tells without a key. */
+export async function immichVersion(address: string, signal?: AbortSignal): Promise<string> {
+  try {
+    return (await immichCalls(address, { signal, answerMs: CHECK_MS }).version()).name;
+  } catch (error) {
+    // No key was shown, so a refusal comes from something else than Immich.
+    if (error instanceof ImmichError && error.code !== 'unsupportedVersion')
+      throw new ImmichError('unreachable');
+    throw error;
+  }
+}
+
+/** Opens Immich with someone's key, after checking that it can do everything an import needs. */
+export async function connectImmich(address: string, key: string, signal?: AbortSignal) {
+  if (!/^[\x21-\x7e]{1,500}$/.test(key)) throw new ImmichError('keyRefused');
+  const { call, get, version } = immichCalls(address, { key, signal });
+  const { major, name } = await version();
   const granted = (await get('/api-keys/me')).permissions;
   const missing = PERMISSIONS.find(
-    (name) => !Array.isArray(granted) || !(granted.includes('all') || granted.includes(name)),
+    (needed) => !Array.isArray(granted) || !(granted.includes('all') || granted.includes(needed)),
   );
   if (missing) throw new ImmichError('permissionMissing', missing);
   const me = await get('/users/me', 'user.read');
@@ -162,13 +196,13 @@ export async function connectImmich(address: string, key: string, signal?: Abort
 
   return {
     userId: text(me.id),
-    version: `${major}.${minor}.${patch}`,
+    version: name,
     /** What this person's files take up over there, when Immich knows. */
     bytesUsed: typeof me.quotaUsageInBytes === 'number' ? me.quotaUsageInBytes : null,
 
     /** Their own albums: from version 3 on, others' shared albums are listed too unless asked. */
     async albums(): Promise<Album[]> {
-      const path = Number(major) >= 3 ? '/albums?isOwned=true' : '/albums';
+      const path = major >= 3 ? '/albums?isOwned=true' : '/albums';
       return list(await call(path, readJson, { permission: 'album.read' })).map((album) => ({
         id: text(album.id),
         name: text(album.albumName),

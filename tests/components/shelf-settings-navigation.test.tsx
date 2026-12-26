@@ -52,7 +52,11 @@ vi.mock('@/components/shelf/ShelfUploads', async () => {
     useShelfUploads: () => ({ notify: state.notify, refresh: state.refresh, importRun }),
   };
 });
-vi.mock('@/components/shelf/api', () => ({ shelfApi: state.api }));
+vi.mock('@/components/shelf/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/shelf/api')>()),
+  shelfApi: state.api,
+}));
+import { ShelfApiError } from '@/components/shelf/api';
 import { ShelfSettings } from '@/components/shelf/ShelfSettings';
 beforeEach(() => {
   state.role = 'admin';
@@ -338,6 +342,8 @@ it('saves the Immich address, shows it as the server kept it, and clears it', as
   let immichUrl = 'https://immich.example.com';
   state.api.mockReset();
   state.api.mockImplementation(async (url, options) => {
+    if (url === '/api/v1/instance/immich')
+      return { address: JSON.parse(options.body).address, version: '3.1.0' };
     if (options?.method === 'PATCH')
       immichUrl = JSON.parse(options.body).settings.immichUrl.replace(/\/$/, '');
     if (url === '/api/v1/instance')
@@ -362,16 +368,134 @@ it('saves the Immich address, shows it as the server kept it, and clears it', as
   // Without http:// too: the server chooses, not the browser.
   await user.type(address, '192.168.1.20:2283');
   expect(address).toBeValid();
+  await waitFor(() => expect(save).toBeEnabled());
   await user.click(save);
   await waitFor(() => expect(immichUrl).toBe('192.168.1.20:2283'));
   await user.clear(address);
   await user.type(address, 'http://nas.local:2283/');
+  await waitFor(() => expect(save).toBeEnabled());
   await user.click(save);
   await waitFor(() => expect(address).toHaveValue('http://nas.local:2283'));
   await user.clear(address);
   await user.click(save);
   await waitFor(() => expect(immichUrl).toBe(''));
   expect(address).toHaveValue('');
+});
+
+it('checks the Immich address while it is typed, and says on the field why it was not saved', async () => {
+  const user = userEvent.setup();
+  const refuse = (code: string) => {
+    throw new ShelfApiError(code, 422);
+  };
+  const checked: string[] = [];
+  let saving = () => refuse('unreachable');
+  const settings = { publicUrl: '', publicUrlOverride: '', installationUrl: '', maxUploadSize: 0 };
+  state.notify.mockReset();
+  state.api.mockReset();
+  state.api.mockImplementation(async (url, options) => {
+    if (url === '/api/v1/instance/immich') {
+      const { address } = JSON.parse(options.body);
+      checked.push(address);
+      if (address === '11111') refuse('invalidAddress');
+      if (address === 'old') refuse('unsupportedVersion');
+      return { address: `http://${address}`, version: '3.1.0' };
+    }
+    if (options?.method === 'PATCH') saving();
+    if (url === '/api/v1/instance')
+      return { settings: { ...settings, immichUrl: options ? 'http://nas:2283' : '' } };
+    return { host: '', port: 587, user: '', from: '', secure: false };
+  });
+  render(settingsTree());
+  fireEvent.click(screen.getByRole('button', { name: 'Server' }));
+  const address = await screen.findByRole('textbox', { name: 'Immich address' });
+  const save = screen.getAllByRole('button', { name: 'Save' })[0];
+  // Nothing has changed yet.
+  expect(save).toBeDisabled();
+  await user.type(address, '11111');
+  expect(save).toBeDisabled();
+  expect(screen.getByText(messages.shelf.immichLooking)).toBeVisible();
+  const invalid = messages.import.immich.error.invalidAddress.replace(
+    '{example}',
+    messages.shelf.immichAddressPlaceholder,
+  );
+  expect(await screen.findByText(invalid)).toBeVisible();
+  expect(address).toBeInvalid();
+  expect(save).toBeDisabled();
+  expect(address).toHaveAccessibleDescription(expect.stringContaining(invalid));
+  await user.clear(address);
+  await user.type(address, 'old');
+  await screen.findByText(messages.import.immich.error.unsupportedVersion);
+  await user.clear(address);
+  await user.type(address, 'nas:2283');
+  await screen.findByText('Immich 3.1.0 is online');
+  expect(address).toBeValid();
+  expect(checked).toEqual(['11111', 'old', 'nas:2283']);
+
+  await user.click(save);
+  await screen.findByText(messages.import.immich.error.unreachable);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(state.notify).not.toHaveBeenCalled();
+  expect(save).toBeDisabled();
+  await user.type(address, '{Backspace}4');
+  await waitFor(() => expect(save).toBeEnabled());
+  saving = () => refuse('invalidInput');
+  await user.click(save);
+  await screen.findByRole('alert');
+  saving = () => undefined as never;
+  await user.click(save);
+  await waitFor(() => expect(address).toHaveValue('http://nas:2283'));
+  expect(state.notify).toHaveBeenCalledOnce();
+  await screen.findByText('Immich 3.1.0 is online');
+  expect(save).toBeDisabled();
+  await user.clear(address);
+  expect(save).toBeEnabled();
+});
+
+it('keeps asking an Immich that is off, which holds back a new address but no other setting', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    let on = false;
+    state.api.mockReset();
+    state.api.mockImplementation(async (url, options) => {
+      if (url === '/api/v1/instance/immich') {
+        if (!on) throw new ShelfApiError('unreachable', 422);
+        return { address: 'http://nas', version: '3.1.0' };
+      }
+      if (url === '/api/v1/instance')
+        return {
+          settings: {
+            publicUrl: '',
+            publicUrlOverride: '',
+            installationUrl: '',
+            maxUploadSize: 5,
+            immichUrl: options ? '' : 'http://nas',
+          },
+        };
+      return { host: '', port: 587, user: '', from: '', secure: false };
+    });
+    render(settingsTree());
+    fireEvent.click(screen.getByRole('button', { name: 'Server' }));
+    const address = await screen.findByRole('textbox', { name: 'Immich address' });
+    const save = screen.getAllByRole('button', { name: 'Save' })[0];
+    const { unreachable } = messages.import.immich.error;
+    await screen.findByText(unreachable);
+    expect(save).toBeDisabled();
+    const limit = screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' });
+    fireEvent.click(limit);
+    expect(save).toBeEnabled();
+    fireEvent.click(limit);
+    expect(save).toBeDisabled();
+    fireEvent.change(address, { target: { value: 'nas' } });
+    fireEvent.click(limit);
+    await screen.findByText(unreachable);
+    expect(save).toBeDisabled();
+    on = true;
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText('Immich 3.1.0 is online')).toBeVisible();
+    expect(save).toBeEnabled();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('lets the mobile picker leave a pending section without trapping Account or Security in loading', async () => {

@@ -24,17 +24,26 @@ it.each([
   ['https://192.168.1.20', 'https://192.168.1.20'],
   ['HTTPS://nas.local', 'https://nas.local'],
   ['http://photos.example.com', 'http://photos.example.com'],
+  ['8.8.8.8', 'http://8.8.8.8'],
   ['', ''],
 ])('reads the server address "%s" as "%s", also when saved again', (typed, address) => {
   expect(normalizeServerUrl(typed)).toBe(address);
   expect(normalizeServerUrl(address)).toBe(address);
 });
-it.each(['not an address', 'nas:2283/photos', 'me:secret@nas', 'ftp://nas', 'nas:99999'])(
-  'refuses the server address "%s"',
-  (typed) => {
-    expect(() => normalizeServerUrl(typed)).toThrow();
-  },
-);
+it.each([
+  'not an address',
+  'nas:2283/photos',
+  'me:secret@nas',
+  'ftp://nas',
+  'nas:99999',
+  '11111',
+  'http://11111',
+  '1.2',
+  '192.168.1:2283',
+  '192.168.001.020',
+])('refuses the server address "%s"', (typed) => {
+  expect(() => normalizeServerUrl(typed)).toThrow();
+});
 it('leaves the public address on https unless http is written', () => {
   expect(normalizePublicUrl('nas.local:3000')).toBe('https://nas.local:3000');
 });
