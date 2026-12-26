@@ -193,6 +193,17 @@ describe('media storage helpers', () => {
     expect(sharpInstance.toFile).toHaveBeenCalledTimes(2);
   });
 
+  it('replaces the frame a crashed server left behind for the same video', async () => {
+    // Random names would differ between the two runs, so the first frame would stay for good.
+    randomBytesMock.mockReturnValueOnce(Buffer.alloc(16, 2));
+    const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+    for (const video of ['clip', 'clip', 'other'])
+      await generateMediaPreview(`/tmp/${video}.mp4`, 'video/mp4');
+    const frames = ffmpegCalls().map(([, args]) => args.at(-1));
+    expect(frames[1]).toBe(frames[0]);
+    expect(frames[2]).not.toBe(frames[0]);
+  });
+
   it('cleans up the intermediate if image processing fails', async () => {
     sharpInstance.toFile.mockRejectedValueOnce(new Error('disk full'));
     const { generateMediaPreview } = await import('@/lib/server/medias/storage');
