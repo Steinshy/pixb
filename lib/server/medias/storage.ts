@@ -558,7 +558,8 @@ async function decodeToRaster(
   workDir: string,
   use: (rasterPath: string) => Promise<void>,
 ): Promise<void> {
-  const rasterPath = path.join(workDir, `.raster-${randomName()}.png`);
+  // Named after its image, like a video's frame: a leftover from a crash is replaced.
+  const rasterPath = path.join(workDir, `.raster-${path.parse(sourcePath).name}.png`);
   try {
     await runFfmpeg(
       [
