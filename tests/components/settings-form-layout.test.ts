@@ -21,9 +21,9 @@ describe('settings form layout', () => {
     expect(mark).toContain('flex-shrink: 0');
   });
 
-  it('keeps the password rules tight enough for one line on the narrow sign-up form', () => {
+  it('keeps the password rules readable, and tight enough for one line in a dialog', () => {
     const rules = rule('.password-rules');
     expect(rules).toContain('gap: 4px 8px');
-    expect(rules).toContain('font-size: var(--text-caption)');
+    expect(rules).toContain('font-size: var(--text-small)');
   });
 });

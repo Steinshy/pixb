@@ -74,7 +74,20 @@ describe('choosing a source', () => {
     press('Choose Immich');
     expect(await heading('Immich')).toBeVisible();
     expect(screen.getByText('photos.example.org:2283')).toBeVisible();
-    expect(lines()).toEqual(['asset.read', 'asset.download', 'album.read', 'user.read']);
+    for (const line of [
+      'asset.read See your photos and videos',
+      'asset.download Get the originals',
+      'album.read Find your albums',
+      'user.read Recognize your account',
+    ])
+      expect(lines()).toContain(line);
+    expect(screen.getByRole('link', { name: 'Open API keys' })).toHaveAttribute(
+      'href',
+      'http://photos.example.org:2283/user-settings?isOpen=api-keys',
+    );
+    expect(screen.getByLabelText('Immich key')).toHaveAccessibleDescription(
+      'PixB forgets the key when the import ends.',
+    );
     press('Back');
     expect(await heading('Where are your photos?')).toBeVisible();
   });
