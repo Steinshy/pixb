@@ -10,7 +10,8 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { Dialog } from '@/components/shelf/Dialog';
 import { SecuritySettingsModals } from '@/components/profile/SecuritySettingsModals';
 import { type PasskeyItem, useSecuritySettings } from '@/components/profile/useSecuritySettings';
-import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
+import { ActionButton } from '@/components/ui/ShelfButtons';
+import { LoadError } from '@/components/shelf/LoadError';
 
 const SecuritySettings: FC = (): JSX.Element => {
   const t = useTranslations('security');
@@ -83,10 +84,10 @@ const SecuritySettings: FC = (): JSX.Element => {
           )}
         </div>
         {security.totpStatusError ? (
-          <p className="shelf-error" role="alert">
-            {t('failedLoadTotp')}{' '}
-            <TextButton onClick={() => void security.fetchTotpStatus()}>{t('retry')}</TextButton>
-          </p>
+          <LoadError
+            message={t('failedLoadTotp')}
+            onRetry={() => void security.fetchTotpStatus()}
+          />
         ) : (
           <p className="settings-feature-description">
             {security.totpEnabled ? t('totpEnabled') : t('totpDisabled')}
@@ -111,12 +112,10 @@ const SecuritySettings: FC = (): JSX.Element => {
         </div>
         <p className="settings-feature-description">{t('passkeyDescription')}</p>
 
-        {security.passkeysError && (
-          <p className="shelf-error" role="alert">
-            {t('failedLoadPasskeys')}{' '}
-            <TextButton onClick={() => void security.fetchPasskeys()}>{t('retry')}</TextButton>
-          </p>
-        )}
+        <LoadError
+          message={security.passkeysError ? t('failedLoadPasskeys') : ''}
+          onRetry={() => void security.fetchPasskeys()}
+        />
         {!security.passkeysError && security.passkeys.length > 0 && (
           <ul className="mt-3 divide-y divide-divider border-t border-divider">
             {security.passkeys.map((passkey) => (

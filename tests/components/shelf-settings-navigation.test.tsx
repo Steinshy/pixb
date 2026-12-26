@@ -737,7 +737,7 @@ it('paginates API keys and retries failed sections', async () => {
     .mockResolvedValue({ apiKeys: { data: [] }, pagy: { pages: 2 } });
   render(settingsTree());
   fireEvent.click(screen.getByRole('button', { name: 'API keys' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+  expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
   await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/api_keys?page=2'));
@@ -837,12 +837,13 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
     });
     render(settingsTree());
     fireEvent.click(screen.getByRole('button', { name: 'Server' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);
     failed = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('radio', { name: 'Use a custom address' })).toBeChecked();
+    await waitFor(() => expect(screen.queryByText(messages.shelf.loadFailed)).toBeNull());
     expect(
       screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' }),
     ).toBeChecked();

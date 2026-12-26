@@ -73,7 +73,7 @@ export function useSettingsData(initialTab: string | undefined, sections: readon
     load()
       .catch(() => {
         if (live) {
-          setError(t('requestFailed'));
+          setError(t('loadFailed'));
           setLoadFailed(true);
         }
       })

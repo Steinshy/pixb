@@ -556,10 +556,29 @@
   background: var(--panel);
   min-width: 150px;
 }
-.shelf-error {
-  color: var(--color-danger);
-  font-size: var(--text-small);
+.form-error.load-error {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   margin-bottom: 18px;
+}
+.load-error > .text-button {
+  gap: 6px;
+  color: var(--heading);
+}
+.form-error.load-error > svg {
+  margin: 0;
+}
+/* Without room beside the text, the button goes below it and starts where the text does. */
+@media (max-width: 600px) {
+  .form-error.load-error {
+    row-gap: 0;
+    padding-bottom: 4px;
+  }
+  .load-error > .text-button {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 .compact-dialog {
   max-width: 500px;
@@ -2083,6 +2102,11 @@ img[data-priority] {
 }
 .settings-instance-row:first-child {
   padding-top: 0;
+}
+/* One button saves every setting above it, not only the last one. */
+.settings-instance-row:has(+ .button) {
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
 }
 .settings-instance-copy p {
   margin: 4px 0 0;

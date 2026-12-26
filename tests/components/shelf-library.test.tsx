@@ -1335,7 +1335,7 @@ describe('library recovery and editing', () => {
     await screen.findByRole('button', { name: 'Open Second.png' });
     expect(screen.getAllByRole('button', { name: 'Open Quiet afternoon.png' })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
     expect(screen.getByRole('button', { name: 'Open Second.png' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(state.refresh).toHaveBeenCalled();
@@ -1403,7 +1403,7 @@ describe('library recovery and editing', () => {
   it('reports an initial request failure and retries through the shared refresh', async () => {
     state.api.mockRejectedValue(new Error('offline'));
     render(tree());
-    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(state.refresh).toHaveBeenCalled();
   });
@@ -1585,7 +1585,7 @@ describe('collection creation and recovery', () => {
     state.api.mockRejectedValueOnce(new Error('offline'));
     state.api.mockResolvedValue(collectionPage([]));
     render(collectionsTree());
-    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
     expect(screen.queryByText(messages.shelf.noCollections)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(messages.shelf.noCollections)).toBeVisible();
@@ -1940,7 +1940,7 @@ describe('library edge cases', () => {
       refresh();
       await waitFor(() => expect(pending).toHaveLength(2));
       await act(async () => pending[1].reject(new Error('offline')));
-      expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+      expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
       expect(tile(file.name)).toBeInTheDocument();
       expect(screen.getByRole('checkbox', { name: `Select ${file.name}` })).toBeChecked();
     });
@@ -1952,7 +1952,7 @@ describe('library edge cases', () => {
       refresh();
       await waitFor(() => expect(pending).toHaveLength(3));
       await act(async () => pending[2].reject(new Error('offline')));
-      expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+      expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
       expect(tile(file.name)).not.toBeInTheDocument();
     });
 

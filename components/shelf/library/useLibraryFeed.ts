@@ -133,7 +133,7 @@ export function useLibraryFeed({
       })
       .catch((e) => {
         if (version === request.current) {
-          setError(errorText(e));
+          setError(errorText(e, 'loadFailed'));
           if (refreshing) return;
           setFiles([]);
           setSelected([]);
@@ -187,7 +187,7 @@ export function useLibraryFeed({
     } catch (e) {
       if (version === request.current) {
         loaded.current.pages = page;
-        setError(errorText(e));
+        setError(errorText(e, 'loadFailed'));
       }
     } finally {
       if (version === request.current) setLoading(false);
