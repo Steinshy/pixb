@@ -89,7 +89,8 @@
   .collection-gallery .collection-card,
   .library-empty,
   .form-error,
-  .form-field-error {
+  .form-field-error,
+  .import-drop > span {
     animation: workspace-enter var(--motion-surface) var(--motion-ease) both;
   }
   .collection-cover-photo {

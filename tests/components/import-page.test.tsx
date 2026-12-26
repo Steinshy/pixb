@@ -52,7 +52,8 @@ describe('choosing the files of an export', () => {
     press(/Drop your ZIP files here/);
     expect(opened).toHaveBeenCalled();
     pick(first);
-    expect(chosen('1 file')).toBeVisible();
+    expect(button(/^1 file · .*Add more$/)).toBeVisible();
+    expect(screen.queryByText('Drop your ZIP files here')).toBeNull();
     pick(first, second);
     expect(chosen('2 files')).toBeVisible();
     fireEvent.change(fileInput(), { target: { files: null } });
@@ -100,7 +101,10 @@ describe('choosing the files of an export', () => {
     expect(button('Continue')).toBeDisabled();
     expect(button('Remove all')).toBeDisabled();
     const late = await makeZip(year(1), { name: 'late.zip' });
-    fireEvent.drop(button(/Drop your ZIP files here/), { dataTransfer: { files: [late] } });
+    const dataTransfer = { files: [late], types: ['Files'] };
+    fireEvent.dragEnter(button(/Add more/), { dataTransfer });
+    expect(screen.queryByText('Release to add them')).toBeNull();
+    fireEvent.drop(button(/Add more/), { dataTransfer });
     expect(chosen('1 file')).toBeVisible();
     await heading('Ready to import');
   });
@@ -166,6 +170,8 @@ describe('choosing the files of an export', () => {
     );
     expect(chosen('1 file')).toBeVisible();
     expect(screen.getByRole('heading', { name: 'Google Photos' })).toBeVisible();
+    press('Remove all');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 
