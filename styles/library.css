@@ -2315,6 +2315,24 @@ img[data-priority] {
   .settings-panel .settings-row:has(> .icon-button) {
     flex-wrap: nowrap;
   }
+  /* The icons share the line of the name, so the details below get the whole width. */
+  .settings-panel .settings-row:has(> .settings-user-icon) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+  .settings-user-icon + .settings-row-copy {
+    display: contents;
+  }
+  .settings-user-icon + .settings-row-copy > strong {
+    grid-area: 1 / 2;
+  }
+  .settings-user-icon + .settings-row-copy > small {
+    grid-column: 2 / -1;
+  }
+  .settings-user-icon ~ .settings-row-actions {
+    grid-area: 1 / 3;
+  }
   .settings-badge {
     margin-left: 33px;
   }
