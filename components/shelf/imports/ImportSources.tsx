@@ -26,7 +26,7 @@ export function ImportSources({
       <p className="settings-hint">{t('sourcesHint')}</p>
       <ul className="import-lines import-sources">
         <li className="import-line">
-          <FileArchive size={24} strokeWidth={1.4} aria-hidden="true" />
+          <FileArchive size={21} aria-hidden="true" />
           <div>
             <strong>{t('source')}</strong>
             <small>{t('googleHint')}</small>
@@ -34,7 +34,7 @@ export function ImportSources({
           {choose('google', t('source'))}
         </li>
         <li className="import-line">
-          <Server size={24} strokeWidth={1.4} aria-hidden="true" />
+          <Server size={21} aria-hidden="true" />
           <div>
             <strong>{t('immich.name')}</strong>
             <small>{t(immichReady ? 'immichHint' : 'immich.noAddress')}</small>
