@@ -78,9 +78,12 @@ export function ImportSection() {
           {t('back')}
         </TextButton>
       )}
-      <h3 ref={heading} tabIndex={-1}>
-        {title}
-      </h3>
+      <div className="import-heading">
+        <h3 ref={heading} tabIndex={-1}>
+          {title}
+        </h3>
+        {view === 'immich' && <small>{new URL(immichUrl).host}</small>}
+      </div>
       {server.failed && view === 'source' && (
         <p className="shelf-error" role="alert">
           {shelf('requestFailed')} <TextButton onClick={server.load}>{shelf('retry')}</TextButton>

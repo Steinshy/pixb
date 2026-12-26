@@ -56,7 +56,7 @@ export const Checkbox = forwardRef<
         }}
         disabled={isDisabled}
         className={clsx(
-          'pixb-checkbox flex h-4 w-4 items-center justify-center rounded border border-divider bg-content3 text-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
+          'pixb-checkbox flex h-4 w-4 items-center justify-center rounded border bg-content3 text-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground',
           classNames?.wrapper,
         )}
       >

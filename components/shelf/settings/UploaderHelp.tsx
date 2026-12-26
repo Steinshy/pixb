@@ -2,6 +2,7 @@
 import { useTranslations } from 'next-intl';
 import { ChevronDown } from 'lucide-react';
 import { MotionDetails } from '@/components/ui/MotionDetails';
+import { CodeSample } from './CodeSample';
 
 const UPLOAD_EXAMPLE =
   'curl "$PIXB_URL/api/v1/uploads" \\\n  -H "Authorization: Bearer $PIXB_API_KEY" \\\n  -F "file=@./image.png" \\\n  -F "share=true"';
@@ -44,7 +45,7 @@ export function UploaderHelp() {
           <div>
             <dt>{t('uploaderEndpoint')}</dt>
             <dd>
-              <code>POST /api/v1/uploads</code>
+              <code className="code-method">POST</code> <code>/api/v1/uploads</code>
             </dd>
           </div>
           <div>
@@ -79,14 +80,10 @@ export function UploaderHelp() {
           </div>
         </dl>
         <h4>{t('uploaderExample')}</h4>
-        <pre className="settings-uploader-code">
-          <code>{UPLOAD_EXAMPLE}</code>
-        </pre>
+        <CodeSample language="shell">{UPLOAD_EXAMPLE}</CodeSample>
         <p>{t('uploaderExampleHint')}</p>
         <h4>{t('uploaderResponse')}</h4>
-        <pre className="settings-uploader-code">
-          <code>{JSON.stringify(UPLOAD_RESPONSE, null, 2)}</code>
-        </pre>
+        <CodeSample language="json">{JSON.stringify(UPLOAD_RESPONSE, null, 2)}</CodeSample>
         <p>{t.rich('uploaderResponseHint', { code: (chunks) => <code>{chunks}</code> })}</p>
       </div>
     </MotionDetails>

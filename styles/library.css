@@ -734,7 +734,7 @@ img[data-priority] {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid;
   text-align: left;
   font: inherit;
 }
@@ -1582,16 +1582,11 @@ img[data-priority] {
   margin: 0;
 }
 .shelf .drop-card.import-drop {
-  display: flex;
-  flex-direction: row;
-  justify-content: flex-start;
-  gap: 18px;
+  gap: 10px;
   width: 100%;
   height: auto;
-  min-height: 96px;
-  aspect-ratio: auto;
-  padding: 20px 24px;
-  text-align: left;
+  min-height: 148px;
+  padding: 24px;
 }
 .import-drop > svg {
   flex-shrink: 0;
@@ -1600,6 +1595,7 @@ img[data-priority] {
 .import-drop > span {
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 3px;
   font-size: var(--text-small);
 }
@@ -1668,16 +1664,74 @@ img[data-priority] {
   margin-right: 2px;
   vertical-align: -3px;
 }
-.import-permissions {
+.import-heading {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 16px;
-  margin: 8px 0 0;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.import-heading small {
+  color: var(--muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+.import-steps {
+  --step-mark: 28px;
+  display: grid;
+  gap: 28px;
+  margin: 0;
   padding: 0;
   list-style: none;
+  counter-reset: step;
+}
+.import-steps > li {
+  position: relative;
+  min-width: 0;
+  padding-left: calc(var(--step-mark) + 14px);
+  counter-increment: step;
+}
+.import-steps > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: var(--step-mark);
+  height: var(--step-mark);
+  border: 1px solid var(--field-edge);
+  border-radius: 50%;
+  color: var(--heading);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.import-steps h4 {
+  color: var(--heading);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: var(--step-mark);
+}
+.import-steps .password-field {
+  margin-top: 12px;
+}
+.import-steps .import-permissions {
+  margin-top: 12px;
+  border-block: 1px solid var(--border);
+}
+.import-permissions > li {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 9px 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.import-permissions > li + li {
+  border-top: 1px solid var(--border);
+}
+.import-permissions code {
   color: var(--heading);
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
-  font-size: var(--text-small);
 }
 .import-warning {
   margin: 0;
@@ -1703,6 +1757,9 @@ img[data-priority] {
   }
   :where(.import-lines) > .import-line {
     flex-direction: column;
+  }
+  .import-permissions > li {
+    grid-template-columns: minmax(0, 1fr);
   }
   .import-view .dialog-actions {
     grid-auto-flow: row;
@@ -1953,6 +2010,37 @@ img[data-priority] {
   font-size: 0.95em;
   font-weight: inherit;
   overflow-wrap: anywhere;
+}
+/* A name or value inside the text, set apart from the words around it. */
+.settings-uploader-help :is(p, dd, dt) code {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--tint);
+  color: var(--heading);
+  box-decoration-break: clone;
+}
+.settings-uploader-help .code-method {
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+  font-weight: 600;
+}
+.code-key {
+  color: var(--accent);
+}
+.code-text {
+  color: var(--success);
+}
+.code-literal {
+  color: var(--code-literal);
+}
+.code-command {
+  color: var(--heading);
+  font-weight: 600;
+}
+.code-quiet {
+  color: var(--muted);
 }
 .settings-uploader-help h4 {
   margin: 22px 0 10px;
@@ -2255,9 +2343,12 @@ img[data-priority] {
   font-size: var(--text-small);
 }
 .key-permissions legend {
-  margin-bottom: 10px;
+  margin-bottom: 2px;
   color: var(--muted);
   font-size: var(--text-small);
+}
+.key-permissions > p {
+  margin-bottom: 4px;
 }
 .shelf-form .key-permission {
   position: relative;
@@ -2595,7 +2686,7 @@ img[data-priority] {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--text-caption);
+  font-size: var(--text-small);
   line-height: 1.5;
   color: var(--muted);
 }

@@ -731,7 +731,7 @@
     "revokeKey": "Sleutel intrekken",
     "keyWarning": "De API-sleutel ‘{name}’ intrekken? Programma’s die hem gebruiken verliezen hun toegang.",
     "scopes": "Rechten",
-    "keyPermissionsRequired": "Kies minstens één recht om een API-sleutel te maken.",
+    "keyPermissionsRequired": "Kies er minstens één.",
     "scope_read": "Bestanden lezen",
     "scope_write": "Bestanden uploaden en delen",
     "scope_delete": "Bestanden verwijderen",
@@ -968,7 +968,16 @@
     "immich": {
       "name": "Immich",
       "noAddress": "Voeg eerst het adres van je Immich-server toe",
-      "intro": "Open in Immich de accountinstellingen en dan API-sleutels. Maak een sleutel die dit toestaat:",
+      "create": "Maak een sleutel in Immich",
+      "openKeys": "API-sleutels openen",
+      "allow": "Hij heeft alleen deze rechten nodig:",
+      "permission": {
+        "photos": "Je foto’s en video’s zien",
+        "originals": "De originelen ophalen",
+        "albums": "Je albums vinden",
+        "account": "Je account herkennen"
+      },
+      "paste": "Plak hem hier",
       "key": "Immich-sleutel",
       "forget": "PixB vergeet de sleutel als het importeren klaar is.",
       "connect": "Verbinden",

@@ -486,6 +486,13 @@
 .pixb-switch[aria-checked='true'] {
   background: var(--accent);
 }
+/* An empty checkbox or field is only its edge, so it is drawn clearly, like a radio's. */
+.pixb-checkbox {
+  border-color: var(--muted);
+}
+.pixb-field-control {
+  border-color: var(--field-edge);
+}
 /* A ticked checkbox keeps a deeper edge around its fill. */
 .pixb-checkbox[data-state='checked'] {
   border-color: var(--accent-hover);

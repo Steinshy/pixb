@@ -731,7 +731,7 @@
     "revokeKey": "Revocar clave",
     "keyWarning": "¿Revocar la clave de API «{name}»? Las herramientas que la usan perderán el acceso.",
     "scopes": "Permisos",
-    "keyPermissionsRequired": "Elige al menos un permiso para crear una clave de API.",
+    "keyPermissionsRequired": "Elige al menos uno.",
     "scope_read": "Leer archivos",
     "scope_write": "Subir y compartir archivos",
     "scope_delete": "Eliminar archivos",
@@ -968,7 +968,16 @@
     "immich": {
       "name": "Immich",
       "noAddress": "Añade primero la dirección de tu servidor de Immich",
-      "intro": "En Immich, abre los ajustes de la cuenta y luego las claves API. Crea una clave que permita:",
+      "create": "Crea una clave en Immich",
+      "openKeys": "Abrir las claves API",
+      "allow": "Solo necesita estos permisos:",
+      "permission": {
+        "photos": "Ver tus fotos y vídeos",
+        "originals": "Obtener los originales",
+        "albums": "Encontrar tus álbumes",
+        "account": "Reconocer tu cuenta"
+      },
+      "paste": "Pégala aquí",
       "key": "Clave de Immich",
       "forget": "PixB olvida la clave cuando termina la importación.",
       "connect": "Conectar",

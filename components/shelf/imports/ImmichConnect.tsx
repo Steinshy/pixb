@@ -1,5 +1,6 @@
 'use client';
 import { useState, type FormEvent } from 'react';
+import { ArrowUpRight } from 'lucide-react';
 import { FormError } from '@/components/ui/FormError';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { PasswordField } from '@/components/ui/PasswordField';
@@ -10,7 +11,13 @@ import { ImmichSummary } from './ImmichSummary';
 import { useImmichError } from './useImmichError';
 import { useImportText } from './useImportText';
 
-const PERMISSIONS = ['asset.read', 'asset.download', 'album.read', 'user.read'];
+/** What the key has to allow in Immich, and what each is for. */
+const PERMISSIONS = [
+  ['asset.read', 'photos'],
+  ['asset.download', 'originals'],
+  ['album.read', 'albums'],
+  ['user.read', 'account'],
+] as const;
 
 /** Asks for a key, shows what it gives access to, and starts. The key is kept nowhere else. */
 export function ImmichConnect({
@@ -53,35 +60,51 @@ export function ImmichConnect({
     });
   return (
     <div className="import-view settings-section-content" key={found ? 'found' : 'key'}>
-      <p className="settings-hint">{new URL(address).host}</p>
       {error && <FormError key={error} message={error} />}
       {found ? (
         <ImmichSummary found={found} busy={busy} onCancel={() => setFound(null)} onStart={start} />
       ) : (
         <form className="shelf-form" onSubmit={check}>
-          <div>
-            <p className="settings-hint">{t('immich.intro')}</p>
-            <ul className="import-permissions">
-              {PERMISSIONS.map((name) => (
-                <li key={name}>
-                  <code>{name}</code>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <PasswordField
-            id="immich-key"
-            label={t('immich.key')}
-            autoComplete="off"
-            required
-            value={key}
-            disabled={busy}
-            aria-describedby="immich-key-hint"
-            onChange={(event) => setKey(event.target.value)}
-          />
-          <p className="settings-hint" id="immich-key-hint">
-            {t('immich.forget')}
-          </p>
+          <ol className="import-steps">
+            <li>
+              <div className="import-line">
+                <h4>{t('immich.create')}</h4>
+                <a
+                  className="import-help"
+                  href={`${address}/user-settings?isOpen=api-keys`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {t('immich.openKeys')}
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                </a>
+              </div>
+              <p className="settings-hint">{t('immich.allow')}</p>
+              <ul className="import-lines import-permissions">
+                {PERMISSIONS.map(([name, purpose]) => (
+                  <li key={name}>
+                    <code>{name}</code> <span>{t(`immich.permission.${purpose}`)}</span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+            <li>
+              <h4>{t('immich.paste')}</h4>
+              <p className="settings-hint" id="immich-key-hint">
+                {t('immich.forget')}
+              </p>
+              <PasswordField
+                id="immich-key"
+                aria-label={t('immich.key')}
+                autoComplete="off"
+                required
+                value={key}
+                disabled={busy}
+                aria-describedby="immich-key-hint"
+                onChange={(event) => setKey(event.target.value)}
+              />
+            </li>
+          </ol>
           <div className="dialog-actions">
             <ActionButton primary type="submit" disabled={busy} aria-busy={busy || undefined}>
               {busy && <LoadingMark size={18} />}

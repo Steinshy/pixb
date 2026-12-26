@@ -731,7 +731,7 @@
     "revokeKey": "Schlüssel widerrufen",
     "keyWarning": "Den API-Schlüssel „{name}“ widerrufen? Programme, die ihn verwenden, verlieren den Zugriff.",
     "scopes": "Berechtigungen",
-    "keyPermissionsRequired": "Wähle mindestens eine Berechtigung, um einen API-Schlüssel zu erstellen.",
+    "keyPermissionsRequired": "Wähle mindestens eine.",
     "scope_read": "Dateien lesen",
     "scope_write": "Dateien hochladen und teilen",
     "scope_delete": "Dateien löschen",
@@ -968,7 +968,16 @@
     "immich": {
       "name": "Immich",
       "noAddress": "Füge zuerst die Adresse deines Immich-Servers hinzu",
-      "intro": "Öffne in Immich die Kontoeinstellungen, dann API-Schlüssel. Erstelle einen Schlüssel, der Folgendes erlaubt:",
+      "create": "Erstelle einen Schlüssel in Immich",
+      "openKeys": "API-Schlüssel öffnen",
+      "allow": "Er braucht nur diese Berechtigungen:",
+      "permission": {
+        "photos": "Deine Fotos und Videos sehen",
+        "originals": "Die Originale holen",
+        "albums": "Deine Alben finden",
+        "account": "Dein Konto erkennen"
+      },
+      "paste": "Füge ihn hier ein",
       "key": "Immich-Schlüssel",
       "forget": "PixB vergisst den Schlüssel, wenn der Import endet.",
       "connect": "Verbinden",

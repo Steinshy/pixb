@@ -70,11 +70,9 @@ export function KeyFields({
           </DropdownMenu.Portal>
         </DropdownMenu.Root>
       </div>
-      <fieldset
-        className="key-permissions"
-        aria-describedby={scopes.length === 0 ? 'key-scopes-help' : undefined}
-      >
+      <fieldset className="key-permissions" aria-describedby="key-scopes-help">
         <legend>{t('scopes')}</legend>
+        <p id="key-scopes-help">{t('keyPermissionsRequired')}</p>
         {SCOPES.map((scope) => (
           <Checkbox
             className="key-permission"
@@ -88,11 +86,6 @@ export function KeyFields({
           </Checkbox>
         ))}
       </fieldset>
-      {scopes.length === 0 && (
-        <p id="key-scopes-help" className="settings-hint" role="status">
-          {t('keyPermissionsRequired')}
-        </p>
-      )}
     </>
   );
 }

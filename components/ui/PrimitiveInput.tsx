@@ -81,7 +81,7 @@ export const Input = forwardRef<HTMLInputElement, TextInputProps>(
         )}
         <div
           className={clsx(
-            'pixb-field-control pixb-input-wrapper flex min-h-9 w-full items-center gap-2 rounded-md border border-divider px-3 py-2 transition-colors',
+            'pixb-field-control pixb-input-wrapper flex min-h-9 w-full items-center gap-2 rounded-md border px-3 py-2 transition-colors',
             (isInvalid || color === 'danger') && 'border-danger/60 bg-danger/10',
             classNames?.inputWrapper,
           )}

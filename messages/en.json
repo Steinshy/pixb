@@ -731,7 +731,7 @@
     "revokeKey": "Revoke key",
     "keyWarning": "Revoke the API key “{name}”? Tools using it will lose access.",
     "scopes": "Permissions",
-    "keyPermissionsRequired": "Select at least one permission to create an API key.",
+    "keyPermissionsRequired": "Choose at least one.",
     "scope_read": "Read files",
     "scope_write": "Upload and share files",
     "scope_delete": "Delete files",
@@ -968,7 +968,16 @@
     "immich": {
       "name": "Immich",
       "noAddress": "Add the address of your Immich server first",
-      "intro": "In Immich, open Account settings, then API keys. Create a key that allows:",
+      "create": "Create a key in Immich",
+      "openKeys": "Open API keys",
+      "allow": "It only needs these permissions:",
+      "permission": {
+        "photos": "See your photos and videos",
+        "originals": "Get the originals",
+        "albums": "Find your albums",
+        "account": "Recognize your account"
+      },
+      "paste": "Paste it here",
       "key": "Immich key",
       "forget": "PixB forgets the key when the import ends.",
       "connect": "Connect",
