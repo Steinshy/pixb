@@ -103,11 +103,12 @@ describe('choosing a source', () => {
     press('Set the address');
     expect(navigation.push).toHaveBeenCalledWith('/settings?tab=instance');
   });
-  it('still imports from Google Photos when the server does not answer, and can ask again', async () => {
+  it('shows only the error when the server does not answer, and can ask again', async () => {
     library.down = true;
     await show();
     expect(screen.getByRole('alert')).toBeVisible();
-    expect(button(/Drop your ZIP files here/)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Google Photos' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Drop your ZIP files here/ })).toBeNull();
     library.down = false;
     press('Try again');
     expect(await heading('Where are your photos?')).toBeVisible();
