@@ -10,6 +10,7 @@ type SerializedSession = {
     ipAddress: string;
     country: string;
     readableCreatedAt: string;
+    createdAt: string;
     readableLastActivityAt: string;
     lastActivityAt: string;
     readableExpiresAt: string;
@@ -36,6 +37,7 @@ export function serializeSession(
       ipAddress: session.ip_address,
       country: session.country ?? '',
       readableCreatedAt: timeDistance(session.created_at),
+      createdAt: session.created_at.toISOString(),
       readableLastActivityAt: timeDistance(session.updated_at),
       lastActivityAt: session.updated_at.toISOString(),
       readableExpiresAt: timeDistance(session.expires_at),

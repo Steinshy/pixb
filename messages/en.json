@@ -871,7 +871,10 @@
     "emptyCollectionsHint": "Create a collection to bring related files together.",
     "keyExpires": "Expires {date}",
     "neverExpires": "Never expires",
-    "sessionLastActive": "Last active {date}",
+    "sessionBrowser": "Browser",
+    "sessionSystem": "System",
+    "sessionSignedIn": "Signed in",
+    "sessionLastActive": "Last active",
     "recoveryCode": "Recovery code",
     "pageNotFound": "Page not found",
     "pageNotFoundHint": "This page may have moved, or the address may be incorrect."

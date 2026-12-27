@@ -1927,13 +1927,39 @@ img[data-priority] {
   border-top: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
+/* The padding gives a finger enough room, and the margin keeps the look tight. */
 .settings-device-details summary {
-  width: fit-content;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -12px -10px;
+  padding: 12px 10px;
+  color: var(--text);
+  font-weight: 500;
+  list-style: none;
   cursor: pointer;
 }
-.settings-device-details p {
-  margin: 10px 0;
-  line-height: 1.6;
+.settings-device-details summary::-webkit-details-marker {
+  display: none;
+}
+.settings-device-facts {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.settings-device-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.settings-device-facts dt {
+  flex-shrink: 0;
+}
+.settings-device-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  text-align: end;
 }
 .settings-empty {
   display: flex;
@@ -1993,13 +2019,13 @@ img[data-priority] {
   display: block;
   margin-top: 6px;
 }
-.settings-disclosure > summary > svg {
+:is(.settings-disclosure, .settings-device-details) > summary > svg {
   flex-shrink: 0;
   color: var(--muted);
   transition: transform var(--motion-fast) var(--motion-ease);
 }
-.settings-disclosure[data-expanded='true'] > summary > svg,
-.settings-disclosure[open]:not([data-expanded]) > summary > svg {
+:is(.settings-disclosure, .settings-device-details)[data-expanded='true'] > summary > svg,
+:is(.settings-disclosure, .settings-device-details)[open]:not([data-expanded]) > summary > svg {
   transform: rotate(180deg);
 }
 .settings-panel .settings-disclosure-body {
@@ -2339,7 +2365,7 @@ img[data-priority] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .settings-disclosure > summary > svg {
+  :is(.settings-disclosure, .settings-device-details) > summary > svg {
     transition: none;
   }
 }

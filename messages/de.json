@@ -871,7 +871,10 @@
     "emptyCollectionsHint": "Erstelle eine Sammlung für Dateien, die zusammengehören.",
     "keyExpires": "Läuft am {date} ab",
     "neverExpires": "Läuft nie ab",
-    "sessionLastActive": "Zuletzt aktiv: {date}",
+    "sessionBrowser": "Browser",
+    "sessionSystem": "System",
+    "sessionSignedIn": "Angemeldet",
+    "sessionLastActive": "Zuletzt aktiv",
     "recoveryCode": "Wiederherstellungscode",
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundHint": "Diese Seite wurde vielleicht verschoben oder die Adresse stimmt nicht."

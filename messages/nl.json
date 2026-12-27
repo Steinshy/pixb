@@ -871,7 +871,10 @@
     "emptyCollectionsHint": "Maak een collectie voor bestanden die bij elkaar horen.",
     "keyExpires": "Verloopt op {date}",
     "neverExpires": "Verloopt nooit",
-    "sessionLastActive": "Laatst actief: {date}",
+    "sessionBrowser": "Browser",
+    "sessionSystem": "Systeem",
+    "sessionSignedIn": "Ingelogd",
+    "sessionLastActive": "Laatst actief",
     "recoveryCode": "Herstelcode",
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundHint": "Misschien is deze pagina verplaatst of klopt het adres niet."

@@ -412,6 +412,10 @@
   --state-ring-offset: var(--link-ring-offset);
   border-radius: var(--space-compact);
 }
+/* This one spans its card, so its ring stays inside its own padding. */
+.settings-device-details summary {
+  --state-ring-offset: calc(-1 * var(--link-ring-offset));
+}
 @media (hover: hover) and (pointer: fine) {
   :is(
       .text-button,

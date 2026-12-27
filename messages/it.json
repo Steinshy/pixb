@@ -871,7 +871,10 @@
     "emptyCollectionsHint": "Crea una raccolta per riunire file collegati tra loro.",
     "keyExpires": "Scade il {date}",
     "neverExpires": "Non scade mai",
-    "sessionLastActive": "Ultima attività: {date}",
+    "sessionBrowser": "Browser",
+    "sessionSystem": "Sistema",
+    "sessionSignedIn": "Accesso",
+    "sessionLastActive": "Ultima attività",
     "recoveryCode": "Codice di recupero",
     "pageNotFound": "Pagina non trovata",
     "pageNotFoundHint": "Forse questa pagina è stata spostata o l’indirizzo non è corretto."

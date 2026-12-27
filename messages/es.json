@@ -871,7 +871,10 @@
     "emptyCollectionsHint": "Crea una colección para reunir archivos relacionados.",
     "keyExpires": "Caduca el {date}",
     "neverExpires": "No caduca",
-    "sessionLastActive": "Última actividad: {date}",
+    "sessionBrowser": "Navegador",
+    "sessionSystem": "Sistema",
+    "sessionSignedIn": "Inicio de sesión",
+    "sessionLastActive": "Última actividad",
     "recoveryCode": "Código de recuperación",
     "pageNotFound": "Página no encontrada",
     "pageNotFoundHint": "Puede que esta página se haya movido o que la dirección no sea correcta."

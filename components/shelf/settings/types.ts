@@ -22,6 +22,7 @@ export type SessionAttributes = {
   userAgent: string;
   ipAddress: string;
   isCurrent: boolean;
+  createdAt: string;
   readableLastActivityAt: string;
   lastActivityAt?: string;
 };
