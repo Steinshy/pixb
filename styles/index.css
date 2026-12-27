@@ -1,4 +1,5 @@
-@import 'tailwindcss';
+/* Only the folders under @source: watching the whole project made edits to these styles go unseen. */
+@import 'tailwindcss' source(none);
 @import './animations.css';
 @import './shelf.css';
 @import './palette.css';

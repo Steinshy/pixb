@@ -27,3 +27,10 @@ describe('settings form layout', () => {
     expect(rules).toContain('font-size: var(--text-caption)');
   });
 });
+
+it('limits the class scan to the app, or edits to imported styles stop showing up', () => {
+  const index = readFileSync('styles/index.css', 'utf8');
+  expect(index).toContain("@import 'tailwindcss' source(none);");
+  for (const folder of ['app', 'components', 'lib'])
+    expect(index).toContain(`@source '../${folder}/**/*.{ts,tsx}';`);
+});

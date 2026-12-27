@@ -9,6 +9,7 @@
   "scripts": {
     "postinstall": "prisma generate",
     "dev": "node scripts/dev-local.mjs",
+    "preview": "node scripts/dev-local.mjs --preview",
     "build": "next build --webpack",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
     "media-tools:build": "node scripts/build-media-tools.mjs",
