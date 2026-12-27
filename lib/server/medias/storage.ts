@@ -125,18 +125,10 @@ export class MagicByteError extends Error {
   }
 }
 
-type SharpModule = typeof import('sharp');
 type Sharp = import('sharp').Sharp;
-type SharpFactory = SharpModule extends { default: infer T } ? T : SharpModule;
-let sharpFactoryPromise: Promise<SharpFactory> | null = null;
 
-async function getSharpFactory(): Promise<SharpFactory> {
-  if (!sharpFactoryPromise) {
-    sharpFactoryPromise = import('sharp').then(
-      (mod) => ('default' in mod ? mod.default : mod) as SharpFactory,
-    );
-  }
-  return sharpFactoryPromise;
+async function getSharpFactory() {
+  return (await import('sharp')).default;
 }
 
 function safeFilename(name: string): string {
@@ -670,9 +662,7 @@ async function createThumbnailForMedia(
     await createImageThumbnail(storagePath, thumbPath);
     return;
   }
-  if (shouldGenerateVideoThumbnail(mimeType)) {
-    await createVideoPreviews(storagePath);
-  }
+  await createVideoPreviews(storagePath);
 }
 
 export type StoredMediaFile = {
