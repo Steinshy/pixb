@@ -406,8 +406,10 @@ describe('resumable uploads for the new library', () => {
     const options = await boot();
     const failure = Object.assign(new Error('EIO'), { code: 'EIO' });
     state.getUpload.mockRejectedValue(failure);
-    const store = options.datastore as { getUpload(id: string): Promise<unknown> };
-    await expect(store.getUpload('up1')).rejects.toBe(failure);
+    const { datastore } = options as unknown as {
+      datastore: { getUpload(id: string): Promise<unknown> };
+    };
+    await expect(datastore.getUpload('up1')).rejects.toBe(failure);
   });
   it('allows the same owner to resume', async () => {
     const options = await boot();

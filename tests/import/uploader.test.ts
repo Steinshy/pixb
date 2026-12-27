@@ -9,6 +9,9 @@ const tus = vi.hoisted(() => ({
   meta: [] as Record<string, unknown>[],
   /** Uploads PixB was asked to delete, as Uppy does when it still follows a removed file. */
   deleted: [] as string[],
+  /** Passes on an event as Uppy would. */
+  emit: (..._event: unknown[]) => {},
+  accept: (_allowed: boolean) => {},
 }));
 // The real queue with a stand-in for the network, which lets go of a file only after telling so.
 vi.mock('@uppy/tus', async () => {
@@ -20,6 +23,8 @@ vi.mock('@uppy/tus', async () => {
         this.id = 'Tus';
         this.type = 'uploader';
         tus.options = options;
+        tus.accept = (allowNewUpload) => this.uppy.setState({ allowNewUpload });
+        tus.emit = (...event) => (this.uppy as { emit(...event: unknown[]): void }).emit(...event);
       }
       send = (id: string) =>
         new Promise<void>((resolve) => {
@@ -164,6 +169,30 @@ describe('import uploader', () => {
     await expect(uploader.send(item, data, vi.fn())).rejects.toThrow();
     first.success('44');
     await expect(first.result).resolves.toBe('44');
+  });
+
+  it('ignores news about a file it does not send, and progress without a number', async () => {
+    uploader = await createImportUploader('1', 5);
+    const sent = await send();
+    tus.emit('upload-progress', undefined, { bytesUploaded: 9 });
+    tus.emit('upload-progress', { id: 'other' }, { bytesUploaded: 9 });
+    tus.emit('upload-success', undefined, {});
+    tus.emit('upload-error', { id: 'other' }, new Error('not ours'));
+    tus.emit('upload-progress', { id: sent.id }, { bytesUploaded: false });
+    expect(sent.onProgress.mock.calls).toEqual([[2], [0]]);
+    // An answer without its request says nothing about the new file.
+    tus.emit('upload-success', { id: sent.id }, { status: 200 });
+    await expect(sent.result).resolves.toBeNull();
+  });
+
+  it('says so when its queue takes no file, and can send it later', async () => {
+    uploader = await createImportUploader('1', 5);
+    tus.accept(false);
+    await expect(uploader.send(item, data, vi.fn())).rejects.toThrow();
+    tus.accept(true);
+    const sent = await send();
+    sent.success('43');
+    await expect(sent.result).resolves.toBe('43');
   });
 
   it('gives up on what is left when closed', async () => {
