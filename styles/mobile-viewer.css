@@ -315,8 +315,8 @@
     width: 100%;
     max-width: none;
     max-height: min(85dvh, calc(100dvh - env(safe-area-inset-top)));
+    /* Alone: the build drops it beside a `transform`, and the sheet would keep the desktop offset. */
     translate: none;
-    transform: none;
     border-radius: 24px 24px 0 0;
   }
   .pixb-modal-content[data-mobile-presentation] > .pixb-modal-header,
