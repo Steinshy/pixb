@@ -43,8 +43,8 @@ export function ApiKeysSection({
           <div className="settings-row" key={key.id}>
             <span>
               {key.attributes.name}
+              <small>{key.attributes.scopes.map((scope) => t(`scope_${scope}`)).join(' · ')}</small>
               <small>
-                {key.attributes.scopes.map((scope) => t(`scope_${scope}`)).join(' · ')} ·{' '}
                 {key.attributes.neverExpires
                   ? t('neverExpires')
                   : t('keyExpires', {
@@ -57,6 +57,7 @@ export function ApiKeysSection({
             </span>
             <IconButton
               disabled={busy}
+              className="danger-button"
               aria-label={t('revokeKey')}
               aria-busy={removing === `/api/v1/api_keys/${key.id}` || undefined}
               onClick={() =>

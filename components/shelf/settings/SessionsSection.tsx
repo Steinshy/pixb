@@ -1,6 +1,6 @@
 'use client';
 import { useFormatter, useTranslations } from 'next-intl';
-import { Monitor } from 'lucide-react';
+import { ChevronDown, Monitor } from 'lucide-react';
 import { sessionDevice } from '@/lib/utils/sessionDevice';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { MotionDetails } from '@/components/ui/MotionDetails';
@@ -27,6 +27,24 @@ export function SessionsSection({
       browser: device.browser || t('unknownBrowser'),
       system: device.system || t('unknownDevice'),
     });
+  }
+  const moment = (date: string) =>
+    format.dateTime(new Date(date), { dateStyle: 'medium', timeStyle: 'short', timeZone });
+  function deviceFacts(attributes: SessionAttributes) {
+    const { browser, version, system } = sessionDevice(attributes.userAgent);
+    // A device we can't name shows what it said about itself.
+    const known = browser && system;
+    return [
+      ['sessionBrowser', known ? `${browser} ${version}`.trim() : attributes.userAgent],
+      ['sessionSystem', known ? system : ''],
+      ['sessionSignedIn', moment(attributes.createdAt)],
+      [
+        'sessionLastActive',
+        attributes.lastActivityAt
+          ? moment(attributes.lastActivityAt)
+          : attributes.readableLastActivityAt,
+      ],
+    ].filter(([, value]) => value);
   }
   return (
     <div className="settings-list">
@@ -58,19 +76,18 @@ export function SessionsSection({
             </ActionButton>
           )}
           <MotionDetails className="settings-device-details">
-            <summary>{t('deviceDetails')}</summary>
-            <p>{session.attributes.userAgent}</p>
-            <small>
-              {session.attributes.lastActivityAt
-                ? t('sessionLastActive', {
-                    date: format.dateTime(new Date(session.attributes.lastActivityAt), {
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                      timeZone,
-                    }),
-                  })
-                : session.attributes.readableLastActivityAt}
-            </small>
+            <summary>
+              {t('deviceDetails')}
+              <ChevronDown size={16} aria-hidden="true" />
+            </summary>
+            <dl className="settings-device-facts">
+              {deviceFacts(session.attributes).map(([label, value]) => (
+                <div key={label}>
+                  <dt>{t(label)}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
           </MotionDetails>
         </div>
       ))}

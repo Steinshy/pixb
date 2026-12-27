@@ -14,6 +14,7 @@ import { RecentlyDeletedLink } from './library/RecentlyDeletedLink';
 import { LibraryEmptyState } from './LibraryEmptyState';
 import { LibrarySearch } from './LibrarySearch';
 import { DATE_ORDERS, LibrarySort } from './LibrarySort';
+import { LoadError } from './LoadError';
 import { MotionGrid } from '@/components/ui/MotionGrid';
 import { useShelfUploads } from './ShelfUploads';
 import type { CollectionPage } from '@/types/library';
@@ -83,11 +84,7 @@ export function Collections({ initialCollections }: { initialCollections?: Colle
           <LibrarySort scope="collections" orders={DATE_ORDERS} value={order} onChange={setOrder} />
         </div>
       </div>
-      {pages.failed && !open && (
-        <p role="alert">
-          {t('requestFailed')} <TextButton onClick={pages.retry}>{t('retry')}</TextButton>
-        </p>
-      )}
+      <LoadError message={pages.failed && !open ? t('loadFailed') : ''} onRetry={pages.retry} />
       {loading ? (
         <LoadingState variant="page" />
       ) : (

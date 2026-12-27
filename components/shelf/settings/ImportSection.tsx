@@ -6,6 +6,7 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { TextButton } from '@/components/ui/ShelfButtons';
 import UserContext from '@/lib/contexts/UserContext';
 import type { TakeoutPlan } from '@/lib/import/takeout/read';
+import { LoadError } from '../LoadError';
 import { ImmichConnect } from '../imports/ImmichConnect';
 import { ImmichResult, ImmichStatus } from '../imports/ImmichProgress';
 import { ImportResult } from '../imports/ImportResult';
@@ -33,11 +34,12 @@ export function ImportSection() {
   const heading = useRef<HTMLHeadingElement>(null);
   const { current, immichUrl } = server;
   // Without Immich there is nothing to choose; an administrator is told how to add it.
-  const choice = !server.failed && (!!immichUrl || admin);
+  const choice = !!immichUrl || admin;
 
   const view = (() => {
     if (progress.state !== 'idle') return progress.state === 'done' ? 'done' : 'running';
     if (server.loading) return 'loading';
+    if (server.failed) return 'failed';
     if (current) return current.state === 'running' ? 'immichRunning' : 'immichDone';
     if (choice && !source) return 'sources';
     if (source === 'immich' && immichUrl) return 'immich';
@@ -47,6 +49,7 @@ export function ImportSection() {
     done: t(allSettled(progress) ? 'done' : 'stopped'),
     running: t('running'),
     loading: '',
+    failed: '',
     immichRunning: t('immich.running'),
     immichDone: t(current?.state === 'done' ? 'done' : 'stopped'),
     sources: t('sources'),
@@ -70,6 +73,7 @@ export function ImportSection() {
   }, [view]);
 
   if (view === 'loading') return <LoadingState />;
+  if (view === 'failed') return <LoadError message={shelf('loadFailed')} onRetry={server.load} />;
   return (
     <div className="settings-section-content import-view" key={view}>
       {choice && (view === 'source' || view === 'immich') && (
@@ -78,14 +82,12 @@ export function ImportSection() {
           {t('back')}
         </TextButton>
       )}
-      <h3 ref={heading} tabIndex={-1}>
-        {title}
-      </h3>
-      {server.failed && view === 'source' && (
-        <p className="shelf-error" role="alert">
-          {shelf('requestFailed')} <TextButton onClick={server.load}>{shelf('retry')}</TextButton>
-        </p>
-      )}
+      <div className="import-heading">
+        <h3 ref={heading} tabIndex={-1}>
+          {title}
+        </h3>
+        {view === 'immich' && <small>{new URL(immichUrl).host}</small>}
+      </div>
       {view === 'sources' && <ImportSources immichReady={!!immichUrl} onChoose={setSource} />}
       {view === 'source' && <TakeoutPicker zips={zips} onZips={setZips} onPlan={setPlan} />}
       {view === 'ready' && plan && (

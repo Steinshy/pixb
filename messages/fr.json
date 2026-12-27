@@ -320,7 +320,6 @@
     "failedRegenerateCodes": "Échec de la régénération des codes.",
     "failedLoadTotp": "Impossible de charger l’état de l’authentification à deux facteurs.",
     "failedLoadPasskeys": "Impossible de charger vos clés d’accès.",
-    "retry": "Réessayer",
     "copyFailed": "Impossible de copier. Réessayez ou sélectionnez et copiez le texte manuellement.",
     "totpNotEnabled": "L’authentification à deux facteurs n’est pas activée.",
     "recoveryFileTitle": "Codes de récupération PixB",
@@ -368,7 +367,7 @@
     "recoverTitle": "Récupération admin",
     "forgotPasswordTitle": "Mot de passe oublié",
     "resetPasswordTitle": "Réinitialiser le mot de passe",
-    "apiDocsTitle": "Docs API"
+    "apiDocsTitle": "Documentation API"
   },
   "validation": {
     "usernameRequired": "Le nom d'utilisateur est requis",
@@ -562,6 +561,7 @@
     "forbidden": "Vous n’avez pas la permission de faire cela.",
     "notFound": "Ce fichier n’est plus disponible.",
     "collectionNotFound": "Cette collection n’est plus disponible.",
+    "loadFailed": "Nous n’avons pas pu charger cette page.",
     "requestFailed": "Une erreur est survenue. Réessayez.",
     "quotaExceeded": "Votre compte ne dispose pas d’assez d’espace pour ce fichier.",
     "storageFull": "PixB manque d’espace de stockage. Libérez de l’espace, puis réessayez ce fichier.",
@@ -729,7 +729,7 @@
     "revokeKey": "Révoquer la clé",
     "keyWarning": "Révoquer la clé API « {name} » ? Les outils qui l’utilisent perdront leur accès.",
     "scopes": "Permissions",
-    "keyPermissionsRequired": "Sélectionnez au moins une permission pour créer une clé API.",
+    "keyPermissionsRequired": "Choisissez-en au moins une.",
     "scope_read": "Lire les fichiers",
     "scope_write": "Envoyer et partager des fichiers",
     "scope_delete": "Supprimer des fichiers",
@@ -871,7 +871,10 @@
     "emptyCollectionsHint": "Créez une collection pour rassembler les fichiers qui vont ensemble.",
     "keyExpires": "Expire le {date}",
     "neverExpires": "Sans expiration",
-    "sessionLastActive": "Dernière activité : {date}",
+    "sessionBrowser": "Navigateur",
+    "sessionSystem": "Système",
+    "sessionSignedIn": "Connexion",
+    "sessionLastActive": "Dernière activité",
     "recoveryCode": "Code de récupération",
     "pageNotFound": "Page introuvable",
     "pageNotFoundHint": "Cette page a peut-être été déplacée ou l’adresse est incorrecte."
@@ -909,6 +912,7 @@
     "release": "Relâchez pour les ajouter",
     "browse": "ou choisissez-les",
     "computer": "C’est plus simple depuis un ordinateur.",
+    "addMore": "En ajouter d’autres",
     "chosen": "{count, plural, one {# fichier} other {# fichiers}} · {size}",
     "removeAll": "Tout retirer",
     "continue": "Continuer",
@@ -968,7 +972,16 @@
     "immich": {
       "name": "Immich",
       "noAddress": "Ajoutez d’abord l’adresse de votre serveur Immich",
-      "intro": "Dans Immich, ouvrez les paramètres du compte, puis les clés API. Créez une clé qui autorise :",
+      "create": "Créez une clé dans Immich",
+      "openKeys": "Ouvrir les clés API",
+      "allow": "Ou ouvrez les paramètres du compte, puis les clés API. La clé a seulement besoin de ces autorisations :",
+      "permission": {
+        "photos": "Voir vos photos et vidéos",
+        "originals": "Récupérer les originaux",
+        "albums": "Retrouver vos albums",
+        "account": "Reconnaître votre compte"
+      },
+      "paste": "Collez-la ici",
       "key": "Clé Immich",
       "forget": "PixB oublie la clé à la fin de l’importation.",
       "connect": "Se connecter",

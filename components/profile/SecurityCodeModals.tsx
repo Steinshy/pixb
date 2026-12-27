@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ChangeEvent, type FormEvent } from 'react';
+import { useId, type ChangeEvent, type FormEvent, type RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 
 import {
@@ -34,6 +34,7 @@ function CodeModal({
   onError,
   submitting,
   onConfirm,
+  returnFocusTo,
 }: {
   modal: SecuritySettingsState['disableModal'];
   title: string;
@@ -46,6 +47,7 @@ function CodeModal({
   onError: (error: string) => void;
   submitting: boolean;
   onConfirm: () => Promise<void>;
+  returnFocusTo?: RefObject<HTMLElement | null>;
 }) {
   const t = useTranslations('security');
   const tc = useTranslations('common');
@@ -57,7 +59,7 @@ function CodeModal({
       onOpenChange={modal.onOpenChange}
       size="sm"
     >
-      <ModalContent>
+      <ModalContent returnFocusTo={returnFocusTo}>
         <ModalHeader>{title}</ModalHeader>
         <ModalBody>
           <p className="text-sm text-foreground/70 mb-2">{hint}</p>
@@ -93,7 +95,14 @@ function CodeModal({
   );
 }
 
-export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) {
+export function SecurityCodeModals({
+  state,
+  disabledReturnFocusRef,
+}: {
+  state: SecuritySettingsState;
+  /** The button that takes the place of "Disable" once two-factor authentication is off. */
+  disabledReturnFocusRef?: RefObject<HTMLElement | null>;
+}) {
   const t = useTranslations('security');
   const tc = useTranslations('common');
   const ts = useTranslations('shelf');
@@ -127,6 +136,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
         onError={state.setDisableError}
         submitting={state.disableSubmitting}
         onConfirm={state.handleDisableTotp}
+        returnFocusTo={disabledReturnFocusRef}
       />
 
       <Modal

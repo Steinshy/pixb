@@ -35,6 +35,8 @@
   --muted: #777066;
   --faint: #82796c;
   --border: #ded8cd;
+  /* The edge of a field or a drop area at rest: softer than text, still clear on paper. */
+  --field-edge: #928a7d;
   --panel: #ece7dd;
   --tint: #eee6d7;
   --tint-hover: #e7dcc6;
@@ -62,6 +64,8 @@
   --danger: #a93632;
   --success: #356342;
   --warning: #8a601b;
+  /* true, false and null in a code example. */
+  --code-literal: #2a5a94;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -71,6 +75,7 @@
   --muted: #a49d91;
   --faint: #999184;
   --border: #302d28;
+  --field-edge: var(--muted);
   --panel: #191816;
   --tint: #211e18;
   --tint-hover: #2e281d;
@@ -97,6 +102,7 @@
   --danger: #f39b93;
   --success: #91c9a0;
   --warning: #e2b66f;
+  --code-literal: #8fb8e8;
 }
 .intro h1,
 .recipient-caption h1,

@@ -74,7 +74,22 @@ describe('choosing a source', () => {
     press('Choose Immich');
     expect(await heading('Immich')).toBeVisible();
     expect(screen.getByText('photos.example.org:2283')).toBeVisible();
-    expect(lines()).toEqual(['asset.read', 'asset.download', 'album.read', 'user.read']);
+    for (const line of [
+      'asset.read See your photos and videos',
+      'asset.download Get the originals',
+      'album.read Find your albums',
+      'user.read Recognize your account',
+    ])
+      expect(lines()).toContain(line);
+    expect(screen.getByRole('link', { name: 'Open API keys' })).toHaveAttribute(
+      'href',
+      'http://photos.example.org:2283/user-settings?isOpen=api-keys',
+    );
+    // The link may not open from here, so the way there is written out too.
+    expect(screen.getByText(/^Or open Account settings, then API keys\./)).toBeVisible();
+    expect(screen.getByLabelText('Immich key')).toHaveAccessibleDescription(
+      'PixB forgets the key when the import ends.',
+    );
     press('Back');
     expect(await heading('Where are your photos?')).toBeVisible();
   });
@@ -90,11 +105,12 @@ describe('choosing a source', () => {
     press('Set the address');
     expect(navigation.push).toHaveBeenCalledWith('/settings?tab=instance');
   });
-  it('still imports from Google Photos when the server does not answer, and can ask again', async () => {
+  it('shows only the error when the server does not answer, and can ask again', async () => {
     library.down = true;
     await show();
     expect(screen.getByRole('alert')).toBeVisible();
-    expect(button(/Drop your ZIP files here/)).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Google Photos' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Drop your ZIP files here/ })).toBeNull();
     library.down = false;
     press('Try again');
     expect(await heading('Where are your photos?')).toBeVisible();

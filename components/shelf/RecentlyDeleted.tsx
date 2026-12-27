@@ -7,8 +7,9 @@ import { ArrowLeft, RotateCcw, Trash2 } from 'lucide-react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { MotionGrid } from '@/components/ui/MotionGrid';
 import { SelectCheckbox } from '@/components/ui/SelectCheckbox';
-import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
+import { ActionButton } from '@/components/ui/ShelfButtons';
 import { DELETED_FILE_DAYS } from '@/lib/config/library';
+import { LoadError } from './LoadError';
 import { DeleteNowDialog } from './library/DeleteNowDialog';
 import { DeletedFileViewer } from './library/DeletedFileViewer';
 import { LibraryLoadMore } from './library/LibraryLoadMore';
@@ -73,11 +74,7 @@ export function RecentlyDeleted() {
             {tc('delete')}
           </ActionButton>
         </SelectionFrame>
-        {error && (
-          <p className="shelf-error" role="alert">
-            {error} <TextButton onClick={uploads.refresh}>{t('retry')}</TextButton>
-          </p>
-        )}
+        <LoadError message={error} onRetry={uploads.refresh} />
         <MotionGrid
           className="gallery library-gallery"
           aria-busy={loading}

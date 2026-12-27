@@ -213,8 +213,11 @@
   background: var(--accent, #48563b);
   color: var(--on-accent, #fff);
 }
-.danger-button {
-  color: var(--danger, #a93632);
+/* Nothing to do yet: gray, unlike the accent it keeps while it works. */
+.primary-button:disabled:not([aria-busy='true']) {
+  background: var(--track);
+  color: var(--muted);
+  opacity: 1;
 }
 .intro {
   position: relative;
@@ -283,7 +286,7 @@
   align-items: center;
   justify-content: center;
   text-align: center;
-  border: 1px dashed var(--border, #cbd2bb);
+  border: 1px dashed var(--field-edge);
   background: var(--tint, #eff0e7);
   color: var(--muted, #8b947b);
   gap: 15px;
@@ -537,6 +540,10 @@ footer {
   place-items: center;
   background: transparent;
   color: var(--muted, #7f8973);
+}
+/* After both button looks, or their own color would win. */
+.danger-button {
+  color: var(--danger, #a93632);
 }
 .viewer-image {
   position: relative;

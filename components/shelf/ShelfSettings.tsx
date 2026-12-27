@@ -2,14 +2,16 @@
 import { LoadingState } from '@/components/ui/LoadingState';
 import { useContext, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import UserContext from '@/lib/contexts/UserContext';
 import UpdateProfile from '@/components/profile/UpdateProfile';
 import UpdatePassword from '@/components/profile/UpdatePassword';
 import UpdateProfilePicture from '@/components/profile/UpdateProfilePicture';
 import SecuritySettings from '@/components/profile/SecuritySettings';
+import { LoadError } from './LoadError';
 import { useShelfUploads } from './ShelfUploads';
-import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
+import { IconButton } from '@/components/ui/ShelfButtons';
 import { ApiKeysSection } from './settings/ApiKeysSection';
 import { DeleteAccount } from './settings/DeleteAccount';
 import { ImportSection } from './settings/ImportSection';
@@ -61,11 +63,7 @@ export function ShelfSettings({
         <SettingsNav sections={sections} section={section} onChange={data.changeSection} />
         <section className="settings-panel">
           <h2>{t(`${section}Settings`)}</h2>
-          {error && !dialog && (
-            <p className="shelf-error" role="alert">
-              {error} <TextButton onClick={reload}>{t('retry')}</TextButton>
-            </p>
-          )}
+          <LoadError message={dialog ? '' : error} onRetry={reload} />
           {data.loading ? (
             <LoadingState />
           ) : !data.loadFailed ? (
@@ -126,16 +124,24 @@ export function ShelfSettings({
                 )}
               </fieldset>
               {pages > 1 && (
-                <div className="settings-row">
-                  <ActionButton disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
-                    {t('previousPage')}
-                  </ActionButton>
+                <div className="settings-pages">
+                  <IconButton
+                    aria-label={t('previousPage')}
+                    disabled={page <= 1}
+                    onClick={() => setPage((p) => p - 1)}
+                  >
+                    <ArrowLeft size={18} />
+                  </IconButton>
                   <span>
                     {page} / {pages}
                   </span>
-                  <ActionButton disabled={page >= pages} onClick={() => setPage((p) => p + 1)}>
-                    {t('nextPage')}
-                  </ActionButton>
+                  <IconButton
+                    aria-label={t('nextPage')}
+                    disabled={page >= pages}
+                    onClick={() => setPage((p) => p + 1)}
+                  >
+                    <ArrowRight size={18} />
+                  </IconButton>
                 </div>
               )}
             </div>

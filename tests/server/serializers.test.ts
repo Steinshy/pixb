@@ -52,16 +52,18 @@ describe('serializers', () => {
     expect(result.attributes.readableExpiresAt).toBe('Never');
     expect(result.attributes.neverExpires).toBe(true);
   });
-  it('provides a machine-readable session timestamp for localized activity labels', async () => {
+  it('provides machine-readable session dates for localized labels', async () => {
     const { serializeSession } = await import('@/lib/server/serializers/session');
     const now = new Date('2026-11-02T12:00:00.000Z');
+    const signedIn = new Date('2026-10-30T09:12:00.000Z');
     const result = serializeSession({
       id: 1n,
-      created_at: now,
+      created_at: signedIn,
       updated_at: now,
       expires_at: now,
     } as never);
     expect(result.attributes.lastActivityAt).toBe(now.toISOString());
+    expect(result.attributes.createdAt).toBe(signedIn.toISOString());
   });
 
   it('links every avatar size through a signed token', async () => {

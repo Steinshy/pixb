@@ -117,9 +117,10 @@ it('requires modal confirmation to sign out a session and keeps failures retryab
           {
             id: 'other-session',
             attributes: {
-              userAgent: 'Chrome',
+              userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/161.0.0.0 Safari/537.36',
               ipAddress: '127.0.0.1',
               isCurrent: false,
+              createdAt: '2026-10-30T12:00:00.000Z',
               readableLastActivityAt: 'Just now',
               lastActivityAt: '2026-11-02T12:00:00.000Z',
             },
@@ -138,8 +139,12 @@ it('requires modal confirmation to sign out a session and keeps failures retryab
   await user.click(screen.getByRole('menuitemradio', { name: 'Sessions' }));
   const signOut = await screen.findByRole('button', { name: 'Sign out this session' });
   await user.click(screen.getByText('Device details'));
-  expect(screen.getByText(/Last active/)).toBeInTheDocument();
-  expect(screen.queryByText('Just now')).not.toBeInTheDocument();
+  const fact = (label: string) => screen.getByText(label).nextElementSibling;
+  expect(fact('Browser')).toHaveTextContent(/^Chrome 161$/);
+  expect(fact('System')).toHaveTextContent(/^Linux$/);
+  expect(fact('Signed in')).toHaveTextContent(/Oct 30, 2026/);
+  expect(fact('Last active')).toHaveTextContent(/Nov 2, 2026/);
+  expect(screen.queryByText(/Mozilla/)).not.toBeInTheDocument();
   await user.click(signOut);
   expect(screen.getByRole('dialog')).toHaveClass('mobile-sheet');
   expect(state.api.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
@@ -744,7 +749,7 @@ it('paginates API keys and retries failed sections', async () => {
     .mockResolvedValue({ apiKeys: { data: [] }, pagy: { pages: 2 } });
   render(settingsTree());
   fireEvent.click(screen.getByRole('button', { name: 'API keys' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+  expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
   await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/api_keys?page=2'));
@@ -844,12 +849,13 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
     });
     render(settingsTree());
     fireEvent.click(screen.getByRole('button', { name: 'Server' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);
     failed = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('radio', { name: 'Use a custom address' })).toBeChecked();
+    await waitFor(() => expect(screen.queryByText(messages.shelf.loadFailed)).toBeNull());
     expect(
       screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' }),
     ).toBeChecked();
@@ -912,9 +918,10 @@ it('shows the current session without a sign-out action and the stored activity 
         {
           id: 'this-session',
           attributes: {
-            userAgent: 'Firefox',
+            userAgent: 'External uploader',
             ipAddress: '10.0.0.2',
             isCurrent: true,
+            createdAt: '2026-10-30T12:00:00.000Z',
             readableLastActivityAt: '5 minutes ago',
             lastActivityAt: null,
           },
@@ -932,6 +939,9 @@ it('shows the current session without a sign-out action and the stored activity 
   expect(screen.queryByRole('button', { name: 'Sign out this session' })).toBeNull();
   await user.click(screen.getByText('Device details'));
   expect(screen.getByText('5 minutes ago')).toBeInTheDocument();
+  // A device PixB can't name shows its own words instead of a guess.
+  expect(screen.getByText('External uploader')).toBeInTheDocument();
+  expect(screen.queryByText('System')).not.toBeInTheDocument();
 });
 
 it('explains when there are no sessions to list', async () => {
