@@ -145,7 +145,7 @@ describe('connecting', () => {
   });
   it.each([
     [refuse('keyRefused'), 'Immich didn’t accept this key.'],
-    [refuse('unreachable'), 'We can’t reach Immich right now.'],
+    [refuse('unreachable'), 'Can’t reach Immich right now.'],
     [refuse('unsupportedVersion'), /Versions 2 to 4 work/],
     [refuse('importRunning', 409), 'An import is already running.'],
     [
@@ -277,7 +277,7 @@ describe('the result', () => {
   it.each([
     ['keyRefused', 'Immich didn’t accept this key.'],
     ['permissionMissing', /no longer allows everything/],
-    ['unreachable', 'We can’t reach Immich right now.'],
+    ['unreachable', 'Can’t reach Immich right now.'],
     ['unsupportedVersion', /isn’t supported/],
     ['addressChanged', /address changed/],
     ['quotaExceeded', /You need 12(\.0)? GB more/],

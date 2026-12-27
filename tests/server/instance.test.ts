@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   rows: new Map<string, string>(),
+  version: vi.fn(),
   db: {
     setting: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn() },
     user: { count: vi.fn() },
@@ -9,6 +10,10 @@ const state = vi.hoisted(() => ({
   },
 }));
 vi.mock('@/lib/db/prisma', () => ({ prisma: state.db }));
+vi.mock('@/lib/server/imports/immich', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/server/imports/immich')>()),
+  immichVersion: state.version,
+}));
 import {
   getInstanceSettings,
   updateInstanceSettings,
@@ -191,6 +196,25 @@ describe('essential instance settings', () => {
     ).rejects.toThrow();
     expect(state.db.import.updateMany).not.toHaveBeenCalled();
     expect(state.rows.has('instance.immich_url')).toBe(false);
+  });
+  it('asks only a new Immich address to answer, and saves nothing when it does not', async () => {
+    await updateInstanceSettings({ immichUrl: 'nas:2283' });
+    expect(state.version.mock.calls).toEqual([['http://nas:2283']]);
+    state.version.mockRejectedValueOnce(new Error('unreachable'));
+    // The same address, on a day Immich is off.
+    await updateInstanceSettings({ immichUrl: 'http://nas:2283', maxUploadSize: 5 });
+    expect(state.version).toHaveBeenCalledTimes(1);
+    state.db.import.updateMany.mockClear();
+    await expect(
+      updateInstanceSettings({ immichUrl: 'nas:2284', maxUploadSize: 9 }),
+    ).rejects.toThrow('unreachable');
+    expect(await getInstanceSettings()).toMatchObject({
+      immichUrl: 'http://nas:2283',
+      maxUploadSize: 5,
+    });
+    expect(state.db.import.updateMany).not.toHaveBeenCalled();
+    await updateInstanceSettings({ immichUrl: '' });
+    expect(state.version).toHaveBeenCalledTimes(2);
   });
   it('persists the optional upload limit', async () => {
     const s = await updateInstanceSettings({
