@@ -1,6 +1,6 @@
 import { spawnSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { localFfmpegPath } from './media-tools-path.mjs';
 mkdirSync('.local-rebuild', { recursive: true, mode: 0o700 });
@@ -49,6 +49,14 @@ if (process.argv.includes('--exec')) {
   process.exit(0);
 }
 if (process.argv.includes('--prepare')) process.exit(0);
+// The production build on local data. Next leaves these two folders out of its standalone server.
+if (process.argv.includes('--preview')) {
+  run(process.execPath, ['node_modules/next/dist/bin/next', 'build', '--webpack']);
+  for (const folder of ['public', '.next/static'])
+    cpSync(folder, `.next/standalone/${folder}`, { recursive: true });
+  run(process.execPath, ['.next/standalone/server.js']);
+  process.exit(0);
+}
 const child = spawn(
   process.execPath,
   ['node_modules/next/dist/bin/next', 'dev', '--webpack', '-H', env.HOSTNAME, '-p', env.PORT],
