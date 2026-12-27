@@ -505,7 +505,7 @@ describe('security settings requests and feedback', () => {
     render(<SecuritySettings />);
     const closed = await screen.findByRole('button', { name: 'recovery dialog closed' });
     fireEvent.click(closed);
-    expect(screen.getByRole('button', { name: 'regenerateCodes' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'newCodes' })).toHaveFocus();
   });
 
   it('returns focus to Enable after the two-factor setup dialog closes', async () => {

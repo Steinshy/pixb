@@ -219,7 +219,7 @@ it('shows setup and recovery data, forwards edits and actions, and clears displa
   expect(state.setRegenPassword).toHaveBeenCalledWith('password');
   expect(state.setRegenTotpCode).toHaveBeenCalledWith('111111');
   expect(state.setRegenError).toHaveBeenCalledTimes(2);
-  fireEvent.click(regen.getByRole('button', { name: 'regenerateCodes' }));
+  fireEvent.click(regen.getByRole('button', { name: 'regenerate' }));
   expect(state.handleRegenerateCodes).toHaveBeenCalled();
   fireEvent.click(regen.getByText('cancel'));
   expect(state.regenModal.onClose).toHaveBeenCalled();

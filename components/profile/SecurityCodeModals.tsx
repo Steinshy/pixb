@@ -63,7 +63,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               isLoading={state.regenSubmitting}
               onPress={state.handleRegenerateCodes}
             >
-              {t('regenerateCodes')}
+              {t('regenerate')}
             </Button>
           </ModalFooter>
         </ModalContent>

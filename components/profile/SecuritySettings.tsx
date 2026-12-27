@@ -83,7 +83,7 @@ const SecuritySettings: FC = (): JSX.Element => {
               startContent={<RefreshCw size={14} />}
               onPress={security.openRegenerateModal}
             >
-              {t('regenerateCodes')}
+              {t('newCodes')}
             </Button>
             <Button color="danger" onPress={security.disableModal.onOpen}>
               {tc('disable')}

@@ -314,6 +314,8 @@
     "defaultPasskeyName": "Minha chave de acesso",
     "downloadCodes": "Baixar",
     "codesSavedConfirm": "Guardei estes códigos",
+    "newCodes": "Novos códigos",
+    "regenerate": "Recriar",
     "regenerateCodes": "Criar novos códigos de recuperação",
     "regenerateCodesDesc": "Os códigos de recuperação atuais vão parar de funcionar. Confirme com sua senha ou um código do seu app autenticador.",
     "enterPassword": "Senha",
