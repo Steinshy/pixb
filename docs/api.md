@@ -113,6 +113,7 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `DELETE` | `/collections/:id/share`    | write   | Stop sharing a collection                                                             |
 | `GET`    | `/instance`                 | admin   | Instance settings; settings.publicUrl effective, settings.publicUrlOverride saved     |
 | `PATCH`  | `/instance`                 | admin   | Update instance settings; set or clear the public URL override                        |
+| `POST`   | `/instance/immich`          | admin   | Check an Immich address before saving it; returns {address, version}                  |
 | `GET`    | `/api_keys`                 | session | List your unexpired keys, 10 per page; the secret is never shown                      |
 | `POST`   | `/api_keys`                 | session | Create a key; the secret is returned once as encoded_token (HTTP 201)                 |
 | `DELETE` | `/api_keys/:id`             | session | Revoke a key                                                                          |
@@ -491,13 +492,13 @@ Both return the fields below, wrapped in `{settings}`.
 | `GET` `/instance`   | admin | Reads the settings.                    |
 | `PATCH` `/instance` | admin | Changes the addresses or upload limit. |
 
-| Field                        | Details | Description                                                                                                                                                                                     |
-| ---------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear.                                                                                                                                      |
-| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only                                                                                                                                             |
-| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                                                                                                                                                             |
-| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                                                                                                                                                     |
-| `settings.immichUrl`         | string  | The Immich server people can import from, or empty. Changing it stops running imports. Without `http://` or `https://`, a home address such as `nas:2283` gets `http://`, any other `https://`. |
+| Field                        | Details | Description                                                                                                                                                                                                                                            |
+| ---------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear.                                                                                                                                                                                             |
+| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only                                                                                                                                                                                                    |
+| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                                                                                                                                                                                                                    |
+| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                                                                                                                                                                                                            |
+| `settings.immichUrl`         | string  | The Immich server people can import from, or empty. Changing it stops running imports. Without `http://` or `https://`, a home address such as `nas:2283` gets `http://`, any other `https://`. A new address is saved only when Immich answers there. |
 
 PATCH request:
 
@@ -510,6 +511,25 @@ PATCH request:
   }
 }
 ```
+
+`POST /instance/immich` · scope: admin
+
+Checks an Immich address without saving it. Send `{"address": "nas:2283"}`:
+
+```json
+{
+  "address": "http://nas:2283",
+  "version": "3.1.0"
+}
+```
+
+This check and `PATCH` answer 422 with one of these `code` values when the address can't be used:
+
+| Code                 | Meaning                                   |
+| -------------------- | ----------------------------------------- |
+| `invalidAddress`     | Not a full server address                 |
+| `unreachable`        | No Immich answered there within 5 seconds |
+| `unsupportedVersion` | Immich runs a version PixB can't use      |
 
 Which address PixB uses, in order:
 
