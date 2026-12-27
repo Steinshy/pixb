@@ -1425,6 +1425,14 @@ img[data-priority] {
   flex-direction: column;
   gap: 15px;
 }
+.settings-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 15px;
+  font-size: var(--text-small);
+}
 .settings-row {
   display: flex;
   align-items: center;
@@ -1885,11 +1893,17 @@ img[data-priority] {
 }
 .settings-badge {
   background: var(--tint);
+  color: var(--muted);
+}
+/* One size, so the current session and the button to end another one line up. */
+.settings-badge,
+.settings-session-card > .button {
+  min-height: 0;
   border-radius: 6px;
   padding: 5px 8px;
   font-size: var(--text-small);
+  line-height: inherit;
   white-space: nowrap;
-  color: var(--muted);
 }
 .settings-device-details {
   margin-top: 10px;
@@ -2315,6 +2329,15 @@ img[data-priority] {
   }
   .settings-session-card > :is(.settings-badge, button) {
     margin-left: 0;
+  }
+  /* Small to look at, but still 44px tall for a finger. */
+  .settings-session-card > .button {
+    position: relative;
+  }
+  .settings-session-card > .button::after {
+    content: '';
+    position: absolute;
+    inset: -7px 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {

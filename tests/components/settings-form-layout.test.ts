@@ -21,6 +21,13 @@ describe('settings form layout', () => {
     expect(shelf.indexOf('\n.danger-button {')).toBeGreaterThan(shelf.indexOf('\n.icon-button {'));
   });
 
+  it('gives the button that ends a session the size of the current session badge', () => {
+    const size = rule('.settings-badge,\n.settings-session-card > .button');
+    expect(size).toContain('min-height: 0');
+    expect(size).toContain('padding: 5px 8px');
+    expect(css.indexOf(size)).toBeGreaterThan(css.indexOf('\n.settings-panel .button,'));
+  });
+
   it('gives the password tick slot a real width, which Firefox needs to fit each label', () => {
     const mark = rule('.password-rule-mark');
     expect(mark).toMatch(/\n\s*width: 13px/);
