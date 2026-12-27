@@ -1,3 +1,4 @@
+import { hashSync } from 'bcryptjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { POST } from '@/app/api/v1/user/totp/regenerate-codes/route';
@@ -40,15 +41,6 @@ vi.mock('@/lib/server/rateLimit', () => ({
     () => new Response(JSON.stringify({ message: 'Too many requests' }), { status: 429 }),
   ),
   getClientIp: vi.fn(() => '127.0.0.1'),
-}));
-
-vi.mock('bcryptjs', () => ({
-  default: {
-    compare: vi.fn(
-      (input: string, hash: string) => input === 'correctpassword' || hash === 'match',
-    ),
-    hash: vi.fn(() => 'hashed-code'),
-  },
 }));
 
 vi.mock('@/lib/server/totp', async () => {
@@ -102,44 +94,21 @@ describe('regenerate-codes API', () => {
     expect(res.status).toBe(400);
   });
 
-  it('returns 400 when no credentials provided', async () => {
-    authMock.getAuthFromRequest.mockResolvedValue({
-      user: { id: BigInt(1), password_digest: 'hash' },
-      session: {},
-    });
-    prismaMock.totpSecret.findUnique.mockResolvedValue({ enabled: true, secret: 'enc' });
+  it.each([{}, { totp_code: '' }, { totp_code: '654321' }, { password: 'correctpassword' }])(
+    'keeps the old codes without a valid code from the app: %j',
+    async (body) => {
+      authMock.getAuthFromRequest.mockResolvedValue({
+        user: { id: BigInt(1), password_digest: hashSync('correctpassword', 4) },
+        session: {},
+      });
+      prismaMock.totpSecret.findUnique.mockResolvedValue({ enabled: true, secret: 'enc' });
 
-    const res = await POST(makeRequest({}));
-    expect(res.status).toBe(400);
-  });
-
-  it('returns 403 for invalid credentials', async () => {
-    authMock.getAuthFromRequest.mockResolvedValue({
-      user: { id: BigInt(1), password_digest: 'hash' },
-      session: {},
-    });
-    prismaMock.totpSecret.findUnique.mockResolvedValue({ enabled: true, secret: 'enc' });
-
-    const res = await POST(makeRequest({ password: 'wrongpassword' }));
-    expect(res.status).toBe(403);
-  });
-
-  it('regenerates codes with valid password', async () => {
-    authMock.getAuthFromRequest.mockResolvedValue({
-      user: { id: BigInt(1), password_digest: 'hash' },
-      session: {},
-    });
-    prismaMock.totpSecret.findUnique.mockResolvedValue({ enabled: true, secret: 'enc' });
-    prismaMock.recoveryCode.deleteMany.mockResolvedValue({});
-    prismaMock.recoveryCode.create.mockResolvedValue({});
-
-    const res = await POST(makeRequest({ password: 'correctpassword' }));
-    expect(res.status).toBe(200);
-
-    const data = await res.json();
-    expect(data.recovery_codes).toHaveLength(8);
-    expect(prismaMock.$transaction).toHaveBeenCalled();
-  });
+      const res = await POST(makeRequest(body));
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ message: 'Invalid code.' });
+      expect(prismaMock.recoveryCode.deleteMany).not.toHaveBeenCalled();
+    },
+  );
 
   it('regenerates codes with valid TOTP code', async () => {
     authMock.getAuthFromRequest.mockResolvedValue({
@@ -155,6 +124,7 @@ describe('regenerate-codes API', () => {
 
     const data = await res.json();
     expect(data.recovery_codes).toHaveLength(8);
+    expect(prismaMock.$transaction).toHaveBeenCalled();
   });
 
   it('rate limits repeated attempts before checking 2FA', async () => {
@@ -168,7 +138,7 @@ describe('regenerate-codes API', () => {
     expect(prismaMock.totpSecret.findUnique).not.toHaveBeenCalled();
   });
 
-  it('treats a malformed body as missing credentials', async () => {
+  it('treats a malformed body as a missing code', async () => {
     authMock.getAuthFromRequest.mockResolvedValue({
       user: { id: BigInt(1), password_digest: 'hash' },
       session: {},

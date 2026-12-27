@@ -35,7 +35,6 @@ export function useSecuritySettings() {
   const [codesCopied, setCodesCopied] = useState(false);
   const codesCopiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [codesSaved, setCodesSaved] = useState(false);
-  const [regenPassword, setRegenPassword] = useState('');
   const [regenTotpCode, setRegenTotpCode] = useState('');
   const [regenSubmitting, setRegenSubmitting] = useState(false);
   const [regenError, setRegenError] = useState('');
@@ -173,16 +172,12 @@ export function useSecuritySettings() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
-          password: regenPassword || undefined,
-          totp_code: regenTotpCode || undefined,
-        }),
+        body: JSON.stringify({ totp_code: regenTotpCode }),
       });
       if (res.ok) {
         const data = await res.json();
         setRecoveryCodes(data.recovery_codes);
         setCodesSaved(false);
-        setRegenPassword('');
         setRegenTotpCode('');
         regenModal.onClose();
         recoveryModal.onOpen();
@@ -192,8 +187,8 @@ export function useSecuritySettings() {
         setRegenError(
           data?.message === '2FA is not enabled.'
             ? t('totpNotEnabled')
-            : data?.message === 'Password or TOTP code is required.'
-              ? t('regenerateCredentialsRequired')
+            : data?.message === 'Invalid code.'
+              ? t('invalidCode')
               : getApiErrorMessage(
                   { message: data?.message, status: res.status },
                   tc,
@@ -205,7 +200,7 @@ export function useSecuritySettings() {
       setRegenError(t('failedRegenerateCodes'));
     }
     setRegenSubmitting(false);
-  }, [recoveryModal, regenModal, regenPassword, regenTotpCode, t, tc]);
+  }, [recoveryModal, regenModal, regenTotpCode, t, tc]);
 
   const handleAddPasskey = useCallback(async () => {
     setPasskeySubmitting(true);
@@ -316,7 +311,6 @@ export function useSecuritySettings() {
   }, [recoveryCodes, t]);
 
   const openRegenerateModal = useCallback(() => {
-    setRegenPassword('');
     setRegenTotpCode('');
     setRegenError('');
     regenModal.onOpen();
@@ -356,7 +350,6 @@ export function useSecuritySettings() {
     recoveryModal,
     regenError,
     regenModal,
-    regenPassword,
     regenSubmitting,
     regenTotpCode,
     secretCopied,
@@ -367,7 +360,6 @@ export function useSecuritySettings() {
     setPasskeyPassword,
     setPasskeyPasswordError,
     setRegenError,
-    setRegenPassword,
     setRegenTotpCode,
     setTotpCode,
     setTotpError,

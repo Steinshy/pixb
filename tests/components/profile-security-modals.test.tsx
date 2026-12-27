@@ -119,8 +119,7 @@ function stateFixture() {
     codesSaved: false,
     codesCopied: false,
     secretCopied: false,
-    regenPassword: '',
-    regenTotpCode: '',
+    regenTotpCode: '123456',
     passkeyName: 'Laptop',
     passkeyPassword: 'Current123!',
     passkeyPasswordError: '',
@@ -133,7 +132,6 @@ function stateFixture() {
     passkeySubmitting: false,
     setTotpCode: vi.fn(),
     setTotpError: vi.fn(),
-    setRegenPassword: vi.fn(),
     setRegenTotpCode: vi.fn(),
     setRegenError: vi.fn(),
     setDisableCode: vi.fn(),
@@ -214,12 +212,12 @@ it('shows setup and recovery data, forwards edits and actions, and clears displa
   expect(state.copyRecoveryCodes).toHaveBeenCalled();
   expect(state.downloadRecoveryCodes).toHaveBeenCalled();
   expect(state.setCodesSaved).toHaveBeenCalledWith(true);
-  fireEvent.change(regen.getByLabelText('enterPassword'), { target: { value: 'password' } });
+  // The password alone must not renew them.
+  expect(regen.queryByLabelText(/password/i)).toBeNull();
   fireEvent.change(regen.getByRole('textbox'), { target: { value: '111111' } });
-  expect(state.setRegenPassword).toHaveBeenCalledWith('password');
   expect(state.setRegenTotpCode).toHaveBeenCalledWith('111111');
-  expect(state.setRegenError).toHaveBeenCalledTimes(2);
-  fireEvent.click(regen.getByRole('button', { name: 'regenerateCodes' }));
+  expect(state.setRegenError).toHaveBeenCalledWith('');
+  fireEvent.click(regen.getByRole('button', { name: 'create' }));
   expect(state.handleRegenerateCodes).toHaveBeenCalled();
   fireEvent.click(regen.getByText('cancel'));
   expect(state.regenModal.onClose).toHaveBeenCalled();
@@ -244,6 +242,7 @@ it('validates incomplete fields and does not clear absent errors', () => {
     ...stateFixture(),
     totpCode: '123',
     disableCode: '',
+    regenTotpCode: '123',
     passkeyName: '  ',
     totpError: '',
     disableError: '',
@@ -254,13 +253,11 @@ it('validates incomplete fields and does not clear absent errors', () => {
   render(<SecuritySettingsModals state={state as unknown as SecuritySettingsState} />);
   expect(modal('setupTotp').getByText('verifyAndEnable')).toBeDisabled();
   expect(modal('disableTotp').getByText('disable')).toBeDisabled();
+  expect(modal('regenerateCodes').getByRole('button', { name: 'create' })).toBeDisabled();
   expect(modal('addPasskeyTitle').getByText('add')).toBeDisabled();
   expect(modal('recoveryCodes').getByText('copied')).toBeInTheDocument();
   for (const title of ['setupTotp', 'disableTotp', 'regenerateCodes'])
     fireEvent.change(modal(title).getByRole('textbox'), { target: { value: 'changed' } });
-  fireEvent.change(modal('regenerateCodes').getByLabelText('enterPassword'), {
-    target: { value: 'password' },
-  });
   expect(state.setTotpError).not.toHaveBeenCalled();
   expect(state.setDisableError).not.toHaveBeenCalled();
   expect(state.setRegenError).not.toHaveBeenCalled();
