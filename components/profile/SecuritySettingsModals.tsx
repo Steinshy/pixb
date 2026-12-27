@@ -139,7 +139,7 @@ export function SecuritySettingsModals({
           </ModalFooter>
         </ModalContent>
       </Modal>
-      <SecurityCodeModals state={state} />
+      <SecurityCodeModals state={state} disabledReturnFocusRef={setupReturnFocusRef} />
     </>
   );
 }

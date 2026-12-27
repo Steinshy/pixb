@@ -1,6 +1,6 @@
 'use client';
 
-import type React from 'react';
+import type { ChangeEvent, RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 
 import {
@@ -15,7 +15,14 @@ import EnhancedInput from '@/components/ui/EnhancedInput';
 import { PasswordField } from '@/components/ui/PasswordField';
 import type { SecuritySettingsState } from '@/components/profile/useSecuritySettings';
 
-export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) {
+export function SecurityCodeModals({
+  state,
+  disabledReturnFocusRef,
+}: {
+  state: SecuritySettingsState;
+  /** The button that takes the place of "Disable" once two-factor authentication is off. */
+  disabledReturnFocusRef?: RefObject<HTMLElement | null>;
+}) {
   const t = useTranslations('security');
   const tc = useTranslations('common');
   const ts = useTranslations('shelf');
@@ -38,7 +45,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               autoComplete="current-password"
               disabled={state.regenSubmitting}
               value={state.regenPassword}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
                 state.setRegenPassword(event.target.value);
                 if (state.regenError) state.setRegenError('');
               }}
@@ -48,7 +55,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               size="md"
               placeholder={t('enterSixDigitCode')}
               value={state.regenTotpCode}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
                 state.setRegenTotpCode(event.target.value);
                 if (state.regenError) state.setRegenError('');
               }}
@@ -75,7 +82,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
         onOpenChange={state.disableModal.onOpenChange}
         size="sm"
       >
-        <ModalContent>
+        <ModalContent returnFocusTo={disabledReturnFocusRef}>
           <ModalHeader>{t('disableTotp')}</ModalHeader>
           <ModalBody>
             <p className="text-sm text-foreground/70 mb-2">{t('enterCodeToConfirm')}</p>
@@ -83,7 +90,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               size="md"
               placeholder={t('enterSixDigitCode')}
               value={state.disableCode}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
                 state.setDisableCode(event.target.value);
                 if (state.disableError) state.setDisableError('');
               }}
@@ -120,7 +127,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               size="md"
               placeholder={t('passkeyNamePlaceholder')}
               value={state.passkeyName}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
+              onChange={(event: ChangeEvent<HTMLInputElement>) =>
                 state.setPasskeyName(event.target.value)
               }
               autoFocus
