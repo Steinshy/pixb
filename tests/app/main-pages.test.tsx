@@ -7,6 +7,7 @@ vi.mock('@/lib/server/libraryInitialData', () => ({
 vi.mock('@/lib/server/pageMetadata', () => ({ getPageMetadata: data.metadata }));
 vi.mock('@/components/shelf/Library', () => ({ Library: () => null }));
 vi.mock('@/components/shelf/Collections', () => ({ Collections: () => null }));
+vi.mock('@/components/shelf/RecentlyDeleted', () => ({ RecentlyDeleted: () => null }));
 vi.mock('@/components/shelf/ShelfSettings', () => ({ ShelfSettings: () => null }));
 vi.mock('@/components/shelf/AuthShell', () => ({ AuthShell: () => null }));
 vi.mock('@/components/shelf/Welcome', () => ({ Welcome: () => null }));
@@ -60,4 +61,10 @@ it('loads collections and renders Settings and Welcome with their metadata', asy
   expect(collections.generateMetadata()).toEqual({ title: 'collectionsTitle' });
   expect(settings.generateMetadata()).toEqual({ title: 'settingsTitle' });
   expect(welcome.generateMetadata()).toEqual({ title: 'welcomeTitle' });
+});
+it('shows the recently deleted files with their title', async () => {
+  const deleted = await import('@/app/(main)/collections/deleted/page');
+  const { RecentlyDeleted } = await import('@/components/shelf/RecentlyDeleted');
+  expect(deleted.default().type).toBe(RecentlyDeleted);
+  expect(deleted.generateMetadata()).toEqual({ title: 'recentlyDeletedTitle' });
 });
