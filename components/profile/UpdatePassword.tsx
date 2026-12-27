@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/primitives';
 import { useTranslations } from 'next-intl';
 
 // Components
+import { AccountUsername } from '@/components/ui/AccountUsername';
 import { PasswordField, PasswordFields } from '@/components/ui/PasswordField';
 
 // Context
@@ -88,6 +89,7 @@ const UpdatePassword: FC = (): JSX.Element => {
     >
       {({ errors, isSubmitting, values, setValues, handleChange }): JSX.Element => (
         <Form className="grid gap-3">
+          <AccountUsername />
           <PasswordField
             id="profile-current-password"
             name="current_password"

@@ -22,6 +22,7 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/contexts/UserContext', async () => {
   const { createContext } = await import('react');
   const attributes = {
+    username: 'sam',
     get role() {
       return state.role;
     },
@@ -72,6 +73,9 @@ it('deletes the account with the current password, then leads to sign-in', async
   show();
   const { dialog, password, confirm } = await open(user);
   expect(password).toHaveFocus();
+  const account = password.closest('form')?.querySelector('input[autocomplete="username"]');
+  expect(account).toHaveValue('sam');
+  expect(account).not.toBeVisible();
   expect(dialog.getByText(/your 28 files, your collections and your share links/)).toBeVisible();
   // Nothing is sent without a password.
   await user.click(confirm);

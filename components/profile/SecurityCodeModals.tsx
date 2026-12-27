@@ -1,6 +1,6 @@
 'use client';
 
-import type React from 'react';
+import { useId, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 
 import {
@@ -12,8 +12,14 @@ import {
   ModalHeader,
 } from '@/components/ui/primitives';
 import EnhancedInput from '@/components/ui/EnhancedInput';
+import { AccountUsername } from '@/components/ui/AccountUsername';
 import { PasswordField } from '@/components/ui/PasswordField';
 import type { SecuritySettingsState } from '@/components/profile/useSecuritySettings';
+
+const submitWith = (action: () => Promise<void>) => (event: FormEvent) => {
+  event.preventDefault();
+  void action();
+};
 
 /** Asks for a code from the authenticator app before going ahead. */
 function CodeModal({
@@ -43,6 +49,7 @@ function CodeModal({
 }) {
   const t = useTranslations('security');
   const tc = useTranslations('common');
+  const formId = useId();
   return (
     <Modal
       mobilePresentation="sheet"
@@ -54,18 +61,20 @@ function CodeModal({
         <ModalHeader>{title}</ModalHeader>
         <ModalBody>
           <p className="text-sm text-foreground/70 mb-2">{hint}</p>
-          <EnhancedInput
-            size="md"
-            placeholder={t('enterSixDigitCode')}
-            value={code}
-            onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-              onCode(event.target.value);
-              if (error) onError('');
-            }}
-            isInvalid={!!error}
-            errorMessage={error}
-            autoFocus
-          />
+          <form id={formId} onSubmit={submitWith(onConfirm)}>
+            <EnhancedInput
+              size="md"
+              placeholder={t('enterSixDigitCode')}
+              value={code}
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                onCode(event.target.value);
+                if (error) onError('');
+              }}
+              isInvalid={!!error}
+              errorMessage={error}
+              autoFocus
+            />
+          </form>
         </ModalBody>
         <ModalFooter>
           <Button onPress={modal.onClose}>{tc('cancel')}</Button>
@@ -73,7 +82,8 @@ function CodeModal({
             color={color}
             isLoading={submitting}
             isDisabled={code.length !== 6}
-            onPress={onConfirm}
+            type="submit"
+            form={formId}
           >
             {action}
           </Button>
@@ -87,6 +97,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
   const t = useTranslations('security');
   const tc = useTranslations('common');
   const ts = useTranslations('shelf');
+  const passkeyFormId = useId();
 
   return (
     <>
@@ -128,29 +139,32 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
           <ModalHeader>{t('addPasskeyTitle')}</ModalHeader>
           <ModalBody>
             <p className="text-sm text-foreground/70 mb-2">{t('passkeyNameDesc')}</p>
-            <EnhancedInput
-              size="md"
-              placeholder={t('passkeyNamePlaceholder')}
-              value={state.passkeyName}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-                state.setPasskeyName(event.target.value)
-              }
-              autoFocus
-            />
-            <div className="mt-2">
-              <PasswordField
-                label={ts('currentPassword')}
-                autoComplete="current-password"
-                required
-                disabled={state.passkeySubmitting}
-                value={state.passkeyPassword}
-                error={state.passkeyPasswordError}
-                onChange={(event) => {
-                  state.setPasskeyPassword(event.target.value);
-                  if (state.passkeyPasswordError) state.setPasskeyPasswordError('');
-                }}
+            <form id={passkeyFormId} onSubmit={submitWith(state.handleAddPasskey)}>
+              <AccountUsername />
+              <EnhancedInput
+                size="md"
+                placeholder={t('passkeyNamePlaceholder')}
+                value={state.passkeyName}
+                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                  state.setPasskeyName(event.target.value)
+                }
+                autoFocus
               />
-            </div>
+              <div className="mt-2">
+                <PasswordField
+                  label={ts('currentPassword')}
+                  autoComplete="current-password"
+                  required
+                  disabled={state.passkeySubmitting}
+                  value={state.passkeyPassword}
+                  error={state.passkeyPasswordError}
+                  onChange={(event) => {
+                    state.setPasskeyPassword(event.target.value);
+                    if (state.passkeyPasswordError) state.setPasskeyPasswordError('');
+                  }}
+                />
+              </div>
+            </form>
           </ModalBody>
           <ModalFooter>
             <Button onPress={state.passkeyModal.onClose}>{tc('cancel')}</Button>
@@ -158,7 +172,8 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               color="primary"
               isLoading={state.passkeySubmitting}
               isDisabled={!state.passkeyName.trim() || !state.passkeyPassword}
-              onPress={state.handleAddPasskey}
+              type="submit"
+              form={passkeyFormId}
             >
               {tc('add')}
             </Button>

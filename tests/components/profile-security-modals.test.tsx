@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SecuritySettingsState } from '@/components/profile/useSecuritySettings';
+import userContext from '@/lib/contexts/UserContext';
+import type { UserContextType } from '@/types';
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/components/ui/primitives', () => ({
   Modal: ({
@@ -31,15 +34,19 @@ vi.mock('@/components/ui/primitives', () => ({
     onPress,
     isDisabled,
     isLoading,
+    color: _color,
+    startContent: _startContent,
+    isIconOnly: _isIconOnly,
     ...props
-  }: {
-    children: React.ReactNode;
-    onPress: () => void;
+  }: Omit<React.ComponentProps<'button'>, 'color'> & {
+    onPress?: () => void;
     isDisabled?: boolean;
     isLoading?: boolean;
-    'aria-label'?: string;
+    color?: string;
+    startContent?: React.ReactNode;
+    isIconOnly?: boolean;
   }) => (
-    <button aria-label={props['aria-label']} disabled={isDisabled || isLoading} onClick={onPress}>
+    <button type="button" {...props} disabled={isDisabled || isLoading} onClick={onPress}>
       {children}
     </button>
   ),
@@ -236,6 +243,43 @@ it('shows setup and recovery data, forwards edits and actions, and clears displa
   expect(state.handleAddPasskey).toHaveBeenCalled();
   fireEvent.click(passkey.getByText('cancel'));
   expect(state.passkeyModal.onClose).toHaveBeenCalled();
+});
+it('keeps each password in a form that names the account and submits it', () => {
+  const state = stateFixture();
+  render(
+    <userContext.Provider
+      value={{ data: { id: 'u1', attributes: { username: 'sam' } } } as unknown as UserContextType}
+    >
+      <SecuritySettingsModals state={state as unknown as SecuritySettingsState} />
+    </userContext.Provider>,
+  );
+  const { form } = modal('addPasskeyTitle').getByLabelText<HTMLInputElement>('currentPassword');
+  const username = form?.querySelector('input[autocomplete="username"]');
+  expect(username).toHaveValue('sam');
+  expect(username).not.toBeVisible();
+  expect(fireEvent.submit(form!)).toBe(false);
+  expect(state.handleAddPasskey).toHaveBeenCalledTimes(1);
+});
+it.each([
+  ['regenerateCodes', 'create', 'regenTotpCode', 'handleRegenerateCodes'],
+  ['disableTotp', 'disable', 'disableCode', 'handleDisableTotp'],
+] as const)('sends the code of %s with Enter', async (title, submit, code, action) => {
+  const state = stateFixture();
+  const show = (value: string) => (
+    <SecuritySettingsModals
+      state={{ ...state, [code]: value } as unknown as SecuritySettingsState}
+    />
+  );
+  const { rerender } = render(show('12345'));
+  const field = modal(title).getByRole<HTMLInputElement>('textbox');
+  const button = modal(title).getByRole<HTMLButtonElement>('button', { name: submit });
+  // The browser ignores Enter while the button of the same form is off.
+  expect(button.form).toBe(field.form);
+  expect(button).toBeDisabled();
+  rerender(show('123456'));
+  expect(button).toBeEnabled();
+  await userEvent.type(field, '{Enter}');
+  expect(state[action]).toHaveBeenCalledTimes(1);
 });
 it('validates incomplete fields and does not clear absent errors', () => {
   const state = {
