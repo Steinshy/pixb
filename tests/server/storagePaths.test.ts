@@ -21,6 +21,14 @@ describe('storage path helpers', () => {
     );
   });
 
+  it('counts a relative storage path from the app folder', async () => {
+    process.env.STORAGE_PATH = 'data/pixb';
+    const { getMediaStorageDir } = await import('@/lib/server/storagePaths');
+    await expect(getMediaStorageDir()).resolves.toBe(
+      path.join(process.cwd(), 'data', 'pixb', 'uploads'),
+    );
+  });
+
   it('honors configured storage path', async () => {
     const configured = path.resolve('test-data', 'pixb');
     process.env.STORAGE_PATH = configured;

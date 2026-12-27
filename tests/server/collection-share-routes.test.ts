@@ -51,6 +51,7 @@ vi.mock('@/lib/server/rateLimit', () => ({
 import { DELETE, PATCH, POST } from '@/app/api/v1/collections/[id]/share/route';
 import { GET as items } from '@/app/(recipient)/c/[uid]/items/route';
 import { POST as unlock } from '@/app/(recipient)/c/[uid]/unlock/route';
+import { logger } from '@/lib/server/logger';
 import { collectionFileRoute } from '@/lib/server/collectionFileRoute';
 
 const context = { params: Promise.resolve({ id: '3' }) };
@@ -194,6 +195,35 @@ describe('public collection routes', () => {
     );
   });
 
+  it.each([
+    ['cover', () => import('@/app/(recipient)/c/[uid]/cover/[id]/route'), 'cover', false],
+    ['dl', () => import('@/app/(recipient)/c/[uid]/dl/[id]/route'), 'original', true],
+    ['preview', () => import('@/app/(recipient)/c/[uid]/preview/[id]/route'), 'preview', false],
+    ['raw', () => import('@/app/(recipient)/c/[uid]/raw/[id]/route'), 'original', false],
+    ['thumb', () => import('@/app/(recipient)/c/[uid]/thumb/[id]/route'), 'thumb', false],
+  ])('answers /%s with its own kind of file', async (_, load, variant, download) => {
+    state.serve.mockResolvedValue(new Response('asset'));
+    const route = await load();
+    const params = Promise.resolve({ uid: 'abcdefghijklmnopqrstuv', id: 'media' });
+    for (const method of ['GET', 'HEAD'] as const) {
+      await route[method](new Request('https://pixb.test', { method }), { params });
+      expect(state.serve).toHaveBeenLastCalledWith(
+        expect.objectContaining({ virtualPath: 'media', variant, download }),
+      );
+    }
+  });
+
+  it('hides why a shared file could not be sent', async () => {
+    const error = new Error('EIO: /private/photo.jpg');
+    state.serve.mockRejectedValue(error);
+    const response = await collectionFileRoute('thumb')(new Request('https://pixb.test'), {
+      params: Promise.resolve({ uid: 'abcdefghijklmnopqrstuv', id: 'media' }),
+    });
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe('');
+    expect(logger.warn).toHaveBeenCalledWith({ error }, 'Shared collection file response failed');
+  });
+
   it('requires download permission before raw non-previewable files can become attachments', async () => {
     state.serve.mockImplementation(async ({ authorize }) => {
       await authorize({
@@ -239,6 +269,19 @@ describe('collection unlock route', () => {
     expect(response.headers.get('set-cookie')).toContain('HttpOnly');
     expect(response.headers.get('set-cookie')).toContain('SameSite=lax');
     expect(response.headers.get('set-cookie')).toContain('Path=/c/abcdefghijklmnopqrstuv');
+  });
+
+  it('treats an unreadable request as a missing password', async () => {
+    state.unlock.mockResolvedValue({ state: 'invalid' });
+    const response = await unlock(
+      new Request('https://pixb.test/c/abcdefghijklmnopqrstuv/unlock', {
+        method: 'POST',
+        body: '{',
+      }),
+      { params: Promise.resolve({ uid: 'abcdefghijklmnopqrstuv' }) },
+    );
+    expect(response.status).toBe(401);
+    expect(state.unlock).toHaveBeenCalledWith('abcdefghijklmnopqrstuv', undefined);
   });
 
   it('does not set a cookie for invalid, expired, or rate-limited attempts', async () => {

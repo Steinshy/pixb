@@ -143,3 +143,16 @@ describe('after 30 days', () => {
     expect(state.findMany).not.toHaveBeenCalled();
   });
 });
+
+it.each([
+  ['deleting several', deleteSeveral],
+  ['restoring', POST],
+  ['deleting now', DELETE],
+])('refuses an unreadable request for %s', async (_, handler) => {
+  const response = await handler(new Request('http://local', { method: 'POST', body: '{' }), {
+    params: Promise.resolve({}),
+  });
+  expect(response.status).toBe(422);
+  expect(state.updateMany).not.toHaveBeenCalled();
+  expect(state.deleteMany).not.toHaveBeenCalled();
+});

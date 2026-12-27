@@ -402,6 +402,13 @@ describe('resumable uploads for the new library', () => {
       ).rejects.toMatchObject({ status_code: 404 });
     },
   );
+  it('does not take a disk failure for a finished upload', async () => {
+    const options = await boot();
+    const failure = Object.assign(new Error('EIO'), { code: 'EIO' });
+    state.getUpload.mockRejectedValue(failure);
+    const store = options.datastore as { getUpload(id: string): Promise<unknown> };
+    await expect(store.getUpload('up1')).rejects.toBe(failure);
+  });
   it('allows the same owner to resume', async () => {
     const options = await boot();
     await expect(
