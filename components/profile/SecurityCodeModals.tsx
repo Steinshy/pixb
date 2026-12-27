@@ -1,6 +1,6 @@
 'use client';
 
-import type React from 'react';
+import { useId, type ChangeEvent, type FormEvent } from 'react';
 import { useTranslations } from 'next-intl';
 
 import {
@@ -12,13 +12,21 @@ import {
   ModalHeader,
 } from '@/components/ui/primitives';
 import EnhancedInput from '@/components/ui/EnhancedInput';
+import { AccountUsername } from '@/components/ui/AccountUsername';
 import { PasswordField } from '@/components/ui/PasswordField';
 import type { SecuritySettingsState } from '@/components/profile/useSecuritySettings';
+
+const submitWith = (action: () => Promise<void>) => (event: FormEvent) => {
+  event.preventDefault();
+  void action();
+};
 
 export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) {
   const t = useTranslations('security');
   const tc = useTranslations('common');
   const ts = useTranslations('shelf');
+  const regenFormId = useId(),
+    passkeyFormId = useId();
 
   return (
     <>
@@ -32,36 +40,40 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
           <ModalHeader>{t('regenerateCodes')}</ModalHeader>
           <ModalBody>
             <p className="text-sm text-foreground/70 mb-2">{t('regenerateCodesDesc')}</p>
-            <PasswordField
-              id="regenerate-password"
-              label={t('enterPassword')}
-              autoComplete="current-password"
-              disabled={state.regenSubmitting}
-              value={state.regenPassword}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                state.setRegenPassword(event.target.value);
-                if (state.regenError) state.setRegenError('');
-              }}
-            />
-            <p className="text-sm text-foreground/70 text-center my-1">{tc('or')}</p>
-            <EnhancedInput
-              size="md"
-              placeholder={t('enterSixDigitCode')}
-              value={state.regenTotpCode}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
-                state.setRegenTotpCode(event.target.value);
-                if (state.regenError) state.setRegenError('');
-              }}
-              isInvalid={!!state.regenError}
-              errorMessage={state.regenError}
-            />
+            <form id={regenFormId} onSubmit={submitWith(state.handleRegenerateCodes)}>
+              <AccountUsername />
+              <PasswordField
+                id="regenerate-password"
+                label={t('enterPassword')}
+                autoComplete="current-password"
+                disabled={state.regenSubmitting}
+                value={state.regenPassword}
+                onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                  state.setRegenPassword(event.target.value);
+                  if (state.regenError) state.setRegenError('');
+                }}
+              />
+              <p className="text-sm text-foreground/70 text-center my-1">{tc('or')}</p>
+              <EnhancedInput
+                size="md"
+                placeholder={t('enterSixDigitCode')}
+                value={state.regenTotpCode}
+                onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                  state.setRegenTotpCode(event.target.value);
+                  if (state.regenError) state.setRegenError('');
+                }}
+                isInvalid={!!state.regenError}
+                errorMessage={state.regenError}
+              />
+            </form>
           </ModalBody>
           <ModalFooter>
             <Button onPress={state.regenModal.onClose}>{tc('cancel')}</Button>
             <Button
               color="primary"
               isLoading={state.regenSubmitting}
-              onPress={state.handleRegenerateCodes}
+              type="submit"
+              form={regenFormId}
             >
               {t('regenerateCodes')}
             </Button>
@@ -83,7 +95,7 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               size="md"
               placeholder={t('enterSixDigitCode')}
               value={state.disableCode}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) => {
+              onChange={(event: ChangeEvent<HTMLInputElement>) => {
                 state.setDisableCode(event.target.value);
                 if (state.disableError) state.setDisableError('');
               }}
@@ -116,29 +128,32 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
           <ModalHeader>{t('addPasskeyTitle')}</ModalHeader>
           <ModalBody>
             <p className="text-sm text-foreground/70 mb-2">{t('passkeyNameDesc')}</p>
-            <EnhancedInput
-              size="md"
-              placeholder={t('passkeyNamePlaceholder')}
-              value={state.passkeyName}
-              onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
-                state.setPasskeyName(event.target.value)
-              }
-              autoFocus
-            />
-            <div className="mt-2">
-              <PasswordField
-                label={ts('currentPassword')}
-                autoComplete="current-password"
-                required
-                disabled={state.passkeySubmitting}
-                value={state.passkeyPassword}
-                error={state.passkeyPasswordError}
-                onChange={(event) => {
-                  state.setPasskeyPassword(event.target.value);
-                  if (state.passkeyPasswordError) state.setPasskeyPasswordError('');
-                }}
+            <form id={passkeyFormId} onSubmit={submitWith(state.handleAddPasskey)}>
+              <AccountUsername />
+              <EnhancedInput
+                size="md"
+                placeholder={t('passkeyNamePlaceholder')}
+                value={state.passkeyName}
+                onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                  state.setPasskeyName(event.target.value)
+                }
+                autoFocus
               />
-            </div>
+              <div className="mt-2">
+                <PasswordField
+                  label={ts('currentPassword')}
+                  autoComplete="current-password"
+                  required
+                  disabled={state.passkeySubmitting}
+                  value={state.passkeyPassword}
+                  error={state.passkeyPasswordError}
+                  onChange={(event) => {
+                    state.setPasskeyPassword(event.target.value);
+                    if (state.passkeyPasswordError) state.setPasskeyPasswordError('');
+                  }}
+                />
+              </div>
+            </form>
           </ModalBody>
           <ModalFooter>
             <Button onPress={state.passkeyModal.onClose}>{tc('cancel')}</Button>
@@ -146,7 +161,8 @@ export function SecurityCodeModals({ state }: { state: SecuritySettingsState }) 
               color="primary"
               isLoading={state.passkeySubmitting}
               isDisabled={!state.passkeyName.trim() || !state.passkeyPassword}
-              onPress={state.handleAddPasskey}
+              type="submit"
+              form={passkeyFormId}
             >
               {tc('add')}
             </Button>

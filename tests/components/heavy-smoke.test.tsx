@@ -62,8 +62,16 @@ vi.mock('@/components/ui/primitives', () => ({
     <input aria-label={label} value={value} onChange={onChange} />
   ),
   Alert: ({ children }: BasicProps) => <div role="alert">{children}</div>,
-  Button: ({ children, onPress, onClick, type = 'button', isDisabled }: BasicProps) => (
+  Button: ({
+    children,
+    onPress,
+    onClick,
+    type = 'button',
+    form,
+    isDisabled,
+  }: BasicProps & { form?: string }) => (
     <button
+      form={form}
       type={type as 'button' | 'submit'}
       disabled={isDisabled}
       onClick={() => {

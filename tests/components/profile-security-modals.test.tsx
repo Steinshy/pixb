@@ -3,6 +3,8 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SecuritySettingsState } from '@/components/profile/useSecuritySettings';
+import userContext from '@/lib/contexts/UserContext';
+import type { UserContextType } from '@/types';
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/components/ui/primitives', () => ({
   Modal: ({
@@ -31,15 +33,19 @@ vi.mock('@/components/ui/primitives', () => ({
     onPress,
     isDisabled,
     isLoading,
+    color: _color,
+    startContent: _startContent,
+    isIconOnly: _isIconOnly,
     ...props
-  }: {
-    children: React.ReactNode;
-    onPress: () => void;
+  }: Omit<React.ComponentProps<'button'>, 'color'> & {
+    onPress?: () => void;
     isDisabled?: boolean;
     isLoading?: boolean;
-    'aria-label'?: string;
+    color?: string;
+    startContent?: React.ReactNode;
+    isIconOnly?: boolean;
   }) => (
-    <button aria-label={props['aria-label']} disabled={isDisabled || isLoading} onClick={onPress}>
+    <button type="button" {...props} disabled={isDisabled || isLoading} onClick={onPress}>
       {children}
     </button>
   ),
@@ -238,6 +244,27 @@ it('shows setup and recovery data, forwards edits and actions, and clears displa
   expect(state.handleAddPasskey).toHaveBeenCalled();
   fireEvent.click(passkey.getByText('cancel'));
   expect(state.passkeyModal.onClose).toHaveBeenCalled();
+});
+it('keeps each password in a form that names the account and submits it', () => {
+  const state = stateFixture();
+  render(
+    <userContext.Provider
+      value={{ data: { id: 'u1', attributes: { username: 'sam' } } } as unknown as UserContextType}
+    >
+      <SecuritySettingsModals state={state as unknown as SecuritySettingsState} />
+    </userContext.Provider>,
+  );
+  for (const [title, label, submit] of [
+    ['regenerateCodes', 'enterPassword', state.handleRegenerateCodes],
+    ['addPasskeyTitle', 'currentPassword', state.handleAddPasskey],
+  ] as const) {
+    const { form } = modal(title).getByLabelText<HTMLInputElement>(label);
+    const username = form?.querySelector('input[autocomplete="username"]');
+    expect(username).toHaveValue('sam');
+    expect(username).not.toBeVisible();
+    expect(fireEvent.submit(form!)).toBe(false);
+    expect(submit).toHaveBeenCalledTimes(1);
+  }
 });
 it('validates incomplete fields and does not clear absent errors', () => {
   const state = {
