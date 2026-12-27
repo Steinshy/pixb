@@ -1,6 +1,6 @@
 import { spawnSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cpSync, mkdirSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { localFfmpegPath } from './media-tools-path.mjs';
 mkdirSync('.local-rebuild', { recursive: true, mode: 0o700 });
@@ -51,8 +51,6 @@ if (process.argv.includes('--exec')) {
 if (process.argv.includes('--prepare')) process.exit(0);
 // The production build on local data. Next leaves these two folders out of its standalone server.
 if (process.argv.includes('--preview')) {
-  // The browser build cache misses edits to the files styles/index.css imports: old styles stay.
-  rmSync('.next/cache/webpack/client-production', { recursive: true, force: true });
   run(process.execPath, ['node_modules/next/dist/bin/next', 'build', '--webpack']);
   for (const folder of ['public', '.next/static'])
     cpSync(folder, `.next/standalone/${folder}`, { recursive: true });
