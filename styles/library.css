@@ -2052,7 +2052,7 @@ img[data-priority] {
   visibility: hidden;
 }
 .settings-immich-mark[data-state='looking'] > .pixb-loader-mark,
-.settings-immich-mark[data-state='online'] > .settings-immich-tick {
+.settings-immich-mark[data-state='found'] > .settings-immich-tick {
   opacity: 1;
   visibility: visible;
 }

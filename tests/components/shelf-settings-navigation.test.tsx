@@ -363,6 +363,9 @@ it('saves the Immich address, shows it as the server kept it, and clears it', as
   const address = await screen.findByRole('textbox', { name: 'Immich address' });
   expect(address).toHaveValue('https://immich.example.com');
   expect(address).toHaveAccessibleDescription(messages.shelf.immichAddressHint);
+  // A saved address that works says so to a screen reader only.
+  expect(await screen.findByText(messages.shelf.immichWorks)).toHaveClass('sr-only');
+  expect(screen.queryByText(messages.shelf.immichFound)).toBeNull();
   const save = screen.getAllByRole('button', { name: 'Save' })[0];
   await user.clear(address);
   // Without http:// too: the server chooses, not the browser.
@@ -427,12 +430,13 @@ it('checks the Immich address while it is typed, and says on the field why it wa
   await screen.findByText(messages.import.immich.error.unsupportedVersion);
   await user.clear(address);
   await user.type(address, 'nas:2283');
-  await screen.findByText('Immich 3.1.0 is online');
+  await screen.findByText(messages.shelf.immichFound);
+  expect(screen.queryByText(messages.shelf.immichWorks)).toBeNull();
   expect(address).toBeValid();
   expect(checked).toEqual(['11111', 'old', 'nas:2283']);
 
   await user.click(save);
-  await screen.findByText(messages.import.immich.error.unreachable);
+  await screen.findByText(messages.shelf.immichNotFound);
   expect(screen.queryByRole('alert')).toBeNull();
   expect(state.notify).not.toHaveBeenCalled();
   expect(save).toBeDisabled();
@@ -445,7 +449,9 @@ it('checks the Immich address while it is typed, and says on the field why it wa
   await user.click(save);
   await waitFor(() => expect(address).toHaveValue('http://nas:2283'));
   expect(state.notify).toHaveBeenCalledOnce();
-  await screen.findByText('Immich 3.1.0 is online');
+  // Saved: nothing is left to do, so the words go and the tick stays.
+  await screen.findByText(messages.shelf.immichWorks);
+  await waitFor(() => expect(screen.queryByText(messages.shelf.immichFound)).toBeNull());
   expect(save).toBeDisabled();
   await user.clear(address);
   expect(save).toBeEnabled();
@@ -487,11 +493,12 @@ it('keeps asking an Immich that is off, which holds back a new address but no ot
     expect(save).toBeDisabled();
     fireEvent.change(address, { target: { value: 'nas' } });
     fireEvent.click(limit);
-    await screen.findByText(unreachable);
+    // Not the saved address any more, so it may be a typing mistake.
+    await screen.findByText(messages.shelf.immichNotFound);
     expect(save).toBeDisabled();
     on = true;
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(screen.getByText('Immich 3.1.0 is online')).toBeVisible();
+    expect(screen.getByText(messages.shelf.immichFound)).toBeVisible();
     expect(save).toBeEnabled();
   } finally {
     vi.useRealTimers();

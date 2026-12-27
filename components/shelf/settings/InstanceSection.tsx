@@ -38,19 +38,19 @@ export function InstanceSection({
     ),
     [hasUploadLimit, setHasUploadLimit] = useState(settings.maxUploadSize > 0),
     [immichUrl, setImmichUrl] = useState(settings.immichUrl ?? '');
-  const immich = useImmichCheck(immichUrl);
   const [saved, setSaved] = useState(settings);
   const next = {
     publicUrl: useCustomAddress ? customAddress.trim() : '',
     maxUploadSize: hasUploadLimit ? Number(uploadLimit) : 0,
     immichUrl: immichUrl.trim(),
   };
+  const newImmich = next.immichUrl !== (saved.immichUrl ?? '');
+  const immich = useImmichCheck(immichUrl, newImmich);
   // A new Immich address has to answer first; an old one that is off holds nothing else back.
-  const canSave =
-    next.immichUrl !== (saved.immichUrl ?? '')
-      ? !next.immichUrl || !!immich.version
-      : next.publicUrl !== (saved.publicUrlOverride ?? '') ||
-        next.maxUploadSize !== saved.maxUploadSize;
+  const canSave = newImmich
+    ? !next.immichUrl || immich.found
+    : next.publicUrl !== (saved.publicUrlOverride ?? '') ||
+      next.maxUploadSize !== saved.maxUploadSize;
   const saveInstance = async () => {
     const answer = await shelfApi<InstanceResponse>('/api/v1/instance', {
       method: 'PATCH',
@@ -170,7 +170,13 @@ export function InstanceSection({
             </MotionPresence>
           </div>
         </fieldset>
-        <ImmichAddress value={immichUrl} onChange={setImmichUrl} check={immich} busy={busy} />
+        <ImmichAddress
+          value={immichUrl}
+          onChange={setImmichUrl}
+          isNew={newImmich}
+          check={immich}
+          busy={busy}
+        />
         <ActionButton
           disabled={busy || !canSave}
           aria-busy={busy || undefined}

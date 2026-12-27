@@ -1,30 +1,29 @@
 import { useTranslations } from 'next-intl';
-import { CircleCheck } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { MotionPresence } from '@/components/ui/MotionPresence';
 import { Input } from '@/components/ui/primitives';
 import type { ImmichCheck } from './useImmichCheck';
 
-/** Where people import from, with the answer of the Immich found there. */
+/** Where people import from, and whether Immich answers there. */
 export function ImmichAddress({
   value,
   onChange,
-  check: { looking, version, problem },
+  isNew,
+  check: { looking, found, problem },
   busy,
 }: {
   value: string;
   onChange: (value: string) => void;
+  /** Typed but not saved yet. A saved address that works needs no words, only the tick. */
+  isNew: boolean;
   check: ImmichCheck;
   busy: boolean;
 }) {
   const t = useTranslations('shelf');
-  const [state, line] = problem
-    ? ['refused', problem]
-    : version
-      ? ['online', t('immichOnline', { version })]
-      : looking
-        ? ['looking', t('immichLooking')]
-        : ['none', ''];
+  const state = problem ? 'refused' : found ? 'found' : looking ? 'looking' : 'none';
+  const news = found ? t('immichFound') : looking ? t('immichLooking') : '';
+  const line = problem ?? (isNew ? news : '');
   return (
     <fieldset className="settings-instance-row" disabled={busy}>
       <legend className="sr-only">{t('immichAddress')}</legend>
@@ -48,11 +47,12 @@ export function ImmichAddress({
           endContent={
             <span className="settings-immich-mark" data-state={state} aria-hidden="true">
               <LoadingMark size={18} />
-              <CircleCheck size={18} className="settings-immich-tick" />
+              <Check size={18} className="settings-immich-tick" />
             </span>
           }
         />
         <div role="status">
+          {found && !isNew && <span className="sr-only">{t('immichWorks')}</span>}
           <MotionPresence present={!!line}>
             <p
               key={state}
