@@ -86,7 +86,7 @@ export function Dialog({
         returnFocus(target, lastInteraction);
       } else {
         panel.current
-          ?.querySelector<HTMLElement>('button:not(:disabled),input:not(:disabled)')
+          ?.querySelector<HTMLElement>('button:not(:disabled),input:not(:disabled):not([hidden])')
           ?.focus();
       }
     }
@@ -98,7 +98,7 @@ export function Dialog({
     document.body.style.overflow = 'hidden';
     if (!panel.current?.hasAttribute('inert')) {
       const initialFocus = panel.current?.querySelector<HTMLElement>(
-        '.dialog-content input:not(:disabled),.dialog-content textarea:not(:disabled),.dialog-content select:not(:disabled),.dialog-content button:not(:disabled),.dialog-content a[href],.dialog-content [tabindex="0"]',
+        '.dialog-content input:not(:disabled):not([hidden]),.dialog-content textarea:not(:disabled),.dialog-content select:not(:disabled),.dialog-content button:not(:disabled),.dialog-content a[href],.dialog-content [tabindex="0"]',
       );
       (initialFocus ?? panel.current?.querySelector<HTMLElement>('button:not(:disabled)'))?.focus();
     }

@@ -163,19 +163,16 @@ describe('security settings requests and feedback', () => {
     expect(result.current.passkeys).toEqual([]);
     expect(result.current.totpEnabled).toBe(false);
   });
-  it('regenerates codes with credentials, clears sensitive inputs and supports missing credentials', async () => {
+  it('regenerates codes with a code from the app, and clears it', async () => {
     const { result } = await mount();
     act(() => {
-      result.current.setRegenPassword('password');
       result.current.setRegenTotpCode('123456');
       result.current.setRegenError('old');
     });
     act(() => result.current.openRegenerateModal());
-    expect(result.current.regenPassword).toBe('');
     expect(result.current.regenTotpCode).toBe('');
     expect(result.current.regenError).toBe('');
     act(() => {
-      result.current.setRegenPassword('password');
       result.current.setRegenTotpCode('123456');
       result.current.setCodesSaved(true);
     });
@@ -184,18 +181,12 @@ describe('security settings requests and feedback', () => {
     expect(mocks.fetch).toHaveBeenLastCalledWith(
       '/api/v1/user/totp/regenerate-codes',
       expect.objectContaining({
-        body: JSON.stringify({ password: 'password', totp_code: '123456' }),
+        body: JSON.stringify({ totp_code: '123456' }),
       }),
     );
     expect(result.current.codesSaved).toBe(false);
-    expect(result.current.regenPassword).toBe('');
+    expect(result.current.regenTotpCode).toBe('');
     expect(result.current.recoveryCodes).toEqual(['replacement']);
-    mocks.fetch.mockResolvedValueOnce(ok({ recovery_codes: [] }));
-    await act(async () => result.current.handleRegenerateCodes());
-    expect(mocks.fetch).toHaveBeenLastCalledWith(
-      '/api/v1/user/totp/regenerate-codes',
-      expect.objectContaining({ body: '{}' }),
-    );
   });
   it.each(['message', 'empty', 'invalid-json', 'network'])(
     'reports regeneration failures: %s',
@@ -207,7 +198,7 @@ describe('security settings requests and feedback', () => {
           ok: false,
           json: async () => {
             if (kind === 'invalid-json') throw Error('invalid');
-            return kind === 'message' ? { message: 'wrong password' } : {};
+            return kind === 'message' ? { message: 'something else' } : {};
           },
         });
       await act(async () => result.current.handleRegenerateCodes());
@@ -438,9 +429,8 @@ describe('security settings requests and feedback', () => {
     expect(mocks.toast).toHaveBeenCalledWith({ title: 'copyFailed', color: 'danger' });
   });
   it.each([
-    ['Invalid credentials.', 403, 'apiErrorInvalidCredentials'],
     ['2FA is not enabled.', 400, 'totpNotEnabled'],
-    ['Password or TOTP code is required.', 400, 'regenerateCredentialsRequired'],
+    ['Invalid code.', 400, 'invalidCode'],
     ['Too many requests.', 429, 'apiErrorTooManyRequests'],
   ])('localizes regeneration response %s', async (message, status, expected) => {
     const { result } = await mount();

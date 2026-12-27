@@ -89,7 +89,8 @@
   .collection-gallery .collection-card,
   .library-empty,
   .form-error,
-  .form-field-error {
+  .form-field-error,
+  .settings-immich-status {
     animation: workspace-enter var(--motion-surface) var(--motion-ease) both;
   }
   .collection-cover-photo {
@@ -122,6 +123,11 @@
   .password-rule-mark:empty::before,
   .password-rule-mark > svg {
     animation: glyph-enter 220ms var(--motion-settle) both;
+  }
+  .settings-immich-mark > svg {
+    transition:
+      opacity var(--motion-fast) var(--motion-ease),
+      visibility var(--motion-fast);
   }
   .password-rules li {
     transition: color 180ms var(--motion-ease);

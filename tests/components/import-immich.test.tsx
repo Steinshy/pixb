@@ -104,13 +104,16 @@ describe('choosing a source', () => {
 describe('connecting', () => {
   it('shows what the key gives access to, then starts and forgets the key', async () => {
     library.quota = { used: 0, total: 5_000_000 };
-    answer = (url) =>
-      url.endsWith('/check')
+    const stop = answer;
+    answer = (url, options) => {
+      if (options.method === 'DELETE') return stop(url, options);
+      return url.endsWith('/check')
         ? Response.json({ version: '4.0.1', albums: 2, bytesUsed: 9_000_000 })
         : Response.json(
             { import: running({ phase: 'counting', waiting: 'turn' }) },
             { status: 201 },
           );
+    };
     await connect();
     expect(await screen.findByText(/^About .* in Immich · you have .* free$/)).toBeVisible();
     expect(lines()).toEqual(['2 albumsbecome collections']);
@@ -145,7 +148,7 @@ describe('connecting', () => {
   });
   it.each([
     [refuse('keyRefused'), 'Immich didn’t accept this key.'],
-    [refuse('unreachable'), 'We can’t reach Immich right now.'],
+    [refuse('unreachable'), 'Can’t reach Immich right now.'],
     [refuse('unsupportedVersion'), /Versions 2 to 4 work/],
     [refuse('importRunning', 409), 'An import is already running.'],
     [
@@ -277,7 +280,7 @@ describe('the result', () => {
   it.each([
     ['keyRefused', 'Immich didn’t accept this key.'],
     ['permissionMissing', /no longer allows everything/],
-    ['unreachable', 'We can’t reach Immich right now.'],
+    ['unreachable', 'Can’t reach Immich right now.'],
     ['unsupportedVersion', /isn’t supported/],
     ['addressChanged', /address changed/],
     ['quotaExceeded', /You need 12(\.0)? GB more/],

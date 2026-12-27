@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 
-import { verifyPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { withAppRouteLogger } from '@/lib/server/logger';
@@ -36,27 +35,10 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   }
 
   const body = await request.json().catch(() => null);
-  const password = body?.password?.toString() || '';
   const totpCode = body?.totp_code?.toString() || '';
-
-  if (!password && !totpCode) {
-    return NextResponse.json({ message: 'Password or TOTP code is required.' }, { status: 400 });
-  }
-
-  // Verify identity via password OR TOTP code
-  let verified = false;
-
-  if (password) {
-    verified = await verifyPassword(password, user.password_digest);
-  }
-
-  if (!verified && totpCode) {
-    const secret = decryptTotpSecret(totpRecord.secret);
-    verified = verifyTotpToken(secret, totpCode);
-  }
-
-  if (!verified) {
-    return NextResponse.json({ message: 'Invalid credentials.' }, { status: 403 });
+  // Never the password: recovery codes get past the second step, so only that step may renew them.
+  if (!verifyTotpToken(decryptTotpSecret(totpRecord.secret), totpCode)) {
+    return NextResponse.json({ message: 'Invalid code.' }, { status: 400 });
   }
 
   // Generate new recovery codes
