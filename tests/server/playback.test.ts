@@ -84,6 +84,7 @@ describe('which videos get a playable copy', () => {
       { streams: [{ ...h264, width: 2160, height: 3840 }, aac] },
     ],
     ['a file without a picture', 'video/mp4', { streams: [aac] }],
+    ['a file FFmpeg finds nothing in', 'video/mp4', {}],
   ])('plays %s as it is', (_case, mime, probe) => {
     expect(planPlayback(mime, probe)).toBeNull();
   });
@@ -165,6 +166,12 @@ describe('which videos get a playable copy', () => {
       'video/webm',
       { streams: [stream('video', 'vp9', { pix_fmt: 'yuv420p' }), aac] },
       { video: 'encode', audio: 'copy', toSdr: null },
+    ],
+    [
+      'a picture whose codec FFmpeg does not know',
+      'video/mp4',
+      { streams: [{ codec_type: 'video' }] },
+      { video: 'encode', audio: 'none', toSdr: null },
     ],
   ])('copies %s', (_case, mime, probe, plan) => {
     expect(planPlayback(mime, probe)).toEqual(plan);
@@ -370,6 +377,27 @@ describe('making the copy', () => {
     expect(await readFile(original, 'utf8')).toBe('original-bytes');
   });
 
+  it('fails when FFmpeg cannot start, or ends without a word', async () => {
+    ffmpeg.run = (child) => child.emit('error', new Error('spawn EACCES'));
+    await expect(createPlaybackCopy(original, 'video/quicktime')).rejects.toThrow('spawn EACCES');
+    ffmpeg.run = (child) => child.emit('close', 137);
+    await expect(createPlaybackCopy(original, 'video/quicktime')).rejects.toThrow(
+      /^ffmpeg exited with code 137$/,
+    );
+    expect(await leftovers()).toEqual([]);
+  });
+
+  it('reports only the end of a copy whose length is unknown', async () => {
+    ffmpeg.probe = JSON.stringify({ streams: [iphoneHevc, aac] });
+    ffmpeg.run = (child, args) => {
+      child.stdout.emit('data', 'out_time_us=5000000\n');
+      void writeTarget(args).then(() => child.emit('close', 0));
+    };
+    const onProgress = vi.fn();
+    await createPlaybackCopy(original, 'video/quicktime', { onProgress });
+    expect(onProgress.mock.calls).toEqual([[100]]);
+  });
+
   it('stops FFmpeg at once when asked to, leaving no partial copy', async () => {
     const controller = new AbortController();
     ffmpeg.run = (_child, args) =>
@@ -389,6 +417,11 @@ describe('making the copy', () => {
     await expect(
       createPlaybackCopy(original, 'video/quicktime', { signal: controller.signal }),
     ).rejects.toThrow();
+    expect(spawnMock).not.toHaveBeenCalled();
+    ffmpeg.probe = JSON.stringify({ streams: [iphoneHevc, stream('audio', 'wavpack')] });
+    await expect(
+      createPlaybackCopy(original, 'video/quicktime', { signal: AbortSignal.abort('shutdown') }),
+    ).rejects.toBe('shutdown');
     expect(spawnMock).not.toHaveBeenCalled();
   });
 
