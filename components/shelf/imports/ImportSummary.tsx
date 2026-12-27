@@ -90,8 +90,8 @@ export function ImportSummary({
           primary
           disabled={!userId}
           onClick={() => {
-            if (!userId) return;
-            importRun.start(userId, items, albums);
+            // The button waits for the person to be known.
+            importRun.start(userId!, items, albums);
             onStarted();
           }}
         >

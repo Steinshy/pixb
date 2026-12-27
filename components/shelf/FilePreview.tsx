@@ -37,7 +37,7 @@ function FilePreviewContent({
     ['image', 'video', 'audio'].includes(file.kind) || Boolean(file.links.preview),
   );
   // A video plays its playable copy (the preview) once made; until then the viewer says so.
-  const videoSource = file.kind === 'video' ? (file.links.preview ?? file.links.original) : null;
+  const videoSource = file.links.preview ?? file.links.original;
   const playback = usePlayback(file.kind === 'video' ? file.links.preview : null);
   const image = useRef<HTMLImageElement>(null);
   const video = useRef<HTMLVideoElement>(null);
@@ -117,7 +117,7 @@ function FilePreviewContent({
             media={video}
             name={file.name}
             poster={file.links.poster || undefined}
-            src={videoSource ?? undefined}
+            src={videoSource}
             onLoadedMetadata={(event) =>
               onReady?.({
                 width: event.currentTarget.videoWidth,

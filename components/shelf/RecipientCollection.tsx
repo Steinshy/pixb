@@ -37,7 +37,7 @@ export function RecipientCollection({ collection }: { collection: PublicCollecti
   const loadingMoreRef = useRef(false);
   const [loadError, setLoadError] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
-  const file = selected === null ? null : files[selected] || null;
+  const file = selected === null ? null : files[selected];
 
   useEffect(() => {
     if (selected === null) return;
@@ -49,7 +49,7 @@ export function RecipientCollection({ collection }: { collection: PublicCollecti
       }
       if (event.key === 'ArrowRight' && (selected < files.length - 1 || hasMore)) {
         event.preventDefault();
-        void move(1);
+        void move(selected, 1);
       }
     };
     window.addEventListener('keydown', navigate);
@@ -82,14 +82,13 @@ export function RecipientCollection({ collection }: { collection: PublicCollecti
     }
   }
 
-  async function move(direction: -1 | 1) {
-    if (selected === null) return;
-    if (direction === 1 && selected === files.length - 1 && hasMore) {
+  async function move(from: number, direction: -1 | 1) {
+    if (direction === 1 && from === files.length - 1 && hasMore) {
       const loaded = await loadMore();
-      if (loaded && loaded.length > files.length) setSelected(selected + 1);
+      if (loaded && loaded.length > files.length) setSelected(from + 1);
       return;
     }
-    setSelected(Math.max(0, Math.min(files.length - 1, selected + direction)));
+    setSelected(Math.max(0, Math.min(files.length - 1, from + direction)));
   }
 
   return (
@@ -171,7 +170,7 @@ export function RecipientCollection({ collection }: { collection: PublicCollecti
             canNavigateNext={selected < files.length - 1 || hasMore}
             loadingNext={loadingMore}
             onClose={() => setSelected(null)}
-            onNavigate={(direction) => void move(direction)}
+            onNavigate={(direction) => void move(selected, direction)}
           />
         ) : (
           <DesktopMediaViewer
@@ -182,7 +181,7 @@ export function RecipientCollection({ collection }: { collection: PublicCollecti
             canNavigateNext={selected < files.length - 1 || hasMore}
             loadingNext={loadingMore}
             onClose={() => setSelected(null)}
-            onNavigate={(direction) => void move(direction)}
+            onNavigate={(direction) => void move(selected, direction)}
             actions={
               file.links.download && (
                 <a className="button primary-button" href={file.links.download}>

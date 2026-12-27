@@ -136,8 +136,7 @@ async function withoutCopies(found: ImportItem[]): Promise<ImportItem[]> {
       continue;
     }
     const byContent = new Map<string, ImportItem>();
-    for (const item of byName.values())
-      join(byContent, (await fileHash(await item.open())) ?? item.key, item);
+    for (const item of byName.values()) join(byContent, (await fileHash(await item.open()))!, item);
     kept.push(...byContent.values());
   }
   return kept;
