@@ -1,6 +1,17 @@
 import crypto from 'crypto';
 import { spawn } from 'child_process';
-import { copyFile, mkdir, open, readdir, rename, rm, stat, unlink, writeFile } from 'fs/promises';
+import {
+  copyFile,
+  mkdir,
+  open,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  unlink,
+  writeFile,
+} from 'fs/promises';
 import path from 'path';
 import { fileTypeFromBuffer } from 'file-type';
 
@@ -269,7 +280,7 @@ export async function deleteMediaFiles(filePath?: string | null): Promise<void> 
     try {
       const entries = await readdir(dir);
       if (entries.length === 0) {
-        await rm(dir, { force: true });
+        await rmdir(dir);
         return true;
       }
     } catch {
@@ -684,6 +695,17 @@ async function moveFile(sourcePath: string, destinationPath: string): Promise<vo
   }
 }
 
+/** Deleting someone's last file removes their empty folder, maybe just before this move. */
+async function moveIntoFolder(sourcePath: string, destinationPath: string): Promise<void> {
+  try {
+    await moveFile(sourcePath, destinationPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    await mkdir(path.dirname(destinationPath), { recursive: true });
+    await moveFile(sourcePath, destinationPath);
+  }
+}
+
 export async function storeMediaFileFromPath(
   sourcePath: string,
   filename: string,
@@ -699,7 +721,7 @@ export async function storeMediaFileFromPath(
   let stats, resolvedMimeType: string;
   try {
     resolvedMimeType = await validateMagicBytes(sourcePath, declaredMimeType);
-    await moveFile(sourcePath, storagePath);
+    await moveIntoFolder(sourcePath, storagePath);
     stats = await stat(storagePath);
   } catch (error) {
     await Promise.resolve(rm(storagePath, { force: true })).catch(() => undefined);

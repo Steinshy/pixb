@@ -191,7 +191,8 @@ async function worker(lane: Lane, signal: AbortSignal): Promise<void> {
     } finally {
       if (lane.slots) releasePreviewSlot();
     }
-    if (job === null) await idle(state.waiters, POLL_MS);
+    // A stop that came while looking for work has already woken everyone: don't wait for a poll.
+    if (job === null && !state.stopping) await idle(state.waiters, POLL_MS);
   }
 }
 

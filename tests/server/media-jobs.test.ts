@@ -296,6 +296,20 @@ describe('persistent media jobs', () => {
     expect(log.warn).not.toHaveBeenCalled();
   });
 
+  it('stops at once when the stop comes while its workers look for work', async () => {
+    let answer: (row: null) => void = () => {};
+    const nothing = new Promise<null>((resolve) => (answer = resolve));
+    const { findFirst } = db.client.mediaJob;
+    for (let i = 0; i < 4; i++) findFirst.mockImplementationOnce(() => nothing);
+    jobs.startMediaJobs();
+    await until(() => findFirst.mock.calls.length === 4);
+    const stopped = jobs.stopMediaJobs().then(() => 'stopped');
+    answer(null);
+    // Well under the 5 s between two polls.
+    const late = new Promise((resolve) => setTimeout(resolve, 1000, 'still waiting'));
+    expect(await Promise.race([stopped, late])).toBe('stopped');
+  });
+
   it('resumes a job whose worker died, once its lease has lapsed', async () => {
     const lapsed = job(1n, {
       attempts: 1,

@@ -11,6 +11,7 @@ const fsMock = vi.hoisted(() => ({
   unlink: vi.fn(),
   stat: vi.fn(),
   rm: vi.fn(),
+  rmdir: vi.fn(),
   readdir: vi.fn(),
   open: vi.fn().mockResolvedValue({
     read: vi.fn().mockResolvedValue({ bytesRead: 0, buffer: Buffer.alloc(4100) }),
@@ -382,6 +383,18 @@ describe('media storage helpers', () => {
     );
   });
 
+  it('makes the folder again when it was removed just before the move', async () => {
+    const { storeMediaFileFromPath } = await import('@/lib/server/medias/storage');
+    fsMock.rename.mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'ENOENT' }));
+
+    const result = await storeMediaFileFromPath('/tmp/source.txt', 'source.txt', 'text/plain', 3n);
+
+    expect(fsMock.mkdir).toHaveBeenCalledTimes(2);
+    expect(fsMock.mkdir).toHaveBeenLastCalledWith(path.dirname(result.path), { recursive: true });
+    expect(fsMock.rename).toHaveBeenLastCalledWith('/tmp/source.txt', result.path);
+    expect(fsMock.rename).toHaveBeenCalledTimes(2);
+  });
+
   it('moves file from path with EXDEV fallback', async () => {
     const { storeMediaFileFromPath } = await import('@/lib/server/medias/storage');
     fsMock.rename.mockRejectedValueOnce({ code: 'EXDEV' });
@@ -498,6 +511,9 @@ describe('media storage helpers', () => {
     expect(fsMock.rm).toHaveBeenCalledWith(coverPath, { force: true });
     const previewPath = path.join('storage', 'test-uploads', '4', 'media', 'previews', 'file.webp');
     expect(fsMock.rm).toHaveBeenCalledWith(previewPath, { force: true });
+    const mediaDir = path.dirname(filePath);
+    expect(fsMock.rmdir).toHaveBeenCalledWith(path.join(mediaDir, 'thumbnails'));
+    expect(fsMock.rmdir).toHaveBeenCalledWith(mediaDir);
   });
 
   describe('HDR video posters', () => {
