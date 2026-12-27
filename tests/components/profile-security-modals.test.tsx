@@ -356,3 +356,16 @@ it('forwards dismissal for the other security dialogs', () => {
   expect(state.disableModal.onOpenChange).toHaveBeenCalledWith(false);
   expect(state.passkeyModal.onOpenChange).toHaveBeenCalledWith(false);
 });
+it('forgets a wrong password for a passkey as soon as it is typed again', () => {
+  const state = { ...stateFixture(), passkeyPasswordError: 'Wrong password' };
+  render(
+    <userContext.Provider value={{ user: null } as unknown as UserContextType}>
+      <SecuritySettingsModals state={state as unknown as SecuritySettingsState} />
+    </userContext.Provider>,
+  );
+  const passkey = within(
+    screen.getByRole('heading', { name: 'addPasskeyTitle' }).closest('section')!,
+  );
+  fireEvent.change(passkey.getByLabelText('currentPassword'), { target: { value: 'Other123!' } });
+  expect(state.setPasskeyPasswordError).toHaveBeenCalledWith('');
+});

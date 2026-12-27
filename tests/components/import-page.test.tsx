@@ -84,6 +84,7 @@ describe('choosing the files of an export', () => {
     const own = { files: [second], types: ['Files', 'application/x-pixb-internal-drag'] };
     fireEvent.drop(document.body, { dataTransfer: own });
     fireEvent.drop(document.body, { dataTransfer: { files: [], types: ['text/plain'] } });
+    fireEvent.drop(document.body);
     await flush();
     expect(added).not.toHaveBeenCalled();
 

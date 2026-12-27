@@ -172,3 +172,15 @@ it('keeps loaded rows when a later page fails and resumes from the same page', a
   await waitFor(() => expect(within(list).getAllByRole('listitem')).toHaveLength(45));
   expect(state.api).toHaveBeenLastCalledWith('/api/v1/collections?order=newest&page=2');
 });
+
+it('shows what kind of file a collection without a picture holds', async () => {
+  const music = collection('1', 'Songs');
+  music.previews = [{ id: 'm', kind: 'audio', thumbnail: null }];
+  serve([music, collection('2', 'Empty')]);
+  const { container } = show();
+  await screen.findByText('Songs');
+  const icons = [...container.querySelectorAll('.membership-collection-thumbnail svg')];
+  expect(icons).toHaveLength(2);
+  expect(icons[0].getAttribute('class')).not.toBe(icons[1].getAttribute('class'));
+  expect(container.querySelector('.membership-collection-thumbnail img')).toBeNull();
+});

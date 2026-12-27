@@ -182,6 +182,21 @@ it('shows a long comparison, warns before leaving and lets other files through',
   await screen.findByRole('dialog');
 });
 
+it('uploads the files when comparing them fails midway', async () => {
+  holdHashes = Promise.reject(new TypeError('offline'));
+  select({ 'a.jpg': 'boat' });
+  await waitFor(() => expect(names()).toEqual(['a.jpg']));
+  expect(screen.queryByRole('dialog')).toBeNull();
+});
+
+it('takes closing the question as skipping the files', async () => {
+  select({ 'a.jpg': 'boat' });
+  await screen.findByRole('dialog');
+  fireEvent.click(button('Close'));
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(names()).toEqual([]);
+});
+
 it('asks one question after the other for separate selections', async () => {
   select({ 'a.jpg': 'boat' });
   await screen.findByRole('dialog');
@@ -191,6 +206,26 @@ it('asks one question after the other for separate selections', async () => {
   fireEvent.click(button('Skip it'));
   expect(await screen.findByText('old lake.jpg')).toBeInTheDocument();
   expect(screen.queryByText('old boat.jpg')).toBeNull();
+});
+
+it('compares nothing once the page closed', async () => {
+  const read = vi.spyOn(Blob.prototype, 'slice');
+  let answer = (_response: Response) => {};
+  const fetched = vi.mocked(fetch);
+  const usual = fetched.getMockImplementation()!;
+  fetched.mockImplementation((url, options) =>
+    url === '/api/v1/medias/duplicates'
+      ? new Promise<Response>((resolve) => (answer = resolve))
+      : usual(url, options),
+  );
+  select({ 'a.jpg': 'boat' });
+  await pause();
+  cleanup();
+  answer(reply({ matches: [{ id: 'old boat.jpg' }] }));
+  await pause();
+  expect(read).not.toHaveBeenCalled();
+  expect(names()).toEqual([]);
+  read.mockRestore();
 });
 
 it('forgets a comparison that ends after the page closed', async () => {

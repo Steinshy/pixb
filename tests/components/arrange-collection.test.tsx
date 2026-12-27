@@ -362,3 +362,45 @@ it('saves a dropped tile, keeps the selection, and changes nothing when that fai
   expect(uploads.notify).toHaveBeenCalledTimes(1);
   Reflect.deleteProperty(document, 'elementFromPoint');
 });
+
+it('keeps the files waiting for their place while other keys are used or a menu closes', async () => {
+  render(tree());
+  await select(2);
+  startMove();
+  const place = () => screen.queryByRole('button', { name: 'Place before Photo 1.jpg' });
+  await waitFor(() => expect(place()).toBeInTheDocument());
+  fireEvent.keyDown(document.body, { key: 'a' });
+  const used = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  used.preventDefault();
+  fireEvent(document.body, used);
+  expect(place()).toBeInTheDocument();
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  await waitFor(() => expect(place()).not.toBeInTheDocument());
+  expect(moves()).toEqual([]);
+});
+
+it('loads the list again when a moved file left it meanwhile', async () => {
+  const view = render(tree());
+  await select(2);
+  startMove();
+  let finish = (_response: Response) => {};
+  const place = await screen.findByRole('button', { name: 'Place before Photo 1.jpg' });
+  request.mockImplementationOnce(() => new Promise<Response>((resolve) => (finish = resolve)));
+  fireEvent.click(place);
+  // Deleted on another device, and the list is refreshed before the move is answered.
+  server.ids = [1, 3, 4, 5];
+  uploads.revision = 1;
+  view.rerender(tree());
+  await waitFor(() => expect(shown()).toEqual([1, 3, 4, 5]));
+  finish(Response.json({}));
+  await waitFor(() => expect(uploads.refresh).toHaveBeenCalled());
+  expect(shown()).toEqual([1, 3, 4, 5]);
+});
+
+it('loads more for the slideshow of a collection', async () => {
+  server = { ids: [1, 2], arranged: false, hasMore: true };
+  render(tree());
+  await screen.findByRole('button', { name: 'Open Photo 1.jpg' });
+  fireEvent.click(screen.getByRole('button', { name: 'Slideshow' }));
+  await waitFor(() => expect(listed().some((query) => query.get('page') === '2')).toBe(true));
+});

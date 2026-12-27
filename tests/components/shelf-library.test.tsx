@@ -1146,6 +1146,88 @@ describe('library recovery and editing', () => {
     expect(trigger).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+  it('opens and closes the sharing settings of a collection', async () => {
+    const user = userEvent.setup();
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation(async (url, options = {}) =>
+      url === '/api/v1/collections/3'
+        ? { collection: { ...collection, shared: true, shareUrl: '/c/collection-id' } }
+        : base(url, options),
+    );
+    render(tree({ collectionId: '3' }));
+    await user.click(await screen.findByRole('button', { name: 'Collection sharing' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sharing settings' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+  it('opens and closes the sharing settings of a file', async () => {
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation(async (url, options = {}) =>
+      url.startsWith('/api/v1/medias?')
+        ? { files: [{ ...file, shared: true }], page: 1, hasMore: false, total: 1 }
+        : base(url, options),
+    );
+    render(tree());
+    fireEvent.click(await screen.findByRole('button', { name: `Open ${file.name}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sharing settings' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).not.toHaveAccessibleName(file.name);
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]);
+    expect(await screen.findByRole('dialog', { name: file.name })).toBeInTheDocument();
+  });
+  it('keeps the collection opened while the edit of another one was saved', async () => {
+    const base = state.api.getMockImplementation()!;
+    let save = () => {};
+    state.api.mockImplementation(async (url, options = {}) => {
+      if (url === '/api/v1/collections/3' && options.method === 'PATCH')
+        await new Promise<void>((resolve) => (save = resolve));
+      if (url === '/api/v1/collections/4')
+        return { collection: { ...collection, id: '4', name: 'Garden' } };
+      return base(url, options);
+    });
+    const { rerender } = render(tree({ collectionId: '3' }));
+    await screen.findByRole('heading', { name: 'Quiet things' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit collection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit collection' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Late name' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    rerender(tree({ collectionId: '4' }));
+    await screen.findByRole('heading', { name: 'Garden', hidden: true });
+    await act(async () => save());
+    expect(screen.getByRole('heading', { name: 'Garden', hidden: true })).toBeInTheDocument();
+    expect(screen.queryByText('Late name')).not.toBeInTheDocument();
+  });
+  it('sets a cover from the phone viewer, once', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation(async (url, options = {}) =>
+      options.method === 'PATCH'
+        ? { collection: { ...collection, coverMediaId: '1' } }
+        : base(url, options),
+    );
+    render(tree({ collectionId: '3' }));
+    fireEvent.click(await screen.findByRole('button', { name: `Open ${file.name}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Set as cover' }));
+    await waitFor(() => expect(state.notify).toHaveBeenCalledWith(messages.shelf.coverSet));
+    expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3', {
+      method: 'PATCH',
+      body: JSON.stringify({ coverMediaId: '1' }),
+    });
+  });
   it('edits a collection title and description and reports invalid titles before retrying', async () => {
     const base = state.api.getMockImplementation()!;
     let rejected = false;
@@ -1180,6 +1262,24 @@ describe('library recovery and editing', () => {
     });
     expect(screen.getByRole('heading', { name: 'New collection' })).toBeVisible();
     expect(screen.getByText('A quiet note')).toHaveClass('collection-description');
+  });
+  it.each([
+    ['invalidInput', /500 characters/],
+    ['requestFailed', messages.shelf.requestFailed],
+  ])('explains a %s answer to an edited collection', async (code, text) => {
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation((url, options) =>
+      options?.method === 'PATCH'
+        ? Promise.reject(new ShelfApiError(code, 422))
+        : base(url, options),
+    );
+    render(tree({ collectionId: '3' }));
+    await screen.findByRole('heading', { name: 'Quiet things' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit collection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit collection' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(dialog).toBeInTheDocument();
   });
   it('deletes a collection only after confirmation and navigates back', async () => {
     render(tree({ collectionId: '3' }));
@@ -1580,6 +1680,18 @@ describe('collection creation and recovery', () => {
     expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+  it('marks the shared collections of the list', async () => {
+    state.api.mockResolvedValue(
+      collectionPage([
+        { ...collection, shared: true },
+        { ...collection, id: '4', name: 'Garden' },
+      ]),
+    );
+    render(collectionsTree());
+    const card = await screen.findByRole('link', { name: /Quiet things/ });
+    expect(card).toHaveTextContent('Shared');
+    expect(screen.getByRole('link', { name: /Garden/ })).not.toHaveTextContent('Shared');
   });
   it('keeps a failed collection load distinct from an empty list and retries it', async () => {
     state.api.mockRejectedValueOnce(new Error('offline'));

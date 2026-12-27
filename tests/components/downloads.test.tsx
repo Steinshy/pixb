@@ -192,6 +192,15 @@ describe('downloading a shared collection', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('starts one download, however often it is pressed', async () => {
+    show(<RecipientDownloadAll uid="abc" />);
+    const button = screen.getByRole('button', { name: 'Download all' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(started).toEqual(['/c/abc/download']));
+    expect(request).toHaveBeenCalledOnce();
+  });
+
   it('explains a closed link in the visitor’s language, then recovers', async () => {
     request.mockResolvedValueOnce(new Response(null, { status: 404 }));
     show(<RecipientDownloadAll uid="abc" />, 'fr');

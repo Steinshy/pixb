@@ -199,6 +199,15 @@ it('pauses while the progress is dragged and resumes only if it was playing', ()
   expect(media.currentTime).toBe(100);
 });
 
+it('starts from the beginning while the progress has no width yet', () => {
+  const { media } = show();
+  media.currentTime = 40;
+  const line = progress().firstElementChild as HTMLElement;
+  vi.spyOn(line, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 0 } as DOMRect);
+  fireEvent.pointerDown(progress(), { clientX: 50, button: 0, pointerId: 1 });
+  expect(media.currentTime).toBe(0);
+});
+
 it('names the spot under the pointer, and the current one for the keyboard', () => {
   const { media } = show();
   const label = () => progress().querySelector('.media-slider-label');
