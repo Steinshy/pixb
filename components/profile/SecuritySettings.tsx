@@ -56,31 +56,14 @@ const SecuritySettings: FC = (): JSX.Element => {
             <Shield size={18} />
             <h3 className="font-semibold">{t('twoFactorAuth')}</h3>
           </div>
-          {!security.totpStatusError && (
-            <div className="settings-feature-actions">
-              {security.totpEnabled && (
-                <Button
-                  ref={regenerateCodesButton}
-                  startContent={<RefreshCw size={14} />}
-                  onPress={security.openRegenerateModal}
-                >
-                  {t('regenerateCodes')}
-                </Button>
-              )}
-              {security.totpEnabled ? (
-                <Button color="danger" onPress={security.disableModal.onOpen}>
-                  {tc('disable')}
-                </Button>
-              ) : (
-                <Button
-                  ref={enableTotpButton}
-                  onPress={security.handleEnableTotp}
-                  isLoading={security.totpSubmitting}
-                >
-                  {tc('enable')}
-                </Button>
-              )}
-            </div>
+          {!security.totpStatusError && !security.totpEnabled && (
+            <Button
+              ref={enableTotpButton}
+              onPress={security.handleEnableTotp}
+              isLoading={security.totpSubmitting}
+            >
+              {tc('enable')}
+            </Button>
           )}
         </div>
         {security.totpStatusError ? (
@@ -92,6 +75,20 @@ const SecuritySettings: FC = (): JSX.Element => {
           <p className="settings-feature-description">
             {security.totpEnabled ? t('totpEnabled') : t('totpDisabled')}
           </p>
+        )}
+        {!security.totpStatusError && security.totpEnabled && (
+          <div className="settings-feature-actions">
+            <Button
+              ref={regenerateCodesButton}
+              startContent={<RefreshCw size={14} />}
+              onPress={security.openRegenerateModal}
+            >
+              {t('regenerateCodes')}
+            </Button>
+            <Button color="danger" onPress={security.disableModal.onOpen}>
+              {tc('disable')}
+            </Button>
+          </div>
         )}
       </section>
 

@@ -1584,6 +1584,8 @@ img[data-priority] {
 }
 .settings-feature-actions {
   flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: 12px;
 }
 .settings-inline-empty {
   margin: 18px 0 0;
@@ -2281,12 +2283,8 @@ img[data-priority] {
   }
 }
 @media (max-width: 700px) {
-  .settings-feature-heading {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
   .settings-feature-actions {
-    gap: 8px;
+    gap: 4px;
   }
   .settings-feature-description {
     margin-top: 10px;
