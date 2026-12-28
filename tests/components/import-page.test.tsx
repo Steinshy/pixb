@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeZip } from '../import/zips';
-import { added, library, reset, server } from './import-fakes';
+import { added, hold, library, reset, server, uploader } from './import-fakes';
 import {
   ALBUM,
   button,
@@ -43,7 +43,7 @@ const flush = () => act(() => new Promise((resolve) => setTimeout(resolve, 20)))
 describe('choosing the files of an export', () => {
   it('adds more files, counts the same one once and removes them all', async () => {
     await show();
-    expect(await heading('Google Photos')).not.toHaveFocus();
+    expect(await heading('Google')).not.toHaveFocus();
     expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull();
     const first = await zipOf(1);
     const second = await makeZip(year(2), { name: 'takeout-002.zip' });
@@ -162,15 +162,15 @@ describe('choosing the files of an export', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Continue' })).toBeNull());
   });
 
-  it('says when there are no photos in the files', async () => {
+  it('says when there is nothing to add in the files', async () => {
     await show();
-    pick(await makeZip({ 'Takeout/Drive/holiday.jpg': 'sea' }));
+    pick(await makeZip({ 'Takeout/Contacts/All/Ana.jpg': 'face' }));
     press('Continue');
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'We found nothing from Google Photos',
+      'We found nothing from Google Photos or Drive',
     );
     expect(chosen('1 file')).toBeVisible();
-    expect(screen.getByRole('heading', { name: 'Google Photos' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Google' })).toBeVisible();
     press('Remove all');
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -194,14 +194,14 @@ describe('what was found', () => {
 
   it('counts one of each in the singular', async () => {
     await show();
-    const drive = { 'Takeout/Drive/sea.jpg': 'sea' };
-    await check(await makeZip({ ...year(1, trash(['a'])), ...album(['Rome']), ...drive }));
+    const contact = { 'Takeout/Contacts/All/Ana.jpg': 'face' };
+    await check(await makeZip({ ...year(1, trash(['a'])), ...album(['Rome']), ...contact }));
     expect(lines()).toEqual([
       expect.stringMatching(/^2 photos and videos\d+B$/),
       '1 albumbecomes a collection',
       '1 without details from Googlekeeps the date in the file',
       '1 in Google’s trashleft out',
-      '1 outside Google Photosleft out',
+      '1 outside Google Photos and Driveleft out',
     ]);
   });
 
@@ -275,7 +275,7 @@ describe('what was found', () => {
     await check(await zipOf(1));
     await focused(await heading('Ready to import'));
     press('Cancel');
-    await focused(await heading('Google Photos'));
+    await focused(await heading('Google'));
     expect(chosen('1 file')).toBeVisible();
   });
 
@@ -283,5 +283,151 @@ describe('what was found', () => {
     await show({ signedIn: false });
     await check(await zipOf(1));
     expect(button('Start import')).toBeDisabled();
+  });
+});
+
+describe('files from Google Drive', () => {
+  const MEDIA = 'Photos and videos in Drive';
+  const OTHER = 'Other files in Drive';
+  const drive = {
+    'Takeout/Drive/scan.jpg': 'a scan',
+    'Takeout/Drive/Taxes/2024.pdf': 'a document',
+    'Takeout/Drive/notes.json': '{}',
+  };
+  const both = () => makeZip({ ...year(1), ...drive });
+  const toggle = (name: string) => screen.getByRole('switch', { name });
+  const on = () =>
+    screen
+      .queryAllByRole('switch')
+      .filter((control) => control.getAttribute('aria-checked') === 'true')
+      .map((control) => control.getAttribute('aria-label'));
+  /** Names in the order they were sent, and what the import page says once it is through. */
+  const sending = () => {
+    const names: string[] = [];
+    uploader.answer = async (item) => {
+      names.push(item.name);
+      return item.key;
+    };
+    return names;
+  };
+
+  beforeEach(() => localStorage.clear());
+
+  it('is left out beside Google Photos until someone switches it on', async () => {
+    const names = sending();
+    await show();
+    await check(await both());
+    expect(lines().slice(1)).toEqual([`${MEDIA}1 file · 6B`, `${OTHER}2 files · 12B`]);
+    expect(on()).toEqual([]);
+    press('Start import');
+    await heading('All done');
+    expect(names).toEqual(['photo-0.jpg']);
+    expect(library.calls.some((url) => url.startsWith('/api/v1/collections'))).toBe(false);
+  });
+
+  it('comes after the photos and joins its collection', async () => {
+    const names = sending();
+    await show();
+    await check(await both());
+    fireEvent.click(toggle(OTHER));
+    fireEvent.click(toggle(MEDIA));
+    expect(on()).toEqual([MEDIA, OTHER]);
+    press('Start import');
+    await heading('All done');
+    expect(names).toEqual(['photo-0.jpg', 'scan.jpg', '2024.pdf', 'notes.json']);
+    expect(library.calls).toContain('/api/v1/collections?q=Google+Drive&order=oldest&page=1');
+    expect(library.calls).toContain('/api/v1/collections/c1/members');
+  });
+
+  it('is on when there is nothing else, and needs one of the two', async () => {
+    await show();
+    await check(await makeZip(drive));
+    expect(on()).toEqual([MEDIA, OTHER]);
+    fireEvent.click(toggle(MEDIA));
+    expect(button('Start import')).toBeEnabled();
+    fireEvent.click(toggle(OTHER));
+    expect(button('Start import')).toBeDisabled();
+  });
+
+  it('has nothing to choose with files of one kind only', async () => {
+    // Left by another export, stopped halfway: it can't turn off what has no switch.
+    localStorage.setItem('pixb-import-drive-1', JSON.stringify({ media: true, other: false }));
+    const names = sending();
+    await show();
+    await check(await makeZip({ 'Takeout/Drive/2024.pdf': 'a document' }));
+    expect(screen.queryByRole('switch')).toBeNull();
+    press('Start import');
+    await heading('All done');
+    expect(names).toEqual(['2024.pdf']);
+  });
+
+  it('counts in the room it needs only when it is on', async () => {
+    library.quota = { used: 80, total: 100 };
+    await show();
+    await check(await both());
+    fireEvent.click(toggle(OTHER));
+    expect(await screen.findByText(/^You need 28B, and 20B are free\./)).toBeVisible();
+    fireEvent.click(toggle(OTHER));
+    await waitFor(() => expect(screen.queryByText(/^You need/)).toBeNull());
+  });
+
+  it('keeps the choice of an import that was stopped, and forgets it once done', async () => {
+    uploader.answer = hold;
+    await show();
+    await check(await both());
+    fireEvent.click(toggle(OTHER));
+    press('Start import');
+    await heading('Importing from Google');
+    press('Stop');
+    await heading('Import stopped');
+    press('Import more');
+
+    sending();
+    await check(await both());
+    expect(on()).toEqual([OTHER]);
+    press('Start import');
+    await heading('All done');
+    press('Import more');
+    await check(await both());
+    expect(on()).toEqual([]);
+  });
+
+  it('does not take the choice of Drive alone to an export with photos', async () => {
+    uploader.answer = hold;
+    await show();
+    await check(await makeZip(drive));
+    press('Start import');
+    await heading('Importing from Google');
+    press('Stop');
+    await heading('Import stopped');
+    press('Import more');
+    await check(await both());
+    expect(on()).toEqual([]);
+  });
+
+  it('forgets a choice that is turned off again', async () => {
+    localStorage.setItem('pixb-import-drive-1', JSON.stringify({ media: true, other: false }));
+    uploader.answer = hold;
+    await show();
+    await check(await both());
+    fireEvent.click(toggle(MEDIA));
+    press('Start import');
+    await heading('Importing from Google');
+    expect(localStorage.getItem('pixb-import-drive-1')).toBeNull();
+  });
+
+  it('starts from the usual choice when this browser keeps nothing', async () => {
+    const blocked = () => {
+      throw new DOMException('Blocked', 'SecurityError');
+    };
+    vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked, removeItem: blocked });
+    const names = sending();
+    await show();
+    await check(await both());
+    expect(on()).toEqual([]);
+    fireEvent.click(toggle(MEDIA));
+    press('Start import');
+    await heading('All done');
+    expect(names).toEqual(['photo-0.jpg', 'scan.jpg']);
   });
 });

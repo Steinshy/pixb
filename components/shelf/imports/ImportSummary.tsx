@@ -5,9 +5,11 @@ import type { ImportItem } from '@/lib/import/types';
 import UserContext from '@/lib/contexts/UserContext';
 import { MotionPresence } from '@/components/ui/MotionPresence';
 import { ActionButton } from '@/components/ui/ShelfButtons';
+import { Switch } from '@/components/ui/Switch';
 import { useShelfUploads } from '../ShelfUploads';
 import { findMatches } from '../uploads/useDuplicates';
 import { ImportLines } from './ImportLines';
+import { useDriveChoice } from './useDriveChoice';
 import { useFreeSpace } from './useFreeSpace';
 import { useImportText } from './useImportText';
 
@@ -34,8 +36,9 @@ export function ImportSummary({
   const { t, size } = useImportText();
   const { importRun } = useShelfUploads();
   const userId = useContext(UserContext).data?.id;
-  const [needed, setNeeded] = useState(0);
-  const { items, albums, withoutDetails, trashed, outside, missing } = plan;
+  const [needed, setNeeded] = useState<{ items: ImportItem[]; bytes: number } | null>(null);
+  const { items: photos, albums, withoutDetails, trashed, drive, outside, missing } = plan;
+  const { fixed, choice, items, choose, remember } = useDriveChoice(plan, userId);
   const bytes = bytesOf(items);
   const free = useFreeSpace();
   const tight = free !== null && bytes > free;
@@ -44,21 +47,38 @@ export function ImportSummary({
     let live = true;
     // Without an answer the import itself says so once there is no room left.
     bytesToAdd(items).then(
-      (result) => live && setNeeded(result),
+      (result) => live && setNeeded({ items, bytes: result }),
       () => {},
     );
     return () => {
       live = false;
     };
   }, [items, tight]);
+  // An answer about another choice says nothing about this one.
+  const lacking = tight && needed?.items === items && needed.bytes > free;
+  const driveLine = (key: 'driveMedia' | 'driveOther', kind: keyof typeof drive) => ({
+    key,
+    count: drive[kind].length,
+    hint: t('chosen', { count: drive[kind].length, size: size(bytesOf(drive[kind])) }),
+    control: !fixed && (
+      <Switch
+        aria-label={t(key)}
+        isSelected={choice[kind]}
+        onValueChange={(selected) => choose({ [kind]: selected })}
+      />
+    ),
+  });
   return (
     <>
       <ImportLines
         lines={[
           {
             key: 'photos',
-            count: items.length,
-            hint: free === null ? size(bytes) : t('room', { size: size(bytes), free: size(free) }),
+            count: photos.length,
+            hint:
+              free === null
+                ? size(bytesOf(photos))
+                : t('room', { size: size(bytesOf(photos)), free: size(free) }),
           },
           {
             key: 'albums',
@@ -72,6 +92,8 @@ export function ImportSummary({
           },
           { key: 'trashed', count: trashed, hint: t('leftOut') },
           { key: 'outside', count: outside, hint: t('leftOut') },
+          driveLine('driveMedia', 'media'),
+          driveLine('driveOther', 'other'),
         ]}
       />
       {missing > MISSING_WORTH_A_WARNING && (
@@ -79,19 +101,19 @@ export function ImportSummary({
           {t('missing')}
         </p>
       )}
-      <MotionPresence present={tight && needed > free}>
+      <MotionPresence present={lacking}>
         <p className="import-warning" role="status">
-          {t('noRoom', { size: size(needed), free: size(free ?? 0) })}
+          {t('noRoom', { size: size(needed?.bytes ?? 0), free: size(free ?? 0) })}
         </p>
       </MotionPresence>
       <div className="dialog-actions">
         <ActionButton onClick={onCancel}>{t('cancel')}</ActionButton>
         <ActionButton
           primary
-          disabled={!userId}
+          disabled={!userId || !items.length}
           onClick={() => {
             // The button waits for the person to be known.
-            importRun.start(userId!, items, albums);
+            importRun.start(userId!, items, albums, remember(userId!));
             onStarted();
           }}
         >

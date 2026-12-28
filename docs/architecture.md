@@ -78,7 +78,9 @@ real copies. The question lives in `components/shelf/uploads/`.
 An import from Google Photos runs in the browser. `lib/import/takeout/` reads the ZIP files and matches
 each photo with its details, and `components/shelf/imports/` sends the files through TUS a few at a time,
 skips the ones already in the library and fills the collections. The server only receives a date and a
-favorite with each upload. The tab has to stay open; adding the same ZIP files again carries on.
+favorite with each upload. The tab has to stay open; adding the same ZIP files again carries on. Files from
+Google Drive in the same export (`lib/import/takeout/drive.ts`) are only added when the person switches
+them on, after the photos, and go into one collection.
 
 An import from Immich runs on the server (`lib/server/imports/`), one at a time, from the `imports` table,
 so the browser can be closed and a restart carries on at the same page. Each file remembers the one it

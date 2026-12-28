@@ -67,9 +67,9 @@ describe('choosing a source', () => {
   it('goes to either one and back', async () => {
     await show();
     expect(await heading('Where are your photos?')).toBeVisible();
-    button('Choose Google Photos').focus();
-    press('Choose Google Photos');
-    await focused(await heading('Google Photos'));
+    button('Choose Google').focus();
+    press('Choose Google');
+    await focused(await heading('Google'));
     press('Back');
     press('Choose Immich');
     expect(await heading('Immich')).toBeVisible();
@@ -96,7 +96,7 @@ describe('choosing a source', () => {
   it('offers Immich to people only once it is set up, and leads an administrator there', async () => {
     library.immich.immichUrl = '';
     const { unmount } = await show();
-    expect(await heading('Google Photos')).toBeVisible();
+    expect(await heading('Google')).toBeVisible();
     expect(screen.queryByText('Immich')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     unmount();
@@ -109,7 +109,7 @@ describe('choosing a source', () => {
     library.down = true;
     await show();
     expect(screen.getByRole('alert')).toBeVisible();
-    expect(screen.queryByRole('heading', { name: 'Google Photos' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Google' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Drop your ZIP files here/ })).toBeNull();
     library.down = false;
     press('Try again');

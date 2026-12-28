@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SidecarNames } from '@/lib/import/takeout/names';
+import { chosenItems } from '@/lib/import/takeout/drive';
 import { readTakeout } from '@/lib/import/takeout/read';
 import { makeZip } from './zips';
 
@@ -126,6 +127,7 @@ describe('reading a Takeout export', () => {
     expect(rest).toEqual({
       albums: [{ name: 'Rome, été', description: 'Nos vacances', count: 1 }],
       withoutDetails: 0,
+      drive: { media: [], other: [] },
       outside: 0,
       trashed: 0,
       missing: 0,
@@ -359,7 +361,7 @@ describe('reading a Takeout export', () => {
   });
 
   it('finds nothing in a ZIP without Google Photos', async () => {
-    const plan = await readTakeout([await makeZip({ 'Takeout/Drive/a.jpg': 'a' })]);
+    const plan = await readTakeout([await makeZip({ 'Takeout/Contacts/All/a.jpg': 'a' })]);
     expect(plan).toMatchObject({ items: [], albums: [], outside: 1 });
     expect(await readTakeout([])).toMatchObject({ items: [], outside: 0 });
   });
@@ -369,16 +371,106 @@ describe('reading a Takeout export', () => {
       await makeZip({
         [`${YEAR}/a.jpg`]: 'in both',
         [`${YEAR}/a.jpg.json`]: details('a.jpg'),
-        'Takeout/Drive/a (1).jpg': 'in both',
-        'Takeout/Drive/Trip/b.HEIC': 'only in Drive',
-        'Takeout/Drive/Trip/copy of b.HEIC': 'only in Drive',
-        'Takeout/Drive/clip.mp4': 'film',
-        'Takeout/Drive/report.pdf': 'document',
-        'Takeout/Drive/no extension': 'something',
+        'Takeout/Chat/a (1).jpg': 'in both',
+        'Takeout/Chat/Trip/b.HEIC': 'only in Chat',
+        'Takeout/Chat/Trip/copy of b.HEIC': 'only in Chat',
+        'Takeout/Chat/clip.mp4': 'film',
+        'Takeout/Chat/report.pdf': 'document',
+        'Takeout/Chat/no extension': 'something',
       }),
     ]);
     expect(plan).toMatchObject({ outside: 2, trashed: 0, withoutDetails: 0 });
     expect(plan.items.map((item) => item.name)).toEqual(['a.jpg']);
+  });
+
+  describe('Google Drive', () => {
+    const names = (items: { name: string }[]) => items.map(({ name }) => name);
+    const ALL = { media: true, other: true };
+
+    it('sorts its files in two kinds, over several ZIPs, without the copies', async () => {
+      const { drive, items, outside } = await readTakeout([
+        await makeZip({
+          'Takeout/Drive/b.HEIC': 'picture',
+          'Takeout/Drive/Trip/copy of b.HEIC': 'picture',
+          'Takeout/Drive/clip.mp4': 'film',
+          'Takeout/Drive/no extension': 'something',
+          'Takeout/Drive/.DS_Store': 'x',
+        }),
+        await makeZip({ 'Takeout/Drive/Work/2024/report.pdf': 'document' }),
+      ]);
+      expect(names(drive.media)).toEqual(['b.HEIC', 'clip.mp4']);
+      expect(names(drive.other)).toEqual(['no extension', 'report.pdf']);
+      expect([items, outside]).toEqual([[], 0]);
+    });
+
+    it('takes a .json file and an old export kept there as files, never as details', async () => {
+      const kept = 'Takeout/Drive/Backup/Takeout/Google Photos/Photos from 2019';
+      const plan = await readTakeout([
+        await makeZip({
+          [`${YEAR}/a.jpg`]: 'a',
+          [`${YEAR}/a.jpg.json`]: details('a.jpg'),
+          'Takeout/Drive/settings.json': { title: 'Mine', access: 'private' },
+          [`${kept}/old.jpg`]: 'old',
+          [`${kept}/old.jpg.json`]: details('old.jpg', { trashed: true }),
+          [`${kept}/lost.jpg.json`]: details('lost.jpg'),
+        }),
+      ]);
+      expect(plan).toMatchObject({ albums: [], trashed: 0, missing: 0, outside: 0 });
+      expect(names(plan.items)).toEqual(['a.jpg']);
+      expect(names(plan.drive.media)).toEqual(['old.jpg']);
+      expect(names(plan.drive.other)).toEqual(['settings.json', 'old.jpg.json', 'lost.jpg.json']);
+    });
+
+    it('is not an album of the same name', async () => {
+      const { albums, drive } = await readTakeout([
+        await makeZip({
+          [`${YEAR}/a.jpg.json`]: details('a.jpg'),
+          'Takeout/Google Photos/Drive/a.jpg': 'a',
+          'Takeout/Google Photos/Drive/metadata.json': album('Drive'),
+        }),
+      ]);
+      expect(names(albums)).toEqual(['Drive']);
+      expect(drive).toEqual({ media: [], other: [] });
+    });
+
+    it('adds a file that is in Google Photos too once, with both its collections', async () => {
+      const plan = await readTakeout([
+        await makeZip({
+          'Takeout/Drive/copy.jpg': 'in both',
+          'Takeout/Drive/scan.jpg': 'only in Drive',
+          'Takeout/Drive/report.pdf': 'document',
+          [`${ROME}/a.jpg`]: 'in both',
+          [`${ROME}/a.jpg.json`]: details('a.jpg', { favorited: true }),
+          [`${ROME}/metadata.json`]: album('Rome'),
+        }),
+      ]);
+      expect(names(plan.drive.media)).toEqual(['scan.jpg']);
+      const chosen = (choice: typeof ALL) =>
+        chosenItems(plan, choice).map(({ name, albums }) => [name, albums]);
+      expect(chosen({ media: false, other: false })).toEqual([['a.jpg', ['Rome']]]);
+      expect(chosen({ media: false, other: true })).toEqual([
+        ['a.jpg', ['Rome']],
+        ['report.pdf', ['Google Drive']],
+      ]);
+      expect(chosen(ALL)).toEqual([
+        ['a.jpg', ['Rome', 'Google Drive']],
+        ['scan.jpg', ['Google Drive']],
+        ['report.pdf', ['Google Drive']],
+      ]);
+      expect(chosenItems(plan, ALL)[0]).toMatchObject({
+        favorite: true,
+        captured: expect.any(String),
+      });
+    });
+
+    it('reads 10,000 files quickly', async () => {
+      const files = Array.from({ length: 10_000 }, (_, i) => [
+        `Takeout/Drive/${i % 50}/${i}.txt`,
+        `${i}`,
+      ]);
+      const { drive } = await readTakeout([await makeZip(Object.fromEntries(files))]);
+      expect(drive.other).toHaveLength(10_000);
+    }, 60_000);
   });
 
   it('reads 10,000 photos quickly, and reports its progress', async () => {

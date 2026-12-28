@@ -12,6 +12,8 @@ export type ImportItem = {
   favorite: boolean;
   /** Names of the albums it belongs to. */
   albums: string[];
+  /** In Google Drive too: the same contents were in both. */
+  inDrive?: boolean;
 };
 
 export type ImportAlbum = { name: string; description?: string; count: number };
