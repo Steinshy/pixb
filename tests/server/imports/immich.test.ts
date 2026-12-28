@@ -92,6 +92,8 @@ describe('connecting to Immich', () => {
   it('treats an answer that is no JSON, far too long or never comes as unreachable', async () => {
     server.intercept = (_url, response) => response.end('<html>');
     await expect(connect()).rejects.toMatchObject({ code: 'unreachable' });
+    server.intercept = (_url, response) => response.writeHead(204).end();
+    await expect(connect()).rejects.toMatchObject({ code: 'unreachable' });
     server.intercept = (_url, response) => response.end(' '.repeat(21 * 1024 * 1024));
     await expect(connect()).rejects.toMatchObject({ code: 'unreachable' });
     await expect(connectImmich('http://127.0.0.1:1', 'my-key')).rejects.toMatchObject({

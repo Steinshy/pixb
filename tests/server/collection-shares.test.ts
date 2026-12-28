@@ -95,6 +95,36 @@ describe('collection share lifecycle', () => {
     expect(db.collectionShare.create).not.toHaveBeenCalled();
   });
 
+  it('never gives two collections the same link', async () => {
+    db.collectionShare.findUnique.mockResolvedValueOnce({ id: 9n });
+    await createCollectionShare(10n, 3n);
+    const [taken, free] = db.collectionShare.findUnique.mock.calls.map(
+      ([query]) => query.where.uid,
+    );
+    expect(free).not.toBe(taken);
+    expect(db.collectionShare.create.mock.lastCall![0].data.uid).toBe(free);
+
+    db.collectionShare.create.mockClear();
+    db.collectionShare.findUnique.mockResolvedValue({ id: 9n });
+    await expect(createCollectionShare(10n, 3n)).rejects.toThrow('Could not generate');
+    expect(db.collectionShare.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses another person's collection, and settings for a link that is not there", async () => {
+    await expect(updateCollectionShare(10n, 3n, { allowDownload: true })).rejects.toMatchObject({
+      code: 'collectionNotShared',
+      status: 404,
+    });
+    db.collection.findFirst.mockResolvedValue(null);
+    const missing = { code: 'collectionNotFound', status: 404 };
+    await expect(createCollectionShare(20n, 3n)).rejects.toMatchObject(missing);
+    await expect(updateCollectionShare(20n, 3n, { allowDownload: true })).rejects.toMatchObject(
+      missing,
+    );
+    expect(db.collectionShare.create).not.toHaveBeenCalled();
+    expect(db.collectionShare.update).not.toHaveBeenCalled();
+  });
+
   it('updates only explicit boolean download permission', async () => {
     db.collection.findFirst.mockResolvedValue({ id: 3n, user_id: 10n, share });
     expect((await updateCollectionShare(10n, 3n, { allowDownload: false })).allow_download).toBe(
@@ -348,6 +378,43 @@ describe('public collection capability', () => {
       include: { media: true },
     });
     expect(db.collectionMedia.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('previews the first picture instead of a chosen cover that was deleted', async () => {
+    available(1n);
+    db.collectionMedia.findUnique.mockResolvedValue({
+      media: { ...media, deleted_at: new Date() },
+    });
+    db.collectionMedia.findFirst.mockResolvedValueOnce({ media: { ...media, id: 5n } });
+    expect(await getPublicCollection(uid)).toMatchObject({ cover: null, preview: { id: '5' } });
+  });
+
+  it('gives a file without a picture no thumbnail', async () => {
+    const zip = { ...media, filename: 'all.zip', mime_type: 'application/zip' };
+    db.collectionShare.findUnique.mockResolvedValue({
+      ...share,
+      collection: {
+        name: 'Files',
+        description: null,
+        _count: { medias: 1 },
+        medias: [{ media_id: 1n, media: zip }],
+      },
+    });
+    expect((await getPublicCollection(uid))?.files[0].links.thumbnail).toBeNull();
+  });
+
+  it('makes no unlock cookie without a secret to sign it', () => {
+    vi.stubEnv('JWT_SECRET', '');
+    expect(() => createCollectionUnlockToken(uid, 'digest')).toThrow('JWT_SECRET is required');
+  });
+
+  it('shows nothing when the link is removed or locked while it opens', async () => {
+    db.collectionShare.findUnique.mockResolvedValueOnce(share).mockResolvedValueOnce(null);
+    expect(await getPublicCollectionAccess(uid)).toBeNull();
+    db.collectionShare.findUnique
+      .mockResolvedValueOnce(share)
+      .mockResolvedValueOnce({ ...share, expires_at: new Date(0) });
+    expect(await getPublicCollectionAccess(uid)).toEqual({ state: 'expired' });
   });
 
   it('shows a chosen HEIC cover through its browser preview', async () => {

@@ -67,6 +67,33 @@ describe('rateLimit helpers', () => {
       expect(checkRateLimit(key)).toBe(true);
     });
 
+    it('forgets only the counts whose time is over', () => {
+      vi.useFakeTimers();
+      try {
+        vi.setSystemTime(Date.now() + 120_000);
+        checkRateLimit('short', { maxAttempts: 1, windowMs: 1000 });
+        checkRateLimit('long', { maxAttempts: 1, windowMs: 600_000 });
+        vi.advanceTimersByTime(61_000);
+        expect(checkRateLimit('other')).toBe(true);
+        expect(checkRateLimit('short', { maxAttempts: 1 })).toBe(true);
+        expect(checkRateLimit('long', { maxAttempts: 1 })).toBe(false);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('allows ten times more in development', async () => {
+      vi.stubEnv('NODE_ENV', 'development');
+      vi.resetModules();
+      try {
+        const dev = await import('@/lib/server/rateLimit');
+        const tries = Array.from({ length: 11 }, () => dev.checkRateLimit('k', { maxAttempts: 1 }));
+        expect(tries).toEqual([...Array(10).fill(true), false]);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    });
+
     it('handles custom maxAttempts', () => {
       const key = 'test-key-7';
       expect(checkRateLimit(key, { maxAttempts: 2 })).toBe(true);

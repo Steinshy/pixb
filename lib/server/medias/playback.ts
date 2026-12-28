@@ -188,7 +188,7 @@ async function runTranscode(
     proc.stdout?.on('data', (chunk: Buffer | string) => {
       pending += chunk.toString();
       const lines = pending.split('\n');
-      pending = lines.pop() ?? '';
+      pending = lines.pop()!;
       for (const line of lines) {
         const match = /^out_time_us=(\d+)/.exec(line.trim());
         if (!match) continue;

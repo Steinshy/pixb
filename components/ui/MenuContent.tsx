@@ -5,8 +5,8 @@ import { forwardRef, useCallback, useRef, type ComponentPropsWithoutRef } from '
 import { interactionAt, returnFocus, type Interaction } from '@/lib/utils/focusReturn';
 
 /** The trigger that labels a menu: Radix links them with aria-labelledby. */
-function triggerOf(content: EventTarget | null) {
-  const id = content instanceof HTMLElement ? content.getAttribute('aria-labelledby') : null;
+function triggerOf(content: HTMLElement) {
+  const id = content.getAttribute('aria-labelledby');
   return id ? document.getElementById(id) : null;
 }
 
@@ -56,7 +56,8 @@ export const MenuContent = forwardRef<
         onCloseAutoFocus?.(event);
         if (event.defaultPrevented) return;
         event.preventDefault();
-        if (!leftOutside.current) returnFocus(triggerOf(event.target), interaction.current);
+        if (!leftOutside.current)
+          returnFocus(triggerOf(event.target as HTMLElement), interaction.current);
       }}
     />
   );

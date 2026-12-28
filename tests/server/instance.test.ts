@@ -152,6 +152,21 @@ describe('essential instance settings', () => {
     state.db.user.count.mockResolvedValue(1);
     expect((await getSetupStatus()).required).toBe(false);
   });
+  it('reads no database while the app is being built', async () => {
+    process.env.NEXT_PHASE = 'phase-production-build';
+    expect(await getSetupStatus()).toMatchObject({ required: false, userCount: 0 });
+    expect(state.db.user.count).not.toHaveBeenCalled();
+    expect(state.db.setting.findMany).not.toHaveBeenCalled();
+  });
+  it('never replaces settings it cannot read with the usual ones', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    state.db.setting.findMany.mockRejectedValue(new Error('database down'));
+    try {
+      await expect(getInstanceSettings()).rejects.toThrow('database down');
+    } finally {
+      vi.stubEnv('NODE_ENV', 'test');
+    }
+  });
   it('does not reopen setup after it has completed', async () => {
     state.rows.set('instance.setup_completed', 'true');
     expect((await getSetupStatus()).required).toBe(false);

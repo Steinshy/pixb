@@ -82,3 +82,54 @@ it('lets a caller take over where focus goes', async () => {
   await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
   expect(screen.getByRole('button', { name: 'Elsewhere' })).toHaveFocus();
 });
+
+it('hands its element to the caller', async () => {
+  const received = vi.fn();
+  const object = { current: null as HTMLDivElement | null };
+  const menu = (ref: React.Ref<HTMLDivElement>) => (
+    <DropdownMenu.Root modal={false} open>
+      <DropdownMenu.Trigger>Sort</DropdownMenu.Trigger>
+      <MenuContent ref={ref} />
+    </DropdownMenu.Root>
+  );
+  const { rerender } = render(menu(received));
+  expect(received).toHaveBeenLastCalledWith(await screen.findByRole('menu'));
+  rerender(menu(object));
+  expect(object.current).toBe(screen.getByRole('menu'));
+});
+
+it('stays open, and still returns focus later, when the caller refuses an outside press', async () => {
+  render(
+    <>
+      <DropdownMenu.Root modal={false}>
+        <DropdownMenu.Trigger>Sort</DropdownMenu.Trigger>
+        <MenuContent onInteractOutside={(event) => event.preventDefault()}>
+          <DropdownMenu.Item>Oldest first</DropdownMenu.Item>
+        </MenuContent>
+      </DropdownMenu.Root>
+      <button>Elsewhere</button>
+    </>,
+  );
+  const trigger = await openMenu();
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Elsewhere' }));
+  expect(screen.getByRole('menu')).toBeInTheDocument();
+  fireEvent.keyDown(screen.getByRole('menuitem'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  expect(trigger).toHaveFocus();
+});
+
+it('closes quietly when no trigger names it', async () => {
+  render(
+    <DropdownMenu.Root modal={false}>
+      <DropdownMenu.Trigger>Sort</DropdownMenu.Trigger>
+      <MenuContent aria-label="Order" aria-labelledby={undefined}>
+        <DropdownMenu.Item>Oldest first</DropdownMenu.Item>
+      </MenuContent>
+    </DropdownMenu.Root>,
+  );
+  const trigger = await openMenu();
+  const focus = vi.spyOn(trigger, 'focus');
+  fireEvent.keyDown(screen.getByRole('menuitem'), { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  expect(focus).not.toHaveBeenCalled();
+});

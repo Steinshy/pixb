@@ -142,6 +142,16 @@ describe('checking a key', () => {
     expect((await CHECK(ask(mine))).status).toBe(429);
     expect(server.requests).toHaveLength(10);
   });
+  it('blames nobody when the person leaves before Immich answered', async () => {
+    const leave = (at: string) => {
+      const page = new AbortController();
+      server.intercept = (url) => (url.startsWith(at) ? page.abort() : false);
+      const { url, method } = ask();
+      return new Request(url, { method, body: JSON.stringify(mine), signal: page.signal });
+    };
+    for (const at of ['/api/server/version', '/api/albums'])
+      await expect(CHECK(leave(at))).rejects.toMatchObject({ name: 'AbortError' });
+  });
   it('lets an unexpected failure through', async () => {
     auth.getAuthFromRequest.mockRejectedValue(new Error('database'));
     await expect(CHECK(ask(mine))).rejects.toThrow('database');

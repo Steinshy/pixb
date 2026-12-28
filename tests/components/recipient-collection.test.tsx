@@ -287,3 +287,68 @@ it.each([
     expect(previous()).toBeEnabled();
   },
 );
+
+const desktop = () =>
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(
+      (query: string) =>
+        ({
+          matches: query.includes('prefers-reduced-motion'),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+        }) as unknown as MediaQueryList,
+    ),
+  );
+const evening = {
+  ...first,
+  id: '2',
+  name: 'Evening.jpg',
+  links: { ...first.links, original: '/c/share/raw/two' },
+};
+
+it('moves both ways with the arrow keys, stops at the ends and closes', async () => {
+  desktop();
+  show({ ...collection, files: [first, evening], nextCursor: null, hasMore: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Open Sunrise.jpg' }));
+  const press = (key: string) => fireEvent.keyDown(window, { key });
+  press('ArrowLeft');
+  expect(screen.getByRole('dialog', { name: 'Sunrise.jpg' })).toBeInTheDocument();
+  await act(async () => press('ArrowRight'));
+  await act(async () => press('ArrowRight'));
+  expect(screen.getByRole('dialog', { name: 'Evening.jpg' })).toBeInTheDocument();
+  press('ArrowLeft');
+  expect(screen.getByRole('dialog', { name: 'Sunrise.jpg' })).toBeInTheDocument();
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+});
+
+it('leaves an arrow key alone that something else already used', () => {
+  show({ ...collection, files: [first, evening], hasMore: false });
+  fireEvent.click(screen.getByRole('button', { name: 'Open Sunrise.jpg' }));
+  const event = new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true });
+  event.preventDefault();
+  act(() => void window.dispatchEvent(event));
+  expect(screen.getByRole('dialog', { name: 'Sunrise.jpg' })).toBeInTheDocument();
+});
+
+it('says so when the server refuses more files, without a cursor to ask from', async () => {
+  vi.mocked(fetch).mockResolvedValue(new Response('{}', { status: 401 }));
+  show({ ...collection, nextCursor: null });
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Load more' })));
+  expect(fetch).toHaveBeenCalledWith('/c/share/items');
+  expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+});
+
+it('loads more for its slideshow', async () => {
+  vi.mocked(fetch).mockResolvedValue(
+    Response.json({ files: [evening], count: 2, nextCursor: null, hasMore: false }),
+  );
+  show();
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Slideshow' })));
+  await waitFor(() => expect(fetch).toHaveBeenCalledWith('/c/share/items?cursor=cursor-one'));
+  expect(
+    await screen.findByRole('button', { name: 'Open Evening.jpg', hidden: true }),
+  ).toBeTruthy();
+});

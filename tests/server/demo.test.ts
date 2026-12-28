@@ -29,6 +29,7 @@ import {
   demoLockedResponse,
   findDemoUser,
   isDemoLocked,
+  isDemoVisitor,
   demoBrowseOnly,
   shareLinksOpen,
 } from '@/lib/server/demo';
@@ -267,6 +268,14 @@ describe('share links on a demo', () => {
     expect(await shareLinksOpen()).toBe(true);
     state.authError = true;
     expect(await shareLinksOpen()).toBe(false);
+  });
+
+  it('shows samples only to someone it knows is a demo visitor', async () => {
+    process.env.DEMO_ACCOUNT = 'demo';
+    state.auth = visitor;
+    expect(await isDemoVisitor()).toBe(true);
+    state.authError = true;
+    expect(await isDemoVisitor()).toBe(false);
   });
 
   it('keep a shared file private from signed-out visitors, but not from the demo', async () => {

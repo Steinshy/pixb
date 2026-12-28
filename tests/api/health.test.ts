@@ -24,7 +24,7 @@ describe('/api/health', () => {
 
   it('returns a generic error when db fails', async () => {
     prismaMock.$queryRaw.mockRejectedValueOnce(
-      new Error("Can't reach database server at 192.168.1.109:5432"),
+      new Error("Can't reach database server at 10.42.17.86:5432"),
     );
     const { GET } = await import('@/app/api/health/route');
     const response = await GET(new Request('http://localhost/api/health'));

@@ -128,3 +128,8 @@ describe('favorites for several files', () => {
     expect((await patch({ ids: ['1'], favorite: true })).status).toBe(403);
   });
 });
+
+it('refuses an unreadable request', async () => {
+  const request = new Request('http://pixb.test/api', { method: 'PATCH', body: '{' });
+  expect((await PATCH(request, { params: Promise.resolve({}) })).status).toBe(422);
+});

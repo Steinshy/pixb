@@ -113,12 +113,12 @@ export function TileDrag({
       frame = requestAnimationFrame(scroll);
     };
     const move = (event: PointerEvent) => {
-      if (!pressed) return;
+      // It only listens between a press and its release.
+      const from = pressed!;
       pointer.current = { x: event.clientX, y: event.clientY };
       if (!ids.length) {
-        if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) < START_DISTANCE)
-          return;
-        begin(pressed.id);
+        if (Math.hypot(event.clientX - from.x, event.clientY - from.y) < START_DISTANCE) return;
+        begin(from.id);
         if (!ids.length) return stop();
       }
       follow();

@@ -124,6 +124,24 @@ describe('authorized file responses', () => {
       await r.text();
     },
   );
+  it("serves a video's poster", async () => {
+    storage.thumb.mockResolvedValue(null);
+    const r = await serveFile({ virtualPath: 'file-uid', variant: 'cover' });
+    expect(r.headers.get('content-type')).toBe('image/webp');
+    expect(await r.text()).toBe('0123456789');
+  });
+  it('refuses an address that names no file', async () => {
+    expect((await serveFile({ virtualPath: '../secret', variant: 'original' })).status).toBe(404);
+    expect(db.media.findFirst).not.toHaveBeenCalled();
+  });
+  it('returns not found when the stored file is gone', async () => {
+    db.media.findFirst.mockResolvedValue({
+      mime_type: 'image/jpeg',
+      filename: 'gone.jpg',
+      file_data: path.join(storage.root, 'gone.jpg'),
+    });
+    expect((await serveFile({ virtualPath: 'file-uid', variant: 'original' })).status).toBe(404);
+  });
   it('serves a PDF inline only through its authorized preview route', async () => {
     db.media.findFirst.mockResolvedValue({
       mime_type: 'application/pdf',

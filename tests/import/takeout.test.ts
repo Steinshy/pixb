@@ -49,6 +49,7 @@ describe('matching a photo with its details', () => {
     ['a longer name', 'IMG_1.jpg.json', 'IMG_10.jpg'],
     ['a clip without its photo', 'IMG_1.HEIC.json', 'IMG_1.MP4'],
     ['a dash that is no edit', 'IMG.jpg.json', 'IMG-beach.jpg'],
+    ['two long names that begin alike', `${'a'.repeat(40)}.json`, `${'a'.repeat(60)}.jpg`],
   ])('does not mix up %s', (_case, json, name) =>
     expect(match(json, name)).toEqual([undefined, undefined]),
   );
@@ -314,6 +315,15 @@ describe('reading a Takeout export', () => {
     ]);
     expect(items.map((item) => item.name)).toEqual(['b.jpg', 'c.jpg', 'e.jpg', 'a.jpg', 'd.jpg']);
     expect(albums).toEqual([{ name: 'Rome', description: 'x'.repeat(500), count: 1 }]);
+  });
+
+  it('gives a file without an extension its full name', async () => {
+    const zip = await makeZip({
+      [`${YEAR}/Boat at the lake`]: 'bytes',
+      [`${YEAR}/Boat at the lake.json`]: JSON.stringify(details('Boat at the lake')),
+    });
+    const { items } = await readTakeout([zip], () => {});
+    expect(items.map(({ name }) => name)).toEqual(['Boat at the lake']);
   });
 
   it('puts the most recent first, and those without a date before them', async () => {

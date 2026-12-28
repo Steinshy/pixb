@@ -4,7 +4,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { LibraryFile } from '@/types/library';
 import { TileDrag } from '@/components/shelf/library/TileDrag';
-import { dropPlace } from '@/components/shelf/library/libraryPages';
+import { dropPlace, placeFiles } from '@/components/shelf/library/libraryPages';
 
 const WIDTH = 100;
 const file = (id: number) =>
@@ -235,6 +235,41 @@ it('scrolls near the top and bottom edge, and stops when the drag ends', async (
   expect(scrollBy).not.toHaveBeenCalled();
   drop();
   expect(frames).toEqual([]);
+});
+
+it('keeps the last place between two tiles, and has none outside the window', async () => {
+  show();
+  const { elementFromPoint } = document;
+  press(4);
+  moveTo(110);
+  document.elementFromPoint = () => screen.getByTestId('grid');
+  moveTo(100);
+  expect(line().hidden).toBe(false);
+  await act(async () => drop());
+  expect(onMove).toHaveBeenLastCalledWith(['4'], { before: '2' });
+  press(4);
+  document.elementFromPoint = elementFromPoint;
+  moveTo(110);
+  document.elementFromPoint = () => null;
+  moveTo(110, -20);
+  expect(line().hidden).toBe(true);
+  drop();
+  expect(onMove).toHaveBeenCalledOnce();
+});
+
+it('does not drag a tile that is on its way out of the list', () => {
+  show({ files: files.slice(1) });
+  press(1);
+  moveTo(210);
+  expect(dragged()).toEqual([]);
+  expect(document.documentElement).not.toHaveClass('dragging-tiles');
+  drop();
+  expect(onMove).not.toHaveBeenCalled();
+});
+
+it('places nothing when a file or the place is not in the list', () => {
+  expect(placeFiles(files, ['1', '9'], 'end')).toBeNull();
+  expect(placeFiles(files, ['1'], { before: '9' })).toBeNull();
 });
 
 it('counts a place beside files that move along as the next one that stays', () => {

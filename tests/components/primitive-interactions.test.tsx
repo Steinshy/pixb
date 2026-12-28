@@ -54,6 +54,19 @@ describe('shared primitive interactions', () => {
     fireEvent.click(control);
     expect(change).toHaveBeenCalledOnce();
   });
+  it('leaves the switch as it is when its click is cancelled', () => {
+    const change = vi.fn();
+    render(
+      <Switch
+        isSelected={false}
+        onValueChange={change}
+        aria-label="Downloads"
+        onClick={(event) => event.preventDefault()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('switch'));
+    expect(change).not.toHaveBeenCalled();
+  });
   it('renders icon-only children and alternate loading content', () => {
     const { rerender } = render(
       <Button isIconOnly aria-label="Add">
@@ -206,6 +219,12 @@ describe('shared primitive interactions', () => {
     expect(screen.getByLabelText('Message')).toBeDisabled();
     expect(screen.getByLabelText('Message')).toHaveAccessibleDescription('Too long');
   });
+  it('describes a textarea only when there is something to say', () => {
+    const { rerender } = render(<Textarea aria-label="Note" />);
+    expect(screen.getByLabelText('Note')).not.toHaveAttribute('aria-describedby');
+    rerender(<Textarea aria-label="Note" aria-describedby="outside" />);
+    expect(screen.getByLabelText('Note')).toHaveAttribute('aria-describedby', 'outside');
+  });
   it('rings the whole field, never the input or trigger inside it', () => {
     const css = readFileSync('styles/interactions.css', 'utf8');
     expect(css).toContain(
@@ -258,6 +277,12 @@ describe('shared primitive interactions', () => {
     expect(input).toHaveValue(3);
     fireEvent.click(screen.getByRole('button', { name: 'decrease' }));
     expect(input).toHaveValue(2);
+  });
+  it('steps by one when any number is allowed', () => {
+    const change = vi.fn();
+    render(<NumberInput aria-label="Size" step="any" defaultValue="1.5" onValueChange={change} />);
+    fireEvent.click(screen.getAllByRole('button').at(-1)!);
+    expect(change).toHaveBeenCalledWith('2.5');
   });
   it('clamps number steppers, supports empty values, and disables their actions', () => {
     const ref = React.createRef<HTMLInputElement>();

@@ -76,6 +76,12 @@ describe('finding files already in the library', () => {
     expect(state.db.media.findMany).not.toHaveBeenCalled();
   });
 
+  it('compares no sizes when every file comes with its contents', async () => {
+    await ask({ files: [{ size: 20, hash }] });
+    expect(state.db.media.groupBy).toHaveBeenCalledOnce();
+    expect(state.db.media.groupBy.mock.calls[0][0].by).toEqual(['size', 'content_hash']);
+  });
+
   it('counts a file deleted between both lookups as new', async () => {
     state.db.media.groupBy.mockResolvedValue([{ size: 10n, _min: { id: 1n } }]);
     expect(await (await ask({ files: [{ size: 10 }] })).json()).toEqual({ matches: [null] });

@@ -56,3 +56,13 @@ it('says what is wrong with an address, also when it is being saved', async () =
   state.save.mockRejectedValue(new ImmichError('unreachable'));
   expect(await codeOf(await PATCH(ask({ settings: {} }, 'PATCH')))).toEqual([422, 'unreachable']);
 });
+it('blames nobody when the administrator leaves before the answer', async () => {
+  const page = new AbortController();
+  server.intercept = () => page.abort();
+  const request = new Request('http://localhost/api/v1/instance/immich', {
+    method: 'POST',
+    body: JSON.stringify({ address: server.address }),
+    signal: page.signal,
+  });
+  await expect(POST(request)).rejects.toMatchObject({ name: 'AbortError' });
+});
