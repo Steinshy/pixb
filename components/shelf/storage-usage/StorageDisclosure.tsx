@@ -28,11 +28,10 @@ export function StorageDisclosure({
   useLayoutEffect(() => {
     if (!visible) return;
     const position = () => {
-      if (!root.current || !details.current) return;
-      const right = root.current.getBoundingClientRect().right;
-      const width = details.current.offsetWidth;
+      const right = root.current!.getBoundingClientRect().right;
+      const width = details.current!.offsetWidth;
       const left = Math.max(16, Math.min(right - width, window.innerWidth - width - 16));
-      details.current.style.setProperty('--storage-right', `${right - left - width}px`);
+      details.current!.style.setProperty('--storage-right', `${right - left - width}px`);
     };
     position();
     window.addEventListener('resize', position);

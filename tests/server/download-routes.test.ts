@@ -110,6 +110,11 @@ beforeEach(async () => {
 });
 
 describe('downloading a selection', () => {
+  it('refuses an unreadable request', async () => {
+    const request = new Request(`${base}/api`, { method: 'POST', body: '{' });
+    expect((await POST(request, none)).status).toBe(422);
+  });
+
   it('sends several files as one archive', async () => {
     const url = await ticketFor({ ids: ['1', '3', '3'], name: 'Été' });
     const head = await HEAD(new Request(url, { method: 'HEAD' }), none);

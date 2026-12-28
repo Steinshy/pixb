@@ -48,6 +48,7 @@ vi.mock('@/components/shelf/imports/importUploader', () => ({
     };
   },
 }));
+import { createImportPauses } from '@/components/shelf/imports/importPauses';
 import { createImportRun } from '@/components/shelf/imports/importRun';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
@@ -285,6 +286,29 @@ describe('import run', () => {
     expect(pixb.collections).toMatchObject([{ name: 'Rome', members: ['70', 'new-fresh'] }]);
   });
 
+  it('names a file it can neither compare nor send, and goes on', async () => {
+    const lost = () => {
+      throw new DOMException('gone', 'NotReadableError');
+    };
+    const unreadable = Object.assign(new Blob(['photo-2']), {
+      slice: lost,
+      stream: lost,
+      arrayBuffer: lost,
+    });
+    pixb.files = [{ id: 'old', size: 7, hash: hash('photo-3') }];
+    start([
+      photo('photo-1', { open: async () => lost() }),
+      photo('photo-2', { open: async () => unreadable }),
+      photo('photo-3'),
+    ]);
+    await until('done');
+    expect(run.progress()).toMatchObject({ added: 0, existing: 1, failed: 2 });
+    expect(run.progress().problems).toEqual([
+      { name: 'photo-1.jpg', reason: 'unreadable' },
+      { name: 'photo-2.jpg', reason: 'unreadable' },
+    ]);
+  });
+
   it('refuses to guess when PixB cannot say what is already there', async () => {
     pixb.refuse = (url) =>
       url.endsWith('duplicates') ? answer(500, { code: 'requestFailed' }) : null;
@@ -381,6 +405,45 @@ describe('import pauses', () => {
     await until('done');
     expect(run.progress()).toMatchObject({ added: 20, failed: 0, pause: null });
   });
+
+  it('carries on when the device only thinks it lost its connection', async () => {
+    uploader.auto = null;
+    start([photo('slow')]);
+    await settle(300);
+    window.dispatchEvent(new Event('offline'));
+    await settle(300);
+    expect(run.progress().state).toBe('running');
+    expect(pixb.calls).toContain('GET user');
+    uploader.open[0].done();
+    await until('done');
+  });
+
+  it.each(['checks the connection', 'finds out why a file failed'])(
+    'pauses nothing when stopped while it %s',
+    async (what) => {
+      vi.useRealTimers();
+      const replies: (() => void)[] = [];
+      vi.stubGlobal(
+        'fetch',
+        () => new Promise((resolve) => replies.push(() => resolve(answer(503, {})))),
+      );
+      const heard = vi.fn();
+      const pauses = createImportPauses('1', heard);
+      const step = vi.fn(async () => {
+        throw network;
+      });
+      const ended = what.startsWith('checks') ? null : pauses.attempt(step);
+      if (!ended) window.dispatchEvent(new Event('offline'));
+      const failed = ended && expect(ended).rejects.toBe(network);
+      await vi.waitFor(() => expect(replies).toHaveLength(1));
+      pauses.stop();
+      replies[0]();
+      await failed;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(heard).not.toHaveBeenCalled();
+      expect(step.mock.calls.length).toBeLessThanOrEqual(1);
+    },
+  );
 
   it('is not fooled by a proxy answering in place of PixB', async () => {
     uploader.auto = async (item) => {
@@ -541,13 +604,25 @@ describe('import albums', () => {
   it('does not bring back a collection deleted meanwhile', async () => {
     uploader.auto = (item) =>
       new Promise((resolve) => setTimeout(() => resolve(`new-${item.key}`), 3_000));
-    start(photos(40, { albums: ['Rome'] }), [album]);
+    start(photos(100, { albums: ['Rome'] }), [album]);
     await settle(14_000);
     expect(pixb.collections).toHaveLength(1);
     pixb.collections = [];
     await until('done');
     expect(pixb.collections).toEqual([]);
-    expect(run.progress()).toMatchObject({ added: 40, problems: [] });
+    expect(run.progress()).toMatchObject({ added: 100, problems: [] });
+  });
+
+  it('still adds the files that arrive while an album is being filled', async () => {
+    vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+      if (url.endsWith('members')) await new Promise((resolve) => setTimeout(resolve, 5_000));
+      return server(url, init);
+    });
+    uploader.auto = (item) =>
+      new Promise((resolve) => setTimeout(() => resolve(`new-${item.key}`), 1_000));
+    start(photos(120, { albums: ['Rome'] }), [album]);
+    await until('done');
+    expect(new Set(pixb.collections[0].members).size).toBe(120);
   });
 
   it('names an album it could not fill before a long list of files', async () => {

@@ -31,6 +31,7 @@ describe('explaining a failed upload', () => {
     ['a collection deleted meanwhile', refused(404, 'Collection not found'), 'collectionNotFound'],
     ['too many requests', refused(429, 'Too Many Requests'), 'rateLimited'],
     ['a server error', refused(500, 'Internal Server Error'), 'uploadRefused'],
+    ['an answer without a text', 'tus: refused (response code: 500)', 'uploadRefused'],
     ['a lost upload', refused(404, 'Upload not found'), 'uploadRefused'],
   ])('names %s', (_case, error, key) => {
     expect(uploadErrorKey(error)).toBe(key);

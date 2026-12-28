@@ -69,6 +69,14 @@ describe('login/public app pages', () => {
     process.env.RECOVERY_MODE = 'true';
   });
 
+  it('explains a shared collection that is gone', async () => {
+    const missing = await import('@/app/(recipient)/c/[uid]/not-found');
+    render(await missing.default());
+    expect(screen.getByRole('heading')).toHaveTextContent('unavailable');
+    expect(screen.getByText('sharedCollectionUnavailableHint')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'backLibrary' })).toHaveAttribute('href', '/');
+  });
+
   it('renders login, setup, and password pages with metadata', async () => {
     const login = await import('@/app/(login)/login/page');
     const forgot = await import('@/app/(login)/forgot-password/page');

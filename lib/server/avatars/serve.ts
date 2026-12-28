@@ -15,7 +15,7 @@ const EXTENSION_MIME: Record<string, string> = {
 };
 
 function mimeFromPath(filePath: string) {
-  const ext = path.extname(/*turbopackIgnore: true*/ filePath || '').toLowerCase();
+  const ext = path.extname(/*turbopackIgnore: true*/ filePath).toLowerCase();
   return EXTENSION_MIME[ext] || 'image/webp';
 }
 

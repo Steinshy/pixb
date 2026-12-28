@@ -440,6 +440,26 @@ describe('files that cannot come over', () => {
     expect((row().problems as Row[]).at(-1)).toEqual({ name: 'Summer', reason: 'albumIncomplete' });
   });
 
+  it('names at most a hundred incomplete albums', async () => {
+    server.assets = [{ id: 'empty', content: '' }];
+    server.albums = Array.from({ length: 105 }, (_, index) => ({
+      id: `${index}`,
+      albumName: `Album ${index}`,
+      assets: ['empty'],
+    }));
+    await work();
+    const incomplete = (row().problems as Row[]).filter(({ reason }) => reason !== 'refused');
+    expect(incomplete).toHaveLength(100);
+  });
+
+  it('tells a file over the upload limit from one PixB refuses', async () => {
+    server.assets = photos('a');
+    create.mockResolvedValue({ error: { message: 'File exceeds upload limit', status: 413 } });
+    await work();
+    expect(row()).toMatchObject({ state: 'done', added: 0, failed: 1 });
+    expect(row().problems).toEqual([{ name: 'a.jpg', reason: 'tooLarge' }]);
+  });
+
   it('gives a second chance to a file Immich refused once', async () => {
     server.assets = photos('a');
     let refused = false;
@@ -651,6 +671,60 @@ describe('carrying on', () => {
     server.intercept = undefined;
     await work();
     expect(row()).toMatchObject({ state: 'done', added: 1 });
+  });
+  it('counts its tries anew when it stopped after bringing something', async () => {
+    server.assets = photos('a', 'b');
+    const asked = new Promise<void>((resolve) => {
+      server.intercept = (url) => (url.includes('/b/') ? resolve() : false);
+    });
+    begin({ attempts: 3 });
+    startImports();
+    await asked;
+    await stopImports();
+    expect(row()).toMatchObject({ state: 'running', attempts: 0, lease_id: null });
+    expect(keys()).toEqual(['immich:a']);
+  });
+  it('carries on when saving its progress fails once', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => {});
+    server.assets = photos('a');
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => {
+      server.intercept = (url) =>
+        url.endsWith('/original')
+          ? new Promise((send) => {
+              answer = () => send(false);
+              resolve();
+            })
+          : false;
+    });
+    startImports();
+    await asked;
+    const error = new Error('connection reset');
+    const update = vi.spyOn(db.client.import, 'updateMany').mockRejectedValueOnce(error);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(warn).toHaveBeenCalledWith({ error }, 'Import heartbeat failed');
+    answer();
+    await vi.waitFor(() => expect(row().state).toBe('done'));
+    expect(row()).toMatchObject({ added: 1 });
+    update.mockRestore();
+    warn.mockRestore();
+  });
+  it('outlives a database that goes away while an import ends', async () => {
+    const logged = vi.spyOn(logger, 'error').mockImplementation(() => {});
+    const error = new Error('connection lost');
+    const { updateMany } = db.client.import;
+    const update = vi
+      .spyOn(db.client.import, 'updateMany')
+      .mockImplementationOnce(updateMany)
+      .mockRejectedValue(error);
+    startImports();
+    await vi.waitFor(() =>
+      expect(logged).toHaveBeenCalledWith({ error }, 'Import worker could not reach the database'),
+    );
+    expect(row().state).toBe('running');
+    update.mockRestore();
+    logged.mockRestore();
   });
   it('shows live counts, and drops the download when it is cancelled', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });

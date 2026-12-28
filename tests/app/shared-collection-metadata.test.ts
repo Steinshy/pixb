@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { expect, it, vi } from 'vitest';
 
 import messages from '@/messages/en.json';
@@ -27,7 +28,7 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-import { generateMetadata } from '@/app/(recipient)/c/[uid]/page';
+import SharedCollectionPage, { generateMetadata } from '@/app/(recipient)/c/[uid]/page';
 
 const uid = 'abcdefghijklmnopqrstuv';
 const file = (kind: 'image' | 'video' | 'audio', mime: string, poster: string | null = null) => ({
@@ -135,4 +136,21 @@ it.each([
   });
   expect(JSON.stringify(metadata)).not.toContain('Quiet trip');
   expect(JSON.stringify(metadata)).not.toContain('/raw/');
+});
+
+it('opens the collection, or asks for what is missing', async () => {
+  const { RecipientCollection } = await import('@/components/shelf/RecipientCollection');
+  const { RecipientGate } = await import('@/components/shelf/RecipientGate');
+  const page = async () =>
+    (await SharedCollectionPage({ params: Promise.resolve({ uid }) })) as ReactElement;
+  available(null);
+  expect(await page()).toMatchObject({
+    type: RecipientCollection,
+    props: { collection: { name: 'Quiet trip' } },
+  });
+  state.access.mockResolvedValue({ state: 'passwordRequired' });
+  expect(await page()).toMatchObject({
+    type: RecipientGate,
+    props: { kind: 'collection', state: 'passwordRequired', uid },
+  });
 });

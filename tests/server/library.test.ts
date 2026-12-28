@@ -293,6 +293,22 @@ describe('collection name limits through the API', () => {
     );
     expect(invalid.status).toBe(422);
   });
+  it.each([null, '   '])('removes a collection description set to %j', async (description) => {
+    db.collection.findFirst.mockResolvedValue(summaryRow());
+    db.collection.update.mockResolvedValue({ id: 3n, name: 'Trips', description: null });
+    const response = await renameCollection(
+      new Request('http://local/api/v1/collections/3', {
+        method: 'PATCH',
+        body: JSON.stringify({ name: 'Trips', description }),
+      }),
+      { params: Promise.resolve({ id: '3' }) },
+    );
+    expect(response.status).toBe(200);
+    expect(db.collection.update).toHaveBeenLastCalledWith({
+      where: { id: 3n },
+      data: { name: 'Trips', description: null },
+    });
+  });
 });
 function summaryRow(extra: Record<string, unknown> = {}) {
   return {
@@ -970,6 +986,18 @@ describe('media HTTP handlers', () => {
     expect(r.headers.get('cache-control')).toBe('private, no-store');
     expect((await r.json()).files).toEqual([expect.objectContaining({ id: '1' })]);
     expect(db.media.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ user_id: 10n }) }),
+    );
+  });
+  it('lists the months of the signed-in owner through the real handler', async () => {
+    db.media.groupBy.mockResolvedValue([]);
+    const { GET } = await import('@/app/api/v1/medias/months/route');
+    const r = await GET(new Request('http://local/api/v1/medias/months'), {
+      params: Promise.resolve({}),
+    });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ months: [] });
+    expect(db.media.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({ where: expect.objectContaining({ user_id: 10n }) }),
     );
   });

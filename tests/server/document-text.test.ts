@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { deflateRawSync } from 'node:zlib';
@@ -135,6 +135,26 @@ describe('reading documents', () => {
     const bomb = zip({ 'word/document.xml': Buffer.alloc(80 * 1024 * 1024, 'a') });
     expect(bomb.length).toBeLessThan(200_000);
     expect(await read(bomb, WORD)).toBe('');
+  });
+
+  it('leaves a document over 100 MB unread', async () => {
+    const file = path.join(dir, 'huge.pdf');
+    await writeFile(file, pdf(['Invoice 2041']));
+    await truncate(file, 100 * 1024 * 1024 + 1);
+    expect(await readDocumentText(file, PDF)).toBe('');
+  });
+
+  it('gives up on a document that keeps its reader busy for a minute', async () => {
+    const file = path.join(dir, 'slow.txt');
+    await writeFile(file, 'some words');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      const words = readDocumentText(file, 'text/plain');
+      vi.advanceTimersByTime(60_000);
+      expect(await words).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reads text files in the encodings people use', async () => {

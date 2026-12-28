@@ -153,3 +153,24 @@ it('says when the months could not load, and asks again next time', async () => 
     await within(await openMenu()).findByRole('menuitemradio', { name: 'December 2026, 2 files' }),
   ).toBeInTheDocument();
 });
+
+it.each([
+  ['the months', () => Response.json({ months })],
+  ['a failure', () => Response.json({}, { status: 500 })],
+])('forgets %s that arrive after the menu closed', async (_, late) => {
+  show();
+  await screen.findByRole('button', { name: 'Open Photo 1.jpg' });
+  let answer = (_response: Response) => {};
+  request.mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)));
+  await openMenu();
+  await userEvent.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  answer(late());
+  // Asked again, and only the new answer counts.
+  request.mockImplementationOnce(async () =>
+    Response.json({ months: [{ month: '2024-01', count: 3 }] }),
+  );
+  const menu = within(await openMenu());
+  expect(await menu.findByRole('menuitemradio', { name: 'January 2024, 3 files' })).toBeVisible();
+  expect(menu.queryByRole('alert')).not.toBeInTheDocument();
+});

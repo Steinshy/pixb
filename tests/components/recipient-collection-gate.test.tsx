@@ -92,3 +92,15 @@ it('renders an expired state without a password form or collection metadata', ()
   expect(screen.queryByLabelText('Password')).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Unlock collection' })).not.toBeInTheDocument();
 });
+
+it('sends nothing without a password, and says when the connection drops', async () => {
+  vi.mocked(fetch).mockRejectedValue(new TypeError('offline'));
+  show();
+  const password = screen.getByLabelText('Password');
+  await act(async () => fireEvent.submit(password.closest('form')!));
+  expect(fetch).not.toHaveBeenCalled();
+  fireEvent.change(password, { target: { value: 'quiet-passphrase' } });
+  await act(async () => fireEvent.submit(password.closest('form')!));
+  expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+  expect(screen.getByRole('button', { name: 'Unlock collection' })).toBeEnabled();
+});
