@@ -6,13 +6,14 @@ import { guessMimeType } from '@/lib/utils/mimeTypes';
 import { plausibleDate } from '@/lib/utils/plausibleDate';
 import type { ImportAlbum, ImportItem } from '../types';
 import { listZip, type ZipItem } from '../zip';
-import { driveFolders, readDrive } from './drive';
+import { driveFolders, inDriveTrash, readDrive } from './drive';
 import {
   basename,
   isJson,
   originalName,
   parent,
-  readJsons,
+  readEach,
+  readJson,
   record,
   text,
   type Json,
@@ -80,8 +81,9 @@ async function readFolders(items: ZipItem[], onProgress: (done: number) => void)
   for (const item of items)
     if (isJson(item.path)) jsons.push(item);
     else folder(parent(item.path)).files.push({ name: basename(item.path), item });
-  await readJsons(
+  await readEach(
     jsons,
+    readJson,
     ({ path }, json) => {
       const details = json && photoDetails(json);
       // An album is told by its content: the name of this file is translated. Older exports wrap it.
@@ -149,13 +151,14 @@ export async function readTakeout(
       (drives.some((folder) => item.path.startsWith(folder)) ? driveItems : items).push(item);
   const count = (list: ZipItem[]) => list.filter(({ path }) => isJson(path)).length;
   const [first, total] = [count(driveItems), count(driveItems) + count(items)];
-  const inDrive = await readDrive(driveItems, (done) => onProgress(done, total));
+  const driveFiles = await readDrive(driveItems, (done) => onProgress(done, total));
+  const inDrive = driveFiles.filter(({ key }) => !inDriveTrash(key, drives));
   const folders = await readFolders(items, (done) => onProgress(first + done, total));
   // Google Photos is where photos have details; its folder's own name is translated.
   const products = new Set<string>();
   for (const [path, { sidecars }] of folders) if (sidecars.length) products.add(parent(path));
 
-  let trashed = 0;
+  let trashed = driveFiles.length - inDrive.length;
   let missing = 0;
   const outside = new Set<string>();
   const found: ImportItem[] = [];

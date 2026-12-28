@@ -81,7 +81,8 @@ skips the ones already in the library and fills the collections. The server only
 favorite with each upload. The tab has to stay open; adding the same ZIP files again carries on. Files from
 Google Drive in the same export (`lib/import/takeout/drive.ts`) are only added when the person switches
 them on, after the photos, and go into one collection. A file that doesn't say when it was taken
-gets the date it last changed: from the details Google adds beside it, or else from the ZIP.
+gets the date it last changed: from the details Google adds beside it, or else from the ZIP. Drive's trash
+and its shortcuts, which are only links, are left out.
 
 An import from Immich runs on the server (`lib/server/imports/`), one at a time, from the `imports` table,
 so the browser can be closed and a restart carries on at the same page. Each file remembers the one it

@@ -421,6 +421,48 @@ describe('reading a Takeout export', () => {
       expect(names(plan.drive.other)).toEqual(['settings.json', 'old.jpg.json', 'lost.jpg.json']);
     });
 
+    // As Google writes one, in a real export.
+    const shortcut = (name: string) =>
+      `<!DOCTYPE NETSCAPE-Bookmark-file-1>\n<!-- This is an automatically generated file. -->\n<TITLE>Shortcut</TITLE>\n<DL><p>\n<DT><H3>${name}</H3>\n<A HREF="https://drive.google.com/open?id=1" ADD_DATE="1">${name}</A>`;
+
+    it('leaves out its trash, whatever the language, and says how much', async () => {
+      const plan = await readTakeout([
+        await makeZip({
+          'Takeout/Drive/a.txt': 'a',
+          'Takeout/Drive/Corbeille/b.txt': 'b',
+          'Takeout/Drive/Corbeille/Old/c.jpg': 'c',
+          'Takeout/Drive/Papierkorb/d.txt': 'd',
+          // Not the trash itself.
+          'Takeout/Drive/Trash.txt': 'e',
+          'Takeout/Drive/Work/Trash/f.txt': 'f',
+        }),
+      ]);
+      expect(plan.trashed).toBe(3);
+      expect(names(plan.drive.media)).toEqual([]);
+      expect(names(plan.drive.other)).toEqual(['a.txt', 'Trash.txt', 'f.txt']);
+    });
+
+    it('leaves out shortcuts, but no page or bookmarks of the person', async () => {
+      const bookmarks = shortcut('x').replace('Shortcut', 'Bookmarks');
+      const zip = await makeZip({
+        'Takeout/Drive/unreadable.html': shortcut('unreadable'),
+        'Takeout/Drive/a.jpg.html': shortcut('a.jpg'),
+        'Takeout/Drive/page.html': '<!DOCTYPE html><title>Shortcut</title>',
+        'Takeout/Drive/bookmarks.html': bookmarks,
+        'Takeout/Drive/long.html': shortcut('x'.repeat(20_000)),
+      });
+      const bytes = new Uint8Array(await zip.arrayBuffer());
+      bytes[0] = 0; // The first file, not the list of them.
+      const { drive, trashed } = await readTakeout([new File([bytes], zip.name)]);
+      expect(names(drive.other).sort()).toEqual([
+        'bookmarks.html',
+        'long.html',
+        'page.html',
+        'unreadable.html',
+      ]);
+      expect(trashed).toBe(0);
+    });
+
     it('is not an album of the same name', async () => {
       const { albums, drive } = await readTakeout([
         await makeZip({

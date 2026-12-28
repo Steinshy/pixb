@@ -1,7 +1,7 @@
 import type { ZipItem } from '../zip';
 
 const JSON_MAX_BYTES = 1024 * 1024;
-const JSON_AT_ONCE = 32;
+const FILES_AT_ONCE = 32;
 
 export const parent = (path: string) => path.slice(0, Math.max(path.lastIndexOf('/'), 0));
 export const isJson = (path: string) => /\.json$/i.test(path);
@@ -12,7 +12,8 @@ export type Json = Record<string, unknown>;
 export const record = (value: unknown) =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Json) : null;
 
-async function readJson(item: ZipItem): Promise<Json | null> {
+/** Null for a .json file that makes no sense. */
+export async function readJson(item: ZipItem): Promise<Json | null> {
   if (item.size > JSON_MAX_BYTES) return null;
   const content = await (await item.open()).text();
   try {
@@ -22,17 +23,18 @@ async function readJson(item: ZipItem): Promise<Json | null> {
   }
 }
 
-/** Reads the .json files, a few at a time; null for one that makes no sense. */
-export async function readJsons(
+/** Reads small files, a few at a time, and hands over what was found in each. */
+export async function readEach<T>(
   items: ZipItem[],
-  found: (item: ZipItem, json: Json | null) => void,
-  onProgress: (done: number) => void,
+  read: (item: ZipItem) => Promise<T>,
+  found: (item: ZipItem, content: T) => void,
+  onProgress: (done: number) => void = () => {},
 ) {
-  for (let start = 0; start < items.length; start += JSON_AT_ONCE) {
-    const batch = items.slice(start, start + JSON_AT_ONCE);
-    const contents = await Promise.all(batch.map(readJson));
+  for (let start = 0; start < items.length; start += FILES_AT_ONCE) {
+    const batch = items.slice(start, start + FILES_AT_ONCE);
+    const contents = await Promise.all(batch.map(read));
     batch.forEach((item, index) => found(item, contents[index]));
-    onProgress(Math.min(start + JSON_AT_ONCE, items.length));
+    onProgress(Math.min(start + FILES_AT_ONCE, items.length));
   }
 }
 
