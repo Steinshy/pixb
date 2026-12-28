@@ -32,6 +32,28 @@ type Entry = {
   compressionMethod: number;
 };
 
+const HOUR_MS = 60 * 60 * 1000;
+const CALIFORNIA = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles',
+  timeZoneName: 'short',
+});
+
+/** A ZIP's own dates don't say their time zone. Google writes them in the time of California. */
+function californiaTime(raw: number): Date {
+  const [day, time] = [raw >>> 16, raw & 0xffff];
+  const winter =
+    Date.UTC(
+      1980 + (day >>> 9),
+      ((day >>> 5) & 15) - 1,
+      day & 31,
+      time >>> 11,
+      (time >>> 5) & 63,
+      (time & 31) * 2,
+    ) +
+    8 * HOUR_MS;
+  return new Date(CALIFORNIA.format(winter).endsWith('PDT') ? winter - HOUR_MS : winter);
+}
+
 /** ZIPs begin in 1980, which is what a file without a date gets. */
 const dated = (date: Date) =>
   date.getFullYear() > 1980 ? plausibleDate(date.getTime())?.toISOString() : undefined;
@@ -93,7 +115,12 @@ export async function listZip(zip: File): Promise<ZipItem[]> {
         path: entry.filename,
         size,
         crc32: entry.crc32 ?? 0,
-        modified: dated(entry.lastModDate),
+        modified: dated(
+          // An exact date, which only some ZIPs have.
+          entry.extraFieldExtendedTimestamp
+            ? entry.lastModDate
+            : californiaTime(Number(entry.rawLastModDate)),
+        ),
         open: () => openEntry(zip, { offset, size, compressedSize, compressionMethod }),
       });
     }

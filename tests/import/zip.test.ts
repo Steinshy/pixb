@@ -35,6 +35,25 @@ describe('reading a ZIP', () => {
     expect(items.map(({ modified }) => modified)).toEqual(['2021-03-04T05:06:08.000Z', undefined]);
   });
 
+  it('reads a date without a time zone as the time in California, where Google writes them', async () => {
+    const raw = (month: number, day: number, hour: number) =>
+      (((2026 - 1980) << 25) | (month << 21) | (day << 16) | (hour << 11) | (55 << 5) | 20) >>> 0;
+    const rawDates = {
+      'winter.txt': raw(12, 25, 3),
+      'summer.txt': raw(7, 14, 3),
+      'next day.txt': raw(12, 24, 23),
+      'none.txt': (1 << 21) | (1 << 16),
+    };
+    const files = Object.fromEntries(Object.keys(rawDates).map((path) => [path, path]));
+    const items = await listZip(await makeZip(files, { rawDates }));
+    expect(items.map(({ modified }) => modified)).toEqual([
+      '2026-12-25T11:55:40.000Z',
+      '2026-07-14T10:55:40.000Z',
+      '2026-12-25T07:55:40.000Z',
+      undefined,
+    ]);
+  });
+
   it('lists nothing in an empty ZIP', async () => {
     expect(await listZip(await makeZip({}))).toEqual([]);
   });
