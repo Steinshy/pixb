@@ -314,6 +314,7 @@
     "defaultPasskeyName": "Ma clé d’accès",
     "downloadCodes": "Télécharger",
     "codesSavedConfirm": "J'ai sauvegardé ces codes",
+    "newCodes": "Nouveaux codes",
     "regenerateCodes": "Nouveaux codes de récupération",
     "regenerateCodesDesc": "Vos anciens codes ne fonctionneront plus. Entrez un code de votre application d’authentification pour confirmer.",
     "codesRegenerated": "Codes de récupération régénérés.",

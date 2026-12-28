@@ -314,6 +314,7 @@
     "defaultPasskeyName": "Mein Passkey",
     "downloadCodes": "Herunterladen",
     "codesSavedConfirm": "Ich habe diese Codes gespeichert",
+    "newCodes": "Neue Codes",
     "regenerateCodes": "Neue Wiederherstellungscodes",
     "regenerateCodesDesc": "Deine alten Codes funktionieren dann nicht mehr. Gib zur Bestätigung einen Code aus deiner Authenticator-App ein.",
     "codesRegenerated": "Neue Wiederherstellungscodes erstellt.",

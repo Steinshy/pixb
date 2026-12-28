@@ -2339,7 +2339,11 @@ img[data-priority] {
 }
 @media (max-width: 700px) {
   .settings-feature-actions {
-    gap: 4px;
+    gap: 4px 0;
+  }
+  /* Both fit on one line, and the last one stays in line with the buttons below. */
+  .settings-panel .settings-feature-actions > button:first-child {
+    padding-inline: 8px;
   }
   .settings-feature-description {
     margin-top: 10px;

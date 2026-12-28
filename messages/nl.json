@@ -314,6 +314,7 @@
     "defaultPasskeyName": "Mijn passkey",
     "downloadCodes": "Downloaden",
     "codesSavedConfirm": "Ik heb deze codes opgeslagen",
+    "newCodes": "Nieuwe codes",
     "regenerateCodes": "Nieuwe herstelcodes",
     "regenerateCodesDesc": "Je oude codes werken dan niet meer. Vul een code uit je authenticator-app in om te bevestigen.",
     "codesRegenerated": "Nieuwe herstelcodes gemaakt.",
