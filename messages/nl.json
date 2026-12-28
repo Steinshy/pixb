@@ -933,6 +933,7 @@
     "leftOut": "niet meegenomen",
     "driveMedia": "Foto’s en video’s in Drive",
     "driveOther": "Andere bestanden in Drive",
+    "driveUndated": "{count, plural, one {# zonder datum krijgt die van vandaag} other {# zonder datum krijgen die van vandaag}}",
     "missing": "Er lijken foto’s te ontbreken. Heb je alle ZIP-bestanden toegevoegd?",
     "noRoom": "Je hebt {size} nodig en er is {free} vrij. Het importeren wacht zodra je opslag vol is.",
     "cancel": "Annuleren",

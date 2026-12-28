@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { chosenItems, type DriveChoice } from '@/lib/import/takeout/drive';
+import { chosenItems, type DriveChoice } from '@/lib/import/takeout/driveChoice';
 import type { TakeoutPlan } from '@/lib/import/takeout/read';
 
 const keyOf = (userId: string) => `pixb-import-drive-${userId}`;

@@ -93,6 +93,19 @@ describe('validated upload finalization', () => {
       [serviceDate, true],
     ]);
   });
+  it('places a file by when it last changed only when nothing says when it was taken', async () => {
+    const changedDate = new Date('2020-06-02T10:00:00Z');
+    const taken = new Date('2018-07-04T16:22:10Z');
+    const create = () =>
+      createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png', { changedDate });
+    await create();
+    state.captureDate.mockResolvedValue(taken);
+    await create();
+    expect(state.create.mock.calls.map(([{ data }]) => data.captured_at)).toEqual([
+      changedDate,
+      taken,
+    ]);
+  });
   it('remembers which file of another library it is, with the hash the import has read', async () => {
     const contentHash = 'a'.repeat(64);
     await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png', {

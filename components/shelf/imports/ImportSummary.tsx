@@ -56,10 +56,17 @@ export function ImportSummary({
   }, [items, tight]);
   // An answer about another choice says nothing about this one.
   const lacking = tight && needed?.items === items && needed.bytes > free;
+  // A photo or video can still have a date inside, which only the server reads.
+  const undated = drive.other.filter(({ modified }) => !modified).length;
   const driveLine = (key: 'driveMedia' | 'driveOther', kind: keyof typeof drive) => ({
     key,
     count: drive[kind].length,
-    hint: t('chosen', { count: drive[kind].length, size: size(bytesOf(drive[kind])) }),
+    hint: [
+      t('chosen', { count: drive[kind].length, size: size(bytesOf(drive[kind])) }),
+      kind === 'other' && undated > 0 && t('driveUndated', { count: undated }),
+    ]
+      .filter(Boolean)
+      .join(' · '),
     control: !fixed && (
       <Switch
         aria-label={t(key)}

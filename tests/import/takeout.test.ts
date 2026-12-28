@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SidecarNames } from '@/lib/import/takeout/names';
-import { chosenItems } from '@/lib/import/takeout/drive';
+import { chosenItems } from '@/lib/import/takeout/driveChoice';
 import { readTakeout } from '@/lib/import/takeout/read';
 import { makeZip } from './zips';
 
@@ -461,6 +461,121 @@ describe('reading a Takeout export', () => {
         favorite: true,
         captured: expect.any(String),
       });
+    });
+
+    // As in real exports that were asked for more information, without anything of a person's.
+    const about = (title: string, changed: string, type = 'text/plain') => ({
+      starred: false,
+      viewers_can_download: true,
+      last_modified_by_any_user: changed,
+      content_last_modified: changed,
+      created: '2026-01-01T00:00:00.000Z',
+      permissions: [],
+      title,
+      mime_type: type,
+    });
+    const day = (number: number) => `2021-03-0${number}T05:06:08.000Z`;
+    const dated = (items: { name: string; modified?: string }[]) =>
+      items.map(({ name, modified }) => [name, modified]);
+
+    it('takes the date of a file from what Google says of it, and leaves that out', async () => {
+      const { drive } = await readTakeout([
+        await makeZip({
+          'Takeout/Drive/a.txt': 'a',
+          'Takeout/Drive/a.txt-info.json': about('a.txt', day(9)),
+          // The word is in the account's language.
+          'Takeout/Drive/b.txt': 'b',
+          'Takeout/Drive/b.txt-infos.json': about('b.txt', day(8)),
+          // Two files with one name.
+          'Takeout/Drive/b(1).txt': 'other b',
+          'Takeout/Drive/b.txt-infos(1).json': about('b.txt', day(7)),
+          // A long name cuts the word, or is cut itself.
+          'Takeout/Drive/03ac31a8-2929-4170-b8bf-6c339509e0c4.vsidx': 'c',
+          'Takeout/Drive/03ac31a8-2929-4170-b8bf-6c339509e0c4.vsidx-inf.json': about(
+            '03ac31a8-2929-4170-b8bf-6c339509e0c4.vsidx',
+            day(6),
+          ),
+          [`Takeout/Drive/${'x'.repeat(47)}.txt`]: 'd',
+          [`Takeout/Drive/${'x'.repeat(46)}.json`]: about(`${'x'.repeat(60)}.txt`, day(5)),
+          // Google's own document, beside a folder and a file of the same name.
+          'Takeout/Drive/Plan.docx': 'e',
+          'Takeout/Drive/Plan-info.json': about(
+            'Plan',
+            day(4),
+            'application/vnd.google-apps.document',
+          ),
+          'Takeout/Drive/Trip/f.txt': 'f',
+          'Takeout/Drive/Trip.txt': 'g',
+          'Takeout/Drive/Trip-info.json': about(
+            'Trip',
+            day(3),
+            'application/vnd.google-apps.folder',
+          ),
+        }),
+      ]);
+      expect(dated(drive.other)).toEqual([
+        ['f.txt', undefined],
+        ['Trip.txt', undefined],
+        ['a.txt', day(9)],
+        ['b.txt', day(8)],
+        ['b.txt', day(7)],
+        ['03ac31a8-2929-4170-b8bf-6c339509e0c4.vsidx', day(6)],
+        [`${'x'.repeat(60)}.txt`, day(5)],
+        ['Plan.docx', day(4)],
+      ]);
+    });
+
+    it('takes the date in the ZIP when Google says nothing, or nothing that makes sense', async () => {
+      const files = {
+        'Takeout/Drive/a.txt': 'a',
+        'Takeout/Drive/b.txt': 'b',
+        'Takeout/Drive/b.txt-info.json': about('b.txt', 'soon'),
+        'Takeout/Drive/mine-info.json': { title: 'Mine' },
+      };
+      const dates = Object.fromEntries(Object.keys(files).map((path, i) => [path, day(9 - i)]));
+      const { drive } = await readTakeout([await makeZip(files, { dates })]);
+      expect(dated(drive.other)).toEqual([
+        ['a.txt', day(9)],
+        ['b.txt', day(8)],
+        ['mine-info.json', day(6)],
+      ]);
+    });
+
+    it('finds its folder under the name the export gives it', async () => {
+      const page = `<h1 class="data-folder-name" data-english-name="DRIVE" data-folder-name="Mein Drive">`;
+      const { drive, outside } = await readTakeout([
+        await makeZip({ 'Takeout/Mein Drive/a.txt': 'a' }),
+        await makeZip({ 'Takeout/archive_browser.html': page }, { name: 'takeout-002.zip' }),
+      ]);
+      expect([names(drive.other), outside]).toEqual([['a.txt'], 0]);
+    });
+
+    it('goes on without that page when it cannot be read', async () => {
+      const zip = await makeZip({
+        'Takeout/archive_browser.html': 'page',
+        'Takeout/Drive/a.txt': 'a',
+      });
+      const bytes = new Uint8Array(await zip.arrayBuffer());
+      bytes[0] = 0; // The page itself, not the list of files.
+      const { drive } = await readTakeout([new File([bytes], zip.name)]);
+      expect(names(drive.other)).toEqual(['a.txt']);
+    });
+
+    it('counts its details and those of the photos as one progress', async () => {
+      const progress: number[][] = [];
+      await readTakeout(
+        [
+          await makeZip({
+            [`${YEAR}/a.jpg.json`]: details('a.jpg'),
+            'Takeout/Drive/a.txt-info.json': about('a.txt', day(1)),
+          }),
+        ],
+        (...step) => progress.push(step),
+      );
+      expect(progress).toEqual([
+        [1, 2],
+        [2, 2],
+      ]);
     });
 
     it('reads 10,000 files quickly', async () => {

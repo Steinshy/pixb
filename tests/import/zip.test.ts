@@ -29,6 +29,12 @@ describe('reading a ZIP', () => {
     expect(items[0].crc32).not.toBe(items[1].crc32);
   });
 
+  it('has the date of each file, unless the ZIP says nothing about it', async () => {
+    const dates = { 'a.txt': '2021-03-04T05:06:08.000Z' };
+    const items = await listZip(await makeZip({ 'a.txt': 'a', 'b.txt': 'b' }, { dates }));
+    expect(items.map(({ modified }) => modified)).toEqual(['2021-03-04T05:06:08.000Z', undefined]);
+  });
+
   it('lists nothing in an empty ZIP', async () => {
     expect(await listZip(await makeZip({}))).toEqual([]);
   });

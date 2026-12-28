@@ -933,6 +933,7 @@
     "leftOut": "nicht dabei",
     "driveMedia": "Fotos und Videos in Drive",
     "driveOther": "Andere Dateien in Drive",
+    "driveUndated": "{count, plural, one {# ohne Datum bekommt das heutige} other {# ohne Datum bekommen das heutige}}",
     "missing": "Anscheinend fehlen einige Fotos. Hast du alle ZIP-Dateien hinzugefügt?",
     "noRoom": "Du brauchst {size}, frei sind {free}. Der Import wartet, sobald dein Speicher voll ist.",
     "cancel": "Abbrechen",

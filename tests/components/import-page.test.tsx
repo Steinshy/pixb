@@ -317,12 +317,28 @@ describe('files from Google Drive', () => {
     const names = sending();
     await show();
     await check(await both());
-    expect(lines().slice(1)).toEqual([`${MEDIA}1 file · 6B`, `${OTHER}2 files · 12B`]);
+    expect(lines().slice(1)).toEqual([
+      `${MEDIA}1 file · 6B`,
+      `${OTHER}2 files · 12B · 2 without a date get today’s`,
+    ]);
     expect(on()).toEqual([]);
     press('Start import');
     await heading('All done');
     expect(names).toEqual(['photo-0.jpg']);
     expect(library.calls.some((url) => url.startsWith('/api/v1/collections'))).toBe(false);
+  });
+
+  it.each([
+    [['2024.pdf', 'notes.txt'], ''],
+    [['2024.pdf'], ' · 1 without a date gets today’s'],
+  ])('says how many files get today’s date when only %j have one', async (dated, hint) => {
+    const files = { 'Takeout/Drive/2024.pdf': 'a document', 'Takeout/Drive/notes.txt': 'words' };
+    const dates = Object.fromEntries(
+      dated.map((name) => [`Takeout/Drive/${name}`, '2024-05-06T07:08:09.000Z']),
+    );
+    await show();
+    await check(await makeZip(files, { dates }));
+    expect(lines()).toEqual([`${OTHER}2 files · 15B${hint}`]);
   });
 
   it('comes after the photos and joins its collection', async () => {

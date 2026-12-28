@@ -1,5 +1,14 @@
+import { plausibleDate } from '@/lib/utils/plausibleDate';
+
 /** A file inside a ZIP. Its content is only read by `open`. */
-export type ZipItem = { path: string; size: number; crc32: number; open: () => Promise<Blob> };
+export type ZipItem = {
+  path: string;
+  size: number;
+  crc32: number;
+  /** As UTC ISO 8601, when the ZIP has a date for it. */
+  modified?: string;
+  open: () => Promise<Blob>;
+};
 
 /** `notZip`: another kind of file, such as a .tgz. `damaged`: a ZIP that can't be read. */
 export class ZipError extends Error {
@@ -22,6 +31,10 @@ type Entry = {
   compressedSize: number;
   compressionMethod: number;
 };
+
+/** ZIPs begin in 1980, which is what a file without a date gets. */
+const dated = (date: Date) =>
+  date.getFullYear() > 1980 ? plausibleDate(date.getTime())?.toISOString() : undefined;
 
 // The browser unpacks on its own, so the library only reads the list of files: no workers and no
 // WebAssembly, which PixB's security policy blocks.
@@ -80,6 +93,7 @@ export async function listZip(zip: File): Promise<ZipItem[]> {
         path: entry.filename,
         size,
         crc32: entry.crc32 ?? 0,
+        modified: dated(entry.lastModDate),
         open: () => openEntry(zip, { offset, size, compressedSize, compressionMethod }),
       });
     }
