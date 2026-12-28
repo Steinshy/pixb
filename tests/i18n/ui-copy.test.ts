@@ -22,9 +22,10 @@ it.each(locales)('translates every text into %s', async (locale) => {
   expect(keys(messages).sort()).toEqual(keys(en).sort());
 });
 
-it('keeps French punctuation on the line of its word', () => {
-  const texts = JSON.stringify(fr, null, 1).split('\n');
-  expect(texts.filter((text) => / [:;?!%»]|« /.test(text))).toEqual([]);
+it.each(locales)('writes %s with normal spaces only', async (locale) => {
+  const messages = (await import(`../../messages/${locale}.json`)).default;
+  const texts = JSON.stringify(messages, null, 1).split('\n');
+  expect(texts.filter((text) => text.includes('\u00a0'))).toEqual([]);
 });
 
 /** The names of the values and tags a text uses, without the words inside its plural forms. */

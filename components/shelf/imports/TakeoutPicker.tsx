@@ -62,7 +62,8 @@ export function TakeoutPicker({
     try {
       const { readTakeout } = await import('@/lib/import/takeout/read');
       const plan = await readTakeout(zips, (done, total) => setReading({ done, total }));
-      if (plan.items.length) onPlan(plan);
+      const { items, drive } = plan;
+      if (items.length || drive.media.length || drive.other.length) onPlan(plan);
       else setError(t('empty'));
     } catch (cause) {
       if (cause instanceof ZipError) {

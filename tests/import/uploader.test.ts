@@ -81,6 +81,7 @@ const item: ImportItem = {
   crc32: 7,
   open: async () => new Blob(['bytes']),
   captured: '2019-05-04T10:00:00.000Z',
+  modified: '2020-01-02T03:04:05.000Z',
   favorite: true,
   albums: [],
 };
@@ -107,7 +108,7 @@ describe('import uploader', () => {
     uploader = await createImportUploader('1', 5);
     expect(tus.options).toMatchObject({
       limit: 5,
-      allowedMetaFields: ['filename', 'filetype', 'captured', 'favorite'],
+      allowedMetaFields: ['filename', 'filetype', 'captured', 'modified', 'favorite'],
     });
     const sent = await send();
     expect(sent.onProgress).toHaveBeenCalledWith(2);
@@ -117,6 +118,7 @@ describe('import uploader', () => {
       filename: 'IMG_1.jpg',
       filetype: 'application/octet-stream',
       captured: '2019-05-04T10:00:00.000Z',
+      modified: '2020-01-02T03:04:05.000Z',
       favorite: 'true',
     });
     expect(tus.deleted).toEqual([]);
@@ -124,8 +126,13 @@ describe('import uploader', () => {
 
   it('sends empty details rather than none, which would arrive as "undefined"', async () => {
     uploader = await createImportUploader('1', 5);
-    const sent = await send({ ...item, captured: undefined, favorite: false });
-    expect(tus.meta[0]).toMatchObject({ captured: '', favorite: '' });
+    const sent = await send({
+      ...item,
+      captured: undefined,
+      modified: undefined,
+      favorite: false,
+    });
+    expect(tus.meta[0]).toMatchObject({ captured: '', modified: '', favorite: '' });
     sent.success(null);
     await expect(sent.result).resolves.toBeNull();
   });
@@ -147,9 +154,10 @@ describe('import uploader', () => {
       await id({ ...item, size: 6 }),
       await id({ ...item, crc32: 8 }),
       await id({ ...item, captured: undefined }),
+      await id({ ...item, modified: undefined }),
       await id({ ...item, favorite: false }),
     ];
-    expect(new Set([first, ...others]).size).toBe(7);
+    expect(new Set([first, ...others]).size).toBe(8);
   });
 
   it('can send a file again after it failed', async () => {
