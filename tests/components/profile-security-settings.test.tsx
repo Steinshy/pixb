@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   register: vi.fn(),
+  cancelCeremony: vi.fn(),
   fetch: vi.fn(),
   copy: vi.fn(),
   translations: {} as Record<string, string>,
@@ -44,7 +45,10 @@ vi.mock('@/components/profile/SecuritySettingsModals', () => ({
     </>
   ),
 }));
-vi.mock('@simplewebauthn/browser', () => ({ startRegistration: mocks.register }));
+vi.mock('@simplewebauthn/browser', () => ({
+  startRegistration: mocks.register,
+  WebAuthnAbortService: { cancelCeremony: mocks.cancelCeremony },
+}));
 vi.mock('@/components/ui/primitives', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/ui/primitives')>()),
   addToast: mocks.toast,
@@ -255,6 +259,90 @@ describe('security settings requests and feedback', () => {
     expect(mocks.toast).not.toHaveBeenCalled();
     act(() => result.current.openPasskeyModal());
     expect(result.current.passkeyPasswordError).toBe('');
+  });
+  it('can add a passkey again after closing the dialog while the device was asked', async () => {
+    const { result } = await mount();
+    const open = (name: string) =>
+      act(() => {
+        result.current.openPasskeyModal();
+        result.current.setPasskeyName(name);
+      });
+    // Some password managers never answer, not even when they are told to stop.
+    let answer!: (credential: object) => void;
+    mocks.register.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    mocks.fetch.mockResolvedValueOnce(ok({}));
+    open('Laptop');
+    await act(async () => void result.current.handleAddPasskey());
+    await waitFor(() => expect(mocks.register).toHaveBeenCalledOnce());
+    expect(result.current.passkeySubmitting).toBe(true);
+    act(() => result.current.passkeyModal.onClose());
+    expect(mocks.cancelCeremony).toHaveBeenCalledOnce();
+    expect(result.current.passkeySubmitting).toBe(false);
+    open('Phone');
+    expect(result.current.passkeySubmitting).toBe(false);
+    // An answer that comes too late adds nothing and leaves the new dialog alone.
+    mocks.fetch.mockClear();
+    await act(async () => answer({ id: 'late' }));
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(result.current.passkeyName).toBe('Phone');
+    expect(result.current.passkeyModal.isOpen).toBe(true);
+    mocks.fetch.mockResolvedValueOnce(ok({})).mockResolvedValueOnce(ok());
+    await act(async () => result.current.handleAddPasskey());
+    expect(mocks.toast).toHaveBeenCalledExactlyOnceWith({
+      title: 'passkeyRegistered',
+      color: 'success',
+    });
+    expect(result.current.passkeyModal.isOpen).toBe(false);
+  });
+  it.each(['accepted', 'refused'])(
+    'never asks the device when the dialog closed before the password was %s',
+    async (kind) => {
+      const { result } = await mount();
+      let answer!: (response: object) => void;
+      mocks.fetch.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      act(() => result.current.openPasskeyModal());
+      await act(async () => void result.current.handleAddPasskey());
+      await waitFor(() =>
+        expect(mocks.fetch).toHaveBeenLastCalledWith(
+          '/api/v1/user/passkeys/register-options',
+          expect.anything(),
+        ),
+      );
+      act(() => result.current.passkeyModal.onClose());
+      act(() => result.current.openPasskeyModal());
+      await act(async () =>
+        answer(kind === 'accepted' ? ok({}) : { ok: false, status: 429, json: async () => ({}) }),
+      );
+      expect(mocks.register).not.toHaveBeenCalled();
+      expect(mocks.toast).not.toHaveBeenCalled();
+      expect(result.current.passkeyPasswordError).toBe('');
+      expect(result.current.passkeySubmitting).toBe(false);
+    },
+  );
+  it('still says that a passkey was added when the dialog closed during the last step', async () => {
+    const { result } = await mount();
+    let answer!: (response: object) => void;
+    mocks.fetch
+      .mockResolvedValueOnce(ok({}))
+      .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    act(() => result.current.openPasskeyModal());
+    await act(async () => void result.current.handleAddPasskey());
+    await waitFor(() =>
+      expect(mocks.fetch).toHaveBeenLastCalledWith(
+        '/api/v1/user/passkeys/register',
+        expect.anything(),
+      ),
+    );
+    act(() => result.current.passkeyModal.onClose());
+    act(() => {
+      result.current.openPasskeyModal();
+      result.current.setPasskeyName('Phone');
+    });
+    await act(async () => answer(ok()));
+    expect(mocks.toast).toHaveBeenCalledWith({ title: 'passkeyRegistered', color: 'success' });
+    expect(mocks.fetch).toHaveBeenLastCalledWith('/api/v1/user/passkeys', expect.anything());
+    expect(result.current.passkeyName).toBe('Phone');
+    expect(result.current.passkeyModal.isOpen).toBe(true);
   });
   it.each(['options', 'verify', 'exception', 'abort', 'non-error'])(
     'handles passkey registration failure: %s',

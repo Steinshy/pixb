@@ -251,6 +251,7 @@ vi.mock('@/lib/utils/apiErrorMessages', () => ({
 vi.mock('@simplewebauthn/browser', () => ({
   startAuthentication: vi.fn().mockResolvedValue({ id: 'credential' }),
   startRegistration: vi.fn().mockResolvedValue({ id: 'registration' }),
+  WebAuthnAbortService: { cancelCeremony: vi.fn() },
 }));
 
 describe('large component smoke coverage', () => {
