@@ -1675,7 +1675,8 @@ img[data-priority] {
   color: var(--muted);
   font-size: var(--text-small);
 }
-.import-sources > .import-line {
+.import-sources > .import-line,
+.import-lines > .import-choice {
   flex-direction: row;
   flex-wrap: nowrap;
   align-items: center;
@@ -1685,11 +1686,13 @@ img[data-priority] {
   flex-shrink: 0;
   color: var(--accent);
 }
-.import-sources .import-line > div {
+.import-sources .import-line > div,
+.import-choice > div {
   flex: 1;
   min-width: 0;
 }
-.import-sources small {
+.import-sources small,
+.import-choice small {
   display: block;
   margin-top: 4px;
 }

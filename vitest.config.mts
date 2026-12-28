@@ -12,7 +12,7 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reportsDirectory: 'coverage',
-      reporter: ['text', 'html', 'lcov', 'json-summary'],
+      reporter: ['text', ['html', { skipEmpty: true }], 'lcovonly', 'json-summary'],
       thresholds: {
         statements: 90,
         branches: 90,

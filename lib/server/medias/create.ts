@@ -28,6 +28,8 @@ type Options = {
   knownSize?: number;
   /** When the photo was taken, according to the service it is imported from. */
   serviceDate?: Date | null;
+  /** When it last changed there, for a file that nothing says when it was taken. */
+  changedDate?: Date | null;
   isFavorite?: boolean;
   /** The file of another library this is (`immich:<id>`). */
   sourceKey?: string;
@@ -63,7 +65,8 @@ async function finish(
     // Read before the insert, so the file lands at its place in the timeline straight away.
     const uploadedAt = new Date();
     const ownDate = await readCaptureDate(stored.path, stored.mimeType);
-    const capturedAt = chooseCaptureDate(ownDate, options.serviceDate) ?? uploadedAt;
+    const capturedAt =
+      chooseCaptureDate(ownDate, options.serviceDate) ?? options.changedDate ?? uploadedAt;
     const pictureSize = await readMediaSize(stored.path, stored.mimeType);
     const contentHash = options.contentHash ?? (await readContentHash(stored.path));
     const jobs = await jobsFor(stored.path, stored.mimeType);

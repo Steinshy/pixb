@@ -14,7 +14,7 @@ export async function createImportUploader(userId: string, limit: number) {
   const uppy = await createUppy({
     // Set by `send`: everything that makes it the same upload, contents and details.
     fileId: (file) => String(file.meta.importId),
-    metaFields: ['filename', 'filetype', 'captured', 'favorite'],
+    metaFields: ['filename', 'filetype', 'captured', 'modified', 'favorite'],
     limit,
   });
   const settle = (id: string | undefined, finish: (file: Sending) => void) => {
@@ -41,8 +41,9 @@ export async function createImportUploader(userId: string, limit: number) {
         // A file still being unpacked when the import stopped: nothing would ever answer for it.
         if (closed) throw new Error('Import stopped');
         const captured = item.captured ?? '';
+        const modified = item.modified ?? '';
         const favorite = item.favorite ? 'true' : '';
-        const importId = `import:${JSON.stringify([userId, item.key, item.size, item.crc32, captured, favorite])}`;
+        const importId = `import:${JSON.stringify([userId, item.key, item.size, item.crc32, captured, modified, favorite])}`;
         if (sending.has(importId)) throw new Error('Already being sent');
         sending.set(importId, { resolve, reject, onProgress });
         try {
@@ -55,6 +56,7 @@ export async function createImportUploader(userId: string, limit: number) {
               // A file from a ZIP has no type: PixB finds it from the name.
               filetype: 'application/octet-stream',
               captured,
+              modified,
               favorite,
             },
           });

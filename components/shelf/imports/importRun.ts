@@ -6,7 +6,7 @@ import { createImportAlbums, type ImportAlbums } from './importAlbums';
 import { createImportPauses, problemCode, type ImportPauses } from './importPauses';
 import { createImportUploader, type ImportUploader } from './importUploader';
 import { spaced } from './spaced';
-import type { ImportProgress } from './types';
+import { allSettled, type ImportProgress } from './types';
 
 /** Files opened at once: five being sent, and the next one ready. */
 const OPEN_FILES = 6;
@@ -60,6 +60,7 @@ export function createImportRun(refreshLibrary: () => void) {
   let progress = IDLE;
   let shown = IDLE;
   let user = '';
+  let onSettled: (() => void) | undefined;
   let albums: ImportAlbums;
   let pauses: ImportPauses;
   let uploader: ImportUploader | undefined;
@@ -239,6 +240,7 @@ export function createImportRun(refreshLibrary: () => void) {
       pauses.stop();
       window.removeEventListener('beforeunload', leaving);
       update({ state: 'done', pause: null });
+      if (allSettled(progress)) onSettled?.();
       if (!disposed) {
         publish.now();
         refresh.now();
@@ -279,9 +281,11 @@ export function createImportRun(refreshLibrary: () => void) {
         publish.now();
       };
     },
-    start: (userId: string, items: ImportItem[], plan: ImportAlbum[]) => {
+    /** `settled` runs once every file had its turn, which an import that was stopped never reaches. */
+    start: (userId: string, items: ImportItem[], plan: ImportAlbum[], settled?: () => void) => {
       if (active()) return;
       user = userId;
+      onSettled = settled;
       albums = createImportAlbums(plan);
       unplaced = [];
       progress = {

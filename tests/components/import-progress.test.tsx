@@ -36,8 +36,8 @@ afterEach(() => {
 
 const { pause } = messages.import;
 const lines = () => screen.queryAllByRole('listitem').map((line) => line.textContent);
-const bar = () => screen.queryByRole('complementary', { name: 'Google Photos' });
-const running = () => heading('Importing from Google Photos');
+const bar = () => screen.queryByRole('complementary', { name: 'Google' });
+const running = () => heading('Importing from Google');
 const noButton = (name: string) => expect(screen.queryByRole('button', { name })).toBeNull();
 
 describe('a running import', () => {
@@ -60,7 +60,7 @@ describe('a running import', () => {
     expect(lines()).toEqual(['1 file added']);
     noButton('Try again');
     press('Import more');
-    expect(await heading('Google Photos')).toBeVisible();
+    expect(await heading('Google')).toBeVisible();
     noButton('Continue');
   });
 
@@ -106,7 +106,7 @@ describe('the result', () => {
     expect(screen.queryByText('What went wrong')).toBeNull();
     press('See your library');
     expect(navigation.push).toHaveBeenCalledExactlyOnceWith('/');
-    expect(await heading('Google Photos')).toBeVisible();
+    expect(await heading('Google')).toBeVisible();
   });
 
   it.each([100, 101])('lists up to a hundred of %i failures and tries again', async (count) => {
@@ -197,7 +197,7 @@ describe('the line on other pages', () => {
     press('Change page');
     expect(bar()).toBeNull();
     press('Change page');
-    await heading('Google Photos');
+    await heading('Google');
     await start(await zipOf(1));
     await running();
     expect(bar()).toBeNull();

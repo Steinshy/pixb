@@ -455,7 +455,7 @@ describe('security settings requests and feedback', () => {
     });
     expect(content).toContain(fr.security.recoveryFileTitle);
     expect(content).toContain(fr.security.recoveryFileSingleUse);
-    expect(content).toContain('Générés le\u00a0:');
+    expect(content).toContain('Générés le :');
     expect(content).not.toContain('Each code can only be used once.');
     click.mockRestore();
   });
