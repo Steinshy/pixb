@@ -66,9 +66,17 @@ const upload = (metadata: Record<string, string> = {}) =>
   }) as unknown as Upload;
 // Upload is a class with getters; tests pass plain objects shaped like it.
 const withUpload = (changes: Partial<Upload>) => ({ ...upload(), ...changes }) as Upload;
+// A hook may answer nothing; PixB's upload hooks always answer.
+type Answering<Hook> = Hook extends (...args: infer Args) => Promise<infer Answer>
+  ? (...args: Args) => Promise<Exclude<Answer, void>>
+  : never;
+type Hooks = Omit<ServerOptions, 'onUploadCreate' | 'onUploadFinish'> & {
+  onUploadCreate: Answering<NonNullable<ServerOptions['onUploadCreate']>>;
+  onUploadFinish: Answering<NonNullable<ServerOptions['onUploadFinish']>>;
+};
 async function boot() {
   await (await import('@/lib/server/tusServer')).getTusServer();
-  return state.options!;
+  return state.options as Hooks;
 }
 beforeEach(() => {
   vi.resetModules();
