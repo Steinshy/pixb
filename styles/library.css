@@ -1580,7 +1580,6 @@ img[data-priority] {
 }
 .settings-feature-description {
   margin: 12px 0 0;
-  max-width: 55ch;
 }
 .settings-feature-actions {
   flex-wrap: wrap;

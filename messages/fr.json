@@ -273,7 +273,7 @@
   },
   "security": {
     "twoFactorAuth": "Authentification à deux facteurs",
-    "totpEnabled": "L'authentification à deux facteurs est activée. Votre compte est protégé avec une application d'authentification.",
+    "totpEnabled": "Activée. Votre compte est protégé avec une application d’authentification.",
     "totpDisabled": "Utilisez un code de votre application d’authentification à la connexion.",
     "passkeys": "Clés d’accès",
     "addPasskey": "Ajouter",
