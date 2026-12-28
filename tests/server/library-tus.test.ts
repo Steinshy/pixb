@@ -212,6 +212,7 @@ describe('resumable uploads for the new library', () => {
         collectionId: undefined,
         uploadId: 'up1',
         serviceDate: null,
+        changedDate: null,
         isFavorite: false,
       },
     );
@@ -436,15 +437,26 @@ describe('resumable uploads for the new library', () => {
       expect.stringContaining('finalize-'),
       'test.png',
       'image/png',
-      { isShared: false, collectionId: 3n, uploadId: 'up1', serviceDate: null, isFavorite: false },
+      {
+        isShared: false,
+        collectionId: 3n,
+        uploadId: 'up1',
+        serviceDate: null,
+        changedDate: null,
+        isFavorite: false,
+      },
     );
     expect(result.headers).toEqual({ 'X-Pixb-File': '4' });
   });
-  it('carries an imported date and favorite from creation to the saved file', async () => {
+  it('carries imported dates and a favorite from creation to the saved file', async () => {
     const options = await boot();
     const { metadata } = await options.onUploadCreate!(
       new Request('http://local/files'),
-      upload({ captured: '2019-05-01T10:00:00Z', favorite: 'true' }),
+      upload({
+        captured: '2019-05-01T10:00:00Z',
+        modified: '2020-06-02T10:00:00Z',
+        favorite: 'true',
+      }),
     );
     await options.onUploadFinish!(
       new Request('http://local/files/up1'),
@@ -452,6 +464,7 @@ describe('resumable uploads for the new library', () => {
     );
     expect(state.create.mock.calls[0][4]).toMatchObject({
       serviceDate: new Date('2019-05-01T10:00:00Z'),
+      changedDate: new Date('2020-06-02T10:00:00Z'),
       isFavorite: true,
     });
   });
@@ -459,13 +472,14 @@ describe('resumable uploads for the new library', () => {
     const options = await boot();
     const { metadata } = await options.onUploadCreate!(
       new Request('http://local/files'),
-      upload({ captured: '', favorite: '' }),
+      upload({ captured: '', modified: '', favorite: '' }),
     );
     expect(metadata).toEqual({ filename: 'test.png', filetype: 'image/png', pixb_owner: '1' });
   });
   it.each<Record<string, string>>([
     { captured: 'undefined' },
     { captured: '1899-12-31T00:00:00Z' },
+    { modified: 'yesterday' },
     { favorite: 'yes' },
     { favorite: 'false' },
   ])('refuses %j before receiving any data', async (metadata) => {

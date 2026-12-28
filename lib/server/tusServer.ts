@@ -114,6 +114,7 @@ async function finalizeUpload(store: FileStore, req: TusRequest, upload: TusUplo
         collectionId: upload.metadata?.collection ? BigInt(upload.metadata.collection) : undefined,
         uploadId: upload.id,
         serviceDate: parseServiceDate(upload.metadata?.captured ?? ''),
+        changedDate: parseServiceDate(upload.metadata?.modified ?? ''),
         isFavorite: upload.metadata?.favorite === 'true',
       },
     );
@@ -189,10 +190,12 @@ export async function getTusServer(): Promise<Server> {
       const issue = checkUserQuotaSnapshot(user, upload.size);
       if (issue) throw { status_code: issue.status, body: issue.error.message };
       await assertStorageCapacity(await getTusStorageDir(), BigInt(upload.size) * 2n);
-      // An import brings the date and favorite its photo service had; empty means it had none.
-      const { captured, favorite } = upload.metadata ?? {};
+      // An import brings the dates and favorite its service had; empty means it had none.
+      const { captured, modified, favorite } = upload.metadata ?? {};
       if (captured && !parseServiceDate(captured))
         throw { status_code: 422, body: 'Invalid capture date' };
+      if (modified && !parseServiceDate(modified))
+        throw { status_code: 422, body: 'Invalid modification date' };
       if (favorite && favorite !== 'true') throw { status_code: 422, body: 'Invalid favorite' };
       const collection = upload.metadata?.collection;
       if (collection) {
@@ -213,6 +216,7 @@ export async function getTusServer(): Promise<Server> {
           pixb_owner: user.id.toString(),
           ...(collection ? { collection } : {}),
           ...(captured ? { captured } : {}),
+          ...(modified ? { modified } : {}),
           ...(favorite ? { favorite } : {}),
         },
       };

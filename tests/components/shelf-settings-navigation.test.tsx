@@ -1165,6 +1165,6 @@ it('switches to the import when a link to it is followed inside Settings', async
   expect(screen.getByRole('heading', { name: 'Security' })).toBeVisible();
   state.search = 'tab=import';
   view.rerender(settings({ initialTab: 'security' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Choose Google Photos' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose Google' }));
   expect(screen.getByRole('button', { name: /Drop your ZIP files here/ })).toBeVisible();
 });
