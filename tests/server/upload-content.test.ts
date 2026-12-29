@@ -16,6 +16,7 @@ function ftyp(major: string, compatible: string[]): Buffer {
   return Buffer.concat([size, Buffer.from(`ftyp${brands}`, 'latin1'), Buffer.alloc(64)]);
 }
 const avif = ftyp('avif', ['avif', 'mif1', 'miaf']);
+const bmp = Buffer.concat([Buffer.from('BM', 'latin1'), Buffer.alloc(64)]);
 const png = Buffer.concat([
   Buffer.from('\x89PNG\r\n\x1a\n\0\0\0\x0dIHDR', 'latin1'),
   Buffer.alloc(64),
@@ -66,6 +67,7 @@ describe('upload content checks', () => {
   it.each([
     ['photo.avif', avif, 'image/avif'],
     ['scan.tif', tiff, 'image/tiff'],
+    ['drawing.bmp', bmp, 'image/bmp'],
     ['SCAN.TIFF', tiff, 'image/tiff'],
   ])('knows %s by its name when no type comes with it', async (name, bytes, type) => {
     await expect(check(name, bytes)).resolves.toBe(type);

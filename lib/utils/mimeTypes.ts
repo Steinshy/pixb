@@ -78,6 +78,7 @@ Object.assign(EXTENSION_MIME_MAP, {
   '.md': 'text/markdown',
   '.hif': 'image/heif',
   '.avif': 'image/avif',
+  '.bmp': 'image/bmp',
   '.tif': 'image/tiff',
   '.tiff': 'image/tiff',
   '.mkv': 'video/x-matroska',
