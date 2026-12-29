@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import type { WebAuthnErrorCode } from '@simplewebauthn/browser';
 
 import { currentPasswordApi, ShelfApiError } from '@/components/shelf/api';
 import { addToast, useDisclosure } from '@/components/ui/primitives';
@@ -14,14 +13,6 @@ export type PasskeyItem = {
   created_at: string;
   last_used_at: string | null;
 };
-
-// The key itself can't do what a passkey needs: save it, check its owner or use a known kind of key.
-// `code` comes from @simplewebauthn/browser, whose message is English and technical.
-const UNUSABLE_KEY_CODES: ReadonlySet<string> = new Set<WebAuthnErrorCode>([
-  'ERROR_AUTHENTICATOR_MISSING_DISCOVERABLE_CREDENTIAL_SUPPORT',
-  'ERROR_AUTHENTICATOR_MISSING_USER_VERIFICATION_SUPPORT',
-  'ERROR_AUTHENTICATOR_NO_SUPPORTED_PUBKEYCREDPARAMS_ALG',
-]);
 
 export function useSecuritySettings() {
   const t = useTranslations('security');
@@ -269,8 +260,7 @@ export function useSecuritySettings() {
       }
     } catch (error) {
       if (!cancelled && error instanceof Error && error.name !== 'AbortError') {
-        const unusable = 'code' in error && UNUSABLE_KEY_CODES.has(String(error.code));
-        addToast({ title: t(unusable ? 'passkeyUnusable' : 'passkeyRegFailed'), color: 'danger' });
+        addToast({ title: t('passkeyRegFailed'), color: 'danger' });
       }
     }
     if (!cancelled) setPasskeySubmitting(false);
