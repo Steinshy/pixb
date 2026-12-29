@@ -12,6 +12,19 @@
   background: var(--raised);
   color: var(--heading);
 }
+/* Longer languages need the room before the phone layout starts. */
+@media (max-width: 770px) {
+  .tabs a {
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .toolbar {
+    gap: 8px;
+  }
+  .filters button {
+    padding-inline: 10px;
+  }
+}
 .account-trigger {
   cursor: pointer;
   overflow: hidden;
@@ -324,9 +337,14 @@
     z-index: 1;
   }
 }
+/* The filters and the collection's buttons share a line only where both fit. */
+.library-heading:has(> .collection-tools) {
+  flex-wrap: wrap;
+}
 .collection-tools {
   display: flex;
   gap: 5px;
+  margin-left: auto;
 }
 .collection-share-trigger[data-shared='true'] {
   border-color: var(--accent);
@@ -2897,9 +2915,6 @@ img[data-priority] {
   }
   .library-heading {
     gap: 10px;
-  }
-  .collection-tools {
-    margin-left: auto;
   }
   .sort {
     font-size: var(--text-small);
