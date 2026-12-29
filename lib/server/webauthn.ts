@@ -69,7 +69,9 @@ export async function generatePasskeyRegistrationOptions(opts: {
       id,
     })),
     authenticatorSelection: {
-      residentKey: 'preferred',
+      // Sign-in never asks for a name, so a key that can't save the passkey itself is refused here:
+      // it could be added, but never used.
+      residentKey: 'required',
       userVerification: USER_VERIFICATION,
     },
     supportedAlgorithmIDs: KEY_TYPES,

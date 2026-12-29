@@ -92,7 +92,7 @@ describe('webauthn', () => {
           userName: 'alice',
           attestationType: 'none',
           excludeCredentials: [{ id: 'cred-1' }],
-          authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
+          authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
         }),
       );
     });
