@@ -305,6 +305,7 @@
     "passkeyRegistered": "Passkey aggiunta.",
     "registrationFailed": "Registrazione non riuscita.",
     "passkeyRegFailed": "Impossibile aggiungere la passkey.",
+    "passkeyUnusable": "Questa chiave non si può usare qui. Provane un’altra, oppure usa il telefono o il computer.",
     "passkeyDeleted": "Passkey eliminata.",
     "failedDeletePasskey": "Impossibile eliminare la passkey.",
     "confirmDeletePasskey": "Eliminare questa passkey?",

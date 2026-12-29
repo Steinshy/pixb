@@ -305,6 +305,7 @@
     "passkeyRegistered": "Llave de acceso añadida.",
     "registrationFailed": "El registro ha fallado.",
     "passkeyRegFailed": "No se ha podido añadir la llave de acceso.",
+    "passkeyUnusable": "Esta llave no se puede usar aquí. Prueba con otra, o usa tu teléfono u ordenador.",
     "passkeyDeleted": "Llave de acceso eliminada.",
     "failedDeletePasskey": "No se ha podido eliminar la llave de acceso.",
     "confirmDeletePasskey": "¿Eliminar esta llave de acceso?",

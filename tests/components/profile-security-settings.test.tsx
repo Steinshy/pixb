@@ -369,6 +369,22 @@ describe('security settings requests and feedback', () => {
         });
     },
   );
+  it.each([
+    ['cannot save a passkey', 'ERROR_AUTHENTICATOR_MISSING_DISCOVERABLE_CREDENTIAL_SUPPORT', true],
+    ['has no PIN', 'ERROR_AUTHENTICATOR_MISSING_USER_VERIFICATION_SUPPORT', true],
+    ['is too old', 'ERROR_AUTHENTICATOR_NO_SUPPORTED_PUBKEYCREDPARAMS_ALG', true],
+    ['was not touched in time', 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY', false],
+  ])('says what is wrong with a key that %s', async (_, code, unusable) => {
+    const { result } = await mount();
+    mocks.fetch.mockResolvedValueOnce(ok({}));
+    mocks.register.mockRejectedValueOnce(Object.assign(Error('technical'), { code }));
+    await act(async () => result.current.handleAddPasskey());
+    expect(mocks.toast).toHaveBeenCalledWith({
+      title: unusable ? 'passkeyUnusable' : 'passkeyRegFailed',
+      color: 'danger',
+    });
+    expect(result.current.passkeySubmitting).toBe(false);
+  });
   it.each(['http', 'network'])('keeps keys when deleting fails: %s', async (kind) => {
     const { result } = await mount();
     if (kind === 'http') mocks.fetch.mockResolvedValueOnce({ ok: false });

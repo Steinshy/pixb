@@ -304,6 +304,7 @@
     "passkeyRegistered": "Clé d’accès ajoutée.",
     "registrationFailed": "Échec de l'enregistrement.",
     "passkeyRegFailed": "Impossible d’ajouter la clé d’accès.",
+    "passkeyUnusable": "Cette clé n’est pas utilisable ici. Essayez-en une autre, ou utilisez votre téléphone ou votre ordinateur.",
     "passkeyDeleted": "Clé d’accès supprimée.",
     "failedDeletePasskey": "Impossible de supprimer la clé d’accès.",
     "confirmDeletePasskey": "Supprimer cette clé d'accès ?",

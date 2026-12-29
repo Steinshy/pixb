@@ -305,6 +305,7 @@
     "passkeyRegistered": "Chave de acesso adicionada.",
     "registrationFailed": "O cadastro falhou.",
     "passkeyRegFailed": "Não foi possível adicionar a chave de acesso.",
+    "passkeyUnusable": "Esta chave não pode ser usada aqui. Tente outra ou use seu celular ou computador.",
     "passkeyDeleted": "Chave de acesso excluída.",
     "failedDeletePasskey": "Não foi possível excluir a chave de acesso.",
     "confirmDeletePasskey": "Excluir esta chave de acesso?",
