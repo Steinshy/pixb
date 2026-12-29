@@ -14,14 +14,12 @@ vi.mock('@/components/shelf/Dialog', () => ({
     children,
     title,
     onClose,
-    headerActions,
     canClose = true,
     inactive,
   }: {
     children: React.ReactNode;
     title: string;
     onClose: () => void;
-    headerActions?: React.ReactNode;
     canClose?: boolean;
     inactive?: boolean;
   }) => (
@@ -29,22 +27,24 @@ vi.mock('@/components/shelf/Dialog', () => ({
       <button disabled={!canClose} onClick={onClose}>
         close
       </button>
-      {headerActions}
       {children}
     </section>
   ),
 }));
 vi.mock('@/components/shelf/RecipientImage', () => ({
   RecipientImage: ({
+    controls,
     onDimensions,
     onNavigate,
   }: {
+    controls: React.ReactNode;
     onDimensions: (size: { width: number; height: number }) => void;
     onNavigate: (direction: -1 | 1) => void;
   }) => (
     <>
       <button onClick={() => onDimensions({ width: 1200, height: 800 })}>load dimensions</button>
       <button onClick={() => onNavigate(1)}>image next</button>
+      <div data-testid="zoom-tools">{controls}</div>
     </>
   ),
 }));
@@ -257,4 +257,34 @@ it('offers no link to look at for a file without a share address', () => {
   const { container } = setup({ file: { ...file, shared: true, links } as LibraryFile });
   fireEvent.click(screen.getByRole('button', { name: 'share' }));
   expect(container.querySelector('a[target="_blank"]')).toBeNull();
+});
+it('keeps details and more actions by the file name upright, and with the zoom button sideways', () => {
+  const upright = setup();
+  const row = upright.container.querySelector<HTMLElement>('.mobile-viewer-file')!;
+  expect(within(row).getAllByRole('button')).toHaveLength(2);
+  expect(screen.getByTestId('zoom-tools')).toBeEmptyDOMElement();
+  upright.unmount();
+
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(max-height: 500px) and (max-width: 1000px)',
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const { container, rerenderViewer } = setup();
+  const caption = container.querySelector<HTMLElement>('.mobile-viewer-file')!;
+  expect(caption).toHaveTextContent('Photo');
+  expect(within(caption).queryByRole('button')).toBeNull();
+  const tools = within(screen.getByTestId('zoom-tools'));
+  fireEvent.click(tools.getByLabelText('viewerDetails: Photo'));
+  expect(screen.getByRole('dialog', { name: 'viewerDetails' })).toBeInTheDocument();
+  fireEvent.click(tools.getByLabelText('viewerMore'));
+  expect(screen.getByRole('dialog', { name: 'viewerMore' })).toBeInTheDocument();
+
+  // A file without a zoom button gets the same two on their own.
+  rerenderViewer({ file: { ...file, kind: 'document' } });
+  const alone = within(container.querySelector<HTMLElement>('.recipient-tools')!);
+  expect(alone.getAllByRole('button')).toHaveLength(2);
+  // A visitor can't manage the file, only look at its details.
+  rerenderViewer({ file: { ...file, kind: 'document' }, onAction: undefined });
+  expect(alone.getAllByRole('button')).toHaveLength(1);
 });

@@ -2,14 +2,16 @@
 
 import { useCallback, useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowDownToLine, ArrowLeft, ArrowRight, Info, MoreHorizontal, Share2 } from 'lucide-react';
+import { ArrowDownToLine, Info, MoreHorizontal, Share2 } from 'lucide-react';
 import type { MediaDisplayFile } from '@/types/library';
 import { Dialog } from './Dialog';
 import { RecipientImage, type MediaDimensions } from './RecipientImage';
 import { LiquidHeart } from './LiquidHeart';
 import { SwipeMedia } from './viewer/SwipeMedia';
 import { MobileViewerSheet } from './viewer/MobileViewerSheet';
+import { ViewerPagination } from './viewer/ViewerPagination';
 import { IconButton } from '@/components/ui/ShelfButtons';
+import { useSidewaysLayout } from '@/lib/hooks/useMobileLayout';
 import type { FileAction } from './library/useLibraryDialog';
 
 type Props = {
@@ -80,6 +82,22 @@ export function MobileLibraryViewer({
   };
   const favorite = 'favorite' in file && file.favorite === true;
   const publicActions = !onFavorite && !onCopy;
+  const sideways = useSidewaysLayout();
+  const detailsLabel = `${t('viewerDetails')}: ${file.name}`;
+  const more = onAction && (
+    <IconButton aria-label={t('viewerMore')} onClick={() => setSheet('actions')}>
+      <MoreHorizontal size={22} />
+    </IconButton>
+  );
+  // Sideways the bar is short on room, so these join the zoom button over the picture.
+  const tools = sideways && (
+    <>
+      <IconButton aria-label={detailsLabel} onClick={() => setSheet('details')}>
+        <Info size={19} />
+      </IconButton>
+      {more}
+    </>
+  );
   return (
     <>
       <Dialog
@@ -89,13 +107,6 @@ export function MobileLibraryViewer({
         wide
         mobilePresentation="fullscreen"
         inactive={sheet !== null || inactive}
-        headerActions={
-          onAction ? (
-            <IconButton aria-label={t('viewerMore')} onClick={() => setSheet('actions')}>
-              <MoreHorizontal size={22} />
-            </IconButton>
-          ) : undefined
-        }
       >
         <div className="mobile-viewer-media" data-kind={file.kind}>
           <div className="mobile-viewer-canvas">
@@ -103,7 +114,7 @@ export function MobileLibraryViewer({
               <RecipientImage
                 file={file}
                 onDimensions={ready}
-                controls={null}
+                controls={tools}
                 onNavigate={navigate}
                 compactTools
                 previousFile={total > 1 ? previousFile : undefined}
@@ -113,35 +124,36 @@ export function MobileLibraryViewer({
               <SwipeMedia file={file} onNavigate={navigate} />
             )}
           </div>
+          {tools && file.kind !== 'image' && <div className="recipient-tools">{tools}</div>}
           {total > 1 && (
-            <nav className="mobile-viewer-pagination" aria-label={t('viewerNavigation')}>
-              <IconButton
-                disabled={!canNavigatePrevious}
-                aria-label={t('previous')}
-                onClick={() => navigate(-1)}
-              >
-                <ArrowLeft size={19} />
-              </IconButton>
-              <IconButton
-                disabled={!canNavigateNext || loadingNext}
-                aria-busy={loadingNext || undefined}
-                aria-label={t('next')}
-                onClick={() => navigate(1)}
-              >
-                <ArrowRight size={19} />
-              </IconButton>
-            </nav>
+            <ViewerPagination
+              canPrevious={canNavigatePrevious}
+              canNext={canNavigateNext}
+              loadingNext={loadingNext}
+              onNavigate={navigate}
+            />
           )}
         </div>
         <footer className="mobile-viewer-footer">
-          <button
-            className="mobile-viewer-caption"
-            aria-label={`${t('viewerDetails')}: ${file.name}`}
-            onClick={() => setSheet('details')}
-          >
-            <span>{file.name}</span>
-            <Info size={18} aria-hidden="true" />
-          </button>
+          <div className="mobile-viewer-file">
+            {sideways ? (
+              <p className="mobile-viewer-caption">
+                <span>{file.name}</span>
+              </p>
+            ) : (
+              <>
+                <button
+                  className="mobile-viewer-caption"
+                  aria-label={detailsLabel}
+                  onClick={() => setSheet('details')}
+                >
+                  <span>{file.name}</span>
+                  <Info size={18} aria-hidden="true" />
+                </button>
+                {more}
+              </>
+            )}
+          </div>
           {(onFavorite || file.links.download || onCopy) && (
             <div
               className={`mobile-viewer-actions${publicActions ? ' mobile-viewer-public-actions' : ''}`}

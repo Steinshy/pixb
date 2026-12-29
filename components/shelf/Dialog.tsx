@@ -1,13 +1,5 @@
 'use client';
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslations } from 'next-intl';
 import { X } from 'lucide-react';
@@ -27,7 +19,6 @@ export function Dialog({
   canClose = true,
   mobilePresentation,
   className = '',
-  headerActions,
   inactive = false,
   fallbackFocusRef,
   closeRequestRef,
@@ -41,7 +32,6 @@ export function Dialog({
   mobilePresentation?: 'fullscreen' | 'sheet';
   /** For a dialog with its own shape. */
   className?: string;
-  headerActions?: ReactNode;
   inactive?: boolean;
   fallbackFocusRef?: RefObject<HTMLElement | null>;
   closeRequestRef?: RefObject<(() => void) | null>;
@@ -173,7 +163,6 @@ export function Dialog({
       >
         <header>
           <h2 aria-live={headerTitle ? 'polite' : undefined}>{headerTitle ?? title}</h2>
-          {headerActions}
           <IconButton disabled={!canClose} onClick={requestClose} aria-label={t('close')}>
             <X size={20} />
           </IconButton>
