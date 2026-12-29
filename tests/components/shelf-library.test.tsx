@@ -1440,6 +1440,30 @@ describe('library recovery and editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(state.refresh).toHaveBeenCalled();
   });
+  it('keeps the count on the title line while more files or a search load', async () => {
+    const pending: Array<(value: unknown) => void> = [];
+    state.api.mockImplementation(() => new Promise((resolve) => pending.push(resolve)));
+    const answer = (value: unknown) => act(async () => pending.at(-1)!(value));
+    render(tree());
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await answer({ files: [file], page: 1, total: 41, hasMore: true });
+    const line = within(screen.getByRole('heading', { level: 1, name: 'Library' }).parentElement!);
+    expect(line.getByText('41 files')).toBeVisible();
+    expect(line.getByRole('button', { name: 'Sort files: Newest first' })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+    await waitFor(() => expect(pending).toHaveLength(2));
+    expect(line.getByText('41 files')).toBeVisible();
+    await answer({ files: [], page: 2, total: 41, hasMore: false });
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search files' }), {
+      target: { value: 'quiet' },
+    });
+    await waitFor(() => expect(pending).toHaveLength(3));
+    expect(line.getByText('41 files')).toBeVisible();
+    await answer({ files: [file], page: 1, total: 1, hasMore: false });
+    expect(line.getByText('1 file')).toBeVisible();
+  });
   it('ignores stale list and pagination responses after the search changes', async () => {
     const pending: Array<{
       url: string;

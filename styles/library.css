@@ -351,6 +351,22 @@
   background: var(--accent);
   color: var(--raised);
 }
+/* The dates and the order end the title's line, or take the next one after a long title. */
+.intro-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-bottom: 10px;
+}
+.intro .intro-title h1 {
+  min-width: 0;
+  margin: 0;
+}
+.intro-title > .sort {
+  width: auto;
+  margin-left: auto;
+}
 .intro .collection-title {
   display: -webkit-box;
   -webkit-box-orient: vertical;
@@ -3475,17 +3491,16 @@ img[data-priority] {
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 440px) {
-  .library .sort > span {
+  .intro-title > .sort > span {
     white-space: nowrap;
   }
-  /* One line on a phone: only the choice that matters keeps its words. */
-  .library-sort-trigger[data-chosen='false'] .library-menu-label,
-  .sort:has([data-chosen='true'])
-    .library-sort-trigger:not([data-chosen='true'])
-    .library-menu-label {
+  /* One line with the title on a phone: only a chosen month keeps its words. */
+  .intro-title .library-sort-trigger {
+    padding: 0 8px;
+  }
+  .intro-title .library-sort-trigger:not([data-chosen='true']) .library-menu-label {
     display: none;
   }
-  .library > .library-heading:first-child,
   .collection-controls {
     flex-wrap: wrap;
   }

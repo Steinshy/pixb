@@ -65,27 +65,28 @@ export function Library({
         favorites={favorites}
         collectionId={collectionId}
         activeCollection={activeCollection}
-      />
+      >
+        <div className="sort">
+          {!error && total > 0 && <span>{t('count', { count: total })}</span>}
+          {/* A collection's own order has no months to go to. */}
+          {order !== 'custom' && (total > 0 || month) && (
+            <LibraryMonths filters={feed.filters} value={month} onChange={setMonth} />
+          )}
+          <LibrarySort
+            orders={collectionId ? COLLECTION_ORDERS : DATE_ORDERS}
+            value={order}
+            onChange={(next) => {
+              // A place in the collection's own order can't be chosen in another one.
+              arrange.cancel();
+              setOrder(next);
+            }}
+            onReset={feed.arranged ? () => arrange.setConfirming(true) : undefined}
+          />
+        </div>
+      </LibraryIntro>
       <section className="library">
         <div className="library-heading">
           <LibrarySearch value={query} onChange={setQuery} />
-          <div className="sort">
-            {!loading && !error && total > 0 && <span>{t('count', { count: total })}</span>}
-            {/* A collection's own order has no months to go to. */}
-            {order !== 'custom' && (total > 0 || month) && (
-              <LibraryMonths filters={feed.filters} value={month} onChange={setMonth} />
-            )}
-            <LibrarySort
-              orders={collectionId ? COLLECTION_ORDERS : DATE_ORDERS}
-              value={order}
-              onChange={(next) => {
-                // A place in the collection's own order can't be chosen in another one.
-                arrange.cancel();
-                setOrder(next);
-              }}
-              onReset={feed.arranged ? () => arrange.setConfirming(true) : undefined}
-            />
-          </div>
         </div>
         <div className="library-heading">
           <LibraryFilters
