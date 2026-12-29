@@ -668,7 +668,7 @@ it('edits users without changing an empty password and creates a valid user', as
   });
   expect(state.notify).toHaveBeenCalledWith('User updated');
   expect(state.routerRefresh).toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Create user' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Create user' }));
   const create = screen.getByRole('dialog');
   fireEvent.click(within(create).getByRole('button', { name: 'Create' }));
   const alert = await screen.findByRole('alert');
