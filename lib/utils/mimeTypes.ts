@@ -21,6 +21,11 @@ export function isHeif(mimeType: string): boolean {
   return mimeType === 'image/heic' || mimeType === 'image/heif';
 }
 
+/** Browsers show these, but Sharp can't read them. */
+export function isBmp(mimeType: string): boolean {
+  return mimeType === 'image/bmp' || mimeType === 'image/x-ms-bmp';
+}
+
 export const MIME_EXTENSION_MAP: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',

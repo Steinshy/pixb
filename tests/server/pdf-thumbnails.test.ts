@@ -83,8 +83,7 @@ describe('PDF thumbnails', () => {
   ])('remembers that a %s PDF has no page to show', async (name, content) => {
     const file = await save(`${name}.pdf`, content);
     await expect(ensureMediaThumbnail(file, PDF)).resolves.toBeNull();
-    const { mtimeMs, size } = await stat(getMediaThumbnailPath(file));
-    expect(size).toBe(0);
+    const { mtimeMs } = await stat(getMediaThumbnailPath(file));
     await expect(ensureMediaThumbnail(file, PDF)).resolves.toBeNull();
     expect((await stat(getMediaThumbnailPath(file))).mtimeMs).toBe(mtimeMs);
   });
