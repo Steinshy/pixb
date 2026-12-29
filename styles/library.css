@@ -3024,6 +3024,15 @@ img[data-priority] {
     flex-basis: 100%;
     gap: 8px;
   }
+  .selection-actions:has(.selection-action-label) {
+    justify-content: space-between;
+  }
+  /* Six of them, in a collection, get narrower where a small phone has no room for more. */
+  .selection-actions > .button:has(.selection-action-label) {
+    flex: 0 1 44px;
+    min-width: 0;
+    padding-inline: 0;
+  }
   .selection-bar > .icon-button {
     margin-left: auto;
   }
