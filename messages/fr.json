@@ -504,7 +504,7 @@
     "retry": "Réessayer",
     "dismiss": "Fermer",
     "cancelUpload": "Annuler l’envoi",
-    "playbackFallback": "Votre navigateur ne peut pas lire ce fichier.",
+    "playbackFallback": "Ce fichier ne peut pas être lu ici. Il est peut-être endommagé, ou dans un format que votre navigateur ne prend pas en charge.",
     "playbackPreparing": "Préparation de la vidéo pour la lecture…",
     "playbackPreparingProgress": "Préparation de la vidéo pour la lecture · {percent} %",
     "playerPlay": "Lire",

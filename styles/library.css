@@ -685,6 +685,7 @@ img[data-priority] {
 }
 .download-preview p {
   font-size: var(--text-small);
+  text-align: center;
 }
 .playback-pending {
   gap: 16px;

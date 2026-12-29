@@ -504,7 +504,7 @@
     "retry": "Opnieuw proberen",
     "dismiss": "Sluiten",
     "cancelUpload": "Upload annuleren",
-    "playbackFallback": "Je browser kan dit bestand niet afspelen.",
+    "playbackFallback": "Dit bestand kan hier niet worden afgespeeld. Misschien is het beschadigd, of ondersteunt je browser het formaat niet.",
     "playbackPreparing": "Deze video wordt klaargemaakt om af te spelen…",
     "playbackPreparingProgress": "Deze video wordt klaargemaakt om af te spelen · {percent}%",
     "playerPlay": "Afspelen",

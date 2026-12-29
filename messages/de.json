@@ -504,7 +504,7 @@
     "retry": "Noch einmal versuchen",
     "dismiss": "Schließen",
     "cancelUpload": "Upload abbrechen",
-    "playbackFallback": "Dein Browser kann diese Datei nicht abspielen.",
+    "playbackFallback": "Diese Datei kann hier nicht abgespielt werden. Sie ist vielleicht beschädigt oder hat ein Format, das dein Browser nicht unterstützt.",
     "playbackPreparing": "Dieses Video wird zum Abspielen vorbereitet …",
     "playbackPreparingProgress": "Dieses Video wird zum Abspielen vorbereitet · {percent} %",
     "playerPlay": "Abspielen",

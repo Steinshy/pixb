@@ -504,7 +504,7 @@
     "retry": "Reintentar",
     "dismiss": "Cerrar",
     "cancelUpload": "Cancelar subida",
-    "playbackFallback": "Tu navegador no puede reproducir este archivo.",
+    "playbackFallback": "Este archivo no se puede reproducir aquí. Puede que esté dañado o en un formato que tu navegador no admite.",
     "playbackPreparing": "Preparando el vídeo para reproducirlo…",
     "playbackPreparingProgress": "Preparando el vídeo para reproducirlo · {percent} %",
     "playerPlay": "Reproducir",
