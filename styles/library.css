@@ -3472,6 +3472,16 @@ img[data-priority] {
   .library-sort-option {
     min-height: 44px;
   }
+  .intro-title > .sort > span {
+    white-space: nowrap;
+  }
+  /* One line with the title on a phone: only a chosen month keeps its words. */
+  .intro-title .library-sort-trigger {
+    padding: 0 8px;
+  }
+  .intro-title .library-sort-trigger:not([data-chosen='true']) .library-menu-label {
+    display: none;
+  }
 }
 .collections-intro {
   display: flex;
@@ -3491,16 +3501,6 @@ img[data-priority] {
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 440px) {
-  .intro-title > .sort > span {
-    white-space: nowrap;
-  }
-  /* One line with the title on a phone: only a chosen month keeps its words. */
-  .intro-title .library-sort-trigger {
-    padding: 0 8px;
-  }
-  .intro-title .library-sort-trigger:not([data-chosen='true']) .library-menu-label {
-    display: none;
-  }
   .collection-controls {
     flex-wrap: wrap;
   }
