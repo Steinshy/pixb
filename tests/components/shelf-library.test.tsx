@@ -77,6 +77,7 @@ const file: LibraryFile = {
     thumbnail: '/thumb/id',
     poster: null,
     preview: null,
+    live: null,
     share: '/s/id',
   },
 };

@@ -4,6 +4,8 @@ import type { RefObject } from 'react';
 import { useTranslations } from 'next-intl';
 import type { MediaDisplayFile } from '@/types/library';
 import { FileIcon } from '../FilePreview';
+import { LiveClip } from './LivePhoto';
+import type { LivePhoto } from './useLivePhoto';
 
 export function ImageSlides({
   file,
@@ -12,6 +14,7 @@ export function ImageSlides({
   gallery,
   failed,
   image,
+  live,
   track,
   view,
   swipeOffset,
@@ -25,6 +28,7 @@ export function ImageSlides({
   gallery: boolean;
   failed: boolean;
   image: RefObject<HTMLImageElement | null>;
+  live: LivePhoto;
   track: RefObject<HTMLDivElement | null>;
   view: { scale: number; x: number; y: number };
   swipeOffset: number;
@@ -33,6 +37,10 @@ export function ImageSlides({
   finishSwipe: () => void;
 }) {
   const t = useTranslations('shelf');
+  // The clip follows the still, zoomed and moved like it.
+  const placed = {
+    transform: `translate(${view.x + (gallery ? 0 : swipeOffset)}px, ${view.y}px) scale(${view.scale})`,
+  };
   function renderImage(slide: MediaDisplayFile, active: boolean) {
     return active && failed ? (
       <div className="download-preview">
@@ -40,24 +48,21 @@ export function ImageSlides({
         <p>{t('previewFallback')}</p>
       </div>
     ) : (
-      <img
-        ref={active ? image : undefined}
-        data-gallery-current={gallery && active ? 'true' : undefined}
-        src={slide.links.preview ?? slide.links.original}
-        alt={active ? slide.name : ''}
-        draggable={false}
-        decoding="async"
-        fetchPriority={active ? 'high' : 'low'}
-        onLoad={active ? (event) => ready(event.currentTarget) : undefined}
-        onError={active ? () => setFailed(true) : undefined}
-        style={
-          active
-            ? {
-                transform: `translate(${view.x + (gallery ? 0 : swipeOffset)}px, ${view.y}px) scale(${view.scale})`,
-              }
-            : undefined
-        }
-      />
+      <>
+        <img
+          ref={active ? image : undefined}
+          data-gallery-current={gallery && active ? 'true' : undefined}
+          src={slide.links.preview ?? slide.links.original}
+          alt={active ? slide.name : ''}
+          draggable={false}
+          decoding="async"
+          fetchPriority={active ? 'high' : 'low'}
+          onLoad={active ? (event) => ready(event.currentTarget) : undefined}
+          onError={active ? () => setFailed(true) : undefined}
+          style={active ? placed : undefined}
+        />
+        {active && <LiveClip live={live} style={placed} />}
+      </>
     );
   }
   return gallery ? (

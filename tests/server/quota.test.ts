@@ -5,6 +5,7 @@ const prismaMock = vi.hoisted(() => ({
   $transaction: vi.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(prismaMock)),
   media: {
     aggregate: vi.fn(),
+    count: vi.fn(),
     create: vi.fn(),
   },
   user: {
@@ -59,7 +60,7 @@ describe('quota reservations', () => {
       checkUserQuotaSnapshot({ ...user, cached_quota_used: 1n }, BYTES_IN_GB_NUM),
     ).toMatchObject({ error: { message: 'Quota exceeded' } });
     expect(checkUserQuotaSnapshot(user, BYTES_IN_GB_NUM)).toBeNull();
-    prismaMock.media.aggregate.mockResolvedValueOnce({ _sum: { size: null }, _count: { _all: 0 } });
+    prismaMock.media.aggregate.mockResolvedValueOnce({ _sum: { size: null } });
     expect(await finalizeWithUserQuota(user, BYTES_IN_GB_NUM, async () => 'saved')).toEqual({
       ok: true,
       data: 'saved',
@@ -69,7 +70,8 @@ describe('quota reservations', () => {
     const { finalizeWithUserQuota, checkUserQuotaSnapshot } =
       await import('@/lib/server/medias/quota');
     const used = 20n * 1024n ** 3n;
-    prismaMock.media.aggregate.mockResolvedValue({ _sum: { size: used }, _count: { _all: 2 } });
+    prismaMock.media.aggregate.mockResolvedValue({ _sum: { size: used } });
+    prismaMock.media.count.mockResolvedValue(3);
     const size = 2 * 1024 ** 3;
     expect(checkUserQuotaSnapshot({ quota: 0, cached_quota_used: used }, size)).toBeNull();
     expect(
@@ -83,7 +85,8 @@ describe('quota reservations', () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
-    prismaMock.media.aggregate.mockResolvedValue({ _sum: { size: 0n }, _count: { _all: 0 } });
+    prismaMock.media.aggregate.mockResolvedValue({ _sum: { size: 0n } });
+    prismaMock.media.count.mockResolvedValue(1);
     prismaMock.user.update.mockResolvedValue({});
   });
 
@@ -111,7 +114,6 @@ describe('quota reservations', () => {
     const { finalizeWithUserQuota } = await import('@/lib/server/medias/quota');
     prismaMock.media.aggregate.mockResolvedValueOnce({
       _sum: { size: BigInt(1024 * 1024 * 1024) },
-      _count: { _all: 1 },
     });
 
     const result = await finalizeWithUserQuota({ id: 1n, quota: 1 }, 1, () =>

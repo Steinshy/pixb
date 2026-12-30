@@ -20,6 +20,7 @@ export async function updateFiles(userId: bigint, body: unknown): Promise<number
     id: { in: files },
     user_id: userId,
     deleted_at: null,
+    live_photo_id: null,
   } satisfies Prisma.MediaWhereInput;
   let count = 0;
   if (favorite !== undefined)
@@ -47,7 +48,8 @@ async function setDay(
   return prisma.$executeRaw`
     UPDATE "medias"
     SET "captured_at" = ${day}::date + "timeline_at"::time, "updated_at" = now() AT TIME ZONE 'UTC'
-    WHERE "id" = ANY(${ids}) AND "user_id" = ${userId} AND "deleted_at" IS NULL`;
+    WHERE "id" = ANY(${ids}) AND "user_id" = ${userId} AND "deleted_at" IS NULL
+      AND "live_photo_id" IS NULL`;
 }
 
 /** Goes back to the date in each original, or its upload time when it has none. */

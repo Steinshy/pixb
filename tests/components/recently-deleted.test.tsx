@@ -37,6 +37,7 @@ const file = (id: number): LibraryFile => ({
     thumbnail: null,
     poster: null,
     preview: null,
+    live: null,
     share: `/s/${id}`,
   },
 });

@@ -181,12 +181,15 @@ Every file has the same shape. IDs and sizes are strings.
     "thumbnail": null,
     "poster": null,
     "preview": null,
+    "live": null,
     "share": "/s/…"
   }
 }
 ```
 
 `dimensions` is `{ "width": 4032, "height": 3024 }` for a photo or video, as it is shown (after rotation), or `null` when unknown or not a picture.
+
+**Live Photos:** upload the photo and its clip as two files, in any order. PixB recognizes them by the ID Apple puts in both, and from then on they are one file: the photo. `size` covers both originals, `links.live` plays the clip, and `links.download` is a ZIP with the two originals. An upload that completes a pair returns the photo. Sharing the photo shares the clip and its sound too. A file that already has its own link, or is in a shared collection without its other half, stays separate.
 
 ### Paginate
 

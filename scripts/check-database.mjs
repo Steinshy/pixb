@@ -243,9 +243,33 @@ try {
   ]) {
     await assert.rejects(prisma.mediaJob.updateMany({ data }), /media_jobs_\w+_check/);
   }
+  const clip = await prisma.media.create({
+    data: {
+      uid: 'live-clip',
+      filename: 'photo.mov',
+      mime_type: 'video/quicktime',
+      size: 1n,
+      file_data: 'fixture',
+      user_id: 101n,
+      live_photo_id: first.id,
+    },
+  });
+  for (const data of [{ is_shared: true }, { live_photo_id: clip.id }])
+    await assert.rejects(
+      prisma.media.update({ where: { id: clip.id }, data }),
+      /medias_live_clip_check/,
+    );
+  const clipNow = () => prisma.media.findUniqueOrThrow({ where: { id: clip.id } });
+  const deleted_at = new Date('2020-06-01T10:00:00Z');
+  await prisma.media.updateMany({ where: { id: first.id }, data: { deleted_at } });
+  assert.deepEqual((await clipNow()).deleted_at, deleted_at);
+  await prisma.media.updateMany({ where: { id: first.id }, data: { deleted_at: null } });
+  assert.equal((await clipNow()).deleted_at, null);
   await prisma.media.delete({ where: { id: first.id } });
+  assert.equal((await clipNow()).live_photo_id, null);
+  await prisma.media.delete({ where: { id: clip.id } });
   assert.equal(await prisma.mediaJob.count(), 0);
-  console.log('PASS timeline date, picture size and media job rules');
+  console.log('PASS timeline date, picture size, media job and Live Photo rules');
   const importer = await prisma.user.create({
     data: {
       username: 'importer',

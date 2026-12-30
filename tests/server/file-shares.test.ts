@@ -97,6 +97,7 @@ beforeEach(() => {
     created_at: new Date(0),
     timeline_at: new Date(0),
     deleted_at: null,
+    live_photo_id: null,
     is_shared: true,
     is_favorite: false,
     share_password_digest: null,

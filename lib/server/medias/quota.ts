@@ -1,4 +1,4 @@
-import type { PrismaClient } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 
 import { prisma } from '@/lib/db/prisma';
 
@@ -10,11 +10,6 @@ type QuotaUser = {
   quota: number;
   cached_quota_used?: bigint | number | null;
 };
-
-type TransactionClient = Omit<
-  PrismaClient,
-  '$connect' | '$disconnect' | '$on' | '$transaction' | '$extends'
->;
 
 type QuotaFinalization<T> =
   | {
@@ -56,14 +51,14 @@ function validateQuotaRequest(user: Pick<QuotaUser, 'quota'>, size: number): Quo
   return { ok: true, requested, limit };
 }
 
-export async function lockUserQuota(tx: TransactionClient, userId: bigint): Promise<void> {
+export async function lockUserQuota(tx: Prisma.TransactionClient, userId: bigint): Promise<void> {
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(${userId})`;
 }
 
 export async function finalizeWithUserQuota<T>(
   user: QuotaUser,
   size: number,
-  create: (tx: TransactionClient) => Promise<T>,
+  create: (tx: Prisma.TransactionClient) => Promise<T>,
 ): Promise<QuotaFinalization<T>> {
   const validation = validateQuotaRequest(user, size);
   if (!validation.ok) return validation;
@@ -74,7 +69,6 @@ export async function finalizeWithUserQuota<T>(
     const aggregate = await tx.media.aggregate({
       where: { user_id: user.id },
       _sum: { size: true },
-      _count: { _all: true },
     });
     const used = BigInt(aggregate._sum.size ?? 0);
     if (validation.limit !== null && used + validation.requested > validation.limit) {
@@ -82,11 +76,13 @@ export async function finalizeWithUserQuota<T>(
     }
 
     const data = await create(tx);
+    // Counted afterwards: the new file may be the clip of a Live Photo, which adds none.
+    const files = await tx.media.count({ where: { user_id: user.id, live_photo_id: null } });
     await tx.user.update({
       where: { id: user.id },
       data: {
         cached_quota_used: used + validation.requested,
-        cached_media_count: aggregate._count._all + 1,
+        cached_media_count: files,
       },
     });
     return { ok: true, data };

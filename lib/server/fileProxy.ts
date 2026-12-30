@@ -9,23 +9,42 @@ import {
   ensureMediaPreview,
 } from '@/lib/server/medias/storage';
 import { findPlaybackCopy } from '@/lib/server/medias/playback';
+import {
+  clipName,
+  disposition,
+  nameWithoutExtension,
+  safeFileName,
+} from '@/lib/server/downloads/names';
+import { zipResponse } from '@/lib/server/downloads/zipResponse';
 import { getMediaStorageDir, isInside } from '@/lib/server/storagePaths';
 import { mediaUidFromPath } from '@/lib/server/medias/urls';
 import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
 
 // `preview` is what a browser can show in place of the original: a PDF as itself, a WebP made
 // from an image browsers can't display (HEIC, TIFF), or for a video its playable copy once made,
-// else the original. Anything else has no preview.
-export type FileVariant = 'original' | 'thumb' | 'cover' | 'preview';
+// else the original. Anything else has no preview. `live` is the same for the clip of a Live Photo.
+export type FileVariant = 'original' | 'thumb' | 'cover' | 'preview' | 'live';
 /** A stored file's path, refused when it leads outside the media folder. */
 export async function mediaFilePath(file: string): Promise<string> {
   if (!isInside(await getMediaStorageDir(), file)) throw new Error('Invalid file path');
   return file;
 }
-function disposition(type: 'inline' | 'attachment', filename: string): string {
-  return `${type}; filename*=UTF-8''${encodeURIComponent(filename.replace(/[\r\n]/g, ''))}`;
+/** Both originals of a Live Photo; null when its clip can't be read, so the photo comes alone. */
+async function livePhotoZip(
+  request: Request | undefined,
+  photo: { filename: string; file_data: string; timeline_at: Date },
+  clip: { filename: string; file_data: string },
+): Promise<Response | null> {
+  const names = [photo.filename, clipName(photo.filename, clip.filename)];
+  const entries = await Promise.all(
+    [photo, clip].map(async (file, index) => {
+      const path = await mediaFilePath(file.file_data);
+      const { size } = await stat(path);
+      return { name: safeFileName(names[index]), path, size, date: photo.timeline_at };
+    }),
+  ).catch(() => null);
+  return entries && zipResponse(request, entries, nameWithoutExtension(photo.filename));
 }
-export const attachmentHeader = (filename: string) => disposition('attachment', filename);
 export async function serveFile({
   virtualPath,
   variant,
@@ -49,17 +68,27 @@ export async function serveFile({
 }) {
   const uid = mediaUidFromPath(virtualPath);
   if (!uid) return new Response(null, { status: 404 });
-  const media = await prisma.media.findFirst({ where: { uid } });
+  const media = await prisma.media.findFirst({
+    where: { uid },
+    include: { live_clip: true },
+  });
   if (!media) return new Response(null, { status: 404 });
   // Only its owner still sees a deleted file, to decide what to restore. No link opens it.
   const access = authorize ? null : await authorizeMediaRequestAccess(media, request);
   const allowed = access ? access.ok : await authorize!(media);
   if (!allowed || (media.deleted_at && !(access?.ok && access.owns)))
     return new Response(null, { status: 404 });
-  let file = media.file_data,
-    mime = media.mime_type;
+  const live = variant === 'live';
+  if (live && !media.live_clip) return new Response(null, { status: 404 });
+  if (download && media.live_clip) {
+    const both = await livePhotoZip(request, media, media.live_clip);
+    if (both) return both;
+  }
+  const source = live ? media.live_clip! : media;
+  let file = source.file_data,
+    mime = source.mime_type;
   const pdf = variant === 'preview' && mime === 'application/pdf';
-  const video = variant === 'preview' && mime.startsWith('video/');
+  const video = live || (variant === 'preview' && mime.startsWith('video/'));
   if (variant === 'preview' && !pdf && !video && !needsBrowserPreview(mime))
     return new Response(null, { status: 404 });
   await mediaFilePath(file);
@@ -74,7 +103,7 @@ export async function serveFile({
       playback = { state: 'ready' };
     } else {
       const job = await prisma.mediaJob.findUnique({
-        where: { media_id_kind: { media_id: media.id, kind: 'playback' } },
+        where: { media_id_kind: { media_id: source.id, kind: 'playback' } },
         select: { progress: true, failed_at: true },
       });
       playback =
@@ -102,12 +131,13 @@ export async function serveFile({
     (variant === 'preview' ||
       variant === 'thumb' ||
       variant === 'cover' ||
+      live ||
       (mime.startsWith('image/') && mime !== 'image/svg+xml') ||
       mime.startsWith('video/') ||
       mime.startsWith('audio/'));
   const headers = new Headers({
     'Content-Type': mime,
-    'Content-Disposition': disposition(inline ? 'inline' : 'attachment', media.filename),
+    'Content-Disposition': disposition(inline ? 'inline' : 'attachment', source.filename),
     'Content-Length': String(info.size),
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
