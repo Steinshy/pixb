@@ -259,20 +259,9 @@ it('offers no link to look at for a file without a share address', () => {
   fireEvent.click(screen.getByRole('button', { name: 'share' }));
   expect(container.querySelector('a[target="_blank"]')).toBeNull();
 });
-it('keeps details and more actions by the file name upright, and with the zoom button sideways', () => {
-  const upright = setup();
-  const row = upright.container.querySelector<HTMLElement>('.mobile-viewer-file')!;
-  expect(within(row).getAllByRole('button')).toHaveLength(2);
-  expect(screen.getByTestId('zoom-tools')).toBeEmptyDOMElement();
-  upright.unmount();
-
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query === '(max-height: 500px) and (max-width: 1000px)',
-    addEventListener: vi.fn(),
-    removeEventListener: vi.fn(),
-  }));
+it('keeps details and more actions with the zoom button, and only the name in the bar', () => {
   const { container, rerenderViewer } = setup();
-  const caption = container.querySelector<HTMLElement>('.mobile-viewer-file')!;
+  const caption = container.querySelector<HTMLElement>('.mobile-viewer-caption')!;
   expect(caption).toHaveTextContent('Photo');
   expect(within(caption).queryByRole('button')).toBeNull();
   const tools = within(screen.getByTestId('zoom-tools'));
