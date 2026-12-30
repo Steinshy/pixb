@@ -62,18 +62,18 @@ export function Collections({ initialCollections }: { initialCollections?: Colle
 
   return (
     <>
-      <section className="intro collections-intro">
-        <div>
+      <section className="intro">
+        <div className="intro-title">
           <h1>{t('collections')}</h1>
-          <p>{t('collectionsIntro')}</p>
+          <div className="collections-intro-actions">
+            <RecentlyDeletedLink count={pages.deletedFiles} />
+            <ActionButton primary className="new-collection-button" onClick={() => setOpen(true)}>
+              <Plus size={16} aria-hidden="true" />
+              <span>{t('newCollection')}</span>
+            </ActionButton>
+          </div>
         </div>
-        <div className="collections-intro-actions">
-          <RecentlyDeletedLink count={pages.deletedFiles} />
-          <ActionButton primary className="new-collection-button" onClick={() => setOpen(true)}>
-            <Plus size={16} aria-hidden="true" />
-            <span>{t('newCollection')}</span>
-          </ActionButton>
-        </div>
+        <p>{t('collectionsIntro')}</p>
       </section>
       <div className="library-heading collection-controls">
         <LibrarySearch scope="collections" value={query} onChange={setQuery} />

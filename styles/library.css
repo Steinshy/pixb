@@ -3548,12 +3548,6 @@ img[data-priority] {
     display: none;
   }
 }
-.collections-intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 16px;
-}
 .collections-intro-actions {
   display: flex;
   flex-wrap: wrap;
