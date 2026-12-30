@@ -11,6 +11,7 @@ const fsMock = vi.hoisted(() => ({
   unlink: vi.fn(),
   stat: vi.fn(),
   rm: vi.fn(),
+  rmdir: vi.fn(),
   readdir: vi.fn(),
   open: vi.fn().mockResolvedValue({
     read: vi.fn().mockResolvedValue({ bytesRead: 0, buffer: Buffer.alloc(4100) }),
@@ -46,6 +47,24 @@ const spawnMock = vi.hoisted(() =>
     return child;
   }),
 );
+type FakeProcess = EventEmitter & {
+  kill: ReturnType<typeof vi.fn>;
+  stdout: EventEmitter;
+  stderr: EventEmitter;
+};
+/** The next FFmpeg or ffprobe run does what `act` says, once PixB listens to it. */
+function nextProcess(act: (child: FakeProcess) => void) {
+  const child: FakeProcess = Object.assign(new EventEmitter(), {
+    kill: vi.fn(),
+    stdout: new EventEmitter(),
+    stderr: new EventEmitter(),
+  });
+  spawnMock.mockImplementationOnce(() => {
+    setImmediate(() => act(child));
+    return child;
+  });
+  return child;
+}
 const ffmpegCalls = () => spawnMock.mock.calls.filter(([command]) => !/ffprobe/.test(command));
 
 const sharpInstance = {
@@ -54,6 +73,7 @@ const sharpInstance = {
   resize: vi.fn().mockReturnThis(),
   toFormat: vi.fn().mockReturnThis(),
   toFile: vi.fn(),
+  toBuffer: vi.fn(),
 };
 
 const sharpMock = vi.hoisted(() => vi.fn(() => sharpInstance));
@@ -83,6 +103,7 @@ describe('media storage helpers', () => {
     fsMock.stat.mockReset();
     sharpInstance.metadata.mockResolvedValue({ width: 100, height: 100, size: 1000 });
     sharpInstance.toFile.mockResolvedValue(undefined);
+    sharpInstance.toBuffer.mockResolvedValue(Buffer.from('a whole picture'));
     fsMock.open.mockResolvedValue({
       read: vi.fn().mockResolvedValue({ bytesRead: 0, buffer: Buffer.alloc(4100) }),
       close: vi.fn().mockResolvedValue(undefined),
@@ -193,6 +214,17 @@ describe('media storage helpers', () => {
     expect(sharpInstance.toFile).toHaveBeenCalledTimes(2);
   });
 
+  // A random name would leave the first file behind for good; the file's own name gets overwritten.
+  it.each([
+    ['video frame', 'mp4', 'video/mp4', '.frame-'],
+    ['decoded photo', 'heic', 'image/heic', '.raster-'],
+  ])('replaces the %s a crashed server left behind', async (_, ext, type, prefix) => {
+    const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+    for (const name of ['one', 'other']) await generateMediaPreview(`/tmp/${name}.${ext}`, type);
+    const written = ffmpegCalls().map(([, args]) => path.basename(args.at(-1)!));
+    expect(written).toEqual([`${prefix}one.png`, `${prefix}other.png`]);
+  });
+
   it('cleans up the intermediate if image processing fails', async () => {
     sharpInstance.toFile.mockRejectedValueOnce(new Error('disk full'));
     const { generateMediaPreview } = await import('@/lib/server/medias/storage');
@@ -219,6 +251,105 @@ describe('media storage helpers', () => {
       expect(spawnMock.mock.calls.some(([, args]) => args.includes('00:00:00.000'))).toBe(true);
     },
   );
+
+  it('makes nothing for a file that has no picture', async () => {
+    const { generateMediaPreview, ensureMediaPreview } =
+      await import('@/lib/server/medias/storage');
+    await generateMediaPreview('/tmp/song.mp3', 'audio/mpeg');
+    await expect(ensureMediaPreview('/tmp/song.mp3', 'audio/mpeg')).resolves.toBeNull();
+    expect(spawnMock).not.toHaveBeenCalled();
+    expect(sharpMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses to make a thumbnail of an image over 100 MB, once', async () => {
+    sharpInstance.metadata.mockResolvedValue({ size: 100 * 1024 * 1024 + 1 });
+    fsMock.stat.mockRejectedValue(new Error('missing'));
+    const storage = await import('@/lib/server/medias/storage');
+    await storage.generateMediaPreview('/tmp/huge.png', 'image/png');
+    expect(sharpInstance.toBuffer).not.toHaveBeenCalled();
+    expect(fsMock.writeFile).toHaveBeenCalledWith(
+      storage.getMediaThumbnailPath('/tmp/huge.png'),
+      'none',
+    );
+  });
+
+  it('says how to fix a missing ffmpeg, and looks for it only once', async () => {
+    fsMock.stat.mockRejectedValue(new Error('missing'));
+    const storage = await import('@/lib/server/medias/storage');
+    await expect(storage.generateMediaPreview('/tmp/a.heic', 'image/heic')).rejects.toThrow(
+      'set FFMPEG_PATH or install ffmpeg',
+    );
+    await expect(storage.runFfprobe('/tmp/a.mp4', [])).resolves.toBeNull();
+    fsMock.stat.mockClear();
+    await expect(storage.resolveFfmpegBinaryPath()).resolves.toBeNull();
+    expect(fsMock.stat).not.toHaveBeenCalled();
+  });
+
+  it('looks for the Windows development binary on Windows', async () => {
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+    Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+    try {
+      const { resolveFfmpegBinaryPath } = await import('@/lib/server/medias/storage');
+      await expect(resolveFfmpegBinaryPath()).resolves.toMatch(/ffmpeg-static.ffmpeg\.exe$/);
+    } finally {
+      Object.defineProperty(process, 'platform', platform);
+    }
+  });
+
+  describe('a decoder that misbehaves', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it("reports the end of ffmpeg's own message", async () => {
+      nextProcess((child) => {
+        child.stderr.emit('data', Buffer.from(`${'x'.repeat(500)} moov atom `));
+        child.stderr.emit('data', 'not found\n');
+        child.emit('close', 1);
+      });
+      const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+      const failure = await generateMediaPreview('/tmp/a.heic', 'image/heic').catch(String);
+      expect(failure).toMatch(/exited with code 1: x+ moov atom not found$/);
+      expect(failure).toHaveLength('Error: ffmpeg exited with code 1: '.length + 400);
+    });
+
+    it('fails when ffmpeg cannot start', async () => {
+      nextProcess((child) => child.emit('error', new Error('spawn EACCES')));
+      const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+      await expect(generateMediaPreview('/tmp/a.heic', 'image/heic')).rejects.toThrow('EACCES');
+    });
+
+    it('stops ffmpeg after 45 seconds', async () => {
+      const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const child = nextProcess(() => vi.advanceTimersByTime(45_000));
+      await expect(generateMediaPreview('/tmp/a.heic', 'image/heic')).rejects.toThrow('timed out');
+      expect(child.kill).toHaveBeenCalledWith('SIGKILL');
+    });
+
+    it('knows nothing about a file when ffprobe cannot start, stalls or prints nothing', async () => {
+      const { runFfprobe } = await import('@/lib/server/medias/storage');
+      nextProcess((child) => child.emit('error', new Error('spawn EACCES')));
+      await expect(runFfprobe('/tmp/a.mp4', [])).resolves.toBeNull();
+      nextProcess((child) => {
+        child.stdout.emit('data', Buffer.from(' \n'));
+        child.emit('close', 0);
+      });
+      await expect(runFfprobe('/tmp/a.mp4', [])).resolves.toBeNull();
+      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+      const child = nextProcess(() => vi.advanceTimersByTime(15_000));
+      await expect(runFfprobe('/tmp/a.mp4', [])).resolves.toBeNull();
+      expect(child.kill).toHaveBeenCalledWith('SIGKILL');
+    });
+
+    it('still makes a poster when ffprobe finds no video stream', async () => {
+      nextProcess((child) => {
+        child.stdout.emit('data', '{"streams":[]}');
+        child.emit('close', 0);
+      });
+      const { generateMediaPreview } = await import('@/lib/server/medias/storage');
+      await generateMediaPreview('/tmp/clip.mp4', 'video/mp4');
+      expect(sharpInstance.toFile).toHaveBeenCalledTimes(2);
+    });
+  });
 
   it('uses configured ffmpeg binary for video previews', async () => {
     process.env.FFMPEG_PATH = '/opt/pixb/bin/ffmpeg';
@@ -259,6 +390,18 @@ describe('media storage helpers', () => {
     );
   });
 
+  it('makes the folder again when it was removed just before the move', async () => {
+    const { storeMediaFileFromPath } = await import('@/lib/server/medias/storage');
+    fsMock.rename.mockRejectedValueOnce(Object.assign(new Error('gone'), { code: 'ENOENT' }));
+
+    const result = await storeMediaFileFromPath('/tmp/source.txt', 'source.txt', 'text/plain', 3n);
+
+    expect(fsMock.mkdir).toHaveBeenCalledTimes(2);
+    expect(fsMock.mkdir).toHaveBeenLastCalledWith(path.dirname(result.path), { recursive: true });
+    expect(fsMock.rename).toHaveBeenLastCalledWith('/tmp/source.txt', result.path);
+    expect(fsMock.rename).toHaveBeenCalledTimes(2);
+  });
+
   it('moves file from path with EXDEV fallback', async () => {
     const { storeMediaFileFromPath } = await import('@/lib/server/medias/storage');
     fsMock.rename.mockRejectedValueOnce({ code: 'EXDEV' });
@@ -283,6 +426,33 @@ describe('media storage helpers', () => {
     expect(fsMock.rm).toHaveBeenCalledWith(expect.any(String), { force: true });
     expect(fsMock.rm.mock.calls.every(([file]) => file !== '/tmp/source.txt')).toBe(true);
   });
+
+  it('reports why a file could not be stored even when its cleanup fails too', async () => {
+    const { storeMediaFileFromPath } = await import('@/lib/server/medias/storage');
+    fsMock.rename.mockRejectedValueOnce(new Error('disk full'));
+    fsMock.rm.mockRejectedValueOnce(new Error('cleanup failed'));
+    await expect(
+      storeMediaFileFromPath('/tmp/source.txt', 'source.txt', 'text/plain', 3n),
+    ).rejects.toThrow('disk full');
+  });
+
+  it.each([
+    ['photo', 'image/png', 'photo', '.png'],
+    ['', 'image/png', 'upload', '.png'],
+    ['\u0001', 'image/png', 'upload.png', '.png'],
+    ['camera.raw', '', 'camera.raw', '.raw'],
+    ['mystery', '', 'mystery', ''],
+  ])('stores %j of type "%s" as "%s"', async (name, type, filename, extension) => {
+    const { storeMediaFileFromPath } = await import('@/lib/server/medias/storage');
+    const stored = await storeMediaFileFromPath('/tmp/source', name, type, 3n);
+    expect(stored).toMatchObject({
+      filename,
+      extension,
+      mimeType: type || 'application/octet-stream',
+    });
+    expect(path.extname(stored.path)).toBe(extension);
+  });
+
   it('throws non-EXDEV move failures', async () => {
     const { storeMediaFileFromPath } = await import('@/lib/server/medias/storage');
     fsMock.rename.mockRejectedValueOnce(Object.assign(new Error('denied'), { code: 'EACCES' }));
@@ -319,6 +489,21 @@ describe('media storage helpers', () => {
     expect(fsMock.rm).toHaveBeenCalled();
   });
 
+  it('deletes nothing for a file that was never stored', async () => {
+    const { deleteMediaFiles } = await import('@/lib/server/medias/storage');
+    await deleteMediaFiles(null);
+    expect(fsMock.rm).not.toHaveBeenCalled();
+  });
+
+  it('keeps the folders that still hold other files', async () => {
+    const { deleteMediaFiles } = await import('@/lib/server/medias/storage');
+    fsMock.readdir.mockResolvedValue(['other.jpg']);
+    await deleteMediaFiles('/uploads/4/media/file.jpg');
+    const removed = fsMock.rm.mock.calls.map(([target]) => String(target));
+    expect(removed).toContain('/uploads/4/media/file.jpg');
+    expect(removed.every((target) => path.extname(target))).toBe(true);
+  });
+
   it('deletes media files and prunes empty directories', async () => {
     const { deleteMediaFiles } = await import('@/lib/server/medias/storage');
     const filePath = path.join('storage', 'test-uploads', '4', 'media', 'file.jpg');
@@ -333,6 +518,9 @@ describe('media storage helpers', () => {
     expect(fsMock.rm).toHaveBeenCalledWith(coverPath, { force: true });
     const previewPath = path.join('storage', 'test-uploads', '4', 'media', 'previews', 'file.webp');
     expect(fsMock.rm).toHaveBeenCalledWith(previewPath, { force: true });
+    const mediaDir = path.dirname(filePath);
+    expect(fsMock.rmdir).toHaveBeenCalledWith(path.join(mediaDir, 'thumbnails'));
+    expect(fsMock.rmdir).toHaveBeenCalledWith(mediaDir);
   });
 
   describe('HDR video posters', () => {

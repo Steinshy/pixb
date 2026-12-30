@@ -92,13 +92,33 @@ describe('webauthn', () => {
           userName: 'alice',
           attestationType: 'none',
           excludeCredentials: [{ id: 'cred-1' }],
-          authenticatorSelection: { residentKey: 'preferred', userVerification: 'required' },
+          authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
         }),
       );
     });
   });
 
   describe('verifyPasskeyRegistration', () => {
+    it('asks for keys that every authenticator can sign in with, and accepts the same ones', async () => {
+      // Proton Pass saves an ML-DSA key (-48), then can't sign in with it.
+      const { generatePasskeyRegistrationOptions, verifyPasskeyRegistration } =
+        await import('@/lib/server/webauthn');
+      const supportedAlgorithmIDs = [-7, -8, -257];
+      await generatePasskeyRegistrationOptions({ userId: '1', userName: 'a', rpId: 'a.com' });
+      expect(webauthnMock.generateRegistrationOptions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ supportedAlgorithmIDs }),
+      );
+      await verifyPasskeyRegistration({
+        response: {} as never,
+        expectedChallenge: 'c',
+        expectedOrigin: 'https://a.com',
+        expectedRPID: 'a.com',
+      });
+      expect(webauthnMock.verifyRegistrationResponse).toHaveBeenLastCalledWith(
+        expect.objectContaining({ supportedAlgorithmIDs }),
+      );
+    });
+
     it('passes through to verifyRegistrationResponse', async () => {
       const { verifyPasskeyRegistration } = await import('@/lib/server/webauthn');
       const opts = {

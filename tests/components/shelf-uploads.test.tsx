@@ -438,6 +438,36 @@ function deferred<T>() {
 }
 
 describe('live storage usage and upload preflight', () => {
+  it('keeps an import going from page to page, and ends it with the signed-in part', async () => {
+    let run: ReturnType<typeof useShelfUploads>['importRun'] | undefined;
+    const Page = () => {
+      run = useShelfUploads().importRun;
+      return null;
+    };
+    const tree = (page: string) => (
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ShelfUploads>
+          <Page key={page} />
+        </ShelfUploads>
+      </NextIntlClientProvider>
+    );
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ matches: [null] }))),
+    );
+    const view = render(tree('settings'));
+    const first = run!;
+    const open = async () => new Blob(['bytes']);
+    const photo = { key: 'a', name: 'a.jpg', size: 5, crc32: 1, open, favorite: false, albums: [] };
+    first.start('1', [photo], []);
+    await waitFor(() => expect(state.add).toHaveBeenCalledOnce());
+    view.rerender(tree('library'));
+    expect(run).toBe(first);
+    expect(first.progress().state).toBe('running');
+    expect(state.destroy).not.toHaveBeenCalled();
+    view.unmount();
+    await waitFor(() => expect(state.destroy).toHaveBeenCalled());
+  });
   it('rejects an oversized selection before adding files to the uploader', async () => {
     const fetcher = vi.fn(async (url: string) =>
       response(

@@ -10,7 +10,10 @@ import { useLibraryFeed } from '@/components/shelf/library/useLibraryFeed';
 const textMatch = { before: '…the total of ', match: 'invoice', after: ' 2041 is due…' };
 const file = (id: string, name: string, more: Partial<LibraryFile> = {}) =>
   ({ id, name, kind: 'document', favorite: false, shared: false, ...more }) as LibraryFile;
-const uploads = { revision: 0 } as Parameters<typeof useLibraryFeed>[0]['uploads'];
+const uploads = {
+  revision: 0,
+  importRun: { holdRefresh: () => () => {} },
+} as unknown as Parameters<typeof useLibraryFeed>[0]['uploads'];
 const errorText = () => 'failed';
 
 beforeEach(() => {

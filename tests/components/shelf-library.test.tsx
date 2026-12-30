@@ -14,8 +14,20 @@ const state = vi.hoisted(() => ({
   notify: vi.fn(),
   refresh: vi.fn(),
   revision: 0,
+  releaseRefresh: vi.fn(),
+  importRun: { holdRefresh: vi.fn() },
   push: vi.fn(),
+  filesPerRequest: undefined as number | undefined,
 }));
+vi.mock('@/lib/config/library', async (importOriginal) => {
+  const config = await importOriginal<typeof import('@/lib/config/library')>();
+  return {
+    ...config,
+    get FILE_IDS_PER_REQUEST() {
+      return state.filesPerRequest ?? config.FILE_IDS_PER_REQUEST;
+    },
+  };
+});
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock('next/link', () => ({
   default: ({ children, ...props }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
@@ -36,6 +48,7 @@ vi.mock('@/components/shelf/api', () => ({
 vi.mock('@/components/shelf/ShelfUploads', () => ({
   useShelfUploads: () => ({
     revision: state.revision,
+    importRun: state.importRun,
     readOnly: state.readOnly,
     choose: state.choose,
     notify: state.notify,
@@ -64,6 +77,7 @@ const file: LibraryFile = {
     thumbnail: '/thumb/id',
     poster: null,
     preview: null,
+    live: null,
     share: '/s/id',
   },
 };
@@ -106,6 +120,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.readOnly = false;
   state.revision = 0;
+  state.filesPerRequest = undefined;
+  state.importRun.holdRefresh.mockReturnValue(state.releaseRefresh);
   state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
     if (isCollectionList(url)) return collectionPage([collection]);
     if (url === '/api/v1/collections/3' && !options.method) return { collection };
@@ -183,14 +199,12 @@ describe('new library interactions', () => {
   it.each([false, true])(
     'retries only remaining bulk deletion targets after partial success %s',
     async (partial) => {
-      // One request takes 200 files, so only a longer list can succeed in part.
+      // Only a list longer than one request can succeed in part. Two per request keeps it short:
+      // drawing 201 tiles took seconds on a busy computer.
+      state.filesPerRequest = 2;
       const last = { ...file, id: 'last', name: 'Second.png' };
-      const others = Array.from({ length: partial ? 199 : 0 }, (_, index) => ({
-        ...file,
-        id: `other-${index}`,
-        name: `Other ${index}.png`,
-      }));
-      let files = [file, ...others, last];
+      const other = { ...file, id: 'other', name: 'Other.png' };
+      let files = partial ? [file, other, last] : [file, last];
       let fail = true;
       const sent: string[][] = [];
       state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
@@ -235,7 +249,7 @@ describe('new library interactions', () => {
       expect(sent).toEqual([partial ? ['last'] : ['1', 'last']]);
       // Undo covers everything deleted, the first try included.
       expect(state.notify).toHaveBeenCalledWith(
-        partial ? '201 files deleted' : '2 files deleted',
+        partial ? '3 files deleted' : '2 files deleted',
         'success',
         undefined,
         expect.anything(),
@@ -1133,6 +1147,88 @@ describe('library recovery and editing', () => {
     expect(trigger).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+  it('opens and closes the sharing settings of a collection', async () => {
+    const user = userEvent.setup();
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation(async (url, options = {}) =>
+      url === '/api/v1/collections/3'
+        ? { collection: { ...collection, shared: true, shareUrl: '/c/collection-id' } }
+        : base(url, options),
+    );
+    render(tree({ collectionId: '3' }));
+    await user.click(await screen.findByRole('button', { name: 'Collection sharing' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sharing settings' }));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+  it('opens and closes the sharing settings of a file', async () => {
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation(async (url, options = {}) =>
+      url.startsWith('/api/v1/medias?')
+        ? { files: [{ ...file, shared: true }], page: 1, hasMore: false, total: 1 }
+        : base(url, options),
+    );
+    render(tree());
+    fireEvent.click(await screen.findByRole('button', { name: `Open ${file.name}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sharing settings' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).not.toHaveAccessibleName(file.name);
+    fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]);
+    expect(await screen.findByRole('dialog', { name: file.name })).toBeInTheDocument();
+  });
+  it('keeps the collection opened while the edit of another one was saved', async () => {
+    const base = state.api.getMockImplementation()!;
+    let save = () => {};
+    state.api.mockImplementation(async (url, options = {}) => {
+      if (url === '/api/v1/collections/3' && options.method === 'PATCH')
+        await new Promise<void>((resolve) => (save = resolve));
+      if (url === '/api/v1/collections/4')
+        return { collection: { ...collection, id: '4', name: 'Garden' } };
+      return base(url, options);
+    });
+    const { rerender } = render(tree({ collectionId: '3' }));
+    await screen.findByRole('heading', { name: 'Quiet things' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit collection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit collection' });
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Title' }), {
+      target: { value: 'Late name' },
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    rerender(tree({ collectionId: '4' }));
+    await screen.findByRole('heading', { name: 'Garden', hidden: true });
+    await act(async () => save());
+    expect(screen.getByRole('heading', { name: 'Garden', hidden: true })).toBeInTheDocument();
+    expect(screen.queryByText('Late name')).not.toBeInTheDocument();
+  });
+  it('sets a cover from the phone viewer, once', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() })),
+    );
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation(async (url, options = {}) =>
+      options.method === 'PATCH'
+        ? { collection: { ...collection, coverMediaId: '1' } }
+        : base(url, options),
+    );
+    render(tree({ collectionId: '3' }));
+    fireEvent.click(await screen.findByRole('button', { name: `Open ${file.name}` }));
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Set as cover' }));
+    await waitFor(() => expect(state.notify).toHaveBeenCalledWith(messages.shelf.coverSet));
+    expect(state.api).toHaveBeenCalledWith('/api/v1/collections/3', {
+      method: 'PATCH',
+      body: JSON.stringify({ coverMediaId: '1' }),
+    });
+  });
   it('edits a collection title and description and reports invalid titles before retrying', async () => {
     const base = state.api.getMockImplementation()!;
     let rejected = false;
@@ -1167,6 +1263,24 @@ describe('library recovery and editing', () => {
     });
     expect(screen.getByRole('heading', { name: 'New collection' })).toBeVisible();
     expect(screen.getByText('A quiet note')).toHaveClass('collection-description');
+  });
+  it.each([
+    ['invalidInput', /500 characters/],
+    ['requestFailed', messages.shelf.requestFailed],
+  ])('explains a %s answer to an edited collection', async (code, text) => {
+    const base = state.api.getMockImplementation()!;
+    state.api.mockImplementation((url, options) =>
+      options?.method === 'PATCH'
+        ? Promise.reject(new ShelfApiError(code, 422))
+        : base(url, options),
+    );
+    render(tree({ collectionId: '3' }));
+    await screen.findByRole('heading', { name: 'Quiet things' });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit collection' }));
+    const dialog = screen.getByRole('dialog', { name: 'Edit collection' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(dialog).toBeInTheDocument();
   });
   it('deletes a collection only after confirmation and navigates back', async () => {
     render(tree({ collectionId: '3' }));
@@ -1322,7 +1436,7 @@ describe('library recovery and editing', () => {
     await screen.findByRole('button', { name: 'Open Second.png' });
     expect(screen.getAllByRole('button', { name: 'Open Quiet afternoon.png' })).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
     expect(screen.getByRole('button', { name: 'Open Second.png' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(state.refresh).toHaveBeenCalled();
@@ -1390,7 +1504,7 @@ describe('library recovery and editing', () => {
   it('reports an initial request failure and retries through the shared refresh', async () => {
     state.api.mockRejectedValue(new Error('offline'));
     render(tree());
-    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(state.refresh).toHaveBeenCalled();
   });
@@ -1568,11 +1682,23 @@ describe('collection creation and recovery', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
+  it('marks the shared collections of the list', async () => {
+    state.api.mockResolvedValue(
+      collectionPage([
+        { ...collection, shared: true },
+        { ...collection, id: '4', name: 'Garden' },
+      ]),
+    );
+    render(collectionsTree());
+    const card = await screen.findByRole('link', { name: /Quiet things/ });
+    expect(card).toHaveTextContent('Shared');
+    expect(screen.getByRole('link', { name: /Garden/ })).not.toHaveTextContent('Shared');
+  });
   it('keeps a failed collection load distinct from an empty list and retries it', async () => {
     state.api.mockRejectedValueOnce(new Error('offline'));
     state.api.mockResolvedValue(collectionPage([]));
     render(collectionsTree());
-    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
     expect(screen.queryByText(messages.shelf.noCollections)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(messages.shelf.noCollections)).toBeVisible();
@@ -1883,6 +2009,91 @@ describe('library edge cases', () => {
     await act(async () => finish({ collection }));
     expect(error).not.toHaveBeenCalled();
     error.mockRestore();
+  });
+  describe('while the library refreshes behind what is on screen', () => {
+    const second = { ...file, id: '2', name: 'Second.png' };
+    const added = { ...file, id: '9', name: 'Just added.png' };
+    const pending: Array<{
+      url: string;
+      resolve: (value: unknown) => void;
+      reject: (error: unknown) => void;
+    }> = [];
+    const answer = (index: number, files: LibraryFile[], page: number, hasMore: boolean) =>
+      act(async () => pending[index].resolve({ files, page, total: 3, hasMore }));
+    async function open() {
+      pending.length = 0;
+      state.api.mockImplementation((url: string) => {
+        if (isCollectionList(url)) return Promise.resolve(collectionPage([]));
+        return new Promise((resolve, reject) => pending.push({ url, resolve, reject }));
+      });
+      const view = render(tree());
+      await waitFor(() => expect(pending).toHaveLength(1));
+      await answer(0, [file], 1, true);
+      return () => {
+        state.revision++;
+        view.rerender(tree());
+      };
+    }
+    const tile = (name: string) => screen.queryByRole('button', { name: `Open ${name}` });
+
+    it('shows no loading, and the new files when they arrive', async () => {
+      const refresh = await open();
+      const before = document.body.textContent;
+      refresh();
+      await waitFor(() => expect(pending).toHaveLength(2));
+      expect(document.body.textContent).toBe(before);
+      expect(screen.getByRole('button', { name: 'Load more' })).toBeEnabled();
+      await answer(1, [added, file], 1, true);
+      expect(tile('Just added.png')).toBeInTheDocument();
+    });
+
+    it('keeps the files and the selection when it fails', async () => {
+      const refresh = await open();
+      fireEvent.click(screen.getByRole('checkbox', { name: `Select ${file.name}` }));
+      refresh();
+      await waitFor(() => expect(pending).toHaveLength(2));
+      await act(async () => pending[1].reject(new Error('offline')));
+      expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
+      expect(tile(file.name)).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: `Select ${file.name}` })).toBeChecked();
+    });
+
+    it('never leaves the files of other filters on screen when it fails', async () => {
+      const refresh = await open();
+      fireEvent.click(screen.getByRole('button', { name: 'Videos' }));
+      await waitFor(() => expect(pending).toHaveLength(2));
+      refresh();
+      await waitFor(() => expect(pending).toHaveLength(3));
+      await act(async () => pending[2].reject(new Error('offline')));
+      expect(screen.getByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
+      expect(tile(file.name)).not.toBeInTheDocument();
+    });
+
+    it('also loads the page that was on its way', async () => {
+      const refresh = await open();
+      fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+      await waitFor(() => expect(pending).toHaveLength(2));
+      refresh();
+      await waitFor(() => expect(pending).toHaveLength(3));
+      await answer(1, [second], 2, false);
+      await answer(2, [added, file], 1, true);
+      await waitFor(() => expect(pending).toHaveLength(4));
+      expect(pending[3].url).toContain('page=2');
+      await answer(3, [second], 2, false);
+      for (const { name } of [added, file, second]) expect(tile(name)).toBeInTheDocument();
+    });
+
+    it('asks an import to wait once more than the first page is loaded', async () => {
+      await open();
+      expect(state.importRun.holdRefresh).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
+      await waitFor(() => expect(pending).toHaveLength(2));
+      await answer(1, [second], 2, false);
+      expect(state.importRun.holdRefresh).toHaveBeenCalledExactlyOnceWith('scrolled');
+      expect(state.releaseRefresh).not.toHaveBeenCalled();
+      cleanup();
+      expect(state.releaseRefresh).toHaveBeenCalledOnce();
+    });
   });
   it('ignores a stale pagination failure after the search changes', async () => {
     const pending: Array<{

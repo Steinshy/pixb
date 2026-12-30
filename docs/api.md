@@ -113,6 +113,7 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `DELETE` | `/collections/:id/share`    | write   | Stop sharing a collection                                                             |
 | `GET`    | `/instance`                 | admin   | Instance settings; settings.publicUrl effective, settings.publicUrlOverride saved     |
 | `PATCH`  | `/instance`                 | admin   | Update instance settings; set or clear the public URL override                        |
+| `POST`   | `/instance/immich`          | admin   | Check an Immich address before saving it; returns {address, version}                  |
 | `GET`    | `/api_keys`                 | session | List your unexpired keys, 10 per page; the secret is never shown                      |
 | `POST`   | `/api_keys`                 | session | Create a key; the secret is returned once as encoded_token (HTTP 201)                 |
 | `DELETE` | `/api_keys/:id`             | session | Revoke a key                                                                          |
@@ -121,6 +122,10 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `DELETE` | `/user`                     | session | Delete your own account and everything in it; not for administrators                  |
 | `GET`    | `/settings/smtp`            | admin   | SMTP settings; never includes the password                                            |
 | `PUT`    | `/settings/smtp`            | admin   | Save SMTP settings                                                                    |
+| `GET`    | `/imports`                  | session | The address people can import from, and your import                                   |
+| `POST`   | `/imports/check`            | session | Try an Immich key; stores nothing                                                     |
+| `POST`   | `/imports`                  | session | Start importing from Immich; returns 201 {import}                                     |
+| `DELETE` | `/imports`                  | session | Cancel your running import, or clear the result of a finished one                     |
 | `POST`   | `/setup`                    | none    | Create the first administrator (only before one exists); sets the session cookie      |
 | `POST`   | `/sessions`                 | none    | Sign in; sets the session cookie                                                      |
 | `GET`    | `/health`                   | none    | Reports whether the app can reach its database                                        |
@@ -176,12 +181,15 @@ Every file has the same shape. IDs and sizes are strings.
     "thumbnail": null,
     "poster": null,
     "preview": null,
+    "live": null,
     "share": "/s/…"
   }
 }
 ```
 
 `dimensions` is `{ "width": 4032, "height": 3024 }` for a photo or video, as it is shown (after rotation), or `null` when unknown or not a picture.
+
+**Live Photos:** upload the photo and its clip as two files, in any order. PixB recognizes them by the ID Apple puts in both, and from then on they are one file: the photo. `size` covers both originals, `links.live` plays the clip, and `links.download` is a ZIP with the two originals. An upload that completes a pair returns the photo. Sharing the photo shares the clip and its sound too. A file that already has its own link, or is in a shared collection without its other half, stays separate.
 
 ### Paginate
 
@@ -345,7 +353,7 @@ A password or expiry also closes `rawUrl` and the file's other direct addresses,
 | Anyone with the link | The shared file, once they give its password if it has one   |
 | Everyone else        | HTTP 404 for private files, previews and thumbnails included |
 
-Media supports byte ranges. `/preview/:uid` serves what a browser can show: a PDF as itself, a WebP for HEIC images, and for a video its playable H.264 copy, or the original until one exists. For videos, the `X-PixB-Playback` header says which: `ready`, `pending` (with `X-PixB-Playback-Progress` in percent once known) or `original`.
+Media supports byte ranges. `/preview/:uid` serves what a browser can show: a PDF as itself, a WebP for HEIC and TIFF images, and for a video its playable H.264 copy, or the original until one exists. For videos, the `X-PixB-Playback` header says which: `ready`, `pending` (with `X-PixB-Playback-Progress` in percent once known) or `original`.
 
 ## Collections
 
@@ -482,17 +490,18 @@ Request (`PATCH /user/password`):
 
 Both return the fields below, wrapped in `{settings}`.
 
-| Endpoint            | Scope | What it does                         |
-| ------------------- | ----- | ------------------------------------ |
-| `GET` `/instance`   | admin | Reads the settings.                  |
-| `PATCH` `/instance` | admin | Changes the address or upload limit. |
+| Endpoint            | Scope | What it does                           |
+| ------------------- | ----- | -------------------------------------- |
+| `GET` `/instance`   | admin | Reads the settings.                    |
+| `PATCH` `/instance` | admin | Changes the addresses or upload limit. |
 
-| Field                        | Details | Description                                                |
-| ---------------------------- | ------- | ---------------------------------------------------------- |
-| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear. |
-| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only        |
-| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                        |
-| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                |
+| Field                        | Details | Description                                                                                                                                                                                                                                            |
+| ---------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `settings.publicUrl`         | string  | The address in use. Set a plain origin, or empty to clear.                                                                                                                                                                                             |
+| `settings.publicUrlOverride` | string  | The saved override, empty when inherited; read-only                                                                                                                                                                                                    |
+| `settings.installationUrl`   | string  | `PUBLIC_URL` from `.env`; read-only                                                                                                                                                                                                                    |
+| `settings.maxUploadSize`     | number  | Whole MB; `0` for unlimited                                                                                                                                                                                                                            |
+| `settings.immichUrl`         | string  | The Immich server people can import from, or empty. Changing it stops running imports. Without `http://` or `https://`, a home address such as `nas:2283` gets `http://`, any other `https://`. A new address is saved only when Immich answers there. |
 
 PATCH request:
 
@@ -500,10 +509,30 @@ PATCH request:
 {
   "settings": {
     "publicUrl": "https://files.example.com",
-    "maxUploadSize": 0
+    "maxUploadSize": 0,
+    "immichUrl": "https://immich.example.com"
   }
 }
 ```
+
+`POST /instance/immich` · scope: admin
+
+Checks an Immich address without saving it. Send `{"address": "nas:2283"}`:
+
+```json
+{
+  "address": "http://nas:2283",
+  "version": "3.1.0"
+}
+```
+
+This check and `PATCH` answer 422 with one of these `code` values when the address can't be used:
+
+| Code                 | Meaning                                   |
+| -------------------- | ----------------------------------------- |
+| `invalidAddress`     | Not a full server address                 |
+| `unreachable`        | No Immich answered there within 5 seconds |
+| `unsupportedVersion` | Immich runs a version PixB can't use      |
 
 Which address PixB uses, in order:
 
@@ -538,6 +567,52 @@ The password is never returned.
 | `secure` | boolean | TLS from the first byte (port 465)   |
 
 It answers `{"message":"SMTP settings saved."}`.
+
+### Import from Immich
+
+A one-time import that the server carries out by itself, one per person at a time. An administrator sets the Immich address first (`settings.immichUrl`).
+
+| Endpoint                | What it does                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `GET` `/imports`        | Returns `{immichUrl, import}`. `import` is your running or last one, or `null`.                               |
+| `POST` `/imports/check` | Returns what a key gives access to: `{version, albums, bytesUsed}`. `bytesUsed` can be `null`.                |
+| `POST` `/imports`       | Starts one and returns `{import}` with HTTP 201, or HTTP 409 `importRunning`. The key is erased when it ends. |
+| `DELETE` `/imports`     | Cancels a running import, or clears a finished one. Files already added stay. Returns the same as `GET`.      |
+
+Both `POST` requests take the source and a key, and allow 10 tries per person every 15 minutes:
+
+```json
+{ "source": "immich", "key": "YOUR_IMMICH_KEY" }
+```
+
+The key needs `asset.read`, `asset.download`, `album.read` and `user.read`. A key or server that can't be used gives HTTP 422 with `keyRefused`, `permissionMissing` (its name is in `items.permission`), `unsupportedVersion` (2 to 4 work) or `unreachable`.
+
+`import`:
+
+```json
+{
+  "source": "immich",
+  "state": "running",
+  "phase": "files",
+  "waiting": null,
+  "counts": { "total": 9812, "added": 3204, "existing": 22, "failed": 1 },
+  "problems": [{ "name": "IMG_2210.mov", "reason": "tooLarge" }],
+  "error": null,
+  "missingBytes": 0,
+  "unsettled": false,
+  "startedAt": "2026-12-24T10:00:00.000Z"
+}
+```
+
+| Field          | Values                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| `state`        | `running`, `done`, `failed` or `cancelled`                                                                      |
+| `phase`        | `counting`, `files` or `albums`                                                                                 |
+| `waiting`      | `turn` while another import goes first, `retry` after a failed try, else `null`                                 |
+| `problems`     | The first 100 files, then albums, each with a reason: `unavailable`, `tooLarge`, `refused` or `albumIncomplete` |
+| `error`        | Why it failed: a code above, `addressChanged`, `quotaExceeded`, `storageFull` or `interrupted`                  |
+| `missingBytes` | How much room was lacking after `quotaExceeded`                                                                 |
+| `unsettled`    | `true` when Immich kept changing until the end, so some files may be missing                                    |
 
 ## API keys
 

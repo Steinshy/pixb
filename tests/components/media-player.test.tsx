@@ -13,7 +13,14 @@ const base = {
   id: '1',
   size: '100',
   createdAt: '2026-01-01',
-  links: { original: '/raw/1', download: '/dl/1', thumbnail: null, poster: null, preview: null },
+  links: {
+    live: null,
+    original: '/raw/1',
+    download: '/dl/1',
+    thumbnail: null,
+    poster: null,
+    preview: null,
+  },
 };
 const clip: MediaDisplayFile = { ...base, name: 'Turtle.mp4', kind: 'video', mime: 'video/mp4' };
 const song: MediaDisplayFile = { ...base, name: 'Aria.ogg', kind: 'audio', mime: 'audio/ogg' };
@@ -197,6 +204,15 @@ it('pauses while the progress is dragged and resumes only if it was playing', ()
   fireEvent.pointerMove(progress(), { clientX: 10, pointerId: 1 });
   fireEvent.pointerDown(progress(), { clientX: 10, button: 2, pointerId: 1 });
   expect(media.currentTime).toBe(100);
+});
+
+it('starts from the beginning while the progress has no width yet', () => {
+  const { media } = show();
+  media.currentTime = 40;
+  const line = progress().firstElementChild as HTMLElement;
+  vi.spyOn(line, 'getBoundingClientRect').mockReturnValue({ left: 0, width: 0 } as DOMRect);
+  fireEvent.pointerDown(progress(), { clientX: 50, button: 0, pointerId: 1 });
+  expect(media.currentTime).toBe(0);
 });
 
 it('names the spot under the pointer, and the current one for the keyboard', () => {

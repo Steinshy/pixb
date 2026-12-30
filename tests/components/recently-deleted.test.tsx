@@ -8,6 +8,7 @@ import type { LibraryFile } from '@/types/library';
 
 const uploads = vi.hoisted(() => ({
   revision: 0,
+  importRun: { holdRefresh: () => () => {} },
   readOnly: false,
   notify: vi.fn(),
   refresh: vi.fn(),
@@ -36,6 +37,7 @@ const file = (id: number): LibraryFile => ({
     thumbnail: null,
     poster: null,
     preview: null,
+    live: null,
     share: `/s/${id}`,
   },
 });
@@ -142,10 +144,80 @@ it('opens a deleted file to look at it, with arrow keys and no download', async 
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 });
 
+it('unselects one file, or all of them', async () => {
+  show(<RecentlyDeleted />);
+  await select(1, 2);
+  expect(screen.getByText('2 selected')).toBeInTheDocument();
+  await select(1);
+  expect(screen.getByText('1 selected')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Clear selection' }));
+  await waitFor(() => expect(screen.queryByText(/ selected$/)).not.toBeInTheDocument());
+  expect(changes()).toEqual([]);
+});
+
+it('keeps asking before deleting when the first try failed', async () => {
+  show(<RecentlyDeleted />);
+  await select(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  const confirm = within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete' });
+  request.mockResolvedValueOnce(Response.json({}, { status: 500 }));
+  fireEvent.click(confirm);
+  await waitFor(() =>
+    expect(uploads.notify).toHaveBeenCalledWith(en.shelf.requestFailed, 'danger'),
+  );
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  expect(screen.getByText('1 selected')).toBeInTheDocument();
+});
+
+it('restores once, however often it is asked', async () => {
+  show(<RecentlyDeleted />);
+  await select(1);
+  const restore = screen.getByRole('button', { name: 'Restore' });
+  fireEvent.click(restore);
+  fireEvent.click(restore);
+  await waitFor(() => expect(uploads.refresh).toHaveBeenCalled());
+  expect(changes()).toHaveLength(1);
+});
+
+it('loads more deleted files', async () => {
+  request.mockImplementation(async (url: string) => {
+    const second = url.includes('page=2');
+    return Response.json({
+      files: [file(second ? 2 : 1)],
+      page: second ? 2 : 1,
+      total: 2,
+      hasMore: !second,
+    });
+  });
+  show(<RecentlyDeleted />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Load more' }));
+  expect(await screen.findByRole('button', { name: 'Open Photo 2.jpg' })).toBeInTheDocument();
+});
+
+it('looks at a deleted file on a phone too', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  show(<RecentlyDeleted />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open Photo 1.jpg' }));
+  const viewer = screen.getByRole('dialog', { name: 'Photo 1.jpg' });
+  expect(viewer.querySelector('.mobile-viewer-media')).toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /download/i })).not.toBeInTheDocument();
+});
+
 it('tells a failed load from an empty list', async () => {
   request.mockResolvedValueOnce(Response.json({}, { status: 500 }));
   show(<RecentlyDeleted />);
-  expect(await screen.findByRole('alert')).toHaveTextContent(en.shelf.requestFailed);
+  expect(await screen.findByRole('alert')).toHaveTextContent(en.shelf.loadFailed);
   expect(screen.queryByText('Nothing deleted recently')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: en.shelf.retry }));
   expect(uploads.refresh).toHaveBeenCalled();

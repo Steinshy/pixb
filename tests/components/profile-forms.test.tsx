@@ -204,6 +204,9 @@ describe('profile management components', () => {
     profileRender.unmount();
 
     const passwordRender = render(<UpdatePassword />, { wrapper });
+    const account = passwordRender.container.querySelector('input[autocomplete="username"]');
+    expect(account).toHaveValue('sam');
+    expect(account).not.toBeVisible();
     typeCurrentPassword();
     fireEvent.click(screen.getByRole('button', { name: 'generate' }));
     submitForm(passwordRender.container);

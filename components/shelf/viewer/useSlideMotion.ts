@@ -23,7 +23,7 @@ export function useSlideMotion({
   useEffect(() => {
     const media = window.matchMedia?.('(prefers-reduced-motion: reduce)');
     const update = () => {
-      motionPreference.current = media?.matches ?? false;
+      motionPreference.current = Boolean(media?.matches);
     };
     update();
     media?.addEventListener('change', update);

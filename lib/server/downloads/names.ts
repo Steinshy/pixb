@@ -8,6 +8,20 @@ export function safeFileName(name: string): string {
   return !safe || RESERVED.test(safe) ? `_${safe}` : safe;
 }
 
+export function disposition(type: 'inline' | 'attachment', filename: string): string {
+  return `${type}; filename*=UTF-8''${encodeURIComponent(filename.replace(/[\r\n]/g, ''))}`;
+}
+export const attachmentHeader = (filename: string) => disposition('attachment', filename);
+
+function splitName(name: string): [stem: string, extension: string] {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? [name.slice(0, dot), name.slice(dot)] : [name, ''];
+}
+export const nameWithoutExtension = (name: string) => splitName(name)[0];
+/** The clip of a Live Photo is named after its photo, so the two are found side by side. */
+export const clipName = (photo: string, clip: string) =>
+  nameWithoutExtension(photo) + splitName(clip)[1];
+
 /** Gives every file its own name: a second "photo.jpg" becomes "photo (2).jpg". */
 export function uniqueNames(): (name: string) => string {
   const used = new Set<string>();
@@ -16,8 +30,7 @@ export function uniqueNames(): (name: string) => string {
   return (name) => {
     const safe = safeFileName(name);
     const key = safe.toLowerCase();
-    const dot = safe.lastIndexOf('.');
-    const [stem, extension] = dot > 0 ? [safe.slice(0, dot), safe.slice(dot)] : [safe, ''];
+    const [stem, extension] = splitName(safe);
     let candidate = safe;
     let number = next.get(key) ?? 2;
     while (used.has(candidate.toLowerCase())) candidate = `${stem} (${number++})${extension}`;

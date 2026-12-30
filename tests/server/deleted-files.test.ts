@@ -54,7 +54,7 @@ describe('deleting several', () => {
     const response = await call(deleteSeveral, { ids: ['1', '2', '2'] });
     expect(await response.json()).toEqual({ count: 2 });
     expect(state.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: [1n, 2n] }, user_id: 10n, deleted_at: null },
+      where: { id: { in: [1n, 2n] }, user_id: 10n, deleted_at: null, live_photo_id: null },
       data: { deleted_at: expect.any(Date) },
     });
     expect(state.deleteMany).not.toHaveBeenCalled();
@@ -71,7 +71,7 @@ describe('restoring', () => {
     const response = await call(POST, { ids: ['1', '2', '2'] });
     expect(await response.json()).toEqual({ count: 2 });
     expect(state.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: [1n, 2n] }, user_id: 10n, deleted_at: { not: null } },
+      where: { id: { in: [1n, 2n] }, user_id: 10n, deleted_at: { not: null }, live_photo_id: null },
       data: { deleted_at: null },
     });
   });
@@ -86,7 +86,12 @@ describe('deleting now', () => {
     state.findMany.mockResolvedValueOnce([row(1n), row(2n)]);
     const response = await call(DELETE, { ids: ['1', '2'] });
     expect(await response.json()).toEqual({ count: 2 });
-    const owned = { AND: [{ id: { in: [1n, 2n] }, user_id: 10n }, { deleted_at: { not: null } }] };
+    const owned = {
+      AND: [
+        { id: { in: [1n, 2n] }, user_id: 10n },
+        { deleted_at: { not: null }, live_photo_id: null },
+      ],
+    };
     expect(state.findMany.mock.calls[0][0].where).toMatchObject(owned);
     expect(state.deleteMany).toHaveBeenNthCalledWith(1, { where: { ...owned, id: 1n } });
     expect(state.disk.mock.calls).toEqual([['/storage/1'], ['/storage/2']]);
@@ -94,6 +99,18 @@ describe('deleting now', () => {
       state.disk.mock.invocationCallOrder[0],
     );
     expect(state.cache.mock.calls).toEqual([[10n]]);
+  });
+  it('removes a Live Photo with its clip, as one file', async () => {
+    state.findMany.mockResolvedValueOnce([
+      { ...row(1n), live_clip: { file_data: '/storage/1-clip' } },
+    ]);
+    state.deleteMany.mockResolvedValue({ count: 2 });
+    expect(await (await call(DELETE, { ids: ['1'] })).json()).toEqual({ count: 1 });
+    // Both conditions are the photo's own: restored meanwhile, neither file goes.
+    const [photo, clip] = state.deleteMany.mock.calls[0][0].where.OR;
+    expect(photo).toMatchObject({ id: 1n });
+    expect(clip).toEqual({ live_photo: { is: photo } });
+    expect(state.disk.mock.calls).toEqual([['/storage/1'], ['/storage/1-clip']]);
   });
   it('keeps a file restored in the meantime', async () => {
     state.findMany.mockResolvedValueOnce([row(1n)]);
@@ -142,4 +159,17 @@ describe('after 30 days', () => {
     expect(await removeExpiredFiles(() => true)).toBe(0);
     expect(state.findMany).not.toHaveBeenCalled();
   });
+});
+
+it.each([
+  ['deleting several', deleteSeveral],
+  ['restoring', POST],
+  ['deleting now', DELETE],
+])('refuses an unreadable request for %s', async (_, handler) => {
+  const response = await handler(new Request('http://local', { method: 'POST', body: '{' }), {
+    params: Promise.resolve({}),
+  });
+  expect(response.status).toBe(422);
+  expect(state.updateMany).not.toHaveBeenCalled();
+  expect(state.deleteMany).not.toHaveBeenCalled();
 });

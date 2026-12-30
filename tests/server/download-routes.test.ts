@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
     file_data: string;
     mime_type: string;
     timeline_at: Date;
+    live_clip?: { uid: string; filename: string; file_data: string };
   }[],
   collection: vi.fn(),
   share: vi.fn(),
@@ -110,6 +111,11 @@ beforeEach(async () => {
 });
 
 describe('downloading a selection', () => {
+  it('refuses an unreadable request', async () => {
+    const request = new Request(`${base}/api`, { method: 'POST', body: '{' });
+    expect((await POST(request, none)).status).toBe(422);
+  });
+
   it('sends several files as one archive', async () => {
     const url = await ticketFor({ ids: ['1', '3', '3'], name: 'Été' });
     const head = await HEAD(new Request(url, { method: 'HEAD' }), none);
@@ -132,6 +138,38 @@ describe('downloading a selection', () => {
     expect(response.headers.get('content-type')).toBe('text/plain');
     expect(response.headers.get('content-disposition')).toContain('note.txt');
     expect(await response.text()).toBe('file 2');
+  });
+
+  describe('with a Live Photo', () => {
+    beforeEach(async () => {
+      const clip = path.join(state.root, 'clip.mov');
+      await writeFile(clip, 'moving part');
+      Object.assign(state.medias[0], {
+        filename: 'Renamed.heic',
+        live_clip: { uid: 'clip', filename: 'IMG_0001.MOV', file_data: clip },
+      });
+    });
+    const read = async (response: Response) =>
+      Buffer.from(await response.arrayBuffer()).toString('latin1');
+
+    it('holds both originals, the clip named after its photo', async () => {
+      const response = await GET(new Request(await ticketFor({ ids: ['1', '2'] })), none);
+      expect(response.headers.get('x-pixb-missing-files')).toBe('0');
+      const body = await read(response);
+      for (const part of ['Renamed.heic', 'file 1', 'Renamed.MOV', 'moving part', 'file 2'])
+        expect(body).toContain(part);
+    });
+    it('is an archive even on its own', async () => {
+      const response = await GET(new Request(await ticketFor({ ids: ['1'] })), none);
+      expect(response.headers.get('content-type')).toBe('application/zip');
+    });
+    it('says when the clip is gone, and still gives the photo', async () => {
+      const url = await ticketFor({ ids: ['1'] });
+      await rm(state.medias[0].live_clip!.file_data);
+      const response = await GET(new Request(url), none);
+      expect(response.headers.get('x-pixb-missing-files')).toBe('1');
+      expect(await response.text()).toBe('file 1');
+    });
   });
 
   it('reads past one page of files', async () => {

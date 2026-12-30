@@ -44,7 +44,13 @@ export function demoSessions(userId: bigint): Session[] {
 
 /** The address is the demo's own, which every visitor already has open. */
 export function demoInstanceSettings(appUrl: string): InstanceSettings {
-  return { publicUrl: appUrl, publicUrlOverride: '', installationUrl: appUrl, maxUploadSize: 500 };
+  return {
+    publicUrl: appUrl,
+    publicUrlOverride: '',
+    installationUrl: appUrl,
+    maxUploadSize: 500,
+    immichUrl: '',
+  };
 }
 
 export const DEMO_MAIL = {

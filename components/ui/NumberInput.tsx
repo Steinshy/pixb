@@ -19,7 +19,8 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
     const t = useTranslations('common');
     const input = useRef<HTMLInputElement>(null);
     const update = (direction: -1 | 1) => {
-      const current = finite(input.current?.value);
+      const field = input.current!;
+      const current = finite(field.value);
       const lower = finite(min);
       const upper = finite(max);
       const amount = finite(step) ?? 1;
@@ -29,7 +30,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(
         Math.max(lower ?? -Infinity, (current ?? fallback) + direction * amount),
       );
       const value = String(Number(next.toFixed(10)));
-      if (input.current) input.current.value = value;
+      field.value = value;
       onValueChange?.(value);
     };
     const setRef = (node: HTMLInputElement | null) => {

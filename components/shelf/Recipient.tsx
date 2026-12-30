@@ -7,6 +7,7 @@ import { Brand } from './Brand';
 import { SharedFooter } from './SharedFooter';
 import { FilePreview } from './FilePreview';
 import { RecipientImage, type MediaDimensions } from './RecipientImage';
+import { shownDimensions } from './viewer/shownDimensions';
 import type { LibraryFile } from '@/types/library';
 import { formatFileSize } from '@/lib/utils/fileSize';
 import { IconButton } from '@/components/ui/ShelfButtons';
@@ -48,6 +49,7 @@ function RecipientViewer({ file }: { file: LibraryFile }) {
       {fullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
     </IconButton>
   );
+  const size = shownDimensions(file, dimensions);
   const formattedSize = formatFileSize(file.size, locale);
   const format =
     (
@@ -94,7 +96,7 @@ function RecipientViewer({ file }: { file: LibraryFile }) {
             <h1 title={file.name}>{file.name}</h1>
             <p>
               {format}
-              {dimensions && <> · {t('viewerDimensions', dimensions)}</>} · {formattedSize}
+              {size && <> · {t('viewerDimensions', size)}</>} · {formattedSize}
             </p>
           </div>
           <a className="button primary-button" href={file.links.download}>

@@ -75,9 +75,8 @@ export function MobileLibraryViewer({
       onNavigate(direction);
   };
   const manage = (action: FileAction) => {
-    if (!onAction) return;
     setSheet(null);
-    onAction(action);
+    onAction?.(action);
   };
   const favorite = 'favorite' in file && file.favorite === true;
   const publicActions = !onFavorite && !onCopy;

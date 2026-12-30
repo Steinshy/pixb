@@ -1,10 +1,27 @@
 import crypto from 'crypto';
 import { spawn } from 'child_process';
-import { copyFile, mkdir, open, readdir, rename, rm, stat, unlink, writeFile } from 'fs/promises';
+import {
+  copyFile,
+  mkdir,
+  open,
+  readdir,
+  rename,
+  rm,
+  rmdir,
+  stat,
+  unlink,
+  writeFile,
+} from 'fs/promises';
 import path from 'path';
 import { fileTypeFromBuffer } from 'file-type';
 
-import { IMAGE_TYPES, MIME_EXTENSION_MAP, needsBrowserPreview } from '@/lib/utils/mimeTypes';
+import {
+  IMAGE_TYPES,
+  isBmp,
+  isHeif,
+  MIME_EXTENSION_MAP,
+  needsBrowserPreview,
+} from '@/lib/utils/mimeTypes';
 import { toSdrFilter, type VideoColor } from '@/lib/server/medias/hdr';
 import { renderPdfPage } from '@/lib/server/medias/pdfPage';
 import { acquirePreviewSlot, releasePreviewSlot } from '@/lib/server/medias/previews';
@@ -18,7 +35,7 @@ import { assertStorageCapacity } from '@/lib/server/storageStatus';
 const THUMB_SIZE = 200;
 // Text needs more pixels than a photo to look like text.
 const PDF_THUMB = { width: 400, height: 566 }; // A4
-// Long edge of the browser preview made for images browsers can't display (HEIC).
+// Long edge of the browser preview made for images browsers can't display (HEIC, TIFF).
 const PREVIEW_EDGE = 2048;
 // Long edge of a video's poster. The poster keeps the video's own shape: a browser sizes the player
 // by its poster until playback starts, so a cropped one would show a portrait video in a
@@ -60,6 +77,17 @@ async function validateTextFile(filePath: string): Promise<void> {
   }
 }
 
+async function detectType(filePath: string) {
+  const fh = await open(filePath, 'r');
+  try {
+    const buffer = Buffer.alloc(4100);
+    await fh.read(buffer, 0, 4100, 0);
+    return await fileTypeFromBuffer(buffer);
+  } finally {
+    await fh.close();
+  }
+}
+
 /**
  * Checks the file's first bytes against its declared type and returns the type to store.
  * Throws MagicByteError when the bytes contradict the declared kind of file.
@@ -75,35 +103,31 @@ export async function validateMagicBytes(filePath: string, declaredMime: string)
       // Mega Drive games are named .md too, and aren't text.
       if (declaredMime === 'text/markdown' && error instanceof MagicByteError)
         return 'application/x-genesis-rom';
+      // Google Photos turns an SVG into a PNG and keeps its name.
+      const picture = declaredMime === 'image/svg+xml' && (await detectType(filePath))?.mime;
+      if (picture && IMAGE_TYPES.includes(picture)) return picture;
       throw error;
     }
     return declaredMime;
   }
 
-  const fh = await open(filePath, 'r');
-  try {
-    const buffer = Buffer.alloc(4100);
-    await fh.read(buffer, 0, 4100, 0);
-    const result = await fileTypeFromBuffer(buffer);
-    if (result && result.mime !== declaredMime) {
-      // Allow close MIME variants (e.g., video/mp4 vs video/quicktime)
-      const declaredCategory = declaredMime.split('/')[0];
-      const detectedCategory = result.mime.split('/')[0];
-      // WebM has one header for sound and video, always detected as video.
-      const isWebmAudio = declaredMime === 'audio/webm' && result.mime === 'video/webm';
-      if (declaredCategory !== detectedCategory && !isWebmAudio) {
-        throw new MagicByteError(
-          `File content (${result.mime}) does not match declared type (${declaredMime})`,
-        );
-      }
-      // A picture saved under another image extension (an iPhone HEIC named .jpg) is kept as what
-      // it is, so it gets the previews its real format needs.
-      if (detectedCategory === 'image' && IMAGE_TYPES.includes(result.mime)) return result.mime;
+  const result = await detectType(filePath);
+  if (result && result.mime !== declaredMime) {
+    // Allow close MIME variants (e.g., video/mp4 vs video/quicktime)
+    const declaredCategory = declaredMime.split('/')[0];
+    const detectedCategory = result.mime.split('/')[0];
+    // WebM has one header for sound and video, always detected as video.
+    const isWebmAudio = declaredMime === 'audio/webm' && result.mime === 'video/webm';
+    if (declaredCategory !== detectedCategory && !isWebmAudio) {
+      throw new MagicByteError(
+        `File content (${result.mime}) does not match declared type (${declaredMime})`,
+      );
     }
-    return declaredMime;
-  } finally {
-    await fh.close();
+    // A picture saved under another image extension (an iPhone HEIC named .jpg) is kept as what
+    // it is, so it gets the previews its real format needs.
+    if (detectedCategory === 'image' && IMAGE_TYPES.includes(result.mime)) return result.mime;
   }
+  return declaredMime;
 }
 
 export class MagicByteError extends Error {
@@ -113,17 +137,10 @@ export class MagicByteError extends Error {
   }
 }
 
-type SharpModule = typeof import('sharp');
-type SharpFactory = SharpModule extends { default: infer T } ? T : SharpModule;
-let sharpFactoryPromise: Promise<SharpFactory> | null = null;
+type Sharp = import('sharp').Sharp;
 
-async function getSharpFactory(): Promise<SharpFactory> {
-  if (!sharpFactoryPromise) {
-    sharpFactoryPromise = import('sharp').then(
-      (mod) => ('default' in mod ? mod.default : mod) as SharpFactory,
-    );
-  }
-  return sharpFactoryPromise;
+async function getSharpFactory() {
+  return (await import('sharp')).default;
 }
 
 function safeFilename(name: string): string {
@@ -168,79 +185,83 @@ export function getMediaPreviewPath(filePath: string): string {
   return getMediaDerivativePath(filePath, 'preview');
 }
 
+/** The file itself can't be shown, now or later. Any other failure is worth trying again. */
+class UnreadableMediaError extends Error {}
+
+// Left in place of a picture that can't be made, so it isn't tried again at every visit. Shorter
+// than any picture, and not empty: a full disk or a crash leaves an empty file behind too.
+const UNREADABLE = 'none';
+const MAX_BROKEN_BYTES = 8; // FFmpeg can leave a WebP header with no picture in it.
+
+type DerivativeState = 'ready' | 'unreadable' | 'missing';
+
+async function derivativeState(target: string): Promise<DerivativeState> {
+  const size = await stat(target).then(
+    (info) => info.size,
+    () => 0,
+  );
+  if (size > MAX_BROKEN_BYTES) return 'ready';
+  return size === UNREADABLE.length ? 'unreadable' : 'missing';
+}
+
+/** Makes the pictures in `targets`, or remembers that this file can't have them. */
+async function writeDerivatives(targets: string[], write: () => Promise<void>): Promise<void> {
+  try {
+    await write();
+  } catch (error) {
+    if (!(error instanceof UnreadableMediaError)) throw error;
+    for (const target of targets)
+      if ((await derivativeState(target)) !== 'ready') await writeFile(target, UNREADABLE);
+  }
+}
+
+/** The path of a derivative, made now when missing; null when this file can't have one. */
+async function ensureDerivative(target: string, make: () => Promise<void>): Promise<string | null> {
+  const found = await derivativeState(target);
+  if (found !== 'missing') return found === 'ready' ? target : null;
+  await acquirePreviewSlot();
+  try {
+    await make();
+    return (await derivativeState(target)) === 'unreadable' ? null : target;
+  } finally {
+    releasePreviewSlot();
+  }
+}
+
 /** The WebP the viewer shows for an image browsers can't display; null for every other type. */
 export async function ensureMediaPreview(
   storagePath: string,
   mimeType: string,
 ): Promise<string | null> {
   if (!needsBrowserPreview(mimeType)) return null;
-  const previewPath = getMediaPreviewPath(storagePath);
-  try {
-    const info = await stat(previewPath);
-    if (info.size > 8) return previewPath;
-  } catch {
-    // Preview missing, generate on demand.
-  }
-
-  await acquirePreviewSlot();
-  try {
-    await createBrowserPreviews(storagePath);
-    return previewPath;
-  } finally {
-    releasePreviewSlot();
-  }
+  return ensureDerivative(getMediaPreviewPath(storagePath), () =>
+    isHeif(mimeType) ? createHeifPreviews(storagePath) : createImagePreview(storagePath),
+  );
 }
 
 export async function ensureMediaThumbnail(
   storagePath: string,
   mimeType: string,
 ): Promise<string | null> {
-  const pdf = mimeType === 'application/pdf';
-  if (!pdf && !shouldGenerateImageThumbnail(mimeType) && !shouldGenerateVideoThumbnail(mimeType)) {
+  if (
+    mimeType !== 'application/pdf' &&
+    !shouldGenerateImageThumbnail(mimeType) &&
+    !shouldGenerateVideoThumbnail(mimeType)
+  ) {
     return null;
   }
-
   const thumbPath = getMediaThumbnailPath(storagePath);
-  try {
-    const info = await stat(thumbPath);
-    if (info.size > 8) return thumbPath;
-    if (pdf) return null; // Tried before: this one can't be shown.
-  } catch {
-    // Thumbnail missing, generate on demand.
-  }
-
-  await acquirePreviewSlot();
-  try {
-    await createThumbnailForMedia(storagePath, mimeType, thumbPath);
-    return pdf && (await stat(thumbPath)).size === 0 ? null : thumbPath;
-  } finally {
-    releasePreviewSlot();
-  }
+  return ensureDerivative(thumbPath, () =>
+    createThumbnailForMedia(storagePath, mimeType, thumbPath),
+  );
 }
 
 export async function ensureMediaCover(
   storagePath: string,
   mimeType: string,
 ): Promise<string | null> {
-  if (!shouldGenerateVideoThumbnail(mimeType)) {
-    return null;
-  }
-
-  const coverPath = getMediaCoverPath(storagePath);
-  try {
-    const info = await stat(coverPath);
-    if (info.size > 8) return coverPath;
-  } catch {
-    // Cover missing, generate on demand.
-  }
-
-  await acquirePreviewSlot();
-  try {
-    await createVideoPreviews(storagePath);
-    return coverPath;
-  } finally {
-    releasePreviewSlot();
-  }
+  if (!shouldGenerateVideoThumbnail(mimeType)) return null;
+  return ensureDerivative(getMediaCoverPath(storagePath), () => createVideoPreviews(storagePath));
 }
 
 const DERIVATIVES = Object.keys(MEDIA_DERIVATIVE_DIRS) as MediaDerivative[];
@@ -264,7 +285,7 @@ export async function deleteMediaFiles(filePath?: string | null): Promise<void> 
     try {
       const entries = await readdir(dir);
       if (entries.length === 0) {
-        await rm(dir, { force: true });
+        await rmdir(dir);
         return true;
       }
     } catch {
@@ -285,25 +306,58 @@ export async function deleteMediaFiles(filePath?: string | null): Promise<void> 
 }
 
 const MAX_IMAGE_BYTES = 100 * 1024 * 1024; // 100 MB
+// What Sharp says when the computer is the problem, not the picture.
+const SHARP_TEMPORARY = /memory|input\/output error|too many open files|stale file/i;
+
+/** Runs Sharp on a stored picture. `read` writes nothing, so a failure is the picture's own. */
+async function readOriginal(sourcePath: string, read: () => Promise<Buffer>): Promise<Buffer> {
+  try {
+    return await read();
+  } catch (error) {
+    // Storage that is gone or locked must not count against the picture.
+    await (await open(sourcePath, 'r')).close();
+    const { message } = error as Error;
+    if (SHARP_TEMPORARY.test(message)) throw error;
+    throw new UnreadableMediaError(message, { cause: error });
+  }
+}
+
+async function writeImageThumbnail(sourcePath: string, targetPath: string): Promise<void> {
+  const sharp = await getSharpFactory();
+  const thumbnail = await readOriginal(sourcePath, async () => {
+    // Phones write JPEGs that libjpeg only warns about (Samsung panoramas: "Invalid SOS parameters").
+    // Size is bounded by Sharp's input pixel limit, which a 16,000 px wide panorama stays well under.
+    const image = sharp(sourcePath, { failOn: 'error' });
+    const metadata = await image.metadata();
+    if (metadata.size && metadata.size > MAX_IMAGE_BYTES) {
+      throw new Error('Image file too large for thumbnail generation');
+    }
+    // Phones store portrait photos sideways with a rotation tag, which the WebP doesn't keep.
+    return image
+      .autoOrient()
+      .resize(THUMB_SIZE, THUMB_SIZE, { fit: 'cover' })
+      .toFormat('webp')
+      .toBuffer();
+  });
+  await writeFile(targetPath, thumbnail);
+}
+
 async function createImageThumbnail(sourcePath: string, targetPath: string): Promise<void> {
   await mkdir(path.dirname(targetPath), { recursive: true });
-  const sharp = await getSharpFactory();
-  // Phones write JPEGs that libjpeg only warns about (Samsung panoramas: "Invalid SOS parameters").
-  // Size is bounded by Sharp's input pixel limit, which a 16,000 px wide panorama stays well under.
-  const image = sharp(sourcePath, { failOn: 'error' });
-  const metadata = await image.metadata();
-  if (metadata.size && metadata.size > MAX_IMAGE_BYTES) {
-    throw new Error('Image file too large for thumbnail generation');
-  }
-  // Phones store portrait photos sideways with a rotation tag, which the WebP doesn't keep.
-  await image
-    .autoOrient()
-    .resize(THUMB_SIZE, THUMB_SIZE, { fit: 'cover' })
-    .toFormat('webp')
-    .toFile(targetPath);
+  await writeDerivatives([targetPath], () => writeImageThumbnail(sourcePath, targetPath));
 }
 
 const VIDEO_THUMB_TIMEOUT_MS = 45_000;
+// FFmpeg's exit codes for a file it can't make sense of: invalid data, and nothing but errors while
+// decoding. A full disk, a missing file or a killed process ends in another way.
+const FFMPEG_UNREADABLE_CODES = [183, 69];
+const FFMPEG_NO_PICTURE = 'matches no streams';
+const FFMPEG_TEMPORARY = /no space left|input\/output error|cannot allocate memory/i;
+
+function isUnreadable(code: number | null, message: string): boolean {
+  if (FFMPEG_TEMPORARY.test(message)) return false;
+  return FFMPEG_UNREADABLE_CODES.includes(code ?? 0) || message.includes(FFMPEG_NO_PICTURE);
+}
 let cachedFfmpegBinaryPath: string | null | undefined;
 
 async function fileExists(candidatePath: string): Promise<boolean> {
@@ -377,15 +431,18 @@ async function runFfmpeg(args: string[], _context: string): Promise<void> {
       if (code === 0) {
         // Seeking past the last frame can exit successfully with only a WebP header.
         // Treat that as a failed extraction so the caller tries the first frame.
-        void stat(args.at(-1)!).then((info) => {
-          if (info.size > 8) resolve();
-          else reject(new Error('ffmpeg produced no preview frame'));
-        }, reject);
+        void stat(args.at(-1)!)
+          .catch(() => null)
+          .then((info) => {
+            if (info && info.size > MAX_BROKEN_BYTES) resolve();
+            else reject(new UnreadableMediaError('ffmpeg produced no preview frame'));
+          });
         return;
       }
       const message = stderr.trim();
       const tail = message ? `: ${message.slice(-400)}` : '';
-      reject(new Error(`ffmpeg exited with code ${code}${tail}`));
+      const failure = `ffmpeg exited with code ${code}${tail}`;
+      reject(isUnreadable(code, message) ? new UnreadableMediaError(failure) : new Error(failure));
     });
   });
 }
@@ -453,7 +510,8 @@ async function writeVideoPreviews(sourcePath: string): Promise<void> {
   const coverPath = getMediaCoverPath(sourcePath);
   await mkdir(path.dirname(thumbPath), { recursive: true });
   await mkdir(path.dirname(coverPath), { recursive: true });
-  const framePath = path.join(path.dirname(coverPath), `.frame-${randomName()}.png`);
+  // Named after its video: a server that died here left its frame behind, and this run replaces it.
+  const framePath = path.join(path.dirname(coverPath), `.frame-${path.parse(coverPath).name}.png`);
   const toSdr = await probeSdrFilter(sourcePath);
   const extract = (timestamp: string, filter: string) =>
     runFfmpeg(
@@ -491,6 +549,7 @@ async function writeVideoPreviews(sourcePath: string): Promise<void> {
   const attempts = filters.flatMap((filter) =>
     ['00:00:01.000', '00:00:00.000'].map((timestamp) => ({ timestamp, filter })),
   );
+  let temporary: unknown;
   try {
     for (const [index, { timestamp, filter }] of attempts.entries()) {
       try {
@@ -498,7 +557,8 @@ async function writeVideoPreviews(sourcePath: string): Promise<void> {
         break;
       } catch (error) {
         await rm(framePath, { force: true });
-        if (index === attempts.length - 1) throw error;
+        if (!(error instanceof UnreadableMediaError)) temporary = error;
+        if (index === attempts.length - 1) throw temporary ?? error;
       }
     }
     const sharp = await getSharpFactory();
@@ -529,11 +589,14 @@ async function coalescePreviewJob(sourcePath: string, write: () => Promise<void>
 }
 
 async function createVideoPreviews(sourcePath: string): Promise<void> {
-  return coalescePreviewJob(sourcePath, () => writeVideoPreviews(sourcePath));
+  const targets = [getMediaThumbnailPath(sourcePath), getMediaCoverPath(sourcePath)];
+  return coalescePreviewJob(sourcePath, () =>
+    writeDerivatives(targets, () => writeVideoPreviews(sourcePath)),
+  );
 }
 
 /**
- * Decoder swap point for images Sharp can't read (HEIF: Sharp has no HEVC decoder). FFmpeg joins
+ * Decoder swap point for images Sharp can't read (HEIF needs HEVC, BMP has no loader). FFmpeg joins
  * tile grids and applies the container's rotation, mirror and crop; `use` gets the PNG, which is
  * always removed afterwards. A different backend (e.g. libvips with libde265) only changes this.
  * No `-vf` here: FFmpeg joins grids in its own complex filtergraph and refuses a simple filter on
@@ -544,7 +607,8 @@ async function decodeToRaster(
   workDir: string,
   use: (rasterPath: string) => Promise<void>,
 ): Promise<void> {
-  const rasterPath = path.join(workDir, `.raster-${randomName()}.png`);
+  // Named after its image, like a video's frame: a leftover from a crash is replaced.
+  const rasterPath = path.join(workDir, `.raster-${path.parse(sourcePath).name}.png`);
   try {
     await runFfmpeg(
       [
@@ -573,27 +637,55 @@ async function decodeToRaster(
   }
 }
 
-// One decode makes both the grid thumbnail and the viewer's preview.
-async function writeBrowserPreviews(sourcePath: string): Promise<void> {
-  const thumbPath = getMediaThumbnailPath(sourcePath);
+const toPreview = (image: Sharp) =>
+  image
+    .resize(PREVIEW_EDGE, PREVIEW_EDGE, { fit: 'inside', withoutEnlargement: true })
+    .toFormat('webp', { quality: 82 });
+
+/** The preview of an image Sharp reads itself (TIFF): its first page, upright. */
+async function createImagePreview(sourcePath: string): Promise<void> {
+  const sharp = await getSharpFactory();
   const previewPath = getMediaPreviewPath(sourcePath);
-  await mkdir(path.dirname(thumbPath), { recursive: true });
   await mkdir(path.dirname(previewPath), { recursive: true });
-  await decodeToRaster(sourcePath, path.dirname(previewPath), async (raster) => {
+  const write = async () => {
+    const image = toPreview(sharp(sourcePath, { failOn: 'error' }).autoOrient());
+    await writeFile(previewPath, await readOriginal(sourcePath, () => image.toBuffer()));
+  };
+  return coalescePreviewJob(sourcePath, () => writeDerivatives([previewPath], write));
+}
+
+// One decode makes the grid thumbnail and, for an image browsers can't display, the viewer's preview.
+async function writeDecodedPreviews(
+  sourcePath: string,
+  thumbPath: string,
+  previewPath: string | null,
+): Promise<void> {
+  await mkdir(path.dirname(thumbPath), { recursive: true });
+  if (previewPath) await mkdir(path.dirname(previewPath), { recursive: true });
+  await decodeToRaster(sourcePath, path.dirname(previewPath ?? thumbPath), async (raster) => {
     const sharp = await getSharpFactory();
     await sharp(raster)
       .resize(THUMB_SIZE, THUMB_SIZE, { fit: 'cover', position: 'centre' })
       .toFormat('webp', { quality: 70 })
       .toFile(thumbPath);
-    await sharp(raster)
-      .resize(PREVIEW_EDGE, PREVIEW_EDGE, { fit: 'inside', withoutEnlargement: true })
-      .toFormat('webp', { quality: 82 })
-      .toFile(previewPath);
+    if (previewPath) await toPreview(sharp(raster)).toFile(previewPath);
   });
 }
 
-async function createBrowserPreviews(sourcePath: string): Promise<void> {
-  return coalescePreviewJob(sourcePath, () => writeBrowserPreviews(sourcePath));
+async function createHeifPreviews(sourcePath: string): Promise<void> {
+  const thumbPath = getMediaThumbnailPath(sourcePath);
+  const previewPath = getMediaPreviewPath(sourcePath);
+  return coalescePreviewJob(sourcePath, () =>
+    writeDerivatives([thumbPath, previewPath], () =>
+      writeDecodedPreviews(sourcePath, thumbPath, previewPath),
+    ),
+  );
+}
+
+async function createBmpThumbnail(sourcePath: string, thumbPath: string): Promise<void> {
+  return coalescePreviewJob(sourcePath, () =>
+    writeDerivatives([thumbPath], () => writeDecodedPreviews(sourcePath, thumbPath, null)),
+  );
 }
 
 function shouldGenerateImageThumbnail(mimeType: string): boolean {
@@ -604,14 +696,10 @@ function shouldGenerateVideoThumbnail(mimeType: string): boolean {
   return mimeType.startsWith('video/');
 }
 
-// A PDF that can't be shown leaves an empty file, so it isn't drawn again at every visit.
 async function writePdfThumbnail(sourcePath: string, targetPath: string): Promise<void> {
   const page = await renderPdfPage(sourcePath, { width: 440, maxHeight: 4000 });
   await mkdir(path.dirname(targetPath), { recursive: true });
-  if (!page) {
-    await writeFile(targetPath, '');
-    return;
-  }
+  if (!page) throw new UnreadableMediaError('PDF page cannot be drawn');
   const { width, height, data } = page;
   const sharp = await getSharpFactory();
   // Upright pages are all cut to one shape, keeping the top; slides and square pages stay whole.
@@ -630,20 +718,24 @@ async function createThumbnailForMedia(
   thumbPath: string,
 ): Promise<void> {
   if (mimeType === 'application/pdf') {
-    await coalescePreviewJob(storagePath, () => writePdfThumbnail(storagePath, thumbPath));
+    await coalescePreviewJob(storagePath, () =>
+      writeDerivatives([thumbPath], () => writePdfThumbnail(storagePath, thumbPath)),
+    );
     return;
   }
-  if (needsBrowserPreview(mimeType)) {
-    await createBrowserPreviews(storagePath);
+  if (isBmp(mimeType)) {
+    await createBmpThumbnail(storagePath, thumbPath);
+    return;
+  }
+  if (isHeif(mimeType)) {
+    await createHeifPreviews(storagePath);
     return;
   }
   if (shouldGenerateImageThumbnail(mimeType)) {
     await createImageThumbnail(storagePath, thumbPath);
     return;
   }
-  if (shouldGenerateVideoThumbnail(mimeType)) {
-    await createVideoPreviews(storagePath);
-  }
+  await createVideoPreviews(storagePath);
 }
 
 export type StoredMediaFile = {
@@ -665,6 +757,17 @@ async function moveFile(sourcePath: string, destinationPath: string): Promise<vo
   }
 }
 
+/** Deleting someone's last file removes their empty folder, maybe just before this move. */
+async function moveIntoFolder(sourcePath: string, destinationPath: string): Promise<void> {
+  try {
+    await moveFile(sourcePath, destinationPath);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    await mkdir(path.dirname(destinationPath), { recursive: true });
+    await moveFile(sourcePath, destinationPath);
+  }
+}
+
 export async function storeMediaFileFromPath(
   sourcePath: string,
   filename: string,
@@ -680,7 +783,7 @@ export async function storeMediaFileFromPath(
   let stats, resolvedMimeType: string;
   try {
     resolvedMimeType = await validateMagicBytes(sourcePath, declaredMimeType);
-    await moveFile(sourcePath, storagePath);
+    await moveIntoFolder(sourcePath, storagePath);
     stats = await stat(storagePath);
   } catch (error) {
     await Promise.resolve(rm(storagePath, { force: true })).catch(() => undefined);

@@ -1,6 +1,7 @@
 name: pixb
 services:
   db:
+    container_name: pixb-database-local
     image: pixb-postgres:local
     build:
       context: .

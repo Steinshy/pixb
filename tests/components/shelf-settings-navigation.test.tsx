@@ -11,8 +11,12 @@ const state = vi.hoisted(() => ({
   refresh: vi.fn(),
   notify: vi.fn(),
   routerRefresh: vi.fn(),
+  search: '',
 }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: state.routerRefresh }) }));
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ refresh: state.routerRefresh }),
+  useSearchParams: () => new URLSearchParams(state.search),
+}));
 vi.mock('@/lib/contexts/UserContext', async () => {
   const { createContext } = await import('react');
   return {
@@ -41,13 +45,22 @@ vi.mock('@/components/ui/primitives', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/ui/primitives')>()),
   ToastProvider: () => null,
 }));
-vi.mock('@/components/shelf/ShelfUploads', () => ({
-  useShelfUploads: () => ({ notify: state.notify, refresh: state.refresh }),
+vi.mock('@/components/shelf/ShelfUploads', async () => {
+  const { createImportRun } = await import('@/components/shelf/imports/importRun');
+  const importRun = createImportRun(() => {});
+  return {
+    useShelfUploads: () => ({ notify: state.notify, refresh: state.refresh, importRun }),
+  };
+});
+vi.mock('@/components/shelf/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/components/shelf/api')>()),
+  shelfApi: state.api,
 }));
-vi.mock('@/components/shelf/api', () => ({ shelfApi: state.api }));
+import { ShelfApiError } from '@/components/shelf/api';
 import { ShelfSettings } from '@/components/shelf/ShelfSettings';
 beforeEach(() => {
   state.role = 'admin';
+  state.search = '';
   window.history.replaceState(null, '', '/settings');
   vi.stubGlobal(
     'ResizeObserver',
@@ -104,9 +117,10 @@ it('requires modal confirmation to sign out a session and keeps failures retryab
           {
             id: 'other-session',
             attributes: {
-              userAgent: 'Chrome',
+              userAgent: 'Mozilla/5.0 (X11; Linux x86_64) Chrome/161.0.0.0 Safari/537.36',
               ipAddress: '127.0.0.1',
               isCurrent: false,
+              createdAt: '2026-10-30T12:00:00.000Z',
               readableLastActivityAt: 'Just now',
               lastActivityAt: '2026-11-02T12:00:00.000Z',
             },
@@ -125,8 +139,12 @@ it('requires modal confirmation to sign out a session and keeps failures retryab
   await user.click(screen.getByRole('menuitemradio', { name: 'Sessions' }));
   const signOut = await screen.findByRole('button', { name: 'Sign out this session' });
   await user.click(screen.getByText('Device details'));
-  expect(screen.getByText(/Last active/)).toBeInTheDocument();
-  expect(screen.queryByText('Just now')).not.toBeInTheDocument();
+  const fact = (label: string) => screen.getByText(label).nextElementSibling;
+  expect(fact('Browser')).toHaveTextContent(/^Chrome 161$/);
+  expect(fact('System')).toHaveTextContent(/^Linux$/);
+  expect(fact('Signed in')).toHaveTextContent(/Oct 30, 2026/);
+  expect(fact('Last active')).toHaveTextContent(/Nov 2, 2026/);
+  expect(screen.queryByText(/Mozilla/)).not.toBeInTheDocument();
   await user.click(signOut);
   expect(screen.getByRole('dialog')).toHaveClass('mobile-sheet');
   expect(state.api.mock.calls.some(([, options]) => options?.method === 'DELETE')).toBe(false);
@@ -324,6 +342,174 @@ it('keeps the inherited installation address out of the editable override when s
   expect(payload.settings).toMatchObject({ publicUrl: '', maxUploadSize: 25 });
 });
 
+it('saves the Immich address, shows it as the server kept it, and clears it', async () => {
+  const user = userEvent.setup();
+  let immichUrl = 'https://immich.example.com';
+  state.api.mockReset();
+  state.api.mockImplementation(async (url, options) => {
+    if (url === '/api/v1/instance/immich')
+      return { address: JSON.parse(options.body).address, version: '3.1.0' };
+    if (options?.method === 'PATCH')
+      immichUrl = JSON.parse(options.body).settings.immichUrl.replace(/\/$/, '');
+    if (url === '/api/v1/instance')
+      return {
+        settings: {
+          publicUrl: '',
+          publicUrlOverride: '',
+          installationUrl: '',
+          maxUploadSize: 0,
+          immichUrl,
+        },
+      };
+    return { host: '', port: 587, user: '', from: '', secure: false };
+  });
+  render(settingsTree());
+  fireEvent.click(screen.getByRole('button', { name: 'Server' }));
+  const address = await screen.findByRole('textbox', { name: 'Immich address' });
+  expect(address).toHaveValue('https://immich.example.com');
+  expect(address).toHaveAccessibleDescription(messages.shelf.immichAddressHint);
+  // A saved address that works says so to a screen reader only.
+  expect(await screen.findByText(messages.shelf.immichWorks)).toHaveClass('sr-only');
+  expect(screen.queryByText(messages.shelf.immichFound)).toBeNull();
+  const save = screen.getAllByRole('button', { name: 'Save' })[0];
+  await user.clear(address);
+  // Without http:// too: the server chooses, not the browser.
+  await user.type(address, '192.168.1.20:2283');
+  expect(address).toBeValid();
+  await waitFor(() => expect(save).toBeEnabled());
+  await user.click(save);
+  await waitFor(() => expect(immichUrl).toBe('192.168.1.20:2283'));
+  await user.clear(address);
+  await user.type(address, 'http://nas.local:2283/');
+  await waitFor(() => expect(save).toBeEnabled());
+  await user.click(save);
+  await waitFor(() => expect(address).toHaveValue('http://nas.local:2283'));
+  await user.clear(address);
+  await user.click(save);
+  await waitFor(() => expect(immichUrl).toBe(''));
+  expect(address).toHaveValue('');
+});
+
+it('checks the Immich address while it is typed, and says on the field why it was not saved', async () => {
+  const user = userEvent.setup();
+  const refuse = (code: string) => {
+    throw new ShelfApiError(code, 422);
+  };
+  const checked: string[] = [];
+  let saving = () => refuse('unreachable');
+  const settings = { publicUrl: '', publicUrlOverride: '', installationUrl: '', maxUploadSize: 0 };
+  state.notify.mockReset();
+  state.api.mockReset();
+  state.api.mockImplementation(async (url, options) => {
+    if (url === '/api/v1/instance/immich') {
+      const { address } = JSON.parse(options.body);
+      checked.push(address);
+      if (address === '11111') refuse('invalidAddress');
+      if (address === 'old') refuse('unsupportedVersion');
+      return { address: `http://${address}`, version: '3.1.0' };
+    }
+    if (options?.method === 'PATCH') saving();
+    if (url === '/api/v1/instance')
+      return { settings: { ...settings, immichUrl: options ? 'http://nas:2283' : '' } };
+    return { host: '', port: 587, user: '', from: '', secure: false };
+  });
+  render(settingsTree());
+  fireEvent.click(screen.getByRole('button', { name: 'Server' }));
+  const address = await screen.findByRole('textbox', { name: 'Immich address' });
+  const save = screen.getAllByRole('button', { name: 'Save' })[0];
+  // Nothing has changed yet.
+  expect(save).toBeDisabled();
+  await user.type(address, '11111');
+  expect(save).toBeDisabled();
+  expect(screen.getByText(messages.shelf.immichLooking)).toBeVisible();
+  const invalid = messages.import.immich.error.invalidAddress.replace(
+    '{example}',
+    messages.shelf.immichAddressPlaceholder,
+  );
+  expect(await screen.findByText(invalid)).toBeVisible();
+  expect(address).toBeInvalid();
+  expect(save).toBeDisabled();
+  expect(address).toHaveAccessibleDescription(expect.stringContaining(invalid));
+  await user.clear(address);
+  await user.type(address, 'old');
+  await screen.findByText(messages.import.immich.error.unsupportedVersion);
+  await user.clear(address);
+  await user.type(address, 'nas:2283');
+  await screen.findByText(messages.shelf.immichFound);
+  expect(screen.queryByText(messages.shelf.immichWorks)).toBeNull();
+  expect(address).toBeValid();
+  expect(checked).toEqual(['11111', 'old', 'nas:2283']);
+
+  await user.click(save);
+  await screen.findByText(messages.shelf.immichNotFound);
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(state.notify).not.toHaveBeenCalled();
+  expect(save).toBeDisabled();
+  await user.type(address, '{Backspace}4');
+  await waitFor(() => expect(save).toBeEnabled());
+  saving = () => refuse('invalidInput');
+  await user.click(save);
+  await screen.findByRole('alert');
+  saving = () => undefined as never;
+  await user.click(save);
+  await waitFor(() => expect(address).toHaveValue('http://nas:2283'));
+  expect(state.notify).toHaveBeenCalledOnce();
+  // Saved: nothing is left to do, so the words go and the tick stays.
+  await screen.findByText(messages.shelf.immichWorks);
+  await waitFor(() => expect(screen.queryByText(messages.shelf.immichFound)).toBeNull());
+  expect(save).toBeDisabled();
+  await user.clear(address);
+  expect(save).toBeEnabled();
+});
+
+it('keeps asking an Immich that is off, which holds back a new address but no other setting', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    let on = false;
+    state.api.mockReset();
+    state.api.mockImplementation(async (url, options) => {
+      if (url === '/api/v1/instance/immich') {
+        if (!on) throw new ShelfApiError('unreachable', 422);
+        return { address: 'http://nas', version: '3.1.0' };
+      }
+      if (url === '/api/v1/instance')
+        return {
+          settings: {
+            publicUrl: '',
+            publicUrlOverride: '',
+            installationUrl: '',
+            maxUploadSize: 5,
+            immichUrl: options ? '' : 'http://nas',
+          },
+        };
+      return { host: '', port: 587, user: '', from: '', secure: false };
+    });
+    render(settingsTree());
+    fireEvent.click(screen.getByRole('button', { name: 'Server' }));
+    const address = await screen.findByRole('textbox', { name: 'Immich address' });
+    const save = screen.getAllByRole('button', { name: 'Save' })[0];
+    const { unreachable } = messages.import.immich.error;
+    await screen.findByText(unreachable);
+    expect(save).toBeDisabled();
+    const limit = screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' });
+    fireEvent.click(limit);
+    expect(save).toBeEnabled();
+    fireEvent.click(limit);
+    expect(save).toBeDisabled();
+    fireEvent.change(address, { target: { value: 'nas' } });
+    fireEvent.click(limit);
+    // Not the saved address any more, so it may be a typing mistake.
+    await screen.findByText(messages.shelf.immichNotFound);
+    expect(save).toBeDisabled();
+    on = true;
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText(messages.shelf.immichFound)).toBeVisible();
+    expect(save).toBeEnabled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('lets the mobile picker leave a pending section without trapping Account or Security in loading', async () => {
   const user = userEvent.setup();
   state.api.mockImplementation(() => new Promise(() => {}));
@@ -335,7 +521,7 @@ it('lets the mobile picker leave a pending section without trapping Account or S
   const picker = screen.getByRole('button', { name: 'Settings section' });
   const choose = async (name: string) => {
     await user.click(picker);
-    expect(screen.getAllByRole('menuitemradio')).toHaveLength(6);
+    expect(screen.getAllByRole('menuitemradio')).toHaveLength(7);
     await user.click(screen.getByRole('menuitemradio', { name }));
   };
   await choose('Users');
@@ -482,7 +668,7 @@ it('edits users without changing an empty password and creates a valid user', as
   });
   expect(state.notify).toHaveBeenCalledWith('User updated');
   expect(state.routerRefresh).toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Create user' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Create user' }));
   const create = screen.getByRole('dialog');
   fireEvent.click(within(create).getByRole('button', { name: 'Create' }));
   const alert = await screen.findByRole('alert');
@@ -563,7 +749,7 @@ it('paginates API keys and retries failed sections', async () => {
     .mockResolvedValue({ apiKeys: { data: [] }, pagy: { pages: 2 } });
   render(settingsTree());
   fireEvent.click(screen.getByRole('button', { name: 'API keys' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+  expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
   await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/api_keys?page=2'));
@@ -606,7 +792,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
     expect(state.api).toHaveBeenCalledWith('/api/v1/instance', {
       method: 'PATCH',
       body: JSON.stringify({
-        settings: { publicUrl: 'https://photos.example.com', maxUploadSize: 0 },
+        settings: { publicUrl: 'https://photos.example.com', maxUploadSize: 0, immichUrl: '' },
       }),
     }),
   );
@@ -663,12 +849,13 @@ it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(
     });
     render(settingsTree());
     fireEvent.click(screen.getByRole('button', { name: 'Server' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.requestFailed);
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.shelf.loadFailed);
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);
     failed = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('radio', { name: 'Use a custom address' })).toBeChecked();
+    await waitFor(() => expect(screen.queryByText(messages.shelf.loadFailed)).toBeNull());
     expect(
       screen.getByRole('checkbox', { name: 'Limit the size of uploaded files' }),
     ).toBeChecked();
@@ -731,9 +918,10 @@ it('shows the current session without a sign-out action and the stored activity 
         {
           id: 'this-session',
           attributes: {
-            userAgent: 'Firefox',
+            userAgent: 'External uploader',
             ipAddress: '10.0.0.2',
             isCurrent: true,
+            createdAt: '2026-10-30T12:00:00.000Z',
             readableLastActivityAt: '5 minutes ago',
             lastActivityAt: null,
           },
@@ -751,6 +939,9 @@ it('shows the current session without a sign-out action and the stored activity 
   expect(screen.queryByRole('button', { name: 'Sign out this session' })).toBeNull();
   await user.click(screen.getByText('Device details'));
   expect(screen.getByText('5 minutes ago')).toBeInTheDocument();
+  // A device PixB can't name shows its own words instead of a guess.
+  expect(screen.getByText('External uploader')).toBeInTheDocument();
+  expect(screen.queryByText('System')).not.toBeInTheDocument();
 });
 
 it('explains when there are no sessions to list', async () => {
@@ -890,7 +1081,7 @@ it('keeps what administrators change for everyone apart from their own settings'
         <ShelfSettings />
       </NextIntlClientProvider>,
     );
-  const own = ['Account', 'Security', 'Sessions', 'API keys'];
+  const own = ['Account', 'Security', 'Sessions', 'API keys', 'Import'];
   const names = (items: HTMLElement[]) => items.map((item) => item.textContent);
   show();
   const nav = within(screen.getByRole('navigation', { name: 'Settings' }));
@@ -944,4 +1135,36 @@ it('lets a demo visitor browse every section without changing anything', async (
   await user.click(screen.getByRole('button', { name: messages.shelf.nextPage }));
   await waitFor(() => expect(state.api).toHaveBeenCalledWith('/api/v1/api_keys?page=2'));
   expect(state.api.mock.calls.every(([, options]) => !options)).toBe(true);
+});
+
+const settings = (props: { initialTab?: string; readOnly?: boolean } = {}) => (
+  <NextIntlClientProvider locale="en" messages={messages}>
+    <ShelfSettings {...props} />
+  </NextIntlClientProvider>
+);
+const importTab = () => screen.queryByRole('menuitemradio', { name: 'Import' });
+
+it.each(['user', 'admin'])('offers the import to a %s', async (role) => {
+  state.role = role;
+  render(settings());
+  await userEvent.click(screen.getByRole('button', { name: 'Settings section' }));
+  expect(importTab()).toBeInTheDocument();
+});
+
+it('offers no import in the read-only demo, not even through a link', async () => {
+  render(settings({ initialTab: 'import', readOnly: true }));
+  expect(screen.getByRole('heading', { name: 'Account' })).toBeVisible();
+  await userEvent.click(screen.getByRole('button', { name: 'Settings section' }));
+  expect(importTab()).toBeNull();
+});
+
+it('switches to the import when a link to it is followed inside Settings', async () => {
+  state.api.mockReset();
+  state.api.mockResolvedValue({ immichUrl: '', import: null });
+  const view = render(settings({ initialTab: 'security' }));
+  expect(screen.getByRole('heading', { name: 'Security' })).toBeVisible();
+  state.search = 'tab=import';
+  view.rerender(settings({ initialTab: 'security' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Choose Google' }));
+  expect(screen.getByRole('button', { name: /Drop your ZIP files here/ })).toBeVisible();
 });

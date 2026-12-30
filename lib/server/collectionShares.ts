@@ -4,7 +4,9 @@ import { prisma } from '@/lib/db/prisma';
 import { shareLinksOpen } from '@/lib/server/demo';
 import { COLLECTION_ORDER, IMAGE_MEDIA_WHERE, LibraryError } from '@/lib/server/library';
 import {
+  FILE_DETAILS,
   fileKind,
+  fullSize,
   hasBrowserPreview,
   hasThumbnail,
   mediaDimensions,
@@ -172,7 +174,12 @@ export async function revokeCollectionShare(userId: bigint, collectionId: bigint
   });
 }
 
-function publicFile(media: Media, shareUid: string, allowDownload: boolean): PublicCollectionFile {
+type SharedFile = Media & { live_clip?: { size: bigint } | null };
+function publicFile(
+  media: SharedFile,
+  shareUid: string,
+  allowDownload: boolean,
+): PublicCollectionFile {
   const kind = fileKind(media.mime_type);
   const encodedShare = encodeURIComponent(shareUid);
   const encodedUid = encodeURIComponent(media.uid);
@@ -182,7 +189,7 @@ function publicFile(media: Media, shareUid: string, allowDownload: boolean): Pub
     id: media.id.toString(),
     name: media.filename,
     mime: media.mime_type,
-    size: media.size.toString(),
+    size: fullSize(media).toString(),
     createdAt: media.created_at.toISOString(),
     kind,
     dimensions: mediaDimensions(media),
@@ -192,6 +199,7 @@ function publicFile(media: Media, shareUid: string, allowDownload: boolean): Pub
       thumbnail: hasThumbnail(media.mime_type) ? `${base}/thumb/${encodedUid}` : null,
       poster: kind === 'video' ? `${base}/cover/${encodedUid}` : null,
       preview: hasBrowserPreview(media.mime_type) ? `${base}/preview/${encodedUid}` : null,
+      live: media.live_clip ? `${base}/live/${encodedUid}` : null,
     },
   };
 }
@@ -260,7 +268,7 @@ export async function getPublicCollectionAccess(
             },
             orderBy: COLLECTION_ORDER,
             take: PUBLIC_COLLECTION_PAGE_SIZE + 1,
-            include: { media: true },
+            include: { media: { include: { live_clip: FILE_DETAILS.live_clip } } },
           },
         },
       },

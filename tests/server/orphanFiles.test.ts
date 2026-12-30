@@ -118,6 +118,24 @@ describe('orphan file maintenance', () => {
     ).toMatchObject({ kind: 'derivative', canReattach: false });
   });
 
+  it('keeps the pictures of people past the first page', async () => {
+    const avatar = path.join(storageDir, '1001', 'profile_picture', 'me.webp');
+    await mkdir(path.dirname(avatar), { recursive: true });
+    await writeFile(avatar, 'avatar');
+    const people = Array.from({ length: 1001 }, (_, index) => ({
+      id: BigInt(index + 1),
+      avatar_data: index === 1000 ? avatar : path.join(storageDir, 'other.webp'),
+    }));
+    prismaMock.user.findMany.mockImplementation(
+      async ({ where, take }: { where: { id?: { gt: bigint } }; take: number }) =>
+        people.filter(({ id }) => !where.id || id > where.id.gt).slice(0, take),
+    );
+    const { scanOrphanFiles } = await import('@/lib/server/orphanFiles');
+    const paths = (await scanOrphanFiles()).items.map((item) => item.relativePath);
+    expect(paths).not.toContain('1001/profile_picture/me.webp');
+    expect(paths).toContain('loose.bin');
+  });
+
   it('keeps scanning when the last row of a page is deleted before the next page', async () => {
     const live = path.join(storageDir, '1', 'media', 'live.jpg');
     const rows = Array.from({ length: 1001 }, (_, id) => ({

@@ -18,7 +18,8 @@ export function ViewerMedia({ file, children }: { file: MediaDisplayFile; childr
     const stageElement = stage.current as HTMLDivElement;
     const contentElement = content.current as HTMLDivElement;
     const image = contentElement.querySelector('img');
-    const video = contentElement.querySelector('video');
+    // The clip of a Live Photo loads only when it is played; its still sets the height.
+    const video = contentElement.querySelector('video:not(.live-clip)') as HTMLVideoElement | null;
     // A new file's unloaded placeholder must not collapse the previous stage; a picture of known
     // size already holds its final shape.
     if (image && !image.complete && !image.hasAttribute('width')) return;

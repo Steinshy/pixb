@@ -556,10 +556,29 @@
   background: var(--panel);
   min-width: 150px;
 }
-.shelf-error {
-  color: var(--color-danger);
-  font-size: var(--text-small);
+.form-error.load-error {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
   margin-bottom: 18px;
+}
+.load-error > .text-button {
+  gap: 6px;
+  color: var(--heading);
+}
+.form-error.load-error > svg {
+  margin: 0;
+}
+/* Without room beside the text, the button goes below it and starts where the text does. */
+@media (max-width: 600px) {
+  .form-error.load-error {
+    row-gap: 0;
+    padding-bottom: 4px;
+  }
+  .load-error > .text-button {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 .compact-dialog {
   max-width: 500px;
@@ -653,6 +672,62 @@ img[data-priority] {
   max-width: 100%;
   max-height: 57dvh;
 }
+/* The clip of a Live Photo is framed like its still, a little tighter: it fades in over it. */
+.live-clip,
+.file-preview > .live-clip {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: contain;
+  opacity: 0;
+  pointer-events: none;
+}
+.live-clip[data-playing] {
+  opacity: 1;
+}
+.live-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.file-preview > .live-control {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+}
+.file-preview .live-button {
+  border-radius: 999px;
+  background: var(--glass);
+}
+.live-note {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--glass);
+  color: var(--ink);
+  font-size: var(--text-small);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .live-clip {
+    transition:
+      opacity var(--motion-surface) var(--motion-ease),
+      transform var(--motion-surface) var(--motion-ease);
+  }
+  .recipient-image-stage[data-interacting='true'] .live-clip {
+    transition: opacity var(--motion-surface) var(--motion-ease);
+  }
+  .live-button > svg {
+    transition: rotate var(--motion-viewer) var(--motion-settle);
+  }
+  .live-button[aria-pressed='true'] > svg {
+    rotate: 90deg;
+  }
+  .live-note {
+    animation: surface-fade var(--motion-surface) var(--motion-ease) both;
+  }
+}
 .download-preview {
   width: 100%;
   min-height: 250px;
@@ -734,12 +809,13 @@ img[data-priority] {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid;
   text-align: left;
   font: inherit;
 }
 .settings-confirm-actions,
 .dialog-actions {
+  --presence-gap: 10px;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
@@ -749,9 +825,14 @@ img[data-priority] {
   max-width: 100%;
   margin-left: auto;
   align-items: stretch;
-  gap: 10px;
+  gap: var(--presence-gap);
+}
+/* Equal columns would keep the room of a button that comes or goes until the very end. */
+.dialog-actions:has(> .motion-presence-inline) {
+  display: flex;
 }
 .dialog-actions > :is(button, a),
+.dialog-actions > .motion-presence > .motion-presence-body > button,
 .settings-confirm-actions > :is(button, a) {
   width: 100%;
   height: auto;
@@ -763,6 +844,12 @@ img[data-priority] {
   line-height: 1.4;
   white-space: normal;
   text-align: center;
+}
+.dialog-actions:has(> .motion-presence-inline) > button {
+  width: auto;
+}
+.dialog-actions > .motion-presence-inline > .motion-presence-body > button {
+  min-width: max-content;
 }
 .settings-role-trigger[aria-invalid='true'] {
   border-color: var(--color-danger);
@@ -1120,20 +1207,55 @@ img[data-priority] {
 .membership-create > .button {
   align-self: flex-end;
 }
-.upload-queue {
+/* The line of an import and the upload queue share one corner, one above the other. */
+.upload-dock {
   display: flex;
   flex-direction: column;
+  gap: 10px;
   position: fixed;
   bottom: 24px;
   right: max(24px, calc((100vw - var(--page-max-width)) / 2 + var(--page-gutter)));
   z-index: 35;
   width: min(360px, calc(100vw - 36px));
+  max-height: 40dvh;
+}
+.import-bar,
+.upload-queue {
   border: 1px solid var(--border);
   background: var(--raised);
   color: var(--text);
   border-radius: 13px;
-  max-height: 40dvh;
   overflow: hidden;
+}
+.import-bar {
+  flex-shrink: 0;
+}
+.upload-queue {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.import-bar-line {
+  --presence-gap: 7px;
+  display: flex;
+  align-items: center;
+  gap: var(--presence-gap);
+  padding: 6px;
+}
+.import-bar-line > a {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 9px;
+  border-radius: 8px;
+  color: inherit;
+  font-size: var(--text-small);
+  text-decoration: none;
+}
+.import-bar-line small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: var(--text-small);
 }
 .upload-queue header {
   flex-shrink: 0;
@@ -1172,12 +1294,25 @@ img[data-priority] {
   display: block;
   margin-top: 4px;
 }
-.queue-item progress {
+:is(.import-bar, .import-progress, .queue-item) progress {
   display: block;
   width: 100%;
   height: 3px;
-  accent-color: var(--accent);
   margin-top: 8px;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: 2px;
+  background: var(--border);
+}
+:is(.import-bar, .import-progress, .queue-item) progress::-webkit-progress-bar {
+  background: var(--border);
+}
+:is(.import-bar, .import-progress, .queue-item) progress::-webkit-progress-value {
+  background: var(--accent);
+}
+:is(.import-bar, .import-progress, .queue-item) progress::-moz-progress-bar {
+  background: var(--accent);
 }
 .queue-item[data-failed='true'] small {
   color: var(--danger);
@@ -1346,6 +1481,14 @@ img[data-priority] {
   flex-direction: column;
   gap: 15px;
 }
+.settings-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 15px;
+  font-size: var(--text-small);
+}
 .settings-row {
   display: flex;
   align-items: center;
@@ -1362,7 +1505,7 @@ img[data-priority] {
   margin-top: 5px;
   font-size: var(--text-small);
 }
-.settings-row button {
+.settings-row button:not(.icon-button) {
   background: var(--panel);
 }
 .settings-hint {
@@ -1497,6 +1640,8 @@ img[data-priority] {
 }
 .settings-feature-actions {
   flex-wrap: wrap;
+  justify-content: flex-end;
+  margin-top: 12px;
 }
 .settings-inline-empty {
   margin: 18px 0 0;
@@ -1507,6 +1652,230 @@ img[data-priority] {
   display: flex;
   justify-content: flex-end;
   margin-top: 12px;
+}
+.import-view {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.import-view h3 {
+  color: var(--heading);
+  font-size: var(--text-body);
+  font-weight: 600;
+}
+.import-view .settings-hint {
+  margin: 0;
+}
+.shelf .drop-card.import-drop {
+  gap: 10px;
+  width: 100%;
+  height: auto;
+  min-height: 148px;
+  padding: 24px;
+}
+.import-drop > svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.shelf .drop-card.import-drop[data-filled] {
+  border-style: solid;
+}
+.import-drop > span {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: var(--text-small);
+}
+.import-drop strong {
+  font-size: var(--text-ui);
+}
+.import-help {
+  color: var(--accent);
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.import-help > svg {
+  display: inline;
+  margin-left: 2px;
+  vertical-align: -2px;
+}
+.import-computer {
+  display: none;
+}
+.import-lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.import-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 20px;
+  font-size: var(--text-small);
+}
+.import-lines > .import-line {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.import-lines > .import-line:last-child {
+  border-bottom: 0;
+}
+.import-line strong {
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.import-line small {
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.import-sources > .import-line,
+.import-lines > .import-choice {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 16px;
+}
+.import-sources svg {
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.import-sources .import-line > div,
+.import-choice > div {
+  flex: 1;
+  min-width: 0;
+}
+.import-sources small,
+.import-choice small {
+  display: block;
+  margin-top: 4px;
+}
+.import-sources button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.import-back {
+  align-self: flex-start;
+}
+.import-back > svg {
+  display: inline;
+  margin-right: 2px;
+  vertical-align: -3px;
+}
+.import-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+.import-heading small {
+  color: var(--muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+.import-steps {
+  --step-mark: 28px;
+  display: grid;
+  gap: 28px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+.import-steps > li {
+  position: relative;
+  min-width: 0;
+  padding-left: calc(var(--step-mark) + 14px);
+  counter-increment: step;
+}
+.import-steps > li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: var(--step-mark);
+  height: var(--step-mark);
+  border: 1px solid var(--field-edge);
+  border-radius: 50%;
+  color: var(--heading);
+  font-size: var(--text-small);
+  font-weight: 600;
+}
+.import-steps h4 {
+  color: var(--heading);
+  font-size: var(--text-ui);
+  font-weight: 600;
+  line-height: var(--step-mark);
+}
+.import-steps .password-field {
+  margin-top: 12px;
+}
+.import-steps .import-permissions {
+  margin-top: 12px;
+  border-block: 1px solid var(--border);
+}
+.import-permissions > li {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 2px 16px;
+  padding: 9px 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+}
+.import-permissions > li + li {
+  border-top: 1px solid var(--border);
+}
+.import-permissions code {
+  color: var(--heading);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+.import-warning {
+  margin: 0;
+  color: var(--heading);
+  font-size: var(--text-small);
+  line-height: 1.65;
+}
+.import-progress {
+  font-size: var(--text-small);
+  font-variant-numeric: tabular-nums;
+}
+.import-progress > strong {
+  display: block;
+  margin-top: 10px;
+  font-weight: 550;
+}
+@media (max-width: 600px) {
+  .import-drop .import-computer {
+    display: block;
+    color: var(--muted);
+    font-size: var(--text-small);
+    letter-spacing: 0;
+  }
+  :where(.import-lines) > .import-line {
+    flex-direction: column;
+  }
+  .import-permissions > li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .import-view .dialog-actions {
+    grid-auto-flow: row;
+    width: 100%;
+  }
+  .import-view .dialog-actions:has(> .motion-presence-inline) {
+    flex-direction: column;
+  }
+  /* The buttons are above each other here, so this one opens downwards. */
+  .import-view
+    .dialog-actions
+    > .motion-presence-inline:is([data-presence='entering'], [data-presence='closed']) {
+    grid-template-rows: 0fr;
+    grid-template-columns: 1fr;
+    margin: calc(-1 * var(--presence-gap)) 0 0;
+  }
 }
 .settings-panel
   :is(.settings-input-label, .shelf-form label, .password-field .auth-label-row label) {
@@ -1585,11 +1954,17 @@ img[data-priority] {
 }
 .settings-badge {
   background: var(--tint);
+  color: var(--muted);
+}
+/* One size, so the current session and the button to end another one line up. */
+.settings-badge,
+.settings-session-card > .button {
+  min-height: 0;
   border-radius: 6px;
   padding: 5px 8px;
   font-size: var(--text-small);
+  line-height: inherit;
   white-space: nowrap;
-  color: var(--muted);
 }
 .settings-device-details {
   margin-top: 10px;
@@ -1611,13 +1986,39 @@ img[data-priority] {
   border-top: 1px solid var(--border);
   overflow-wrap: anywhere;
 }
+/* The padding gives a finger enough room, and the margin keeps the look tight. */
 .settings-device-details summary {
-  width: fit-content;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -12px -10px;
+  padding: 12px 10px;
+  color: var(--text);
+  font-weight: 500;
+  list-style: none;
   cursor: pointer;
 }
-.settings-device-details p {
-  margin: 10px 0;
-  line-height: 1.6;
+.settings-device-details summary::-webkit-details-marker {
+  display: none;
+}
+.settings-device-facts {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.settings-device-facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.settings-device-facts dt {
+  flex-shrink: 0;
+}
+.settings-device-facts dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+  text-align: end;
 }
 .settings-empty {
   display: flex;
@@ -1657,7 +2058,7 @@ img[data-priority] {
   margin: 0 var(--disclosure-bleed) 6px;
   background: var(--border);
 }
-.settings-list > .settings-disclosure {
+:is(.settings-list, .import-view) > .settings-disclosure {
   margin-top: 0;
 }
 .settings-disclosure > summary {
@@ -1677,13 +2078,13 @@ img[data-priority] {
   display: block;
   margin-top: 6px;
 }
-.settings-disclosure > summary > svg {
+:is(.settings-disclosure, .settings-device-details) > summary > svg {
   flex-shrink: 0;
   color: var(--muted);
   transition: transform var(--motion-fast) var(--motion-ease);
 }
-.settings-disclosure[data-expanded='true'] > summary > svg,
-.settings-disclosure[open]:not([data-expanded]) > summary > svg {
+:is(.settings-disclosure, .settings-device-details)[data-expanded='true'] > summary > svg,
+:is(.settings-disclosure, .settings-device-details)[open]:not([data-expanded]) > summary > svg {
   transform: rotate(180deg);
 }
 .settings-panel .settings-disclosure-body {
@@ -1742,6 +2143,37 @@ img[data-priority] {
   font-weight: inherit;
   overflow-wrap: anywhere;
 }
+/* A name or value inside the text, set apart from the words around it. */
+.settings-uploader-help :is(p, dd, dt) code {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--tint);
+  color: var(--heading);
+  box-decoration-break: clone;
+}
+.settings-uploader-help .code-method {
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+  color: var(--success);
+  font-weight: 600;
+}
+.code-key {
+  color: var(--accent);
+}
+.code-text {
+  color: var(--success);
+}
+.code-literal {
+  color: var(--code-literal);
+}
+.code-command {
+  color: var(--heading);
+  font-weight: 600;
+}
+.code-quiet {
+  color: var(--muted);
+}
 .settings-uploader-help h4 {
   margin: 22px 0 10px;
   font-size: var(--text-small);
@@ -1784,6 +2216,11 @@ img[data-priority] {
 .settings-instance-row:first-child {
   padding-top: 0;
 }
+/* One button saves every setting above it, not only the last one. */
+.settings-instance-row:has(+ .button) {
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
 .settings-instance-copy p {
   margin: 4px 0 0;
 }
@@ -1819,6 +2256,39 @@ img[data-priority] {
 .settings-instance-address-input {
   margin: 4px 0 0 var(--instance-indent);
   max-width: min(28rem, calc(100% - var(--instance-indent)));
+}
+/* Without a choice above it, the field starts where its title does. */
+.settings-instance-controls > .settings-instance-address-input {
+  margin-left: 0;
+}
+/* The loader and the tick share one slot, so an answer moves nothing. */
+.settings-immich-mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.settings-immich-tick {
+  color: var(--success);
+}
+.settings-immich-mark > svg {
+  grid-area: 1 / 1;
+  opacity: 0;
+  visibility: hidden;
+}
+.settings-immich-mark[data-state='looking'] > .pixb-loader-mark,
+.settings-immich-mark[data-state='found'] > .settings-immich-tick {
+  opacity: 1;
+  visibility: visible;
+}
+.settings-instance-controls .settings-immich-status {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: var(--text-small);
+  overflow-wrap: anywhere;
+}
+.settings-instance-controls .settings-immich-status[data-state='refused'] {
+  color: var(--danger);
 }
 .settings-panel .shelf-form .settings-instance-option {
   flex-direction: row;
@@ -1927,12 +2397,8 @@ img[data-priority] {
   }
 }
 @media (max-width: 700px) {
-  .settings-feature-heading {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
   .settings-feature-actions {
-    gap: 8px;
+    gap: 4px;
   }
   .settings-feature-description {
     margin-top: 10px;
@@ -1941,6 +2407,28 @@ img[data-priority] {
     padding: 15px;
     flex-wrap: wrap;
     gap: 12px;
+  }
+  /* A lone icon stays beside its text, as on a wide screen. */
+  .settings-panel .settings-row:has(> .icon-button) {
+    flex-wrap: nowrap;
+  }
+  /* The icons share the line of the name, so the details below get the whole width. */
+  .settings-panel .settings-row:has(> .settings-user-icon) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    row-gap: 0;
+  }
+  .settings-user-icon + .settings-row-copy {
+    display: contents;
+  }
+  .settings-user-icon + .settings-row-copy > strong {
+    grid-area: 1 / 2;
+  }
+  .settings-user-icon + .settings-row-copy > small {
+    grid-column: 2 / -1;
+  }
+  .settings-user-icon ~ .settings-row-actions {
+    grid-area: 1 / 3;
   }
   .settings-badge {
     margin-left: 33px;
@@ -1954,9 +2442,18 @@ img[data-priority] {
   .settings-session-card > :is(.settings-badge, button) {
     margin-left: 0;
   }
+  /* Small to look at, but still 44px tall for a finger. */
+  .settings-session-card > .button {
+    position: relative;
+  }
+  .settings-session-card > .button::after {
+    content: '';
+    position: absolute;
+    inset: -7px 0;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .settings-disclosure > summary > svg {
+  :is(.settings-disclosure, .settings-device-details) > summary > svg {
     transition: none;
   }
 }
@@ -2010,9 +2507,12 @@ img[data-priority] {
   font-size: var(--text-small);
 }
 .key-permissions legend {
-  margin-bottom: 10px;
+  margin-bottom: 2px;
   color: var(--muted);
   font-size: var(--text-small);
+}
+.key-permissions > p {
+  margin-bottom: 4px;
 }
 .shelf-form .key-permission {
   position: relative;
@@ -2350,7 +2850,7 @@ img[data-priority] {
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: var(--text-caption);
+  font-size: var(--text-small);
   line-height: 1.5;
   color: var(--muted);
 }
@@ -2531,7 +3031,7 @@ img[data-priority] {
     min-height: 44px;
     padding: 10px 14px;
   }
-  .upload-queue {
+  .upload-dock {
     right: 18px;
     bottom: 18px;
     max-height: 30dvh;
@@ -2842,12 +3342,12 @@ img[data-priority] {
   font-weight: 500;
   line-height: 20px;
 }
-.shelf[data-dragging='true'] .drop-card {
+.shelf[data-dragging='true'] .drop-card:not(:disabled) {
   border-color: var(--accent-soft);
   border-style: solid;
   background: var(--tint-hover);
 }
-.shelf[data-dragging='true'] .drop-card strong {
+.shelf[data-dragging='true'] .drop-card:not(:disabled) strong {
   color: var(--accent);
 }
 .shelf[data-dragging='true'] .upload-button {

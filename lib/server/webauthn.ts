@@ -4,11 +4,15 @@ import {
   generateAuthenticationOptions,
   verifyAuthenticationResponse,
 } from '@simplewebauthn/server';
+import { COSEALG } from '@simplewebauthn/server/helpers';
 import { requestOrigin } from '@/lib/server/publicUrl';
 // A passkey replaces the password and the code, so the device must check it is really its owner
 // (PIN, fingerprint, face). Asked for up front: a security key without a PIN then offers to set one,
 // where 'preferred' let it through only for the server to refuse it.
 const USER_VERIFICATION = 'required';
+// The library would ask for a post-quantum key (ML-DSA) first. Proton Pass saves one but can't sign in
+// with it, so only the kinds that work everywhere are asked for, the most common one first.
+const KEY_TYPES = [COSEALG.ES256, COSEALG.EdDSA, COSEALG.RS256];
 
 // Types inferred from @simplewebauthn/server (not directly exported)
 type RegistrationResponseJSON = Parameters<typeof verifyRegistrationResponse>[0]['response'];
@@ -65,9 +69,12 @@ export async function generatePasskeyRegistrationOptions(opts: {
       id,
     })),
     authenticatorSelection: {
-      residentKey: 'preferred',
+      // Sign-in never asks for a name, so a key that can't save the passkey itself is refused here:
+      // it could be added, but never used.
+      residentKey: 'required',
       userVerification: USER_VERIFICATION,
     },
+    supportedAlgorithmIDs: KEY_TYPES,
   });
 }
 
@@ -82,6 +89,7 @@ export async function verifyPasskeyRegistration(opts: {
     expectedChallenge: opts.expectedChallenge,
     expectedOrigin: opts.expectedOrigin,
     expectedRPID: opts.expectedRPID,
+    supportedAlgorithmIDs: KEY_TYPES,
   });
 }
 

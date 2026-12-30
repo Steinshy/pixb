@@ -82,6 +82,7 @@ const file: LibraryFile = {
     share: '/s/1',
     thumbnail: null,
     preview: null,
+    live: null,
     poster: null,
   },
 };
@@ -245,4 +246,16 @@ it('swipes non-image media in both directions and ignores playback controls, can
   now.mockReturnValue(2000);
   up();
   expect(props.onNavigate).not.toHaveBeenCalled();
+});
+it('changes the date from its actions', () => {
+  const { props } = setup();
+  fireEvent.click(screen.getByLabelText('viewerMore'));
+  fireEvent.click(screen.getByRole('button', { name: 'changeDate' }));
+  expect(props.onAction).toHaveBeenCalledWith('date');
+});
+it('offers no link to look at for a file without a share address', () => {
+  const { share: _share, ...links } = file.links;
+  const { container } = setup({ file: { ...file, shared: true, links } as LibraryFile });
+  fireEvent.click(screen.getByRole('button', { name: 'share' }));
+  expect(container.querySelector('a[target="_blank"]')).toBeNull();
 });

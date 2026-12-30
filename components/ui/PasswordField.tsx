@@ -9,7 +9,8 @@ import { generatePassword } from '@/lib/utils/password';
 import { PASSWORD_MIN } from '@/lib/utils/validationPatterns';
 
 type Props = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'color' | 'size'> & {
-  label: string;
+  /** Without one, `aria-label` names the field. */
+  label?: string;
   labelAction?: ReactNode;
   error?: string;
   confirmation?: boolean;

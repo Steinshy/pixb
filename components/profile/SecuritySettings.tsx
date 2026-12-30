@@ -10,7 +10,8 @@ import { LoadingState } from '@/components/ui/LoadingState';
 import { Dialog } from '@/components/shelf/Dialog';
 import { SecuritySettingsModals } from '@/components/profile/SecuritySettingsModals';
 import { type PasskeyItem, useSecuritySettings } from '@/components/profile/useSecuritySettings';
-import { ActionButton, TextButton } from '@/components/ui/ShelfButtons';
+import { ActionButton } from '@/components/ui/ShelfButtons';
+import { LoadError } from '@/components/shelf/LoadError';
 
 const SecuritySettings: FC = (): JSX.Element => {
   const t = useTranslations('security');
@@ -55,42 +56,39 @@ const SecuritySettings: FC = (): JSX.Element => {
             <Shield size={18} />
             <h3 className="font-semibold">{t('twoFactorAuth')}</h3>
           </div>
-          {!security.totpStatusError && (
-            <div className="settings-feature-actions">
-              {security.totpEnabled && (
-                <Button
-                  ref={regenerateCodesButton}
-                  startContent={<RefreshCw size={14} />}
-                  onPress={security.openRegenerateModal}
-                >
-                  {t('regenerateCodes')}
-                </Button>
-              )}
-              {security.totpEnabled ? (
-                <Button color="danger" onPress={security.disableModal.onOpen}>
-                  {tc('disable')}
-                </Button>
-              ) : (
-                <Button
-                  ref={enableTotpButton}
-                  onPress={security.handleEnableTotp}
-                  isLoading={security.totpSubmitting}
-                >
-                  {tc('enable')}
-                </Button>
-              )}
-            </div>
+          {!security.totpStatusError && !security.totpEnabled && (
+            <Button
+              ref={enableTotpButton}
+              onPress={security.handleEnableTotp}
+              isLoading={security.totpSubmitting}
+            >
+              {tc('enable')}
+            </Button>
           )}
         </div>
         {security.totpStatusError ? (
-          <p className="shelf-error" role="alert">
-            {t('failedLoadTotp')}{' '}
-            <TextButton onClick={() => void security.fetchTotpStatus()}>{t('retry')}</TextButton>
-          </p>
+          <LoadError
+            message={t('failedLoadTotp')}
+            onRetry={() => void security.fetchTotpStatus()}
+          />
         ) : (
           <p className="settings-feature-description">
             {security.totpEnabled ? t('totpEnabled') : t('totpDisabled')}
           </p>
+        )}
+        {!security.totpStatusError && security.totpEnabled && (
+          <div className="settings-feature-actions">
+            <Button
+              ref={regenerateCodesButton}
+              startContent={<RefreshCw size={14} />}
+              onPress={security.openRegenerateModal}
+            >
+              {t('regenerateCodes')}
+            </Button>
+            <Button color="danger" onPress={security.disableModal.onOpen}>
+              {tc('disable')}
+            </Button>
+          </div>
         )}
       </section>
 
@@ -111,12 +109,10 @@ const SecuritySettings: FC = (): JSX.Element => {
         </div>
         <p className="settings-feature-description">{t('passkeyDescription')}</p>
 
-        {security.passkeysError && (
-          <p className="shelf-error" role="alert">
-            {t('failedLoadPasskeys')}{' '}
-            <TextButton onClick={() => void security.fetchPasskeys()}>{t('retry')}</TextButton>
-          </p>
-        )}
+        <LoadError
+          message={security.passkeysError ? t('failedLoadPasskeys') : ''}
+          onRetry={() => void security.fetchPasskeys()}
+        />
         {!security.passkeysError && security.passkeys.length > 0 && (
           <ul className="mt-3 divide-y divide-divider border-t border-divider">
             {security.passkeys.map((passkey) => (

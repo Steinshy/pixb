@@ -1,9 +1,9 @@
-import type { Media } from '@prisma/client';
+import type { Media, Prisma } from '@prisma/client';
 import type { FileKind, LibraryFile } from '@/types/library';
 import { mediaUrlExtension } from '@/lib/server/medias/urls';
 import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
 
-/** PDFs open in the browser's reader, HEIC as a WebP made from it, a video as its playable copy. */
+/** PDFs open in the browser's reader, HEIC and TIFF as a WebP, a video as its playable copy. */
 export function hasBrowserPreview(mime: string): boolean {
   return mime === 'application/pdf' || mime.startsWith('video/') || needsBrowserPreview(mime);
 }
@@ -27,8 +27,18 @@ export function fileKind(mime: string): FileKind {
     return 'document';
   return 'other';
 }
+/** What `libraryFile` needs besides the file's own row. */
+export const FILE_DETAILS = {
+  collections: { select: { collection_id: true } },
+  live_clip: { select: { size: true } },
+} satisfies Prisma.MediaInclude;
+/** A Live Photo is its photo and its clip together. */
+export function fullSize(media: Pick<Media, 'size'> & LiveClip): bigint {
+  return media.size + (media.live_clip?.size ?? 0n);
+}
+type LiveClip = { live_clip?: { size: bigint } | null };
 export function libraryFile(
-  media: Media & { collections?: { collection_id: bigint }[] },
+  media: Media & LiveClip & { collections?: { collection_id: bigint }[] },
   base = '',
 ): LibraryFile {
   const kind = fileKind(media.mime_type);
@@ -38,7 +48,7 @@ export function libraryFile(
     id: media.id.toString(),
     name: media.filename,
     mime: media.mime_type,
-    size: media.size.toString(),
+    size: fullSize(media).toString(),
     createdAt: media.created_at.toISOString(),
     timelineAt: media.timeline_at.toISOString(),
     kind,
@@ -54,6 +64,7 @@ export function libraryFile(
       thumbnail: hasThumbnail(media.mime_type) ? `${base}/thumb/${uid}` : null,
       poster: kind === 'video' ? `${base}/cover/${uid}` : null,
       preview: hasBrowserPreview(media.mime_type) ? `${base}/preview/${uid}` : null,
+      live: media.live_clip ? `${base}/live/${uid}` : null,
       share: `${base}/s/${filename}`,
     },
   };

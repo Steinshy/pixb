@@ -35,7 +35,6 @@ export function useSecuritySettings() {
   const [codesCopied, setCodesCopied] = useState(false);
   const codesCopiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [codesSaved, setCodesSaved] = useState(false);
-  const [regenPassword, setRegenPassword] = useState('');
   const [regenTotpCode, setRegenTotpCode] = useState('');
   const [regenSubmitting, setRegenSubmitting] = useState(false);
   const [regenError, setRegenError] = useState('');
@@ -45,6 +44,7 @@ export function useSecuritySettings() {
   const [passkeyPassword, setPasskeyPassword] = useState('');
   const [passkeyPasswordError, setPasskeyPasswordError] = useState('');
   const [passkeySubmitting, setPasskeySubmitting] = useState(false);
+  const cancelPasskey = useRef<(() => void) | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const setupModal = useDisclosure();
   const recoveryModal = useDisclosure();
@@ -173,16 +173,12 @@ export function useSecuritySettings() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include',
-        body: JSON.stringify({
-          password: regenPassword || undefined,
-          totp_code: regenTotpCode || undefined,
-        }),
+        body: JSON.stringify({ totp_code: regenTotpCode }),
       });
       if (res.ok) {
         const data = await res.json();
         setRecoveryCodes(data.recovery_codes);
         setCodesSaved(false);
-        setRegenPassword('');
         setRegenTotpCode('');
         regenModal.onClose();
         recoveryModal.onOpen();
@@ -192,8 +188,8 @@ export function useSecuritySettings() {
         setRegenError(
           data?.message === '2FA is not enabled.'
             ? t('totpNotEnabled')
-            : data?.message === 'Password or TOTP code is required.'
-              ? t('regenerateCredentialsRequired')
+            : data?.message === 'Invalid code.'
+              ? t('invalidCode')
               : getApiErrorMessage(
                   { message: data?.message, status: res.status },
                   tc,
@@ -205,18 +201,30 @@ export function useSecuritySettings() {
       setRegenError(t('failedRegenerateCodes'));
     }
     setRegenSubmitting(false);
-  }, [recoveryModal, regenModal, regenPassword, regenTotpCode, t, tc]);
+  }, [recoveryModal, regenModal, regenTotpCode, t, tc]);
+
+  // Closing the dialog, in any way, gives up on the passkey being added.
+  useEffect(() => {
+    if (!passkeyModal.isOpen) return;
+    return () => {
+      cancelPasskey.current?.();
+      setPasskeySubmitting(false);
+    };
+  }, [passkeyModal.isOpen]);
 
   const handleAddPasskey = useCallback(async () => {
+    let cancelled = false;
+    cancelPasskey.current = () => (cancelled = true);
     setPasskeySubmitting(true);
     try {
-      const { startRegistration } = await import('@simplewebauthn/browser');
+      const { startRegistration, WebAuthnAbortService } = await import('@simplewebauthn/browser');
       let options: Parameters<typeof startRegistration>[0]['optionsJSON'];
       try {
         options = await currentPasswordApi('/api/v1/user/passkeys/register-options', 'POST', {
           current_password: passkeyPassword,
         });
       } catch (error) {
+        if (cancelled) return;
         // A wrong password, or too many of them, is said where it was typed.
         if (error instanceof ShelfApiError && (error.items || error.status === 429))
           setPasskeyPasswordError(getApiErrorMessage(error, tc));
@@ -224,7 +232,14 @@ export function useSecuritySettings() {
         setPasskeySubmitting(false);
         return;
       }
+      if (cancelled) return;
+      cancelPasskey.current = () => {
+        cancelled = true;
+        WebAuthnAbortService.cancelCeremony();
+      };
       const credential = await startRegistration({ optionsJSON: options });
+      // A password manager can answer after it was told to stop.
+      if (cancelled) return;
       const verifyRes = await fetch('/api/v1/user/passkeys/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -234,19 +249,21 @@ export function useSecuritySettings() {
 
       if (verifyRes.ok) {
         addToast({ title: t('passkeyRegistered'), color: 'success' });
-        setPasskeyName('');
-        setPasskeyPassword('');
-        passkeyModal.onClose();
+        if (!cancelled) {
+          setPasskeyName('');
+          setPasskeyPassword('');
+          passkeyModal.onClose();
+        }
         void fetchPasskeys();
       } else {
         addToast({ title: t('registrationFailed'), color: 'danger' });
       }
     } catch (error) {
-      if (error instanceof Error && error.name !== 'AbortError') {
+      if (!cancelled && error instanceof Error && error.name !== 'AbortError') {
         addToast({ title: t('passkeyRegFailed'), color: 'danger' });
       }
     }
-    setPasskeySubmitting(false);
+    if (!cancelled) setPasskeySubmitting(false);
   }, [fetchPasskeys, passkeyModal, passkeyName, passkeyPassword, t, tc]);
 
   const openPasskeyModal = useCallback(() => {
@@ -316,7 +333,6 @@ export function useSecuritySettings() {
   }, [recoveryCodes, t]);
 
   const openRegenerateModal = useCallback(() => {
-    setRegenPassword('');
     setRegenTotpCode('');
     setRegenError('');
     regenModal.onOpen();
@@ -356,7 +372,6 @@ export function useSecuritySettings() {
     recoveryModal,
     regenError,
     regenModal,
-    regenPassword,
     regenSubmitting,
     regenTotpCode,
     secretCopied,
@@ -367,7 +382,6 @@ export function useSecuritySettings() {
     setPasskeyPassword,
     setPasskeyPasswordError,
     setRegenError,
-    setRegenPassword,
     setRegenTotpCode,
     setTotpCode,
     setTotpError,

@@ -1,7 +1,7 @@
 'use client';
-import { TextButton } from '@/components/ui/ShelfButtons';
 import { useTranslations } from 'next-intl';
 import type { InitialLibraryData } from '@/types/library';
+import { LoadError } from './LoadError';
 import { COLLECTION_ORDERS, DATE_ORDERS, LibrarySort } from './LibrarySort';
 import { LibrarySearch } from './LibrarySearch';
 import { LibraryUploadCard } from './LibraryUploadCard';
@@ -125,11 +125,7 @@ export function Library({
         </div>
         <LibraryUploadCard collectionId={collectionId} />
         <SelectionBar library={library} collectionId={collectionId} />
-        {error && (
-          <p className="shelf-error" role="alert">
-            {error} <TextButton onClick={uploads.refresh}>{t('retry')}</TextButton>
-          </p>
-        )}
+        <LoadError message={error} onRetry={uploads.refresh} />
         <LibraryGallery
           files={files}
           selected={selected}

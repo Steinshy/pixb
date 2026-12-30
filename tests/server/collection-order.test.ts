@@ -90,3 +90,9 @@ it('needs a key that may write', async () => {
   expect((await call('POST', { ids: ['5'], to: 'end' })).status).toBe(403);
   expect(auth.apiKeyHasScope).toHaveBeenCalledWith(expect.anything(), 'write');
 });
+
+it('refuses an unreadable request', async () => {
+  const request = new Request('http://pixb.test/order', { method: 'POST', body: '{' });
+  expect((await POST(request, context)).status).toBe(422);
+  expect(numbered()).toEqual([]);
+});

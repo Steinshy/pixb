@@ -9,6 +9,7 @@ import type { InitialLibraryData, LibraryCollection, LibraryFile } from '@/types
 
 const uploads = vi.hoisted(() => ({
   revision: 0,
+  importRun: { holdRefresh: () => () => {} },
   readOnly: false,
   choose: vi.fn(),
   notify: vi.fn(),
@@ -39,6 +40,7 @@ const file = (id: string): LibraryFile => ({
     thumbnail: null,
     poster: null,
     preview: null,
+    live: null,
     share: `/s/${id}`,
   },
 });
@@ -189,6 +191,15 @@ describe('downloading a shared collection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Download all' }));
     await waitFor(() => expect(started).toEqual(['/c/abc/download']));
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('starts one download, however often it is pressed', async () => {
+    show(<RecipientDownloadAll uid="abc" />);
+    const button = screen.getByRole('button', { name: 'Download all' });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitFor(() => expect(started).toEqual(['/c/abc/download']));
+    expect(request).toHaveBeenCalledOnce();
   });
 
   it('explains a closed link in the visitor’s language, then recovers', async () => {

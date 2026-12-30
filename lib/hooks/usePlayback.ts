@@ -10,11 +10,10 @@ const POLL_MS = 3_000;
 
 /** Whether the video at `src` can play now; `src` null means there is nothing to wait for. */
 export function usePlayback(src: string | null): Playback {
-  const [playback, setPlayback] = useState<Playback>(
-    src ? { state: 'checking' } : { state: 'playable' },
-  );
+  const [known, setKnown] = useState<{ src: string; playback: Playback } | null>(null);
   useEffect(() => {
     if (!src) return;
+    const setPlayback = (playback: Playback) => setKnown({ src, playback });
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let waiting = false;
@@ -48,5 +47,7 @@ export function usePlayback(src: string | null): Playback {
       clearTimeout(timer);
     };
   }, [src]);
-  return playback;
+  if (!src) return { state: 'playable' };
+  // What was found out about another video says nothing about this one.
+  return known?.src === src ? known.playback : { state: 'checking' };
 }

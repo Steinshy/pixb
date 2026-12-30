@@ -13,13 +13,16 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   refresh: vi.fn(),
   fetch: vi.fn(),
+  search: '',
 }));
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ replace: state.replace, refresh: state.refresh }),
+  useSearchParams: () => new URLSearchParams(state.search),
 }));
 vi.mock('@/lib/contexts/UserContext', async () => {
   const { createContext } = await import('react');
   const attributes = {
+    username: 'sam',
     get role() {
       return state.role;
     },
@@ -38,6 +41,7 @@ const answer = (status: number, body: unknown = {}) => Response.json(body, { sta
 beforeEach(() => {
   vi.clearAllMocks();
   state.role = 'user';
+  state.search = '';
   state.quota = { count: 28 };
   window.history.replaceState(null, '', '/settings');
   vi.stubGlobal('fetch', state.fetch);
@@ -69,6 +73,9 @@ it('deletes the account with the current password, then leads to sign-in', async
   show();
   const { dialog, password, confirm } = await open(user);
   expect(password).toHaveFocus();
+  const account = password.closest('form')?.querySelector('input[autocomplete="username"]');
+  expect(account).toHaveValue('sam');
+  expect(account).not.toBeVisible();
   expect(dialog.getByText(/your 28 files, your collections and your share links/)).toBeVisible();
   // Nothing is sent without a password.
   await user.click(confirm);

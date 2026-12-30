@@ -1,5 +1,6 @@
 import { useCallback, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import type Uppy from '@uppy/core';
+import { createUppy } from './createUppy';
 import type { QueueItem, StorageState } from './types';
 
 export function useUppyInstance({
@@ -20,29 +21,16 @@ export function useUppyInstance({
   const ensure = useCallback(async () => {
     if (uppy.current) return uppy.current;
     // Callers run through the serialized additions chain, so initialization never overlaps.
-    const [{ default: UppyClass }, { default: Tus }] = await Promise.all([
-      import('@uppy/core'),
-      import('@uppy/tus'),
-    ]);
-    const instance = new UppyClass({
-      autoProceed: true,
-      allowMultipleUploadBatches: true,
-      onBeforeFileAdded(file, files) {
-        // TUS fingerprints include the account, destination, and copy number
-        // so repeated selections can upload independently.
+    const instance = await createUppy({
+      // TUS fingerprints include the account, destination, and copy number
+      // so repeated selections can upload independently.
+      fileId: (file, files) => {
         const baseId = `pixb:${userId ?? ''}:${file.meta.collection || ''}:${file.id}`;
         let id = baseId;
         for (let copy = 2; files[id]; copy++) id = `${baseId}:${copy}`;
-        return { ...file, id };
+        return id;
       },
-    });
-    instance.use(Tus, {
-      endpoint: '/files',
-      withCredentials: true,
-      chunkSize: 10 * 1024 * 1024,
-      retryDelays: [0, 1000, 3000, 5000],
-      removeFingerprintOnSuccess: true,
-      allowedMetaFields: ['name', 'type', 'filename', 'filetype', 'collection'],
+      metaFields: ['name', 'type', 'filename', 'filetype', 'collection'],
     });
     const sync = () => {
       if (!mounted.current) return;

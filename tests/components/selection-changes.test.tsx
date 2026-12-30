@@ -8,6 +8,8 @@ import type { LibraryFile } from '@/types/library';
 
 const uploads = vi.hoisted(() => ({
   revision: 0,
+  released: vi.fn(),
+  importRun: { holdRefresh: vi.fn((): (() => void) => () => uploads.released()) },
   readOnly: false,
   dragging: false,
   choose: vi.fn(),
@@ -38,6 +40,7 @@ const file = (id: number, favorite = false): LibraryFile => ({
     thumbnail: null,
     poster: null,
     preview: null,
+    live: null,
     share: `/s/${id}`,
   },
 });
@@ -88,6 +91,17 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it('keeps an import from reloading the library under a selection', async () => {
+  show();
+  await select(1, 2);
+  expect(uploads.importRun.holdRefresh).toHaveBeenCalledOnce();
+  expect(uploads.released).not.toHaveBeenCalled();
+  await select(1);
+  expect(uploads.released).not.toHaveBeenCalled();
+  await select(2);
+  expect(uploads.released).toHaveBeenCalledOnce();
 });
 
 it('adds a mixed selection to favorites, then offers to take it out', async () => {
@@ -211,4 +225,32 @@ it('continues with the files a failure left, and shows what was already moved', 
   fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(uploads.notify).toHaveBeenCalledWith('201 dates changed'));
   expect(patches()[2].ids).toEqual(['201']);
+});
+
+it('sends a date once, and keeps the list as it is when the first request fails', async () => {
+  show();
+  await select(1);
+  const dialog = await openDate();
+  let fail = (_response: Response) => {};
+  request.mockImplementationOnce(() => new Promise<Response>((resolve) => (fail = resolve)));
+  const form = dialog.getByRole('button', { name: 'Save' }).closest('form')!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  await act(async () => fail(failure()));
+  expect(await dialog.findByText(en.shelf.requestFailed)).toBeInTheDocument();
+  expect(patches()).toHaveLength(1);
+  expect(uploads.refresh).not.toHaveBeenCalled();
+});
+
+it('shows a file opened while its favorite is being saved with the new state', async () => {
+  show();
+  await select(1);
+  let finish = (_response: Response) => {};
+  request.mockImplementationOnce(() => new Promise<Response>((resolve) => (finish = resolve)));
+  fireEvent.click(bar().getByRole('button', { name: 'Add to favorites' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Open Photo 1.jpg' }));
+  const viewer = within(screen.getByRole('dialog', { name: 'Photo 1.jpg' }));
+  expect(viewer.getByRole('button', { name: 'Add to favorites' })).toBeInTheDocument();
+  await act(async () => finish(Response.json({ count: 1 })));
+  expect(viewer.getByRole('button', { name: 'Remove from favorites' })).toBeInTheDocument();
 });

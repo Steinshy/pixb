@@ -1,6 +1,8 @@
 import { getInstanceSettings, updateInstanceSettings } from '@/lib/server/instance';
 import { jsonOk, requireApiAdmin, jsonError } from '@/lib/server/api';
 import { isDemoVisitor } from '@/lib/server/demo';
+import { refusal } from '@/lib/server/imports/access';
+import { ImmichError } from '@/lib/server/imports/immich';
 import { demoInstanceSettings } from '@/lib/server/demoSamples';
 import { getAppUrl } from '@/lib/server/appUrl';
 export async function GET(request: Request) {
@@ -18,7 +20,8 @@ export async function PATCH(request: Request) {
   if (!body?.settings) return jsonError('Invalid input', 422);
   try {
     return jsonOk({ settings: await updateInstanceSettings(body.settings) });
-  } catch {
+  } catch (error) {
+    if (error instanceof ImmichError) return refusal(error);
     return jsonError('Invalid input', 422);
   }
 }

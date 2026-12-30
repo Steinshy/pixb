@@ -10,15 +10,18 @@ export function ZoomTools({
   zoom: state,
   compactTools,
   controls,
+  children,
 }: {
   zoom: ImageZoom;
   compactTools: boolean;
   controls: ReactNode;
+  children?: ReactNode;
 }) {
   const t = useTranslations('shelf');
   const { dimensions, failed, view, fit, maxScale, zoom, toggleZoom } = state;
   return (
     <div className="recipient-tools">
+      {compactTools && children}
       {compactTools ? (
         <IconButton
           disabled={!dimensions || failed}
@@ -52,6 +55,7 @@ export function ZoomTools({
           >
             <ZoomIn size={18} />
           </IconButton>
+          {children}
         </div>
       )}
       {controls}

@@ -1,13 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const state = vi.hoisted(() => ({
   rows: new Map<string, string>(),
+  version: vi.fn(),
   db: {
     setting: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn() },
     user: { count: vi.fn() },
+    import: { updateMany: vi.fn() },
     $transaction: vi.fn(),
   },
 }));
 vi.mock('@/lib/db/prisma', () => ({ prisma: state.db }));
+vi.mock('@/lib/server/imports/immich', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/server/imports/immich')>()),
+  immichVersion: state.version,
+}));
 import {
   getInstanceSettings,
   updateInstanceSettings,
@@ -146,9 +152,84 @@ describe('essential instance settings', () => {
     state.db.user.count.mockResolvedValue(1);
     expect((await getSetupStatus()).required).toBe(false);
   });
+  it('reads no database while the app is being built', async () => {
+    process.env.NEXT_PHASE = 'phase-production-build';
+    expect(await getSetupStatus()).toMatchObject({ required: false, userCount: 0 });
+    expect(state.db.user.count).not.toHaveBeenCalled();
+    expect(state.db.setting.findMany).not.toHaveBeenCalled();
+  });
+  it('never replaces settings it cannot read with the usual ones', async () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    state.db.setting.findMany.mockRejectedValue(new Error('database down'));
+    try {
+      await expect(getInstanceSettings()).rejects.toThrow('database down');
+    } finally {
+      vi.stubEnv('NODE_ENV', 'test');
+    }
+  });
   it('does not reopen setup after it has completed', async () => {
     state.rows.set('instance.setup_completed', 'true');
     expect((await getSetupStatus()).required).toBe(false);
+  });
+  it('saves the Immich address and stops imports from any other one in the same transaction', async () => {
+    expect((await getInstanceSettings()).immichUrl).toBe('');
+    const stopped = Symbol('stopped');
+    state.db.import.updateMany.mockReturnValue(stopped);
+    expect(await updateInstanceSettings({ immichUrl: ' http://nas.local:2283/ ' })).toMatchObject({
+      immichUrl: 'http://nas.local:2283',
+    });
+    expect(state.db.$transaction.mock.calls[0][0]).toContain(stopped);
+    expect(state.db.import.updateMany).toHaveBeenCalledWith({
+      where: { source: 'immich', state: 'running', address: { not: 'http://nas.local:2283' } },
+      data: {
+        state: 'failed',
+        error: 'addressChanged',
+        secret: null,
+        lease_id: null,
+        locked_until: null,
+        finished_at: expect.any(Date),
+      },
+    });
+    expect(await updateInstanceSettings({ immichUrl: '' })).toMatchObject({ immichUrl: '' });
+    expect(state.db.import.updateMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ address: { not: '' } }) }),
+    );
+  });
+  it('chooses http for an Immich at home, only there, and keeps it when saved again', async () => {
+    const save = async (address: string) =>
+      (await updateInstanceSettings({ immichUrl: address, publicUrl: 'nas:3000' })).immichUrl;
+    expect(await save('nas:2283')).toBe('http://nas:2283');
+    expect(await save('http://nas:2283')).toBe('http://nas:2283');
+    expect(await save('photos.example.com')).toBe('https://photos.example.com');
+    expect((await getInstanceSettings()).publicUrl).toBe('https://nas:3000');
+  });
+
+  it('leaves running imports alone when the Immich address is not part of the change or is refused', async () => {
+    await updateInstanceSettings({ maxUploadSize: 5 });
+    await expect(
+      updateInstanceSettings({ immichUrl: 'https://example.com/immich' }),
+    ).rejects.toThrow();
+    expect(state.db.import.updateMany).not.toHaveBeenCalled();
+    expect(state.rows.has('instance.immich_url')).toBe(false);
+  });
+  it('asks only a new Immich address to answer, and saves nothing when it does not', async () => {
+    await updateInstanceSettings({ immichUrl: 'nas:2283' });
+    expect(state.version.mock.calls).toEqual([['http://nas:2283']]);
+    state.version.mockRejectedValueOnce(new Error('unreachable'));
+    // The same address, on a day Immich is off.
+    await updateInstanceSettings({ immichUrl: 'http://nas:2283', maxUploadSize: 5 });
+    expect(state.version).toHaveBeenCalledTimes(1);
+    state.db.import.updateMany.mockClear();
+    await expect(
+      updateInstanceSettings({ immichUrl: 'nas:2284', maxUploadSize: 9 }),
+    ).rejects.toThrow('unreachable');
+    expect(await getInstanceSettings()).toMatchObject({
+      immichUrl: 'http://nas:2283',
+      maxUploadSize: 5,
+    });
+    expect(state.db.import.updateMany).not.toHaveBeenCalled();
+    await updateInstanceSettings({ immichUrl: '' });
+    expect(state.version).toHaveBeenCalledTimes(2);
   });
   it('persists the optional upload limit', async () => {
     const s = await updateInstanceSettings({

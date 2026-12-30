@@ -15,7 +15,14 @@ const file = (id: number, kind: FileKind = 'image'): MediaDisplayFile => ({
   size: '10',
   createdAt: '2026-01-01',
   kind,
-  links: { original: `/raw/${id}`, download: null, thumbnail: null, poster: null, preview: null },
+  links: {
+    live: null,
+    original: `/raw/${id}`,
+    download: null,
+    thumbnail: null,
+    poster: null,
+    preview: null,
+  },
 });
 const more = vi.fn();
 const source = (files: MediaDisplayFile[], rest: Partial<SlideSource> = {}): SlideSource => ({
@@ -304,4 +311,50 @@ it('keeps the screen on only while playing, and pauses when the page is put away
   press(' ');
   await wait(0);
   expect(release).toHaveBeenCalledTimes(2);
+});
+
+it('shows a picture at once when the browser already had it', async () => {
+  vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+  vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(800);
+  render(view(source([file(1), file(2)])));
+  start();
+  await wait(0);
+  expect(visible()).toEqual(['/raw/1']);
+});
+
+it('closes when nothing can be shown and the rest cannot be loaded', () => {
+  const { rerender } = render(view(source([file(1)], { hasMore: true })));
+  start();
+  rerender(view(source([], { hasMore: true, failed: true })));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+it('stays open whatever the browser refuses about the screen', async () => {
+  const refuse = vi.fn(async () => Promise.reject(new Error('refused')));
+  let surface: Element | null = null;
+  Object.defineProperty(document, 'fullscreenElement', { configurable: true, get: () => surface });
+  Object.defineProperty(document, 'exitFullscreen', { configurable: true, value: refuse });
+  Object.defineProperty(HTMLElement.prototype, 'requestFullscreen', {
+    configurable: true,
+    value: vi.fn(async () => undefined),
+  });
+  Object.defineProperty(navigator, 'wakeLock', {
+    configurable: true,
+    value: { request: vi.fn().mockRejectedValueOnce(new Error('low battery')) },
+  });
+  render(view(source([file(1)])));
+  start();
+  await wait(0);
+  // Something else changed, before the slideshow itself filled the screen.
+  act(() => void document.dispatchEvent(new Event('fullscreenchange')));
+  expect(screen.getByRole('dialog', { name: 'Slideshow' })).toBeInTheDocument();
+  vi.mocked(navigator.wakeLock.request).mockResolvedValue({ release: refuse } as never);
+  press(' ');
+  press(' ');
+  await wait(0);
+  surface = document.querySelector('.modal-backdrop');
+  fireEvent.click(button('Close'));
+  await wait(0);
+  expect(refuse).toHaveBeenCalledTimes(2);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });

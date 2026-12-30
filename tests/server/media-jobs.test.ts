@@ -79,6 +79,7 @@ const db = vi.hoisted(() => {
 });
 const preview = vi.hoisted(() => vi.fn());
 const playback = vi.hoisted(() => vi.fn());
+const text = vi.hoisted(() => vi.fn());
 const removeDerivatives = vi.hoisted(() => vi.fn());
 const log = vi.hoisted(() => ({ warn: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock('@/lib/db/prisma', () => ({ prisma: db.client }));
@@ -87,6 +88,7 @@ vi.mock('@/lib/server/medias/storage', () => ({
   generateMediaPreview: preview,
   deleteMediaDerivatives: removeDerivatives,
 }));
+vi.mock('@/lib/server/medias/documentText', () => ({ saveDocumentText: text }));
 vi.mock('@/lib/server/medias/playback', () => ({ createPlaybackCopy: playback }));
 
 function job(id: bigint, overrides: Partial<Row> = {}): Row {
@@ -294,6 +296,20 @@ describe('persistent media jobs', () => {
     expect(log.warn).not.toHaveBeenCalled();
   });
 
+  it('stops at once when the stop comes while its workers look for work', async () => {
+    let answer: (row: null) => void = () => {};
+    const nothing = new Promise<null>((resolve) => (answer = resolve));
+    const { findFirst } = db.client.mediaJob;
+    for (let i = 0; i < 4; i++) findFirst.mockImplementationOnce(() => nothing);
+    jobs.startMediaJobs();
+    await until(() => findFirst.mock.calls.length === 4);
+    const stopped = jobs.stopMediaJobs().then(() => 'stopped');
+    answer(null);
+    // Well under the 5 s between two polls.
+    const late = new Promise((resolve) => setTimeout(resolve, 1000, 'still waiting'));
+    expect(await Promise.race([stopped, late])).toBe('stopped');
+  });
+
   it('resumes a job whose worker died, once its lease has lapsed', async () => {
     const lapsed = job(1n, {
       attempts: 1,
@@ -340,6 +356,67 @@ describe('persistent media jobs', () => {
     await new Promise((r) => setTimeout(r, 30));
     expect(preview).not.toHaveBeenCalled();
     expect(row.lease_id).toBe('faster-worker');
+  });
+
+  it('reads documents for search', async () => {
+    job(4n, { kind: 'text' });
+    jobs.startMediaJobs();
+    await until(() => db.rows.length === 0);
+    expect(text).toHaveBeenCalledWith(expect.objectContaining({ file_data: '/storage/4.jpg' }));
+  });
+
+  it('keeps the reason of a failure that is no Error', async () => {
+    preview.mockRejectedValue('out of memory');
+    const row = job(1n);
+    jobs.startMediaJobs();
+    await until(() => row.last_error !== null);
+    expect(row.last_error).toBe('out of memory');
+  });
+
+  it('carries on when renewing the lease fails once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let finish: (() => void) | undefined;
+    playback.mockImplementation(() => new Promise<void>((resolve) => (finish = resolve)));
+    job(1n, { kind: 'playback' });
+    jobs.startMediaJobs();
+    await until(() => finish !== undefined);
+    const error = new Error('connection reset');
+    db.client.mediaJob.updateMany.mockRejectedValueOnce(error);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(log.warn).toHaveBeenCalledWith(
+      { error, kind: 'playback' },
+      'Media job heartbeat failed',
+    );
+    finish?.();
+    await until(() => db.rows.length === 0);
+    expect(playback).toHaveBeenCalledOnce();
+  });
+
+  it('takes no job when it stops while waiting for its turn', async () => {
+    const slots = await import('@/lib/server/medias/previews');
+    await slots.acquirePreviewSlot();
+    await slots.acquirePreviewSlot();
+    const row = job(1n);
+    jobs.startMediaJobs();
+    await new Promise((r) => setTimeout(r, 20));
+    const stopped = jobs.stopMediaJobs();
+    slots.releasePreviewSlot();
+    slots.releasePreviewSlot();
+    await stopped;
+    expect(preview).not.toHaveBeenCalled();
+    expect(row).toMatchObject({ attempts: 0, lease_id: null });
+  });
+
+  it('leaves a worn-out job to the worker that settled it first', async () => {
+    const row = job(1n, { attempts: 5 });
+    db.hooks.beforeUpdate = (target) => {
+      target.failed_at ??= new Date(0);
+    };
+    jobs.startMediaJobs();
+    await until(() => row.failed_at !== null);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(row.failed_at).toEqual(new Date(0));
+    expect(log.warn).not.toHaveBeenCalled();
   });
 
   it('gives up on a file that took the server down on every attempt', async () => {
@@ -405,6 +482,19 @@ describe('persistent media jobs', () => {
     jobs.startMediaJobs();
     await until(() => db.rows.length === 0);
     expect(preview).not.toHaveBeenCalled();
+  });
+
+  it('has nothing to remove when the file and its job were deleted together', async () => {
+    job(1n);
+    db.client.media.findUnique.mockImplementationOnce(async () => {
+      db.rows.length = 0;
+      return null;
+    });
+    jobs.startMediaJobs();
+    await until(() => db.client.mediaJob.deleteMany.mock.calls.length === 1);
+    await jobs.stopMediaJobs();
+    expect(preview).not.toHaveBeenCalled();
+    expect(removeDerivatives).not.toHaveBeenCalled();
   });
 
   it('keeps polling after the database was briefly unreachable', async () => {

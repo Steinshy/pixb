@@ -10,10 +10,20 @@ export const IMAGE_TYPES: string[] = [
 ];
 
 /** Images most browsers can't display: the viewer shows a WebP preview made from them instead. */
-const BROWSER_PREVIEW_TYPES = new Set(['image/heic', 'image/heif']);
+const BROWSER_PREVIEW_TYPES = new Set(['image/heic', 'image/heif', 'image/tiff']);
 
 export function needsBrowserPreview(mimeType: string): boolean {
   return BROWSER_PREVIEW_TYPES.has(mimeType);
+}
+
+/** Sharp can't decode these or read their EXIF block, as it does for other images. */
+export function isHeif(mimeType: string): boolean {
+  return mimeType === 'image/heic' || mimeType === 'image/heif';
+}
+
+/** Browsers show these, but Sharp can't read them. */
+export function isBmp(mimeType: string): boolean {
+  return mimeType === 'image/bmp' || mimeType === 'image/x-ms-bmp';
 }
 
 export const MIME_EXTENSION_MAP: Record<string, string> = {
@@ -67,6 +77,10 @@ Object.assign(EXTENSION_MIME_MAP, {
   // Also a Mega Drive game's extension; the upload check tells them apart by their content.
   '.md': 'text/markdown',
   '.hif': 'image/heif',
+  '.avif': 'image/avif',
+  '.bmp': 'image/bmp',
+  '.tif': 'image/tiff',
+  '.tiff': 'image/tiff',
   '.mkv': 'video/x-matroska',
   '.m4v': 'video/mp4',
   '.avi': 'video/x-msvideo',

@@ -51,6 +51,11 @@ download. This work runs from the `media_jobs` table (`lib/server/medias/jobs.ts
 restarts; previews are still made on demand when missing. A failed preview or copy never touches
 the original.
 
+A Live Photo is two uploads with the same Apple ID (`lib/server/medias/livePhotos.ts`). The clip keeps
+its own row, pointing at its photo with `live_photo_id`, and the photo stands for both: lists leave
+clips out, a clip is in no collection and has no link, and a database trigger deletes and restores it
+with its photo. Housekeeping pairs files uploaded before this existed.
+
 Sharing is per file. Turning a link off rotates the file's public ID, so old links stop working for
 good. Collections only organize files; they never grant access.
 
@@ -75,10 +80,24 @@ it in for older files, five minutes at a time. Before an upload the browser asks
 in the library (`lib/server/duplicates.ts`), hashes only those files, and asks the person once about the
 real copies. The question lives in `components/shelf/uploads/`.
 
+An import from Google Photos runs in the browser. `lib/import/takeout/` reads the ZIP files and matches
+each photo with its details, and `components/shelf/imports/` sends the files through TUS a few at a time,
+skips the ones already in the library and fills the collections. The server only receives dates and a
+favorite with each upload. The tab has to stay open; adding the same ZIP files again carries on. Files from
+Google Drive in the same export (`lib/import/takeout/drive.ts`) are only added when the person switches
+them on, after the photos, and go into one collection. A file that doesn't say when it was taken
+gets the date it last changed: from the details Google adds beside it, or else from the ZIP. Drive's trash
+and its shortcuts, which are only links, are left out.
+
+An import from Immich runs on the server (`lib/server/imports/`), one at a time, from the `imports` table,
+so the browser can be closed and a restart carries on at the same page. Each file remembers the one it
+came from (`source_keys`), which is how it is skipped the next time. The key is stored encrypted, only
+while the import runs, and only goes to the address an administrator chose.
+
 ## Data model
 
-Twelve Prisma models: `User`, `Session`, `ApiKey`, `Media`, `Collection` and `CollectionMedia` for the
-library; `TotpSecret`, `RecoveryCode`, `PasskeyCredential`, `AuthChallenge` and `PasswordReset` for
-sign-in; and `Setting` for instance settings. The first migration also installs the `citext` and
+Sixteen Prisma models: `User`, `Session`, `ApiKey`, `Media`, `MediaText`, `MediaJob`, `Import`,
+`Collection`, `CollectionShare` and `CollectionMedia` for the library; `TotpSecret`, `RecoveryCode`,
+`PasskeyCredential`, `AuthChallenge` and `PasswordReset` for sign-in; and `Setting` for instance settings. The first migration also installs the `citext` and
 `pg_trgm` extensions and SQL constraints Prisma can't describe, which is why the schema is applied
 with `npm run db:init` and never `prisma db push`.

@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import React from 'react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { SecuritySettingsState } from '@/components/profile/useSecuritySettings';
+import userContext from '@/lib/contexts/UserContext';
+import type { UserContextType } from '@/types';
 vi.mock('next-intl', () => ({ useTranslations: () => (key: string) => key }));
 vi.mock('@/components/ui/primitives', () => ({
   Modal: ({
@@ -31,15 +34,19 @@ vi.mock('@/components/ui/primitives', () => ({
     onPress,
     isDisabled,
     isLoading,
+    color: _color,
+    startContent: _startContent,
+    isIconOnly: _isIconOnly,
     ...props
-  }: {
-    children: React.ReactNode;
-    onPress: () => void;
+  }: Omit<React.ComponentProps<'button'>, 'color'> & {
+    onPress?: () => void;
     isDisabled?: boolean;
     isLoading?: boolean;
-    'aria-label'?: string;
+    color?: string;
+    startContent?: React.ReactNode;
+    isIconOnly?: boolean;
   }) => (
-    <button aria-label={props['aria-label']} disabled={isDisabled || isLoading} onClick={onPress}>
+    <button type="button" {...props} disabled={isDisabled || isLoading} onClick={onPress}>
       {children}
     </button>
   ),
@@ -119,8 +126,7 @@ function stateFixture() {
     codesSaved: false,
     codesCopied: false,
     secretCopied: false,
-    regenPassword: '',
-    regenTotpCode: '',
+    regenTotpCode: '123456',
     passkeyName: 'Laptop',
     passkeyPassword: 'Current123!',
     passkeyPasswordError: '',
@@ -133,7 +139,6 @@ function stateFixture() {
     passkeySubmitting: false,
     setTotpCode: vi.fn(),
     setTotpError: vi.fn(),
-    setRegenPassword: vi.fn(),
     setRegenTotpCode: vi.fn(),
     setRegenError: vi.fn(),
     setDisableCode: vi.fn(),
@@ -214,12 +219,12 @@ it('shows setup and recovery data, forwards edits and actions, and clears displa
   expect(state.copyRecoveryCodes).toHaveBeenCalled();
   expect(state.downloadRecoveryCodes).toHaveBeenCalled();
   expect(state.setCodesSaved).toHaveBeenCalledWith(true);
-  fireEvent.change(regen.getByLabelText('enterPassword'), { target: { value: 'password' } });
+  // The password alone must not renew them.
+  expect(regen.queryByLabelText(/password/i)).toBeNull();
   fireEvent.change(regen.getByRole('textbox'), { target: { value: '111111' } });
-  expect(state.setRegenPassword).toHaveBeenCalledWith('password');
   expect(state.setRegenTotpCode).toHaveBeenCalledWith('111111');
-  expect(state.setRegenError).toHaveBeenCalledTimes(2);
-  fireEvent.click(regen.getByRole('button', { name: 'regenerateCodes' }));
+  expect(state.setRegenError).toHaveBeenCalledWith('');
+  fireEvent.click(regen.getByRole('button', { name: 'create' }));
   expect(state.handleRegenerateCodes).toHaveBeenCalled();
   fireEvent.click(regen.getByText('cancel'));
   expect(state.regenModal.onClose).toHaveBeenCalled();
@@ -239,11 +244,49 @@ it('shows setup and recovery data, forwards edits and actions, and clears displa
   fireEvent.click(passkey.getByText('cancel'));
   expect(state.passkeyModal.onClose).toHaveBeenCalled();
 });
+it('keeps each password in a form that names the account and submits it', () => {
+  const state = stateFixture();
+  render(
+    <userContext.Provider
+      value={{ data: { id: 'u1', attributes: { username: 'sam' } } } as unknown as UserContextType}
+    >
+      <SecuritySettingsModals state={state as unknown as SecuritySettingsState} />
+    </userContext.Provider>,
+  );
+  const { form } = modal('addPasskeyTitle').getByLabelText<HTMLInputElement>('currentPassword');
+  const username = form?.querySelector('input[autocomplete="username"]');
+  expect(username).toHaveValue('sam');
+  expect(username).not.toBeVisible();
+  expect(fireEvent.submit(form!)).toBe(false);
+  expect(state.handleAddPasskey).toHaveBeenCalledTimes(1);
+});
+it.each([
+  ['regenerateCodes', 'create', 'regenTotpCode', 'handleRegenerateCodes'],
+  ['disableTotp', 'disable', 'disableCode', 'handleDisableTotp'],
+] as const)('sends the code of %s with Enter', async (title, submit, code, action) => {
+  const state = stateFixture();
+  const show = (value: string) => (
+    <SecuritySettingsModals
+      state={{ ...state, [code]: value } as unknown as SecuritySettingsState}
+    />
+  );
+  const { rerender } = render(show('12345'));
+  const field = modal(title).getByRole<HTMLInputElement>('textbox');
+  const button = modal(title).getByRole<HTMLButtonElement>('button', { name: submit });
+  // The browser ignores Enter while the button of the same form is off.
+  expect(button.form).toBe(field.form);
+  expect(button).toBeDisabled();
+  rerender(show('123456'));
+  expect(button).toBeEnabled();
+  await userEvent.type(field, '{Enter}');
+  expect(state[action]).toHaveBeenCalledTimes(1);
+});
 it('validates incomplete fields and does not clear absent errors', () => {
   const state = {
     ...stateFixture(),
     totpCode: '123',
     disableCode: '',
+    regenTotpCode: '123',
     passkeyName: '  ',
     totpError: '',
     disableError: '',
@@ -254,13 +297,11 @@ it('validates incomplete fields and does not clear absent errors', () => {
   render(<SecuritySettingsModals state={state as unknown as SecuritySettingsState} />);
   expect(modal('setupTotp').getByText('verifyAndEnable')).toBeDisabled();
   expect(modal('disableTotp').getByText('disable')).toBeDisabled();
+  expect(modal('regenerateCodes').getByRole('button', { name: 'create' })).toBeDisabled();
   expect(modal('addPasskeyTitle').getByText('add')).toBeDisabled();
   expect(modal('recoveryCodes').getByText('copied')).toBeInTheDocument();
   for (const title of ['setupTotp', 'disableTotp', 'regenerateCodes'])
     fireEvent.change(modal(title).getByRole('textbox'), { target: { value: 'changed' } });
-  fireEvent.change(modal('regenerateCodes').getByLabelText('enterPassword'), {
-    target: { value: 'password' },
-  });
   expect(state.setTotpError).not.toHaveBeenCalled();
   expect(state.setDisableError).not.toHaveBeenCalled();
   expect(state.setRegenError).not.toHaveBeenCalled();
@@ -314,4 +355,17 @@ it('forwards dismissal for the other security dialogs', () => {
   expect(state.regenModal.onOpenChange).toHaveBeenCalledWith(false);
   expect(state.disableModal.onOpenChange).toHaveBeenCalledWith(false);
   expect(state.passkeyModal.onOpenChange).toHaveBeenCalledWith(false);
+});
+it('forgets a wrong password for a passkey as soon as it is typed again', () => {
+  const state = { ...stateFixture(), passkeyPasswordError: 'Wrong password' };
+  render(
+    <userContext.Provider value={{ user: null } as unknown as UserContextType}>
+      <SecuritySettingsModals state={state as unknown as SecuritySettingsState} />
+    </userContext.Provider>,
+  );
+  const passkey = within(
+    screen.getByRole('heading', { name: 'addPasskeyTitle' }).closest('section')!,
+  );
+  fireEvent.change(passkey.getByLabelText('currentPassword'), { target: { value: 'Other123!' } });
+  expect(state.setPasskeyPasswordError).toHaveBeenCalledWith('');
 });

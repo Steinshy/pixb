@@ -12,6 +12,8 @@ const jobs = vi.hoisted(() => ({
   stopMediaJobs: vi.fn(async () => {}),
 }));
 vi.mock('@/lib/server/medias/jobs', () => jobs);
+const imports = vi.hoisted(() => ({ startImports: vi.fn(), stopImports: vi.fn(async () => {}) }));
+vi.mock('@/lib/server/imports/worker', () => imports);
 
 describe('instrumentation register', () => {
   it('validates short secrets and accepts complete fallback database fields', async () => {

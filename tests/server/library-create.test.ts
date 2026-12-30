@@ -11,6 +11,9 @@ const state = vi.hoisted(() => ({
   captureDate: vi.fn(),
   mediaSize: vi.fn(),
   needsCopy: vi.fn(),
+  liveId: vi.fn(),
+  pair: vi.fn(),
+  reread: vi.fn(),
 }));
 vi.mock('node:fs/promises', () => ({ stat: state.stat }));
 vi.mock('@/lib/server/instance', () => ({ getInstanceSettings: state.settings }));
@@ -25,9 +28,16 @@ vi.mock('@/lib/server/medias/storage', () => ({
 vi.mock('@/lib/server/medias/quota', () => ({ finalizeWithUserQuota: state.finalize }));
 vi.mock('@/lib/server/medias/uid', () => ({ generateUniqueMediaUid: async () => 'new-uid' }));
 vi.mock('@/lib/server/medias/jobs', () => ({ wakeMediaJobs: state.queue }));
-vi.mock('@/lib/server/medias/captureDate', () => ({ readCaptureDate: state.captureDate }));
+vi.mock('@/lib/server/medias/captureDate', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/server/medias/captureDate')>()),
+  readCaptureDate: state.captureDate,
+}));
 vi.mock('@/lib/server/medias/dimensions', () => ({ readMediaSize: state.mediaSize }));
 vi.mock('@/lib/server/medias/playback', () => ({ needsPlaybackCopy: state.needsCopy }));
+vi.mock('@/lib/server/medias/livePhotos', () => ({
+  readLiveId: state.liveId,
+  pairLivePhoto: state.pair,
+}));
 import { createMediaFromPath } from '@/lib/server/medias/create';
 import { MagicByteError } from '@/lib/server/medias/storage';
 const owner = { id: 1n, quota: 1, cached_quota_used: 0n };
@@ -47,12 +57,13 @@ beforeEach(() => {
   state.captureDate.mockResolvedValue(null);
   state.mediaSize.mockResolvedValue(null);
   state.needsCopy.mockResolvedValue(false);
+  state.liveId.mockResolvedValue('');
   state.create.mockImplementation(async ({ data }) => ({ id: 2n, ...data }));
   state.finalize.mockImplementation(async (_owner, _size, create) => ({
     ok: true,
     data: await create({
       collection: { findFirst: state.findCollection },
-      media: { create: state.create },
+      media: { create: state.create, findUniqueOrThrow: state.reread },
     }),
   }));
 });
@@ -66,6 +77,72 @@ describe('validated upload finalization', () => {
     expect(data.captured_at).toEqual(taken);
     expect(data.created_at).toBeInstanceOf(Date);
     expect(data.created_at.getTime()).toBeGreaterThan(taken.getTime());
+  });
+  it('pairs a Live Photo as it is saved, and answers with the photo for its clip', async () => {
+    const save = () => createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
+    await save();
+    expect(state.create.mock.calls[0][0].data.live_id).toBe('');
+    expect(state.pair).not.toHaveBeenCalled();
+    state.liveId.mockResolvedValue('made-up-id');
+    state.reread.mockResolvedValueOnce({ id: 2n, live_photo: null });
+    expect(await save()).toEqual({ data: { id: 2n } });
+    expect(state.create.mock.calls[1][0].data.live_id).toBe('made-up-id');
+    expect(state.pair).toHaveBeenCalledWith(expect.anything(), 1n, 'made-up-id');
+    state.reread.mockResolvedValueOnce({ id: 2n, live_photo: { id: 1n } });
+    expect(await save()).toEqual({ data: { id: 1n } });
+  });
+  it('keeps the date and favorite an imported file had in its photo service', async () => {
+    const serviceDate = new Date('2019-05-01T10:00:00Z');
+    const create = () =>
+      createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png', {
+        serviceDate,
+        isFavorite: true,
+      });
+    await create();
+    const sameDay = new Date('2019-05-01T12:00:00Z');
+    state.captureDate.mockResolvedValue(sameDay);
+    await create();
+    state.captureDate.mockResolvedValue(new Date('2024-07-04T16:22:10Z'));
+    await create();
+    const stored = state.create.mock.calls.map(([{ data }]) => [
+      data.captured_at,
+      data.is_favorite,
+    ]);
+    expect(stored).toEqual([
+      [serviceDate, true],
+      [sameDay, true],
+      [serviceDate, true],
+    ]);
+  });
+  it('places a file by when it last changed only when nothing says when it was taken', async () => {
+    const changedDate = new Date('2020-06-02T10:00:00Z');
+    const taken = new Date('2018-07-04T16:22:10Z');
+    const create = () =>
+      createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png', { changedDate });
+    await create();
+    state.captureDate.mockResolvedValue(taken);
+    await create();
+    expect(state.create.mock.calls.map(([{ data }]) => data.captured_at)).toEqual([
+      changedDate,
+      taken,
+    ]);
+  });
+  it('remembers which file of another library it is, with the hash the import has read', async () => {
+    const contentHash = 'a'.repeat(64);
+    await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png', {
+      sourceKey: 'immich:1',
+      contentHash,
+    });
+    expect(state.create.mock.calls[0][0].data).toMatchObject({
+      source_keys: ['immich:1'],
+      content_hash: contentHash,
+    });
+  });
+  it('places a file without any date by its upload time, and not as a favorite', async () => {
+    await createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
+    const { data } = state.create.mock.calls[0][0];
+    expect(data.captured_at).toEqual(data.created_at);
+    expect(data.is_favorite).toBe(false);
   });
   it('stores the size a photo is shown at in the same insert, read from the stored file', async () => {
     state.mediaSize.mockResolvedValue({ width: 3024, height: 4032 });

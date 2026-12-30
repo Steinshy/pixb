@@ -243,9 +243,71 @@ try {
   ]) {
     await assert.rejects(prisma.mediaJob.updateMany({ data }), /media_jobs_\w+_check/);
   }
+  const clip = await prisma.media.create({
+    data: {
+      uid: 'live-clip',
+      filename: 'photo.mov',
+      mime_type: 'video/quicktime',
+      size: 1n,
+      file_data: 'fixture',
+      user_id: 101n,
+      live_photo_id: first.id,
+    },
+  });
+  for (const data of [{ is_shared: true }, { live_photo_id: clip.id }])
+    await assert.rejects(
+      prisma.media.update({ where: { id: clip.id }, data }),
+      /medias_live_clip_check/,
+    );
+  const clipNow = () => prisma.media.findUniqueOrThrow({ where: { id: clip.id } });
+  const deleted_at = new Date('2020-06-01T10:00:00Z');
+  await prisma.media.updateMany({ where: { id: first.id }, data: { deleted_at } });
+  assert.deepEqual((await clipNow()).deleted_at, deleted_at);
+  await prisma.media.updateMany({ where: { id: first.id }, data: { deleted_at: null } });
+  assert.equal((await clipNow()).deleted_at, null);
   await prisma.media.delete({ where: { id: first.id } });
+  assert.equal((await clipNow()).live_photo_id, null);
+  await prisma.media.delete({ where: { id: clip.id } });
   assert.equal(await prisma.mediaJob.count(), 0);
-  console.log('PASS timeline date, picture size and media job rules');
+  console.log('PASS timeline date, picture size, media job and Live Photo rules');
+  const importer = await prisma.user.create({
+    data: {
+      username: 'importer',
+      email: 'importer@example.invalid',
+      password_digest: 'fixture',
+    },
+  });
+  const running = {
+    user_id: importer.id,
+    source: 'immich',
+    address: 'http://nas.local',
+    secret: 'x',
+  };
+  await prisma.import.create({ data: running });
+  await assert.rejects(prisma.import.create({ data: running }));
+  const finished_at = new Date();
+  for (const data of [
+    { state: 'done', finished_at },
+    { state: 'done', secret: null },
+    { finished_at },
+    { state: 'unknown', secret: null, finished_at },
+    { source: 'unknown' },
+    { attempts: -1 },
+    { locked_until: new Date() },
+    {
+      state: 'failed',
+      secret: null,
+      finished_at,
+      lease_id: randomUUID(),
+      locked_until: new Date(),
+    },
+  ]) {
+    await assert.rejects(prisma.import.updateMany({ data }), /imports_\w+_check/);
+  }
+  await prisma.import.updateMany({ data: { state: 'done', secret: null, finished_at } });
+  await prisma.user.delete({ where: { id: importer.id } });
+  assert.equal(await prisma.import.count(), 0);
+  console.log('PASS one import per person, and no key once it has ended');
   await prisma.$executeRawUnsafe('ANALYZE medias');
   const queries = [
     [
@@ -277,6 +339,11 @@ try {
       'duplicates',
       `WHERE user_id = 105 AND deleted_at IS NULL AND size IN (987654321, 987654322) AND content_hash IN ('${'a'.repeat(64)}')`,
       'medias_user_id_size_content_hash_idx',
+    ],
+    [
+      'imported',
+      "WHERE user_id = 105 AND deleted_at IS NULL AND source_keys && ARRAY['immich:a', 'immich:b']::varchar[]",
+      'medias_source_keys_idx',
     ],
     ['deleted', 'WHERE user_id = 105 AND deleted_at IS NOT NULL', 'medias_deleted_idx'],
     [

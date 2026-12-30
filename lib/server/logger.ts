@@ -74,39 +74,8 @@ function buildLogger() {
 
 export const logger = buildLogger();
 
-export function getRequestIdFromHeaders(headers?: Headers): string {
-  if (!headers) return crypto.randomUUID();
+function getRequestId(headers: Headers): string {
   return headers.get('x-request-id') || headers.get('x-amzn-trace-id') || crypto.randomUUID();
-}
-
-export function createRequestLogger(input: { method?: string; url?: string; requestId?: string }) {
-  const route = input.method && input.url ? `${input.method} ${input.url}` : undefined;
-  return logger.child({
-    request_id: input.requestId,
-    route,
-  });
-}
-
-function shouldLogRequest(
-  headers?: Headers | Record<string, string | string[] | undefined>,
-): boolean {
-  if (!headers) return true;
-  const internalHeader =
-    headers instanceof Headers ? headers.get('x-internal-request') : headers['x-internal-request'];
-  const internalValue = Array.isArray(internalHeader) ? internalHeader[0] : internalHeader;
-  if (internalValue === '1') {
-    return false;
-  }
-  return true;
-}
-
-function getPathname(url?: string) {
-  if (!url) return undefined;
-  try {
-    return new URL(url).pathname;
-  } catch {
-    return url;
-  }
 }
 
 export function withAppRouteLogger(
@@ -120,14 +89,12 @@ export function withAppRouteLogger<TContext>(
 ) {
   return async (request: NextRequest | Request, context?: TContext) => {
     const startedAt = Date.now();
-    const headers = request?.headers;
-    const requestId = getRequestIdFromHeaders(headers);
-    const log = createRequestLogger({
-      method: request?.method,
-      url: getPathname(request?.url),
-      requestId,
+    const { headers } = request;
+    const log = logger.child({
+      request_id: getRequestId(headers),
+      route: `${request.method} ${new URL(request.url).pathname}`,
     });
-    const logEnabled = shouldLogRequest(headers);
+    const logEnabled = headers.get('x-internal-request') !== '1';
 
     if (logEnabled) {
       log.info({ event: 'http.request' }, 'Request received');
@@ -135,15 +102,15 @@ export function withAppRouteLogger<TContext>(
 
     // CSRF protection: reject cross-origin state-changing requests with cookie auth.
     // Bearer token (API key) and internal server-side requests are exempt.
-    const method = request?.method?.toUpperCase();
-    if (method && method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
-      const authHeader = headers?.get('authorization') || '';
+    const method = request.method.toUpperCase();
+    if (method !== 'GET' && method !== 'HEAD' && method !== 'OPTIONS') {
+      const authHeader = headers.get('authorization') || '';
       const hasBearerToken = authHeader.startsWith('Bearer ');
-      const isInternal = headers?.get('x-internal-request');
+      const isInternal = headers.get('x-internal-request');
 
       if (!hasBearerToken && !isInternal) {
-        const origin = headers?.get('origin');
-        const secFetchSite = headers?.get('sec-fetch-site');
+        const origin = headers.get('origin');
+        const secFetchSite = headers.get('sec-fetch-site');
 
         // If Sec-Fetch-Site is present (modern browsers), check it
         if (secFetchSite && secFetchSite !== 'same-origin' && secFetchSite !== 'none') {
@@ -155,7 +122,7 @@ export function withAppRouteLogger<TContext>(
 
         // If Origin is present, verify it matches the host
         if (origin) {
-          const host = headers?.get('host');
+          const host = headers.get('host');
           try {
             const originHost = new URL(origin).host;
             if (host && originHost !== host) {

@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
+import { AccountUsername } from '@/components/ui/AccountUsername';
 import { FormError } from '@/components/ui/FormError';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { PasswordField } from '@/components/ui/PasswordField';
@@ -23,7 +24,7 @@ function DeleteAccountDialog({ files, onClose }: { files: number; onClose: () =>
   const wrongPassword = fieldErrors.current_password;
   // The button that was pressed went off while sending, so the way back starts at the field.
   useEffect(() => {
-    if (wrongPassword) form.current?.querySelector('input')?.focus();
+    if (wrongPassword) form.current?.querySelector<HTMLElement>('input:not([hidden])')?.focus();
   }, [wrongPassword, attempt]);
   // Stays busy after it worked: there is nothing left to delete while the sign-in page loads.
   const busy = sending || deleted;
@@ -43,6 +44,7 @@ function DeleteAccountDialog({ files, onClose }: { files: number; onClose: () =>
       <form ref={form} className="shelf-form" onSubmit={(event) => void submit(event, remove)}>
         {error && !wrongPassword && <FormError message={error} key={attempt} />}
         <p>{t('deleteAccountWarning', { count: files })}</p>
+        <AccountUsername />
         <PasswordField
           name="current_password"
           label={ts('currentPassword')}

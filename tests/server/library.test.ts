@@ -67,8 +67,11 @@ function file(extra: Record<string, unknown> = {}) {
     size: 125n,
     file_data: '/private/storage/file.jpg',
     content_hash: null,
+    live_id: null,
+    live_photo_id: null,
     share_password_digest: null,
     share_expires_at: null,
+    source_keys: [],
     created_at: new Date('2026-01-01'),
     updated_at: new Date('2026-01-01'),
     is_shared: false,
@@ -292,6 +295,22 @@ describe('collection name limits through the API', () => {
     );
     expect(invalid.status).toBe(422);
   });
+  it.each([null, '   '])('removes a collection description set to %j', async (description) => {
+    db.collection.findFirst.mockResolvedValue(summaryRow());
+    db.collection.update.mockResolvedValue({ id: 3n, name: 'Trips', description: null });
+    const response = await renameCollection(
+      new Request('http://local/api/v1/collections/3', {
+        method: 'PATCH',
+        body: JSON.stringify({ name: 'Trips', description }),
+      }),
+      { params: Promise.resolve({ id: '3' }) },
+    );
+    expect(response.status).toBe(200);
+    expect(db.collection.update).toHaveBeenLastCalledWith({
+      where: { id: 3n },
+      data: { name: 'Trips', description: null },
+    });
+  });
 });
 function summaryRow(extra: Record<string, unknown> = {}) {
   return {
@@ -496,7 +515,9 @@ describe('library access and serialization', () => {
   ])('filters the %s file type on the server', async (type, filter) => {
     await listLibrary(10n, new URLSearchParams({ type }));
     expect(db.media.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { user_id: 10n, deleted_at: null, ...filter } }),
+      expect.objectContaining({
+        where: { user_id: 10n, deleted_at: null, live_photo_id: null, ...filter },
+      }),
     );
   });
   it('saves a favorite change together with a rename', async () => {
@@ -526,7 +547,9 @@ describe('library access and serialization', () => {
     db.media.findFirst.mockResolvedValue(null);
     await expect(ownedFile(20n, 1n)).rejects.toMatchObject({ status: 404 });
     expect(db.media.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 1n, user_id: 20n, deleted_at: null } }),
+      expect.objectContaining({
+        where: { id: 1n, user_id: 20n, deleted_at: null, live_photo_id: null },
+      }),
     );
   });
 });
@@ -535,7 +558,7 @@ describe('server-side library queries', () => {
     await listLibrary(10n, new URLSearchParams('page=2'));
     expect(db.media.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { user_id: 10n, deleted_at: null },
+        where: { user_id: 10n, deleted_at: null, live_photo_id: null },
         skip: 40,
         take: 40,
         orderBy: [{ timeline_at: 'desc' }, { id: 'desc' }],
@@ -557,6 +580,7 @@ describe('server-side library queries', () => {
         where: expect.objectContaining({
           user_id: 10n,
           deleted_at: null,
+          live_photo_id: null,
           is_favorite: true,
           AND: {
             OR: [{ filename: { contains: 'summer', mode: 'insensitive' } }, { id: { in: [2n] } }],
@@ -579,6 +603,7 @@ describe('server-side library queries', () => {
         where: {
           user_id: 10n,
           deleted_at: null,
+          live_photo_id: null,
           AND: { filename: { contains: 'summer', mode: 'insensitive' } },
           is_favorite: true,
           is_shared: true,
@@ -597,7 +622,7 @@ describe('server-side library queries', () => {
     async (shared) => {
       await listLibrary(10n, new URLSearchParams({ shared }));
       expect(db.media.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { user_id: 10n, deleted_at: null } }),
+        expect.objectContaining({ where: { user_id: 10n, deleted_at: null, live_photo_id: null } }),
       );
     },
   );
@@ -619,6 +644,7 @@ describe('server-side library queries', () => {
             media: expect.objectContaining({
               user_id: 10n,
               deleted_at: null,
+              live_photo_id: null,
               mime_type: { startsWith: 'audio/' },
             }),
           },
@@ -655,7 +681,7 @@ describe('server-side library queries', () => {
     expect(db.media.groupBy).toHaveBeenCalledWith(
       expect.objectContaining({
         by: ['timeline_month'],
-        where: { user_id: 10n, deleted_at: null, is_favorite: true },
+        where: { user_id: 10n, deleted_at: null, live_photo_id: null, is_favorite: true },
       }),
     );
   });
@@ -669,7 +695,7 @@ describe('server-side library queries', () => {
     expect(await listLibrary(10n, params)).toMatchObject({ total: 500, hasMore: true });
     expect(db.media.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { AND: [{ user_id: 10n, deleted_at: null }, { timeline_at }] },
+        where: { AND: [{ user_id: 10n, deleted_at: null, live_photo_id: null }, { timeline_at }] },
       }),
     );
     params.set('page', '2');
@@ -680,14 +706,16 @@ describe('server-side library queries', () => {
     async (from) => {
       await listLibrary(10n, new URLSearchParams({ from }));
       expect(db.media.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { user_id: 10n, deleted_at: null } }),
+        expect.objectContaining({ where: { user_id: 10n, deleted_at: null, live_photo_id: null } }),
       );
     },
   );
   it('lists deleted files only when they are asked for', async () => {
     await listLibrary(10n, new URLSearchParams('deleted=true'));
     expect(db.media.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { user_id: 10n, deleted_at: { not: null } } }),
+      expect.objectContaining({
+        where: { user_id: 10n, deleted_at: { not: null }, live_photo_id: null },
+      }),
     );
   });
   it('rejects another user’s collection filter', async () => {
@@ -904,7 +932,7 @@ describe('collection membership and sharing lifecycle', () => {
     await deleteLibraryFile(10n, 1n);
     vi.useRealTimers();
     expect(db.media.updateMany).toHaveBeenCalledWith({
-      where: { id: 1n, user_id: 10n, deleted_at: null },
+      where: { id: 1n, user_id: 10n, deleted_at: null, live_photo_id: null },
       data: { deleted_at: new Date('2026-12-23') },
     });
     expect(db.media.deleteMany).not.toHaveBeenCalled();
@@ -972,6 +1000,18 @@ describe('media HTTP handlers', () => {
       expect.objectContaining({ where: expect.objectContaining({ user_id: 10n }) }),
     );
   });
+  it('lists the months of the signed-in owner through the real handler', async () => {
+    db.media.groupBy.mockResolvedValue([]);
+    const { GET } = await import('@/app/api/v1/medias/months/route');
+    const r = await GET(new Request('http://local/api/v1/medias/months'), {
+      params: Promise.resolve({}),
+    });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ months: [] });
+    expect(db.media.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ user_id: 10n }) }),
+    );
+  });
   it('shares a file and returns its public links', async () => {
     const { POST } = await import('@/app/api/v1/medias/[id]/share/route');
     const r = await POST(new Request('http://local', { method: 'POST' }), context);
@@ -1026,6 +1066,26 @@ describe('media HTTP handlers', () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({
       file: { id: '1', name: 'photo.jpg', collections: ['3'] },
+    });
+  });
+});
+
+describe('Live Photos', () => {
+  it('are one file with one size, and an address for the clip', () => {
+    const plain = libraryFile(file());
+    expect(plain).toMatchObject({ size: '125', links: { live: null } });
+    expect(libraryFile({ ...file(), live_clip: { size: 75n } })).toMatchObject({
+      size: '200',
+      links: { live: '/live/old-public-uid' },
+    });
+  });
+  it('join and leave collections as their photo, also when only the clip is named', async () => {
+    // The first question is which of the files are clips.
+    db.media.findMany.mockResolvedValueOnce([{ id: 2n, live_photo_id: 1n }]);
+    await collectionMembership(10n, 3n, ['1', '2'], true);
+    expect(db.collectionMedia.createMany).toHaveBeenCalledWith({
+      data: [{ collection_id: 3n, media_id: 1n, user_id: 10n }],
+      skipDuplicates: true,
     });
   });
 });

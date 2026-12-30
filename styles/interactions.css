@@ -412,6 +412,10 @@
   --state-ring-offset: var(--link-ring-offset);
   border-radius: var(--space-compact);
 }
+/* This one spans its card, so its ring stays inside its own padding. */
+.settings-device-details summary {
+  --state-ring-offset: calc(-1 * var(--link-ring-offset));
+}
 @media (hover: hover) and (pointer: fine) {
   :is(
       .text-button,
@@ -485,6 +489,13 @@
 }
 .pixb-switch[aria-checked='true'] {
   background: var(--accent);
+}
+/* An empty checkbox or field is only its edge, so it is drawn clearly, like a radio's. */
+.pixb-checkbox {
+  border-color: var(--muted);
+}
+.pixb-field-control {
+  border-color: var(--field-edge);
 }
 /* A ticked checkbox keeps a deeper edge around its fill. */
 .pixb-checkbox[data-state='checked'] {

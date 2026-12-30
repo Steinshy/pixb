@@ -71,7 +71,10 @@ describe('authorized file responses', () => {
         variant: 'original',
         download,
       });
-      expect(db.media.findFirst).toHaveBeenCalledWith({ where: { uid: 'file-uid' } });
+      expect(db.media.findFirst).toHaveBeenCalledWith({
+        where: { uid: 'file-uid' },
+        include: { live_clip: true },
+      });
       expect(response.status).toBe(200);
       expect(response.headers.get('content-disposition')).toContain(
         download ? 'attachment' : 'inline',
@@ -124,6 +127,24 @@ describe('authorized file responses', () => {
       await r.text();
     },
   );
+  it("serves a video's poster", async () => {
+    storage.thumb.mockResolvedValue(null);
+    const r = await serveFile({ virtualPath: 'file-uid', variant: 'cover' });
+    expect(r.headers.get('content-type')).toBe('image/webp');
+    expect(await r.text()).toBe('0123456789');
+  });
+  it('refuses an address that names no file', async () => {
+    expect((await serveFile({ virtualPath: '../secret', variant: 'original' })).status).toBe(404);
+    expect(db.media.findFirst).not.toHaveBeenCalled();
+  });
+  it('returns not found when the stored file is gone', async () => {
+    db.media.findFirst.mockResolvedValue({
+      mime_type: 'image/jpeg',
+      filename: 'gone.jpg',
+      file_data: path.join(storage.root, 'gone.jpg'),
+    });
+    expect((await serveFile({ virtualPath: 'file-uid', variant: 'original' })).status).toBe(404);
+  });
   it('serves a PDF inline only through its authorized preview route', async () => {
     db.media.findFirst.mockResolvedValue({
       mime_type: 'application/pdf',
@@ -287,5 +308,62 @@ describe('authorized file responses', () => {
     expect((await serveFile({ virtualPath: 'old-uid', variant: 'original' })).status).toBe(404);
     storage.thumb.mockResolvedValue(null);
     expect((await serveFile({ virtualPath: 'file-uid', variant: 'thumb' })).status).toBe(404);
+  });
+});
+
+describe('Live Photos', () => {
+  const photo = {
+    id: 1n,
+    uid: 'file-uid',
+    filename: 'Renamed.heic',
+    mime_type: 'image/heic',
+    timeline_at: new Date('2026-01-01'),
+  };
+  let clip: { id: bigint; filename: string; mime_type: string; file_data: string };
+  beforeEach(async () => {
+    const file_data = path.join(storage.root, 'clip.mov');
+    await writeFile(file_data, 'moving part');
+    clip = { id: 2n, filename: 'IMG_0001.MOV', mime_type: 'video/quicktime', file_data };
+    db.media.findFirst.mockResolvedValue({ ...photo, file_data: filePath, live_clip: clip });
+    db.mediaJob.findUnique.mockResolvedValue(null);
+  });
+  const serve = (variant: 'live' | 'original', download = false) =>
+    serveFile({ virtualPath: 'file-uid', variant, download });
+
+  it('show their clip under the photo’s own address', async () => {
+    const response = await serve('live');
+    expect(response.headers.get('content-type')).toBe('video/quicktime');
+    expect(response.headers.get('content-disposition')).toContain('inline');
+    expect(await response.text()).toBe('moving part');
+  });
+  it('say while the clip is being prepared', async () => {
+    db.mediaJob.findUnique.mockResolvedValue({ progress: 40, failed_at: null });
+    const response = await serve('live');
+    expect(response.headers.get('x-pixb-playback')).toBe('pending');
+    // The work is the clip's, not the photo's.
+    expect(db.mediaJob.findUnique.mock.calls[0][0].where).toEqual({
+      media_id_kind: { media_id: 2n, kind: 'playback' },
+    });
+    await response.arrayBuffer();
+  });
+  it('keep the clip closed to anyone who may not see the photo', async () => {
+    access.mockResolvedValue({ ok: false });
+    expect((await serve('live')).status).toBe(404);
+    expect((await serve('original', true)).status).toBe(404);
+  });
+  it('have no clip address without a clip', async () => {
+    db.media.findFirst.mockResolvedValue({ ...photo, file_data: filePath, live_clip: null });
+    expect((await serve('live')).status).toBe(404);
+  });
+  it('download as both originals, or the photo alone when the clip is gone', async () => {
+    const both = await serve('original', true);
+    expect(both.headers.get('content-type')).toBe('application/zip');
+    expect(both.headers.get('content-disposition')).toContain('Renamed.zip');
+    const body = Buffer.from(await both.arrayBuffer()).toString('latin1');
+    for (const part of ['Renamed.heic', 'Renamed.MOV', 'moving part']) expect(body).toContain(part);
+    await rm(clip.file_data);
+    const alone = await serve('original', true);
+    expect(alone.headers.get('content-type')).toBe('image/heic');
+    await alone.arrayBuffer();
   });
 });

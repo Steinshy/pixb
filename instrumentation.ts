@@ -16,12 +16,16 @@ export async function register() {
     const { startMaintenanceSchedule, stopMaintenanceSchedule } =
       await import('@/lib/server/maintenance');
     const { startMediaJobs, stopMediaJobs } = await import('@/lib/server/medias/jobs');
+    const { startImports, stopImports } = await import('@/lib/server/imports/worker');
     if (process.env.NEXT_PHASE !== 'phase-production-build') {
       startMaintenanceSchedule();
       // Picks up any media work left pending by the previous run.
       startMediaJobs();
+      startImports();
     }
-    setupGracefulShutdown(() => Promise.all([stopMaintenanceSchedule(), stopMediaJobs()]));
+    setupGracefulShutdown(() =>
+      Promise.all([stopMaintenanceSchedule(), stopMediaJobs(), stopImports()]),
+    );
   }
 }
 

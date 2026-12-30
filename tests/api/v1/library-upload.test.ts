@@ -66,6 +66,7 @@ beforeEach(() => {
       timeline_at: new Date(),
       is_shared: options.isShared,
       is_favorite: false,
+      collections: options.collectionId ? [{ collection_id: options.collectionId }] : [],
     },
   }));
 });
