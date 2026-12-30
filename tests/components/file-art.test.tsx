@@ -18,7 +18,14 @@ function card(name: string, kind: FileKind, thumbnail: string | null = null) {
     mime: 'x/y',
     size: '1',
     createdAt: '2026-01-01',
-    links: { original: '/raw/1', download: '/dl/1', thumbnail, poster: null, preview: null },
+    links: {
+      live: null,
+      original: '/raw/1',
+      download: '/dl/1',
+      thumbnail,
+      poster: null,
+      preview: null,
+    },
   };
   return render(
     <NextIntlClientProvider locale="en" messages={en}>

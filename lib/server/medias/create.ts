@@ -1,5 +1,5 @@
 import { stat } from 'node:fs/promises';
-import type { Media } from '@prisma/client';
+import type { Prisma } from '@prisma/client';
 import { getInstanceSettings } from '@/lib/server/instance';
 import {
   storeMediaFileFromPath,
@@ -11,12 +11,13 @@ import { chooseCaptureDate, readCaptureDate } from '@/lib/server/medias/captureD
 import { readContentHash } from '@/lib/server/medias/contentHash';
 import { hasDocumentText } from '@/lib/server/medias/documentText';
 import { readMediaSize } from '@/lib/server/medias/dimensions';
+import { pairLivePhoto, readLiveId } from '@/lib/server/medias/livePhotos';
 import { needsPlaybackCopy } from '@/lib/server/medias/playback';
 import { generateUniqueMediaUid } from '@/lib/server/medias/uid';
 import { wakeMediaJobs, type MediaJobKind } from '@/lib/server/medias/jobs';
 import { assertStorageMove } from '@/lib/server/storageStatus';
 import { getMediaStorageDir } from '@/lib/server/storagePaths';
-import { hasThumbnail } from '@/lib/server/serializers/library';
+import { FILE_DETAILS, hasThumbnail } from '@/lib/server/serializers/library';
 import { resolveUploadMimeType } from '@/lib/utils/mimeTypes';
 type Owner = { id: bigint; quota: number; cached_quota_used?: bigint | number | null };
 type Options = {
@@ -46,7 +47,10 @@ async function jobsFor(path: string, mime: string): Promise<{ kind: MediaJobKind
   if (hasDocumentText(mime)) kinds.push('text');
   return kinds.map((kind) => ({ kind }));
 }
-export type MediaCreateResult = { data: Media } | { error: { message: string; status: number } };
+type CreatedFile = Prisma.MediaGetPayload<{ include: typeof FILE_DETAILS }>;
+/** `data` is the new file, or the photo it joined when it is the clip of a Live Photo. */
+export type MediaCreateResult =
+  { data: CreatedFile } | { error: { message: string; status: number } };
 async function validate(size: number): Promise<MediaCreateResult | null> {
   const settings = await getInstanceSettings();
   if (!Number.isSafeInteger(size) || size <= 0)
@@ -69,6 +73,7 @@ async function finish(
       chooseCaptureDate(ownDate, options.serviceDate) ?? options.changedDate ?? uploadedAt;
     const pictureSize = await readMediaSize(stored.path, stored.mimeType);
     const contentHash = options.contentHash ?? (await readContentHash(stored.path));
+    const liveId = await readLiveId(stored.path, stored.mimeType);
     const jobs = await jobsFor(stored.path, stored.mimeType);
     const result = await finalizeWithUserQuota(owner, stored.size, async (tx) => {
       if (
@@ -76,7 +81,7 @@ async function finish(
         !(await tx.collection.findFirst({ where: { id: options.collectionId, user_id: owner.id } }))
       )
         throw new Error('Collection not found');
-      return tx.media.create({
+      const created = await tx.media.create({
         data: {
           uid,
           user_id: owner.id,
@@ -85,6 +90,7 @@ async function finish(
           size: stored.size,
           file_data: stored.path,
           content_hash: contentHash,
+          live_id: liveId,
           is_shared: options.isShared ?? false,
           is_favorite: options.isFavorite ?? false,
           upload_id: options.uploadId,
@@ -99,7 +105,15 @@ async function finish(
           // Previews are made in the background, by a job stored with the file itself.
           jobs: { create: jobs },
         },
+        include: FILE_DETAILS,
       });
+      if (!liveId) return created;
+      await pairLivePhoto(tx, owner.id, liveId);
+      const { live_photo, ...file } = await tx.media.findUniqueOrThrow({
+        where: { id: created.id },
+        include: { ...FILE_DETAILS, live_photo: { include: FILE_DETAILS } },
+      });
+      return live_photo ?? file;
     });
     if (!result.ok) {
       await deleteMediaFiles(stored.path);

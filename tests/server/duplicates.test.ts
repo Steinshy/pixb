@@ -68,6 +68,13 @@ describe('finding files already in the library', () => {
     ]);
   });
 
+  it('answers with the photo when the clip of a Live Photo is added again', async () => {
+    state.db.media.groupBy.mockResolvedValue([{ size: 20n, content_hash: hash, _min: { id: 2n } }]);
+    state.db.media.findMany.mockResolvedValue([{ ...media(2n, 20n), live_photo: media(1n, 10n) }]);
+    const { matches } = await (await ask({ files: [{ size: 20, hash }] })).json();
+    expect(matches).toMatchObject([{ id: '1' }]);
+  });
+
   it('looks only at files of this person that are not deleted', async () => {
     await ask({ files: [{ size: 10 }, { size: 20, hash }] });
     expect(state.db.media.groupBy).toHaveBeenCalledTimes(2);
@@ -129,12 +136,7 @@ describe('reading file contents', () => {
       rows.filter((row) => row.id > where.id.gt),
     );
     state.db.media.updateMany.mockResolvedValue({ count: 1 });
-    expect(
-      await fillContentHashes(
-        () => false,
-        () => {},
-      ),
-    ).toBe(true);
+    expect(await fillContentHashes({ stopping: () => false, assertLock: () => {} })).toBe(true);
     expect(state.db.media.updateMany.mock.calls).toEqual([
       [
         {
@@ -153,17 +155,12 @@ describe('reading file contents', () => {
     const lock = vi.fn(() => {
       if (lock.mock.calls.length === 2) stop = true;
     });
-    expect(await fillContentHashes(() => stop, lock)).toBe(false);
+    expect(await fillContentHashes({ stopping: () => stop, assertLock: lock })).toBe(false);
     expect(state.db.media.updateMany).not.toHaveBeenCalled();
 
     const clock = vi.spyOn(Date, 'now');
     clock.mockReturnValueOnce(0).mockReturnValue(5 * 60_000);
-    expect(
-      await fillContentHashes(
-        () => false,
-        () => {},
-      ),
-    ).toBe(false);
+    expect(await fillContentHashes({ stopping: () => false, assertLock: () => {} })).toBe(false);
     clock.mockRestore();
     expect(state.db.media.updateMany).not.toHaveBeenCalled();
   });

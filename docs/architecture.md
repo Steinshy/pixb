@@ -51,6 +51,11 @@ download. This work runs from the `media_jobs` table (`lib/server/medias/jobs.ts
 restarts; previews are still made on demand when missing. A failed preview or copy never touches
 the original.
 
+A Live Photo is two uploads with the same Apple ID (`lib/server/medias/livePhotos.ts`). The clip keeps
+its own row, pointing at its photo with `live_photo_id`, and the photo stands for both: lists leave
+clips out, a clip is in no collection and has no link, and a database trigger deletes and restores it
+with its photo. Housekeeping pairs files uploaded before this existed.
+
 Sharing is per file. Turning a link off rotates the file's public ID, so old links stop working for
 good. Collections only organize files; they never grant access.
 

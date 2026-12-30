@@ -490,6 +490,11 @@ describe('resumable uploads for the new library', () => {
   });
   it('handles a lost final response without creating a second file', async () => {
     const options = await boot();
+    // The clip of a Live Photo is known by its photo.
+    state.findUpload.mockResolvedValueOnce({ id: 9n, user_id: 1n, live_photo_id: 8n });
+    expect((await options.onUploadFinish!(new Request('http://local'), upload())).headers).toEqual({
+      'X-Pixb-File': '8',
+    });
     state.findUpload.mockResolvedValue({ id: 4n, user_id: 1n });
     expect((await options.onUploadFinish!(new Request('http://local'), upload())).headers).toEqual({
       'X-Pixb-File': '4',

@@ -13,7 +13,14 @@ const base = {
   id: '1',
   size: '100',
   createdAt: '2026-01-01',
-  links: { original: '/raw/1', download: '/dl/1', thumbnail: null, poster: null, preview: null },
+  links: {
+    live: null,
+    original: '/raw/1',
+    download: '/dl/1',
+    thumbnail: null,
+    poster: null,
+    preview: null,
+  },
 };
 const clip: MediaDisplayFile = { ...base, name: 'Turtle.mp4', kind: 'video', mime: 'video/mp4' };
 const song: MediaDisplayFile = { ...base, name: 'Aria.ogg', kind: 'audio', mime: 'audio/ogg' };

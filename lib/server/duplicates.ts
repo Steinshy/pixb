@@ -1,7 +1,7 @@
 import { prisma } from '@/lib/db/prisma';
 import { FILE_IDS_PER_REQUEST } from '@/lib/config/library';
 import { LibraryError } from '@/lib/server/library';
-import { libraryFile } from '@/lib/server/serializers/library';
+import { FILE_DETAILS, libraryFile } from '@/lib/server/serializers/library';
 import type { LibraryFile } from '@/types/library';
 
 type Candidate = { size: number; hash?: string };
@@ -65,10 +65,11 @@ export async function findDuplicates(
   const medias = found.size
     ? await prisma.media.findMany({
         where: { ...library, id: { in: [...found.values()] } },
-        include: { collections: { select: { collection_id: true } } },
+        include: { ...FILE_DETAILS, live_photo: { include: FILE_DETAILS } },
         take: FILE_IDS_PER_REQUEST,
       })
     : [];
-  const byId = new Map(medias.map((media) => [media.id, libraryFile(media)]));
+  // The clip of a Live Photo is known to its owner as the photo.
+  const byId = new Map(medias.map((media) => [media.id, libraryFile(media.live_photo ?? media)]));
   return files.map((file) => byId.get(found.get(`${file.size}:${file.hash ?? ''}`) ?? 0n) ?? null);
 }

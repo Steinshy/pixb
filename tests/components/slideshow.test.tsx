@@ -15,7 +15,14 @@ const file = (id: number, kind: FileKind = 'image'): MediaDisplayFile => ({
   size: '10',
   createdAt: '2026-01-01',
   kind,
-  links: { original: `/raw/${id}`, download: null, thumbnail: null, poster: null, preview: null },
+  links: {
+    live: null,
+    original: `/raw/${id}`,
+    download: null,
+    thumbnail: null,
+    poster: null,
+    preview: null,
+  },
 });
 const more = vi.fn();
 const source = (files: MediaDisplayFile[], rest: Partial<SlideSource> = {}): SlideSource => ({

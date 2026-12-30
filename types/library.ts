@@ -14,6 +14,8 @@ export type MediaDisplayFile = {
     thumbnail: string | null;
     poster: string | null;
     preview: string | null;
+    /** The moving part of a Live Photo; null for every other file. */
+    live: string | null;
   };
 };
 export type PublicCollectionFile = MediaDisplayFile;
@@ -36,6 +38,7 @@ export type LibraryFile = Omit<MediaDisplayFile, 'links'> & {
     thumbnail: string | null;
     poster: string | null;
     preview: string | null;
+    live: string | null;
     share: string;
   };
 };

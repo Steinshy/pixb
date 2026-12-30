@@ -52,10 +52,7 @@ export const POST = libraryRoute(async (request) => {
             : 'uploadFailed',
         result.error.status,
       );
-    const data = libraryFile(
-      { ...result.data, collections: collectionId ? [{ collection_id: collectionId }] : [] },
-      await getAppUrl(request),
-    );
+    const data = libraryFile(result.data, await getAppUrl(request));
     return NextResponse.json(
       { file: data, shareUrl: data.shared ? data.links.share : null, rawUrl: data.links.original },
       { status: 201 },
