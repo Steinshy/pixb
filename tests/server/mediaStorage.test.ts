@@ -73,6 +73,7 @@ const sharpInstance = {
   resize: vi.fn().mockReturnThis(),
   toFormat: vi.fn().mockReturnThis(),
   toFile: vi.fn(),
+  toBuffer: vi.fn(),
 };
 
 const sharpMock = vi.hoisted(() => vi.fn(() => sharpInstance));
@@ -102,6 +103,7 @@ describe('media storage helpers', () => {
     fsMock.stat.mockReset();
     sharpInstance.metadata.mockResolvedValue({ width: 100, height: 100, size: 1000 });
     sharpInstance.toFile.mockResolvedValue(undefined);
+    sharpInstance.toBuffer.mockResolvedValue(Buffer.from('a whole picture'));
     fsMock.open.mockResolvedValue({
       read: vi.fn().mockResolvedValue({ bytesRead: 0, buffer: Buffer.alloc(4100) }),
       close: vi.fn().mockResolvedValue(undefined),
@@ -259,11 +261,16 @@ describe('media storage helpers', () => {
     expect(sharpMock).not.toHaveBeenCalled();
   });
 
-  it('refuses to make a thumbnail of an image over 100 MB', async () => {
+  it('refuses to make a thumbnail of an image over 100 MB, once', async () => {
     sharpInstance.metadata.mockResolvedValue({ size: 100 * 1024 * 1024 + 1 });
-    const { generateMediaPreview } = await import('@/lib/server/medias/storage');
-    await expect(generateMediaPreview('/tmp/huge.png', 'image/png')).rejects.toThrow('too large');
-    expect(sharpInstance.toFile).not.toHaveBeenCalled();
+    fsMock.stat.mockRejectedValue(new Error('missing'));
+    const storage = await import('@/lib/server/medias/storage');
+    await storage.generateMediaPreview('/tmp/huge.png', 'image/png');
+    expect(sharpInstance.toBuffer).not.toHaveBeenCalled();
+    expect(fsMock.writeFile).toHaveBeenCalledWith(
+      storage.getMediaThumbnailPath('/tmp/huge.png'),
+      'none',
+    );
   });
 
   it('says how to fix a missing ffmpeg, and looks for it only once', async () => {
