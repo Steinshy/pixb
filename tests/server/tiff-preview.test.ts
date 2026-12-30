@@ -9,6 +9,9 @@ import {
   generateMediaPreview,
 } from '@/lib/server/medias/storage';
 
+// Sharp keeps files open in its cache, and Windows can't delete an open file.
+sharp.cache(false);
+
 const RED = [220, 30, 20];
 const BLUE = [20, 40, 210];
 /** Red on the left, blue on the right. */

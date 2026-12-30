@@ -20,6 +20,9 @@ import {
   getMediaThumbnailPath,
 } from '@/lib/server/medias/storage';
 
+// Sharp keeps files open in its cache, and Windows can't delete an open file.
+sharp.cache(false);
+
 type Ending = { code: number | null; message?: string; frame?: Buffer };
 let endings: Ending[];
 let runs: string[][];
