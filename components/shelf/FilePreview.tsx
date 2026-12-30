@@ -7,6 +7,8 @@ import { usePlayback } from '@/lib/hooks/usePlayback';
 import type { MediaDisplayFile } from '@/types/library';
 import { FileIcon } from './FileThumbnail';
 import { AudioPlayer, VideoPlayer } from './player/MediaPlayer';
+import { LiveButton, LiveClip } from './viewer/LivePhoto';
+import { useLivePhoto } from './viewer/useLivePhoto';
 
 export { FileIcon, FileThumbnail, PreviewThumbnail } from './FileThumbnail';
 export function FilePreview({
@@ -39,6 +41,7 @@ function FilePreviewContent({
   // A video plays its playable copy (the preview) once made; until then the viewer says so.
   const videoSource = file.links.preview ?? file.links.original;
   const playback = usePlayback(file.kind === 'video' ? file.links.preview : null);
+  const live = useLivePhoto(file.links.live);
   const image = useRef<HTMLImageElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
@@ -81,22 +84,26 @@ function FilePreviewContent({
         </div>
       )}
       {!failed && file.kind === 'image' ? (
-        <img
-          ref={image}
-          src={file.links.preview ?? file.links.original}
-          // A known size reserves the picture's shape while it loads, so the viewer settles once.
-          width={file.dimensions?.width}
-          height={file.dimensions?.height}
-          alt={file.name}
-          draggable={false}
-          onLoad={(event) =>
-            ready({
-              width: event.currentTarget.naturalWidth,
-              height: event.currentTarget.naturalHeight,
-            })
-          }
-          onError={fail}
-        />
+        <>
+          <img
+            ref={image}
+            src={file.links.preview ?? file.links.original}
+            // A known size reserves the picture's shape while it loads, so the viewer settles once.
+            width={file.dimensions?.width}
+            height={file.dimensions?.height}
+            alt={file.name}
+            draggable={false}
+            onLoad={(event) =>
+              ready({
+                width: event.currentTarget.naturalWidth,
+                height: event.currentTarget.naturalHeight,
+              })
+            }
+            onError={fail}
+          />
+          <LiveClip live={live} />
+          <LiveButton live={live} />
+        </>
       ) : !failed && file.kind === 'video' ? (
         playback.state === 'checking' ? null : waiting ? (
           <div className="download-preview playback-pending" role="status">

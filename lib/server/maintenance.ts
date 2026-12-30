@@ -1,6 +1,7 @@
 import { getDatabasePool, prisma } from '@/lib/db/prisma';
 import { logger } from '@/lib/server/logger';
 import { fillContentHashes } from '@/lib/server/medias/contentHash';
+import { fillLivePhotos } from '@/lib/server/medias/livePhotos';
 import { queueDocumentTexts } from '@/lib/server/medias/documentText';
 import { fillFileDetails, UNREAD_FILE } from '@/lib/server/medias/fileDetails';
 import { rebuildUserCache } from '@/lib/server/medias/cache';
@@ -162,8 +163,13 @@ async function execute(force: boolean): Promise<MaintenanceResult> {
             continue;
           }
         } else if (job === 'contents') {
-          const queued = await queueDocumentTexts();
-          if (!(await fillContentHashes(() => state.stopping, assertLock)) || !queued) {
+          const run = { stopping: () => state.stopping, assertLock };
+          const finished = [
+            await queueDocumentTexts(),
+            await fillLivePhotos(run),
+            await fillContentHashes(run),
+          ];
+          if (finished.includes(false)) {
             result.failed.push(job);
             continue;
           }

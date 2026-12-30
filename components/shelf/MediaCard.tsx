@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useTranslations } from 'next-intl';
-import { ArrowUpRight, Link2 } from 'lucide-react';
+import { ArrowUpRight, CircleDotDashed, Link2 } from 'lucide-react';
 import type { MediaDisplayFile, TextMatch } from '@/types/library';
 import { FileIcon, FileThumbnail } from './FilePreview';
 import { TextExcerpt } from './TextExcerpt';
@@ -32,6 +32,8 @@ export function MediaCard({
 }) {
   const t = useTranslations('shelf');
   const statusId = `file-status-${file.id}`;
+  const live = Boolean(file.links.live);
+  const type = t(live ? 'livePhoto' : `type_${file.kind}`);
   const visual = file.kind === 'image' || file.kind === 'video';
   return (
     <article
@@ -50,10 +52,10 @@ export function MediaCard({
         <FileThumbnail file={file} priority={priority} />
         <span className="image-shade" />
         <span className="picture-caption" aria-hidden="true">
-          {/* A video's picture could pass for a photo; drawn tiles already say what they are. */}
-          {file.kind === 'video' && (
-            <span className="file-kind-indicator" title={t(`type_${file.kind}`)}>
-              <FileIcon kind={file.kind} size={14} />
+          {/* These could pass for a plain photo; drawn tiles already say what they are. */}
+          {(live || file.kind === 'video') && (
+            <span className="file-kind-indicator" title={type}>
+              {live ? <CircleDotDashed size={14} /> : <FileIcon kind={file.kind} size={14} />}
             </span>
           )}
           <span className="picture-caption-name" title={file.name}>
@@ -70,7 +72,7 @@ export function MediaCard({
       </button>
       {controls}
       <span className="sr-only" id={statusId}>
-        {t(`type_${file.kind}`)}
+        {type}
         {shared && <> · {t('sharedFile')}</>}
         {textMatch && (
           <>

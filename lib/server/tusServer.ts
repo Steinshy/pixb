@@ -88,9 +88,9 @@ async function finalizeUpload(store: FileStore, req: TusRequest, upload: TusUplo
     throw { status_code: 404, body: 'Upload not found' };
   // The source has served once its file is saved. What can't be removed now is left to the
   // stale-upload cleanup.
-  const saved = async (file: { id: bigint }) => {
+  const saved = async (file: { id: bigint; live_photo_id: bigint | null }) => {
     await store.remove(upload.id).catch(() => {});
-    return { headers: { 'X-Pixb-File': file.id.toString() } };
+    return { headers: { 'X-Pixb-File': (file.live_photo_id ?? file.id).toString() } };
   };
   const existing = await uploadedFile(upload.id);
   if (existing) {
