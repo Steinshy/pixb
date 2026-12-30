@@ -158,7 +158,8 @@
     visibility: hidden;
     pointer-events: none;
   }
-  .upload-dock {
+  .upload-dock,
+  .back-to-top {
     bottom: calc(var(--mobile-nav-height) + 14px);
   }
   .account-preferences {

@@ -1242,6 +1242,24 @@ img[data-priority] {
 .membership-create > .button {
   align-self: flex-end;
 }
+/* Floats over the end of the page in the corner of the upload queue, and stops above the footer. */
+.back-to-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  position: sticky;
+  bottom: 24px;
+  z-index: 30;
+  height: 0;
+}
+.back-to-top-button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--raised);
+  color: var(--text);
+}
 /* The line of an import and the upload queue share one corner, one above the other. */
 .upload-dock {
   display: flex;
@@ -1253,6 +1271,10 @@ img[data-priority] {
   z-index: 35;
   width: min(360px, calc(100vw - 36px));
   max-height: 40dvh;
+}
+/* Makes room for the button that goes back to the top. */
+body:has(.back-to-top > [data-presence='open']) .upload-dock {
+  translate: 0 -54px;
 }
 .import-bar,
 .upload-queue {
