@@ -5,6 +5,8 @@ import { LoadingMark } from '@/components/ui/LoadingMark';
 import type { MediaDisplayFile } from '@/types/library';
 import type { MediaDimensions } from './viewer/imageTypes';
 import { ImageSlides } from './viewer/ImageSlides';
+import { LiveButton } from './viewer/LivePhoto';
+import { useLivePhoto } from './viewer/useLivePhoto';
 import { useImageGestures } from './viewer/useImageGestures';
 import { useImageZoom } from './viewer/useImageZoom';
 import { useSlideMotion } from './viewer/useSlideMotion';
@@ -32,6 +34,7 @@ export function RecipientImage({
   const t = useTranslations('shelf');
   const gallery = !!onNavigate && !!(previousFile || nextFile);
   const zoom = useImageZoom({ onDimensions, onNavigate });
+  const live = useLivePhoto(file.links.live);
   const slide = useSlideMotion({ gallery, stage: zoom.stage, onNavigate });
   const gestures = useImageGestures({ fileId: file.id, gallery, onNavigate, zoom, slide });
   const { stage, image, dimensions, failed, setFailed, interacting, view, ready } = zoom;
@@ -64,6 +67,7 @@ export function RecipientImage({
           gallery={gallery}
           failed={failed}
           image={image}
+          live={live}
           track={slide.track}
           view={view}
           swipeOffset={slide.swipeOffset}
@@ -77,7 +81,9 @@ export function RecipientImage({
           </div>
         )}
       </div>
-      <ZoomTools zoom={zoom} compactTools={compactTools} controls={controls} />
+      <ZoomTools zoom={zoom} compactTools={compactTools} controls={controls}>
+        <LiveButton live={live} />
+      </ZoomTools>
     </>
   );
 }

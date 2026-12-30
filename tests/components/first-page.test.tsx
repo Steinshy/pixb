@@ -44,6 +44,7 @@ const file = (
     thumbnail: null,
     poster: null,
     preview: null,
+    live: null,
     ...links,
   },
 });

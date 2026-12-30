@@ -77,7 +77,7 @@ describe('dates for several files', () => {
     state.captureDate.mockResolvedValueOnce(taken).mockResolvedValueOnce(null);
     state.updateMany.mockResolvedValue({ count: 1 });
     expect(await (await patch({ ids: ['1', '2'], date: null })).json()).toEqual({ count: 2 });
-    const owned = { user_id: 10n, deleted_at: null };
+    const owned = { user_id: 10n, deleted_at: null, live_photo_id: null };
     expect(state.updateMany.mock.calls).toEqual([
       [{ where: { ...owned, id: 1n }, data: { captured_at: taken } }],
       [{ where: { ...owned, id: 2n }, data: { captured_at: uploaded } }],
@@ -105,7 +105,7 @@ describe('favorites for several files', () => {
     const response = await patch({ ids: ['1', '2', '2'], favorite });
     expect(await response.json()).toEqual({ count: 2 });
     expect(state.updateMany).toHaveBeenCalledWith({
-      where: { id: { in: [1n, 2n] }, user_id: 10n, deleted_at: null },
+      where: { id: { in: [1n, 2n] }, user_id: 10n, deleted_at: null, live_photo_id: null },
       data: { is_favorite: favorite },
     });
   });

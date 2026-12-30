@@ -38,6 +38,7 @@ const first: PublicCollectionFile = {
     thumbnail: '/c/share/thumb/one',
     poster: null,
     preview: null,
+    live: null,
     download: '/c/share/dl/one',
   },
 };

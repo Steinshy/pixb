@@ -11,6 +11,9 @@ const state = vi.hoisted(() => ({
   captureDate: vi.fn(),
   mediaSize: vi.fn(),
   needsCopy: vi.fn(),
+  liveId: vi.fn(),
+  pair: vi.fn(),
+  reread: vi.fn(),
 }));
 vi.mock('node:fs/promises', () => ({ stat: state.stat }));
 vi.mock('@/lib/server/instance', () => ({ getInstanceSettings: state.settings }));
@@ -31,6 +34,10 @@ vi.mock('@/lib/server/medias/captureDate', async (importOriginal) => ({
 }));
 vi.mock('@/lib/server/medias/dimensions', () => ({ readMediaSize: state.mediaSize }));
 vi.mock('@/lib/server/medias/playback', () => ({ needsPlaybackCopy: state.needsCopy }));
+vi.mock('@/lib/server/medias/livePhotos', () => ({
+  readLiveId: state.liveId,
+  pairLivePhoto: state.pair,
+}));
 import { createMediaFromPath } from '@/lib/server/medias/create';
 import { MagicByteError } from '@/lib/server/medias/storage';
 const owner = { id: 1n, quota: 1, cached_quota_used: 0n };
@@ -50,12 +57,13 @@ beforeEach(() => {
   state.captureDate.mockResolvedValue(null);
   state.mediaSize.mockResolvedValue(null);
   state.needsCopy.mockResolvedValue(false);
+  state.liveId.mockResolvedValue('');
   state.create.mockImplementation(async ({ data }) => ({ id: 2n, ...data }));
   state.finalize.mockImplementation(async (_owner, _size, create) => ({
     ok: true,
     data: await create({
       collection: { findFirst: state.findCollection },
-      media: { create: state.create },
+      media: { create: state.create, findUniqueOrThrow: state.reread },
     }),
   }));
 });
@@ -69,6 +77,19 @@ describe('validated upload finalization', () => {
     expect(data.captured_at).toEqual(taken);
     expect(data.created_at).toBeInstanceOf(Date);
     expect(data.created_at.getTime()).toBeGreaterThan(taken.getTime());
+  });
+  it('pairs a Live Photo as it is saved, and answers with the photo for its clip', async () => {
+    const save = () => createMediaFromPath(owner, '/tmp/upload', 'test.png', 'image/png');
+    await save();
+    expect(state.create.mock.calls[0][0].data.live_id).toBe('');
+    expect(state.pair).not.toHaveBeenCalled();
+    state.liveId.mockResolvedValue('made-up-id');
+    state.reread.mockResolvedValueOnce({ id: 2n, live_photo: null });
+    expect(await save()).toEqual({ data: { id: 2n } });
+    expect(state.create.mock.calls[1][0].data.live_id).toBe('made-up-id');
+    expect(state.pair).toHaveBeenCalledWith(expect.anything(), 1n, 'made-up-id');
+    state.reread.mockResolvedValueOnce({ id: 2n, live_photo: { id: 1n } });
+    expect(await save()).toEqual({ data: { id: 1n } });
   });
   it('keeps the date and favorite an imported file had in its photo service', async () => {
     const serviceDate = new Date('2019-05-01T10:00:00Z');

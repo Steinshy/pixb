@@ -21,6 +21,7 @@ const clip: MediaDisplayFile = {
     thumbnail: '/thumb/9',
     poster: '/cover/9',
     preview: '/preview/9',
+    live: null,
   },
 };
 const answer = (state: string, progress?: number) => ({

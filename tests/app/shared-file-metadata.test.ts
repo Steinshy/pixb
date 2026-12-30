@@ -57,6 +57,7 @@ it('exposes the shared original in image cards with absolute public URLs', async
   const metadata = await generateMetadata(props);
   expect(state.findFirst).toHaveBeenCalledWith({
     where: { uid: 'public-file', is_shared: true, deleted_at: null },
+    include: expect.anything(),
   });
   expect(metadata.title).toBe('Holiday.jpg');
   expect(metadata.openGraph).toMatchObject({
@@ -114,6 +115,7 @@ it('returns not found without exposing metadata for private, revoked or missing 
   await expect(generateMetadata(props)).rejects.toThrow('NEXT_NOT_FOUND');
   expect(state.findFirst).toHaveBeenCalledWith({
     where: { uid: 'public-file', is_shared: true, deleted_at: null },
+    include: expect.anything(),
   });
 });
 
@@ -121,6 +123,7 @@ it('resolves an extension-bearing share link to the same public-only record', as
   await generateMetadata({ params: Promise.resolve({ id: 'public-file.jpg' }) });
   expect(state.findFirst).toHaveBeenCalledWith({
     where: { uid: 'public-file', is_shared: true, deleted_at: null },
+    include: expect.anything(),
   });
 });
 

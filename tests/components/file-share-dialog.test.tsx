@@ -34,6 +34,7 @@ const file: LibraryFile = {
     thumbnail: null,
     poster: null,
     preview: null,
+    live: null,
     share: '/s/a',
   },
 };

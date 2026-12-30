@@ -2,6 +2,7 @@ import type { Media } from '@prisma/client';
 import { prisma } from '@/lib/db/prisma';
 import { shareLinksOpen } from '@/lib/server/demo';
 import { LibraryError, libraryFile } from '@/lib/server/library';
+import { FILE_DETAILS } from '@/lib/server/serializers/library';
 import { mediaUidFromPath } from '@/lib/server/medias/urls';
 import { parseShareSettings } from '@/lib/server/shareSettings';
 import { cookieFromRequest, gateState, unlockShare } from '@/lib/server/shareUnlock';
@@ -16,7 +17,10 @@ const gateOf = (media: SharedMedia) => ({
   expires_at: media.share_expires_at,
 });
 const findShared = (uid: string) =>
-  prisma.media.findFirst({ where: { uid, is_shared: true, deleted_at: null } });
+  prisma.media.findFirst({
+    where: { uid, is_shared: true, deleted_at: null },
+    include: FILE_DETAILS,
+  });
 
 /** Whether this visitor may open a shared file's own addresses (`/raw`, `/dl`, …). */
 export function fileLinkOpen(media: SharedMedia, request?: Request): boolean {
@@ -31,7 +35,9 @@ export async function sharedFileAccess(
   uid: string,
   unlockToken?: string | null,
 ): Promise<
-  { state: 'available'; media: Media } | { state: 'expired' | 'passwordRequired' } | null
+  | { state: 'available'; media: NonNullable<Awaited<ReturnType<typeof findShared>>> }
+  | { state: 'expired' | 'passwordRequired' }
+  | null
 > {
   const media = await findShared(uid);
   if (!media) return null;
@@ -69,7 +75,7 @@ export async function updateFileSharing(
       await tx.media.update({
         where: { id },
         data: { share_expires_at: expiresAt, share_password_digest: passwordDigest },
-        include: { collections: { select: { collection_id: true } } },
+        include: FILE_DETAILS,
       }),
     );
   });

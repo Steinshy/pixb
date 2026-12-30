@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '@/messages/en.json';
@@ -27,6 +27,7 @@ const file: LibraryFile = {
     thumbnail: null,
     poster: null,
     preview: null,
+    live: null,
     share: '/s/1',
   },
 };
@@ -317,4 +318,20 @@ it('waits for video data before measuring and coalesces repeated errors into one
   fireEvent.error(content);
   expect(cancelFrame).toHaveBeenCalledWith(1);
   expect(frames).toHaveLength(2);
+});
+
+it('takes the shape of a Live Photo from its still, before the clip has loaded anything', async () => {
+  vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(438);
+  vi.spyOn(HTMLImageElement.prototype, 'complete', 'get').mockReturnValue(true);
+  vi.spyOn(HTMLImageElement.prototype, 'naturalWidth', 'get').mockReturnValue(300);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => ({ ok: true, headers: new Headers({ 'X-PixB-Playback': 'ready' }) })),
+  );
+  const { container } = render(tree({ ...file, links: { ...file.links, live: '/live/1' } }));
+  await waitFor(() => expect(container.querySelector('video')).toBeInTheDocument());
+  const stage = container.querySelector<HTMLElement>('.viewer-media-stage')!;
+  stage.style.height = '';
+  fireEvent.load(container.querySelector('img')!);
+  expect(stage.style.height).toBe('438px');
 });
