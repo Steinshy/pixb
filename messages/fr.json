@@ -303,7 +303,7 @@
     "failedStartPasskey": "Impossible de commencer l’ajout de la clé d’accès.",
     "passkeyRegistered": "Clé d’accès ajoutée.",
     "registrationFailed": "Échec de l'enregistrement.",
-    "passkeyRegFailed": "Impossible d’ajouter la clé d’accès.",
+    "passkeyRegFailed": "Aucune clé d’accès n’a été ajoutée. Si votre clé n’a pas fonctionné, essayez-en une autre, ou utilisez votre téléphone ou votre ordinateur.",
     "passkeyDeleted": "Clé d’accès supprimée.",
     "failedDeletePasskey": "Impossible de supprimer la clé d’accès.",
     "confirmDeletePasskey": "Supprimer cette clé d'accès ?",

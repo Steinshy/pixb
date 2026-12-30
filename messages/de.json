@@ -304,7 +304,7 @@
     "failedStartPasskey": "Der Passkey konnte nicht angelegt werden.",
     "passkeyRegistered": "Passkey hinzugefügt.",
     "registrationFailed": "Registrierung fehlgeschlagen.",
-    "passkeyRegFailed": "Der Passkey konnte nicht hinzugefügt werden.",
+    "passkeyRegFailed": "Es wurde kein Passkey hinzugefügt. Wenn dein Schlüssel nicht funktioniert hat, versuche einen anderen oder nimm dein Handy oder deinen Computer.",
     "passkeyDeleted": "Passkey gelöscht.",
     "failedDeletePasskey": "Der Passkey konnte nicht gelöscht werden.",
     "confirmDeletePasskey": "Diesen Passkey löschen?",

@@ -304,7 +304,7 @@
     "failedStartPasskey": "No se ha podido empezar a añadir la llave de acceso.",
     "passkeyRegistered": "Llave de acceso añadida.",
     "registrationFailed": "El registro ha fallado.",
-    "passkeyRegFailed": "No se ha podido añadir la llave de acceso.",
+    "passkeyRegFailed": "No se ha añadido ninguna llave de acceso. Si tu llave no ha funcionado, prueba con otra, o usa tu teléfono u ordenador.",
     "passkeyDeleted": "Llave de acceso eliminada.",
     "failedDeletePasskey": "No se ha podido eliminar la llave de acceso.",
     "confirmDeletePasskey": "¿Eliminar esta llave de acceso?",
