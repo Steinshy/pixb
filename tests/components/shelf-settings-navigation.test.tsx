@@ -2,7 +2,7 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import messages from '@/messages/en.json';
 const state = vi.hoisted(() => ({
@@ -809,7 +809,7 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
   ]) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   }
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Use TLS' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: messages.shelf.smtp_secure }));
   fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[1]);
   await waitFor(() =>
     expect(state.api).toHaveBeenCalledWith('/api/v1/settings/smtp', {
@@ -828,6 +828,78 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
   state.api.mockRejectedValue(new Error('offline'));
   fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[1]);
   expect(await screen.findByRole('alert')).toHaveTextContent(messages.common.apiErrorRequestFailed);
+});
+
+describe('test email', () => {
+  const saved = { host: 'smtp.example.com', port: 587, user: 'mailer', from: '', secure: false };
+  const button = () => screen.getByRole('button', { name: messages.shelf.mailTest });
+  const sender = () => screen.getByLabelText(messages.shelf.smtp_from);
+  const tests = () => state.api.mock.calls.filter(([url]) => String(url).endsWith('/smtp/test'));
+  const open = async (mail: object, answer: () => Promise<unknown>) => {
+    state.api.mockReset();
+    state.api.mockImplementation(async (url) => {
+      if (url === '/api/v1/settings/smtp/test') return answer();
+      return url === '/api/v1/instance' ? { settings: { maxUploadSize: 0 } } : mail;
+    });
+    render(settingsTree());
+    fireEvent.click(screen.getByRole('button', { name: 'Server' }));
+    fireEvent.click(await screen.findByText(messages.shelf.mailSettings, { exact: true }));
+  };
+
+  it('asks for a sender address before testing or saving', async () => {
+    await open(saved, async () => ({ email: 'admin@example.com' }));
+    fireEvent.click(button());
+    expect(sender()).toBeInvalid();
+    expect(screen.getByText(messages.shelf.mailSenderInvalid)).toBeVisible();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save' })[1]);
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.common.formReviewFields);
+    expect(state.api.mock.calls.some(([, options]) => options?.method)).toBe(false);
+    fireEvent.change(sender(), { target: { value: 'photos@example.com' } });
+    expect(sender()).toBeValid();
+    fireEvent.click(button());
+    expect(await screen.findByText('Test email sent to admin@example.com')).toBeVisible();
+    expect(JSON.parse(tests()[0][1]!.body as string).from).toBe('photos@example.com');
+  });
+
+  it('says why it failed, and can try again', async () => {
+    const answers = [
+      new ShelfApiError('mailFailed', 422, { problem: 'auth', detail: '535 bad login' }),
+      new ShelfApiError('mailFailed', 422, { problem: 'unreachable' }),
+      new Error('offline'),
+    ];
+    await open({ ...saved, from: 'photos@example.com' }, async () => {
+      throw answers.shift();
+    });
+    fireEvent.click(button());
+    expect(
+      await screen.findByText(`${messages.shelf.mailProblem.auth} (535 bad login)`),
+    ).toBeVisible();
+    fireEvent.click(button());
+    expect(await screen.findByText(messages.shelf.mailProblem.unreachable)).toBeVisible();
+    fireEvent.click(button());
+    expect(await screen.findByText(messages.common.apiErrorRequestFailed)).toBeVisible();
+    expect(button()).toBeEnabled();
+  });
+
+  it('drops the answer when the settings changed meanwhile, and sends once at a time', async () => {
+    let finish = (_: unknown) => {};
+    await open({ ...saved, from: 'photos@example.com' }, () => new Promise((r) => (finish = r)));
+    button().focus();
+    fireEvent.click(button());
+    fireEvent.click(button());
+    expect(button()).toHaveAttribute('aria-disabled', 'true');
+    expect(button()).toHaveFocus();
+    expect(tests()).toHaveLength(1);
+    fireEvent.change(sender(), { target: { value: 'other@example.com' } });
+    expect(button()).not.toHaveAttribute('aria-disabled');
+    await act(async () => finish({ email: 'admin@example.com' }));
+    expect(screen.queryByText('Test email sent to admin@example.com')).toBeNull();
+  });
+
+  it('has nothing to test without a mail server', async () => {
+    await open({ ...saved, host: '' }, async () => ({}));
+    expect(button()).toBeDisabled();
+  });
 });
 
 it.each(['/api/v1/instance', '/api/v1/settings/smtp'])(

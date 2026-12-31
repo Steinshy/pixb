@@ -827,7 +827,17 @@
     "smtp_user": "Usuario SMTP",
     "smtp_pass": "Contraseña SMTP (déjala vacía para conservarla)",
     "smtp_from": "Dirección del remitente",
-    "smtp_secure": "Usar TLS",
+    "smtp_secure": "Usar TLS desde el inicio (puerto 465)",
+    "mailTest": "Enviar correo de prueba",
+    "mailTestSent": "Correo de prueba enviado a {email}",
+    "mailSenderInvalid": "Introduce una dirección de remitente válida, como photos@example.com",
+    "mailProblem": {
+      "auth": "El servidor de correo no aceptó el usuario o la contraseña.",
+      "certificate": "El certificado del servidor de correo no es de confianza.",
+      "tls": "El servidor de correo no usa TLS desde el inicio en este puerto. Desactiva esa opción o usa el puerto 465.",
+      "unreachable": "El servidor de correo no respondió. Revisa el servidor, el puerto y la opción de TLS.",
+      "refused": "El servidor de correo rechazó el mensaje."
+    },
     "loginLabel": "Correo o nombre de usuario",
     "passkeyFailed": "El inicio de sesión con llave de acceso se ha cancelado o no se ha podido completar.",
     "passwordHint": "Elige una contraseña segura para tu cuenta.",
@@ -885,9 +895,14 @@
     "pageNotFound": "Página no encontrada",
     "pageNotFoundHint": "Puede que esta página se haya movido o que la dirección no sea correcta."
   },
+  "testEmail": {
+    "subject": "PixB: correo de prueba",
+    "title": "Hola de parte de PixB",
+    "body": "Este correo ha llegado, así que tus ajustes funcionan."
+  },
   "passwordResetEmail": {
     "subject": "PixB: restablecer contraseña",
-    "instructions": "Has pedido restablecer tu contraseña. Haz clic en el enlace de abajo para elegir una nueva:",
+    "title": "¿Has olvidado tu contraseña?",
     "button": "Restablecer contraseña",
     "expiry": "Este enlace caduca en 24 horas.",
     "ignore": "Si no lo has pedido tú, puedes ignorar este correo."

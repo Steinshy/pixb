@@ -827,7 +827,17 @@
     "smtp_user": "Identifiant SMTP",
     "smtp_pass": "Mot de passe SMTP (vide pour le conserver)",
     "smtp_from": "Adresse d’expédition",
-    "smtp_secure": "Utiliser TLS",
+    "smtp_secure": "Utiliser TLS dès la connexion (port 465)",
+    "mailTest": "Envoyer un e-mail de test",
+    "mailTestSent": "E-mail de test envoyé à {email}",
+    "mailSenderInvalid": "Saisissez une adresse d’expédition valide, comme photos@example.com",
+    "mailProblem": {
+      "auth": "Le serveur de messagerie a refusé l’identifiant ou le mot de passe.",
+      "certificate": "Le certificat du serveur de messagerie n’est pas fiable.",
+      "tls": "Le serveur de messagerie n’utilise pas TLS dès la connexion sur ce port. Désactivez cette option ou utilisez le port 465.",
+      "unreachable": "Le serveur de messagerie n’a pas répondu. Vérifiez le serveur, le port et l’option TLS.",
+      "refused": "Le serveur de messagerie a refusé l’e-mail."
+    },
     "loginLabel": "E-mail ou nom d’utilisateur",
     "passkeyFailed": "La connexion par clé d’accès a été annulée ou a échoué.",
     "passwordHint": "Choisissez un mot de passe fort pour votre compte.",
@@ -885,9 +895,14 @@
     "pageNotFound": "Page introuvable",
     "pageNotFoundHint": "Cette page a peut-être été déplacée ou l’adresse est incorrecte."
   },
+  "testEmail": {
+    "subject": "PixB : e-mail de test",
+    "title": "Bonjour de la part de PixB",
+    "body": "Cet e-mail est bien arrivé : vos réglages fonctionnent."
+  },
   "passwordResetEmail": {
-    "subject": "PixB - Réinitialisation du mot de passe",
-    "instructions": "Vous avez demandé à réinitialiser votre mot de passe. Cliquez sur le lien ci-dessous pour en choisir un nouveau :",
+    "subject": "PixB : réinitialiser le mot de passe",
+    "title": "Mot de passe oublié ?",
     "button": "Réinitialiser le mot de passe",
     "expiry": "Ce lien expirera dans 24 heures.",
     "ignore": "Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer cet e-mail."

@@ -827,7 +827,17 @@
     "smtp_user": "SMTP username",
     "smtp_pass": "SMTP password (leave blank to keep it)",
     "smtp_from": "Sender address",
-    "smtp_secure": "Use TLS",
+    "smtp_secure": "Use TLS from the start (port 465)",
+    "mailTest": "Send test email",
+    "mailTestSent": "Test email sent to {email}",
+    "mailSenderInvalid": "Enter a valid sender address, like photos@example.com",
+    "mailProblem": {
+      "auth": "The mail server didn’t accept the username or password.",
+      "certificate": "The mail server’s certificate isn’t trusted.",
+      "tls": "The mail server doesn’t use TLS from the start on this port. Turn that option off, or use port 465.",
+      "unreachable": "The mail server didn’t answer. Check the host, the port and the TLS option.",
+      "refused": "The mail server refused the email."
+    },
     "loginLabel": "Email or username",
     "passkeyFailed": "Passkey sign-in was cancelled or could not be completed.",
     "passwordHint": "Choose a strong password for your account.",
@@ -885,12 +895,17 @@
     "pageNotFound": "Page not found",
     "pageNotFoundHint": "This page may have moved, or the address may be incorrect."
   },
+  "testEmail": {
+    "subject": "PixB: test email",
+    "title": "Hello from PixB",
+    "body": "This email made it, so your mail settings work."
+  },
   "passwordResetEmail": {
-    "subject": "PixB - Password Reset",
-    "instructions": "You requested a password reset. Click the link below to set a new password:",
-    "button": "Reset Password",
+    "subject": "PixB: reset your password",
+    "title": "Forgot your password?",
+    "button": "Reset password",
     "expiry": "This link will expire in 24 hours.",
-    "ignore": "If you didn't request this, you can safely ignore this email."
+    "ignore": "If you didn't request this, you can ignore this email."
   },
   "storage": {
     "title": "Your storage",
