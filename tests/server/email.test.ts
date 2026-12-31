@@ -15,9 +15,13 @@ const nodemailerMock = vi.hoisted(() => {
   };
 });
 
+const loggerMock = vi.hoisted(() => ({ error: vi.fn() }));
+
 vi.mock('@/lib/db/prisma', () => ({
   prisma: prismaMock,
 }));
+
+vi.mock('@/lib/server/logger', () => ({ logger: loggerMock }));
 
 vi.mock('nodemailer', () => ({
   default: {
@@ -120,6 +124,10 @@ describe('email utility', () => {
       host: 'smtp.test.com',
       port: 587,
       secure: false,
+      dnsTimeout: 10_000,
+      connectionTimeout: 10_000,
+      greetingTimeout: 15_000,
+      socketTimeout: 30_000,
       auth: { user: 'user@test.com', pass: 'pass' },
     });
     expect(nodemailerMock.sendMailFn).toHaveBeenCalledWith({
@@ -166,9 +174,21 @@ describe('email utility', () => {
     prismaMock.setting.findMany.mockRejectedValueOnce(new Error('offline'));
     expect(await getSmtpConfig()).toBeNull();
   });
+  it('does not send without a sender address, and logs why', async () => {
+    process.env.SMTP_HOST = 'relay.local';
+    process.env.SMTP_USER = 'mailer';
+    const { sendEmail } = await import('@/lib/server/email');
+    expect(await sendEmail('person@example.test', 'Test', 'Body')).toBe(false);
+    expect(nodemailerMock.sendMailFn).not.toHaveBeenCalled();
+    expect(loggerMock.error).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: expect.stringContaining('sender address') }),
+      expect.any(String),
+    );
+  });
   it('sends without SMTP authentication and reports transport failures', async () => {
     const { sendEmail, sendPasswordResetEmail } = await import('@/lib/server/email');
     process.env.SMTP_HOST = 'relay.local';
+    process.env.SMTP_FROM = 'photos@example.test';
     expect(
       await sendPasswordResetEmail('person@example.test', 'https://pixb.test/reset?token=test'),
     ).toBe(true);
@@ -182,6 +202,10 @@ describe('email utility', () => {
     );
     nodemailerMock.sendMailFn.mockRejectedValueOnce(new Error('SMTP unavailable'));
     expect(await sendEmail('person@example.test', 'Test', 'Body')).toBe(false);
+    expect(loggerMock.error).toHaveBeenCalledWith(
+      expect.objectContaining({ event: 'mail.failed', reason: 'SMTP unavailable' }),
+      expect.any(String),
+    );
   });
   it('only saves explicitly supplied SMTP fields, including empty credentials', async () => {
     const { saveSmtpSettings } = await import('@/lib/server/email');
@@ -214,6 +238,7 @@ describe('email utility', () => {
     ['unsupported', 'PixB - Password Reset', 'This link will expire in 24 hours.'],
   ])('sends localized recovery instructions for %s', async (locale, subject, expiry) => {
     process.env.SMTP_HOST = 'relay.local';
+    process.env.SMTP_FROM = 'photos@example.test';
     const { sendPasswordResetEmail } = await import('@/lib/server/email');
     const resetUrl = 'https://pixb.test/reset-password?token=example';
     expect(await sendPasswordResetEmail('person@example.test', resetUrl, locale)).toBe(true);

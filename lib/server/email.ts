@@ -4,6 +4,9 @@ import { createTranslator } from 'next-intl';
 
 import { prisma } from '@/lib/db/prisma';
 import { resolveLocale } from '@/i18n/locale';
+import { logger } from '@/lib/server/logger';
+import { parseBooleanInput } from '@/lib/utils/parseBoolean';
+import { mailSender } from '@/lib/utils/validationPatterns';
 
 export type SmtpConfig = {
   host: string;
@@ -22,6 +25,28 @@ const SMTP_SETTING_KEYS = {
   from: 'smtp.from',
   secure: 'smtp.secure',
 } as const;
+
+// A mail server that doesn't answer is given up on, long before the library's own ten minutes.
+const TIMEOUTS = {
+  dnsTimeout: 10_000,
+  connectionTimeout: 10_000,
+  greetingTimeout: 15_000,
+  socketTimeout: 30_000,
+};
+
+/** Reads mail settings from a request. A blank password is left out: it means the saved one. */
+export function parseSmtpInput(
+  body: Record<string, unknown>,
+): Omit<SmtpConfig, 'pass'> & { pass?: string } {
+  return {
+    host: body.host?.toString().trim() || '',
+    port: parseInt(String(body.port)) || 587,
+    user: body.user?.toString() || '',
+    pass: body.pass?.toString() || undefined,
+    from: body.from?.toString().trim() || '',
+    secure: parseBooleanInput(body.secure),
+  };
+}
 
 export async function getSmtpConfig(): Promise<SmtpConfig | null> {
   // Check env vars first
@@ -73,6 +98,7 @@ function createTransporter(config: SmtpConfig): Transporter {
     host: config.host,
     port: config.port,
     secure: config.secure,
+    ...TIMEOUTS,
     auth: config.user
       ? {
           user: config.user,
@@ -80,6 +106,12 @@ function createTransporter(config: SmtpConfig): Transporter {
         }
       : undefined,
   });
+}
+
+async function deliver(config: SmtpConfig, to: string, subject: string, html: string) {
+  const from = mailSender(config);
+  if (!from) throw new Error('The sender address is missing or invalid');
+  await createTransporter(config).sendMail({ from, to, subject, html });
 }
 
 export async function sendEmail(
@@ -92,31 +124,36 @@ export async function sendEmail(
   if (!smtpConfig) return false;
 
   try {
-    const transporter = createTransporter(smtpConfig);
-    await transporter.sendMail({
-      from: smtpConfig.from || smtpConfig.user,
-      to,
-      subject,
-      html,
-    });
+    await deliver(smtpConfig, to, subject, html);
     return true;
-  } catch {
+  } catch (error) {
+    const { code, message } = error as { code?: string; message: string };
+    logger.error({ event: 'mail.failed', code, reason: message }, 'Email could not be sent');
     return false;
   }
 }
+
+async function emailTranslator<N extends 'passwordResetEmail'>(namespace: N, preference?: string) {
+  const locale = resolveLocale(preference, null);
+  const messages = (await import(`../../messages/${locale}.json`)).default;
+  return createTranslator({ locale, messages, namespace });
+}
+
+const emailLayout = (content: string) => `
+    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+      <h2 style="color: #333;">PixB</h2>
+      ${content}
+    </div>
+  `;
 
 export async function sendPasswordResetEmail(
   to: string,
   resetUrl: string,
   preference?: string,
 ): Promise<boolean> {
-  const locale = resolveLocale(preference, null);
-  const messages = (await import(`../../messages/${locale}.json`)).default;
-  const t = createTranslator({ locale, messages, namespace: 'passwordResetEmail' });
+  const t = await emailTranslator('passwordResetEmail', preference);
   const subject = t('subject');
-  const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-      <h2 style="color: #333;">PixB</h2>
+  const html = emailLayout(`
       <p>${t('instructions')}</p>
       <p style="margin: 24px 0;">
         <a href="${resetUrl}" style="background-color: #006FEE; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
@@ -125,8 +162,7 @@ export async function sendPasswordResetEmail(
       </p>
       <p style="color: #666; font-size: 14px;">${t('expiry')}</p>
       <p style="color: #666; font-size: 14px;">${t('ignore')}</p>
-    </div>
-  `;
+  `);
 
   return sendEmail(to, subject, html);
 }
