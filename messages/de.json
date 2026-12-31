@@ -895,11 +895,12 @@
   },
   "testEmail": {
     "subject": "PixB – Test-E-Mail",
-    "body": "Deine E-Mail-Einstellungen funktionieren."
+    "title": "Hallo von PixB",
+    "body": "Diese E-Mail ist angekommen, deine Einstellungen funktionieren also."
   },
   "passwordResetEmail": {
     "subject": "PixB – Passwort zurücksetzen",
-    "instructions": "Du möchtest dein Passwort zurücksetzen. Klicke auf den Link unten, um ein neues festzulegen:",
+    "title": "Passwort vergessen?",
     "button": "Passwort zurücksetzen",
     "expiry": "Dieser Link ist 24 Stunden gültig.",
     "ignore": "Wenn du das nicht angefordert hast, kannst du diese E-Mail einfach ignorieren."

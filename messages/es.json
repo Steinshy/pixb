@@ -895,11 +895,12 @@
   },
   "testEmail": {
     "subject": "PixB: correo de prueba",
-    "body": "Tus ajustes de correo funcionan."
+    "title": "Hola de parte de PixB",
+    "body": "Este correo ha llegado, así que tus ajustes funcionan."
   },
   "passwordResetEmail": {
     "subject": "PixB: restablecer contraseña",
-    "instructions": "Has pedido restablecer tu contraseña. Haz clic en el enlace de abajo para elegir una nueva:",
+    "title": "¿Has olvidado tu contraseña?",
     "button": "Restablecer contraseña",
     "expiry": "Este enlace caduca en 24 horas.",
     "ignore": "Si no lo has pedido tú, puedes ignorar este correo."

@@ -50,7 +50,8 @@ it('delivers a test email to the administrator, in their language, and saves not
   expect(await response.json()).toEqual({ email: 'admin@example.test' });
   expect(server.emails).toHaveLength(1);
   expect(server.emails[0]).toContain('To: admin@example.test');
-  expect(server.emails[0]).toContain('E-mail de test');
+  expect(server.emails[0]).toContain('e-mail de test');
+  expect(server.emails[0]).toContain('Bonjour de la part de PixB');
   expect(state.upsert).not.toHaveBeenCalled();
 });
 it('signs in with the saved password when the field is blank', async () => {

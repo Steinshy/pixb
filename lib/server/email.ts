@@ -4,6 +4,7 @@ import { createTranslator } from 'next-intl';
 
 import { prisma } from '@/lib/db/prisma';
 import { resolveLocale } from '@/i18n/locale';
+import { emailLayout } from '@/lib/server/emailLayout';
 import { logger } from '@/lib/server/logger';
 import { parseBooleanInput } from '@/lib/utils/parseBoolean';
 import { mailSender } from '@/lib/utils/validationPatterns';
@@ -108,10 +109,12 @@ function createTransporter(config: SmtpConfig): Transporter {
   });
 }
 
-async function deliver(config: SmtpConfig, to: string, subject: string, html: string) {
+type Email = { subject: string; html: string; text: string };
+
+async function deliver(config: SmtpConfig, to: string, email: Email) {
   const from = mailSender(config);
   if (!from) throw new Error('The sender address is missing or invalid');
-  await createTransporter(config).sendMail({ from, to, subject, html });
+  await createTransporter(config).sendMail({ from, to, ...email });
 }
 
 export type MailProblem = 'auth' | 'certificate' | 'tls' | 'unreachable' | 'refused';
@@ -133,17 +136,12 @@ export function explainMailError(error: unknown): { problem: MailProblem; detail
   return { problem: 'unreachable' };
 }
 
-export async function sendEmail(
-  to: string,
-  subject: string,
-  html: string,
-  config?: SmtpConfig,
-): Promise<boolean> {
+export async function sendEmail(to: string, email: Email, config?: SmtpConfig): Promise<boolean> {
   const smtpConfig = config || (await getSmtpConfig());
   if (!smtpConfig) return false;
 
   try {
-    await deliver(smtpConfig, to, subject, html);
+    await deliver(smtpConfig, to, email);
     return true;
   } catch (error) {
     const { code, message } = error as { code?: string; message: string };
@@ -158,15 +156,8 @@ async function emailTranslator<N extends 'passwordResetEmail' | 'testEmail'>(
 ) {
   const locale = resolveLocale(preference, null);
   const messages = (await import(`../../messages/${locale}.json`)).default;
-  return createTranslator({ locale, messages, namespace });
+  return { locale, t: createTranslator({ locale, messages, namespace }) };
 }
-
-const emailLayout = (content: string) => `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-      <h2 style="color: #333;">PixB</h2>
-      ${content}
-    </div>
-  `;
 
 /** Unlike other mail, a failure is thrown, so the administrator can be told what is wrong. */
 export async function sendTestEmail(
@@ -174,8 +165,11 @@ export async function sendTestEmail(
   config: SmtpConfig,
   preference?: string,
 ): Promise<void> {
-  const t = await emailTranslator('testEmail', preference);
-  await deliver(config, to, t('subject'), emailLayout(`<p>${t('body')}</p>`));
+  const { locale, t } = await emailTranslator('testEmail', preference);
+  await deliver(config, to, {
+    subject: t('subject'),
+    ...emailLayout({ locale, title: t('title'), notes: [t('body')] }),
+  });
 }
 
 export async function sendPasswordResetEmail(
@@ -183,20 +177,16 @@ export async function sendPasswordResetEmail(
   resetUrl: string,
   preference?: string,
 ): Promise<boolean> {
-  const t = await emailTranslator('passwordResetEmail', preference);
-  const subject = t('subject');
-  const html = emailLayout(`
-      <p>${t('instructions')}</p>
-      <p style="margin: 24px 0;">
-        <a href="${resetUrl}" style="background-color: #006FEE; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
-          ${t('button')}
-        </a>
-      </p>
-      <p style="color: #666; font-size: 14px;">${t('expiry')}</p>
-      <p style="color: #666; font-size: 14px;">${t('ignore')}</p>
-  `);
-
-  return sendEmail(to, subject, html);
+  const { locale, t } = await emailTranslator('passwordResetEmail', preference);
+  return sendEmail(to, {
+    subject: t('subject'),
+    ...emailLayout({
+      locale,
+      title: t('title'),
+      action: { label: t('button'), url: resetUrl },
+      notes: [t('expiry'), t('ignore')],
+    }),
+  });
 }
 
 export async function saveSmtpSettings(config: Partial<SmtpConfig>): Promise<void> {

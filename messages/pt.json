@@ -895,11 +895,12 @@
   },
   "testEmail": {
     "subject": "PixB: e-mail de teste",
-    "body": "Suas configurações de e-mail funcionam."
+    "title": "Um oi do PixB",
+    "body": "Este e-mail chegou, então suas configurações funcionam."
   },
   "passwordResetEmail": {
     "subject": "PixB: redefinir senha",
-    "instructions": "Você pediu para redefinir sua senha. Clique no link abaixo para escolher uma nova:",
+    "title": "Esqueceu a senha?",
     "button": "Redefinir senha",
     "expiry": "Este link expira em 24 horas.",
     "ignore": "Se não foi você que pediu, pode ignorar este e-mail."

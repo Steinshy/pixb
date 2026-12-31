@@ -895,11 +895,12 @@
   },
   "testEmail": {
     "subject": "PixB: testmail",
-    "body": "Je e-mailinstellingen werken."
+    "title": "Groetjes van PixB",
+    "body": "Deze e-mail is aangekomen, dus je instellingen werken."
   },
   "passwordResetEmail": {
     "subject": "PixB: wachtwoord resetten",
-    "instructions": "Je hebt gevraagd om je wachtwoord te resetten. Klik op de link hieronder om een nieuw wachtwoord in te stellen:",
+    "title": "Wachtwoord vergeten?",
     "button": "Wachtwoord resetten",
     "expiry": "Deze link verloopt over 24 uur.",
     "ignore": "Heb je dit niet aangevraagd? Dan kun je deze e-mail gewoon negeren."

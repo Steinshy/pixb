@@ -894,15 +894,16 @@
     "pageNotFoundHint": "This page may have moved, or the address may be incorrect."
   },
   "testEmail": {
-    "subject": "PixB - Test email",
-    "body": "Your mail settings work."
+    "subject": "PixB: test email",
+    "title": "Hello from PixB",
+    "body": "This email made it, so your mail settings work."
   },
   "passwordResetEmail": {
-    "subject": "PixB - Password Reset",
-    "instructions": "You requested a password reset. Click the link below to set a new password:",
-    "button": "Reset Password",
+    "subject": "PixB: reset your password",
+    "title": "Forgot your password?",
+    "button": "Reset password",
     "expiry": "This link will expire in 24 hours.",
-    "ignore": "If you didn't request this, you can safely ignore this email."
+    "ignore": "If you didn't request this, you can ignore this email."
   },
   "storage": {
     "title": "Your storage",

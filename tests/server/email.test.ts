@@ -29,6 +29,8 @@ vi.mock('nodemailer', () => ({
   },
 }));
 
+const email = { subject: 'Subject', html: '<p>Body</p>', text: 'Body' };
+
 describe('email utility', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -110,7 +112,7 @@ describe('email utility', () => {
 
   it('sendEmail sends via nodemailer', async () => {
     const { sendEmail } = await import('@/lib/server/email');
-    const result = await sendEmail('to@test.com', 'Subject', '<p>Body</p>', {
+    const result = await sendEmail('to@test.com', email, {
       host: 'smtp.test.com',
       port: 587,
       user: 'user@test.com',
@@ -133,8 +135,7 @@ describe('email utility', () => {
     expect(nodemailerMock.sendMailFn).toHaveBeenCalledWith({
       from: 'from@test.com',
       to: 'to@test.com',
-      subject: 'Subject',
-      html: '<p>Body</p>',
+      ...email,
     });
   });
 
@@ -142,7 +143,7 @@ describe('email utility', () => {
     prismaMock.setting.findMany.mockResolvedValue([]);
 
     const { sendEmail } = await import('@/lib/server/email');
-    const result = await sendEmail('to@test.com', 'Subject', '<p>Body</p>');
+    const result = await sendEmail('to@test.com', email);
 
     expect(result).toBe(false);
   });
@@ -178,7 +179,7 @@ describe('email utility', () => {
     process.env.SMTP_HOST = 'relay.local';
     process.env.SMTP_USER = 'mailer';
     const { sendEmail } = await import('@/lib/server/email');
-    expect(await sendEmail('person@example.test', 'Test', 'Body')).toBe(false);
+    expect(await sendEmail('person@example.test', email)).toBe(false);
     expect(nodemailerMock.sendMailFn).not.toHaveBeenCalled();
     expect(loggerMock.error).toHaveBeenCalledWith(
       expect.objectContaining({ reason: expect.stringContaining('sender address') }),
@@ -220,7 +221,7 @@ describe('email utility', () => {
       }),
     );
     nodemailerMock.sendMailFn.mockRejectedValueOnce(new Error('SMTP unavailable'));
-    expect(await sendEmail('person@example.test', 'Test', 'Body')).toBe(false);
+    expect(await sendEmail('person@example.test', email)).toBe(false);
     expect(loggerMock.error).toHaveBeenCalledWith(
       expect.objectContaining({ event: 'mail.failed', reason: 'SMTP unavailable' }),
       expect.any(String),
@@ -252,9 +253,9 @@ describe('email utility', () => {
     },
   );
   it.each([
-    ['fr', 'PixB - Réinitialisation du mot de passe', 'Ce lien expirera dans 24 heures.'],
-    ['en', 'PixB - Password Reset', 'This link will expire in 24 hours.'],
-    ['unsupported', 'PixB - Password Reset', 'This link will expire in 24 hours.'],
+    ['fr', 'PixB : réinitialiser le mot de passe', 'Ce lien expirera dans 24 heures.'],
+    ['en', 'PixB: reset your password', 'This link will expire in 24 hours.'],
+    ['unsupported', 'PixB: reset your password', 'This link will expire in 24 hours.'],
   ])('sends localized recovery instructions for %s', async (locale, subject, expiry) => {
     process.env.SMTP_HOST = 'relay.local';
     process.env.SMTP_FROM = 'photos@example.test';
@@ -268,10 +269,15 @@ describe('email utility', () => {
         html: expect.stringContaining(expiry),
       }),
     );
-    const html = nodemailerMock.sendMailFn.mock.calls[0][0].html;
+    const { html, text } = nodemailerMock.sendMailFn.mock.calls[0][0];
+    // The same words for mail apps that show plain text, with the whole link to copy.
+    expect(text).toContain(resetUrl);
+    expect(text).toContain(expiry);
+    expect(html).toContain(`<html lang="${locale === 'fr' ? 'fr' : 'en'}">`);
+    expect(html).not.toMatch(/<img|url\(/);
     expect(html).toContain(`href="${resetUrl}"`);
-    expect(html).toContain(locale === 'fr' ? 'Réinitialiser le mot de passe' : 'Reset Password');
-    expect(html).toContain(locale === 'fr' ? 'Vous avez demandé' : 'You requested');
-    expect(html).toContain(locale === 'fr' ? 'vous pouvez ignorer' : 'safely ignore');
+    expect(html).toContain(locale === 'fr' ? 'Réinitialiser le mot de passe' : 'Reset password');
+    expect(html).toContain(locale === 'fr' ? 'Mot de passe oublié ?' : 'Forgot your password?');
+    expect(html).toContain(locale === 'fr' ? 'vous pouvez ignorer' : 'you can ignore');
   });
 });

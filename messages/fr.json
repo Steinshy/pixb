@@ -894,12 +894,13 @@
     "pageNotFoundHint": "Cette page a peut-être été déplacée ou l’adresse est incorrecte."
   },
   "testEmail": {
-    "subject": "PixB - E-mail de test",
-    "body": "Vos réglages e-mail fonctionnent."
+    "subject": "PixB : e-mail de test",
+    "title": "Bonjour de la part de PixB",
+    "body": "Cet e-mail est bien arrivé : vos réglages fonctionnent."
   },
   "passwordResetEmail": {
-    "subject": "PixB - Réinitialisation du mot de passe",
-    "instructions": "Vous avez demandé à réinitialiser votre mot de passe. Cliquez sur le lien ci-dessous pour en choisir un nouveau :",
+    "subject": "PixB : réinitialiser le mot de passe",
+    "title": "Mot de passe oublié ?",
     "button": "Réinitialiser le mot de passe",
     "expiry": "Ce lien expirera dans 24 heures.",
     "ignore": "Si vous n’êtes pas à l’origine de cette demande, vous pouvez ignorer cet e-mail."
