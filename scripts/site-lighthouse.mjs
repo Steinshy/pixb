@@ -42,7 +42,7 @@ const pages = readdirSync(root, { recursive: true })
 const chrome = defaultChrome();
 assert.ok(chrome && existsSync(chrome), 'Set CHROME_PATH or install Playwright Chromium');
 const output = path.resolve(
-  '.local-rebuild/site-lighthouse',
+  '.local/rebuild/site-lighthouse',
   new Date().toISOString().replaceAll(':', '-'),
 );
 mkdirSync(output, { recursive: true });

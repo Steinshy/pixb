@@ -36,13 +36,11 @@ export default defineConfig(
     ignores: [
       'node_modules/**',
       '.next/**',
-      '.next-pixb/**',
       'out/**',
       'build/**',
-      'coverage/**',
       'next-env.d.ts',
       'storage/**',
-      '.local-rebuild/**',
+      '.local/**',
     ],
   },
 

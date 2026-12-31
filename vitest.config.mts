@@ -11,7 +11,7 @@ export default defineConfig({
     include: ['tests/**/*.{test,spec}.{ts,tsx}'],
     coverage: {
       provider: 'v8',
-      reportsDirectory: 'coverage',
+      reportsDirectory: '.local/coverage',
       reporter: ['text', ['html', { skipEmpty: true }], 'lcovonly', 'json-summary'],
       thresholds: {
         statements: 90,

@@ -28,7 +28,7 @@ npm run dev
 
 That starts a local database, applies the schema, creates an administrator and opens PixB at
 [localhost:3001](http://localhost:3001). Sign in as `admin@pixb.local` with the password in
-`.local-rebuild/admin-password`. Your local uploads, database and secrets are kept between runs and
+`.local/rebuild/admin-password`. Your local uploads, database and secrets are kept between runs and
 ignored by git.
 
 ## Where to start

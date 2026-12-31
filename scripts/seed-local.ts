@@ -10,7 +10,7 @@ if (
 )
   throw new Error('Local seed is restricted to the isolated development database');
 const email = 'admin@pixb.local';
-const passwordFile = '.local-rebuild/admin-password';
+const passwordFile = '.local/rebuild/admin-password';
 function initialPassword() {
   if (!existsSync(passwordFile)) {
     const password =

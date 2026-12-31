@@ -12,7 +12,7 @@ import sharp from 'sharp';
 const ffmpeg = process.env.PIXB_FIXTURE_FFMPEG || ffmpegStatic;
 
 export async function checkVideoPreviews(origin, cookie) {
-  const root = path.resolve('.local-rebuild');
+  const root = path.resolve('.local/rebuild');
   mkdirSync(root, { recursive: true });
   const work = mkdtempSync(path.join(root, 'video-check-'));
   if (!work.startsWith(root + path.sep) || !path.basename(work).startsWith('video-check-')) {
