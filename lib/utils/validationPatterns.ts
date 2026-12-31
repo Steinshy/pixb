@@ -7,7 +7,11 @@ export const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** `photos@example.com` or `PixB <photos@example.com>`; a name on the home network is fine too. */
-const SENDER_REGEX = /^(?:[^\s@<>]+@[^\s@<>]+|[^<>]*<[^\s@<>]+@[^\s@<>]+>)$/;
+const SENDER_ADDRESS = String.raw`[^\s@<>()",;:]+@[^\s@<>()",;:.]+(?:\.[^\s@<>()",;:.]+)*`;
+/** A name in front may only contain an @ inside quotes: mail apps would read it as an address. */
+const SENDER_REGEX = new RegExp(
+  `^(?:${SENDER_ADDRESS}|(?:"[^"]*"\\s*|[^<>@"]*)<${SENDER_ADDRESS}>)$`,
+);
 /** Without a sender address, mail goes out under the username, which has to be an address then. */
 export const mailSender = ({ from, user }: { from: string; user: string }): string | null => {
   const sender = from.trim() || user.trim();

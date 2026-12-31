@@ -103,6 +103,31 @@ it('needs a host and a sender address', async () => {
   expect(await items(settings({ from: '', user: 'mailer' }))).toHaveProperty('from');
   expect(server.commands).toEqual([]);
 });
+it.each([
+  ['photos@example.test', 'photos@example.test'],
+  ["o'brien@example.test", "o'brien@example.test"],
+  ['pixb@nas', 'pixb@nas'],
+  ['PixB <pixb@nas>', 'pixb@nas'],
+  ['PixB, home <photos@example.test>', 'photos@example.test'],
+  ['"photos@example.test" <photos@example.test>', 'photos@example.test'],
+])('sends from %s', async (from, address) => {
+  expect((await POST(ask(settings({ from })))).status).toBe(200);
+  expect(server.commands).toContain(`MAIL FROM:<${address}>`);
+});
+it.each([
+  'photos@example..test',
+  'photos@.test',
+  'photos@example.test.',
+  'one@example.test <two@example.test>',
+  'one,two@example.test',
+  '"photos@example.test"',
+  'photos@example.test PixB',
+])('blames the sender address for %s, not the mail server', async (from) => {
+  const response = await POST(ask(settings({ from })));
+  expect(response.status).toBe(422);
+  expect((await response.json()).items).toHaveProperty('from');
+  expect(server.commands).toEqual([]);
+});
 it('does not save a mail server without a usable sender', async () => {
   const save = async (more: object) => (await PUT(ask(settings(more), 'PUT'))).status;
   expect(await save({ from: '', user: 'mailer' })).toBe(422);
