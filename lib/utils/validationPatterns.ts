@@ -6,6 +6,14 @@
 export const USERNAME_REGEX = /^[a-zA-Z0-9_]+$/;
 export const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** `photos@example.com` or `PixB <photos@example.com>`; a name on the home network is fine too. */
+const SENDER_REGEX = /^(?:[^\s@<>]+@[^\s@<>]+|[^<>]*<[^\s@<>]+@[^\s@<>]+>)$/;
+/** Without a sender address, mail goes out under the username, which has to be an address then. */
+export const mailSender = ({ from, user }: { from: string; user: string }): string | null => {
+  const sender = from.trim() || user.trim();
+  return SENDER_REGEX.test(sender) ? sender : null;
+};
+
 const PASSWORD_SYMBOLS = String.raw`!@#$%^&*()_+\-=\[\]{};':"\\|,.<>/?~` + '`';
 export const PASSWORD_SPECIAL_REGEX = new RegExp(`[${PASSWORD_SYMBOLS}]`);
 /** A letter of any alphabet counts, so "É" is an uppercase letter. */

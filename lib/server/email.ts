@@ -4,6 +4,10 @@ import { createTranslator } from 'next-intl';
 
 import { prisma } from '@/lib/db/prisma';
 import { resolveLocale } from '@/i18n/locale';
+import { emailLayout } from '@/lib/server/emailLayout';
+import { logger } from '@/lib/server/logger';
+import { parseBooleanInput } from '@/lib/utils/parseBoolean';
+import { mailSender } from '@/lib/utils/validationPatterns';
 
 export type SmtpConfig = {
   host: string;
@@ -22,6 +26,28 @@ const SMTP_SETTING_KEYS = {
   from: 'smtp.from',
   secure: 'smtp.secure',
 } as const;
+
+// A mail server that doesn't answer is given up on, long before the library's own ten minutes.
+const TIMEOUTS = {
+  dnsTimeout: 10_000,
+  connectionTimeout: 10_000,
+  greetingTimeout: 15_000,
+  socketTimeout: 30_000,
+};
+
+/** Reads mail settings from a request. A blank password is left out: it means the saved one. */
+export function parseSmtpInput(
+  body: Record<string, unknown>,
+): Omit<SmtpConfig, 'pass'> & { pass?: string } {
+  return {
+    host: body.host?.toString().trim() || '',
+    port: parseInt(String(body.port)) || 587,
+    user: body.user?.toString() || '',
+    pass: body.pass?.toString() || undefined,
+    from: body.from?.toString().trim() || '',
+    secure: parseBooleanInput(body.secure),
+  };
+}
 
 export async function getSmtpConfig(): Promise<SmtpConfig | null> {
   // Check env vars first
@@ -73,6 +99,7 @@ function createTransporter(config: SmtpConfig): Transporter {
     host: config.host,
     port: config.port,
     secure: config.secure,
+    ...TIMEOUTS,
     auth: config.user
       ? {
           user: config.user,
@@ -82,27 +109,67 @@ function createTransporter(config: SmtpConfig): Transporter {
   });
 }
 
-export async function sendEmail(
-  to: string,
-  subject: string,
-  html: string,
-  config?: SmtpConfig,
-): Promise<boolean> {
+type Email = { subject: string; html: string; text: string };
+
+async function deliver(config: SmtpConfig, to: string, email: Email) {
+  const from = mailSender(config);
+  if (!from) throw new Error('The sender address is missing or invalid');
+  await createTransporter(config).sendMail({ from, to, ...email });
+}
+
+export type MailProblem = 'auth' | 'certificate' | 'tls' | 'unreachable' | 'refused';
+
+/** What went wrong while sending, and the mail server's own words when it gave any. */
+export function explainMailError(error: unknown): { problem: MailProblem; detail?: string } {
+  const { code, response, message } = error as {
+    code?: string;
+    response?: string;
+    message: string;
+  };
+  if (code === 'EAUTH') return { problem: 'auth', detail: response };
+  if (code === 'ESOCKET' || code === 'ETLS') {
+    if (/certificate|altnames/i.test(message))
+      return { problem: 'certificate', detail: message.split(';')[0] };
+    if (/ssl|tls/i.test(message)) return { problem: 'tls', detail: response };
+  }
+  if (response) return { problem: 'refused', detail: response };
+  return { problem: 'unreachable' };
+}
+
+export async function sendEmail(to: string, email: Email, config?: SmtpConfig): Promise<boolean> {
   const smtpConfig = config || (await getSmtpConfig());
   if (!smtpConfig) return false;
 
   try {
-    const transporter = createTransporter(smtpConfig);
-    await transporter.sendMail({
-      from: smtpConfig.from || smtpConfig.user,
-      to,
-      subject,
-      html,
-    });
+    await deliver(smtpConfig, to, email);
     return true;
-  } catch {
+  } catch (error) {
+    const { code, message } = error as { code?: string; message: string };
+    logger.error({ event: 'mail.failed', code, reason: message }, 'Email could not be sent');
     return false;
   }
+}
+
+async function emailTranslator<N extends 'passwordResetEmail' | 'testEmail'>(
+  namespace: N,
+  preference?: string,
+) {
+  const locale = resolveLocale(preference, null);
+  const messages = (await import(`../../messages/${locale}.json`)).default;
+  return { locale, t: createTranslator({ locale, messages, namespace }) };
+}
+
+/** Unlike other mail, a failure is thrown, so the administrator can be told what is wrong. */
+export async function sendTestEmail(
+  to: string,
+  config: SmtpConfig,
+  preference?: string,
+): Promise<void> {
+  const { locale, t } = await emailTranslator('testEmail', preference);
+  await deliver(config, to, {
+    subject: t('subject'),
+    ...emailLayout({ locale, title: t('title'), notes: [t('body')] }),
+  });
 }
 
 export async function sendPasswordResetEmail(
@@ -110,25 +177,16 @@ export async function sendPasswordResetEmail(
   resetUrl: string,
   preference?: string,
 ): Promise<boolean> {
-  const locale = resolveLocale(preference, null);
-  const messages = (await import(`../../messages/${locale}.json`)).default;
-  const t = createTranslator({ locale, messages, namespace: 'passwordResetEmail' });
-  const subject = t('subject');
-  const html = `
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
-      <h2 style="color: #333;">PixB</h2>
-      <p>${t('instructions')}</p>
-      <p style="margin: 24px 0;">
-        <a href="${resetUrl}" style="background-color: #006FEE; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block;">
-          ${t('button')}
-        </a>
-      </p>
-      <p style="color: #666; font-size: 14px;">${t('expiry')}</p>
-      <p style="color: #666; font-size: 14px;">${t('ignore')}</p>
-    </div>
-  `;
-
-  return sendEmail(to, subject, html);
+  const { locale, t } = await emailTranslator('passwordResetEmail', preference);
+  return sendEmail(to, {
+    subject: t('subject'),
+    ...emailLayout({
+      locale,
+      title: t('title'),
+      action: { label: t('button'), url: resetUrl },
+      notes: [t('expiry'), t('ignore')],
+    }),
+  });
 }
 
 export async function saveSmtpSettings(config: Partial<SmtpConfig>): Promise<void> {

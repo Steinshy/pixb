@@ -2283,11 +2283,14 @@ img[data-priority] {
 }
 .settings-instance-controls .settings-immich-status {
   margin: 6px 0 0;
+}
+.settings-panel :is(.settings-immich-status, .settings-mail-status) {
   color: var(--muted);
   font-size: var(--text-small);
   overflow-wrap: anywhere;
 }
-.settings-instance-controls .settings-immich-status[data-state='refused'] {
+.settings-panel .settings-immich-status[data-state='refused'],
+.settings-panel .settings-mail-status[data-state='failed'] {
   color: var(--danger);
 }
 .settings-panel .shelf-form .settings-instance-option {
@@ -2380,7 +2383,7 @@ img[data-priority] {
 .settings-instance-size > span {
   white-space: nowrap;
 }
-.settings-panel :is(.settings-instance-form, .settings-mail-form) > .button {
+.settings-panel .settings-instance-form > .button {
   align-self: flex-end;
 }
 .settings-panel .pixb-field-control {

@@ -1142,7 +1142,47 @@
                           "name": "secure",
                           "type": "boolean",
                           "required": false,
-                          "note": "Use TLS"
+                          "note": "TLS from the start (port 465)"
+                        }
+                      ],
+                      "multipart": [],
+                      "example": null
+                    },
+                    {
+                      "id": "test-smtp",
+                      "method": "POST",
+                      "path": "/settings/smtp/test",
+                      "scope": "admin",
+                      "group": "Account and instance",
+                      "summary": "Send yourself a test email; stores nothing",
+                      "anchor": "account-and-instance",
+                      "query": [],
+                      "body": [
+                        { "name": "host", "type": "string", "required": false, "note": "" },
+                        {
+                          "name": "port",
+                          "type": "number",
+                          "required": false,
+                          "note": "587 if empty"
+                        },
+                        { "name": "user", "type": "string", "required": false, "note": "" },
+                        {
+                          "name": "pass",
+                          "type": "string",
+                          "required": false,
+                          "note": "Leave out to keep the saved password"
+                        },
+                        {
+                          "name": "from",
+                          "type": "string",
+                          "required": false,
+                          "note": "Sender address"
+                        },
+                        {
+                          "name": "secure",
+                          "type": "boolean",
+                          "required": false,
+                          "note": "TLS from the start (port 465)"
                         }
                       ],
                       "multipart": [],
@@ -2178,12 +2218,27 @@
                     <tfoot>
                       <tr>
                         <td colspan="3">
-                          It answers <code>{"message":"SMTP settings saved."}</code>.
+                          It answers <code>{"message":"SMTP settings saved."}</code>. With a
+                          <code>host</code>, <code>from</code> has to be an email address, or be
+                          empty with an email address as <code>user</code>; anything else is a 422.
                         </td>
                       </tr>
                     </tfoot>
                   </table>
                 </div>
+                <div class="endpoint-bar">
+                  <span class="method" data-method="POST">POST</span>
+                  <span class="path">/settings/smtp/test</span>
+                  <span class="scope-tag" data-scope="admin">admin</span>
+                </div>
+                <p>
+                  Takes the same fields as <code>PUT</code>, stores nothing and mails your own
+                  account. It answers <code>{"email":"you@example.com"}</code>, or a 422 with the
+                  code <code>mailFailed</code>: <code>items.problem</code> is <code>auth</code>,
+                  <code>certificate</code>, <code>tls</code>, <code>unreachable</code> or
+                  <code>refused</code>, and <code>items.detail</code> has the mail server’s own
+                  words when it gave any.
+                </p>
               </section>
               <section aria-labelledby="api-keys">
                 <h2 id="api-keys">API keys</h2>

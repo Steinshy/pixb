@@ -576,12 +576,20 @@
                         <td>The address reset mail comes from.</td>
                       </tr>
                       <tr>
-                        <td>Use TLS</td>
-                        <td>On if your server expects TLS from the start.</td>
+                        <td>Use TLS from the start</td>
+                        <td>
+                          On for port 465. Leave it off for port 587, where the connection still
+                          switches to TLS when the server offers it.
+                        </td>
                       </tr>
                     </tbody>
                   </table>
                 </div>
+                <p>
+                  <strong>Send test email</strong> tries the settings as typed, before you save
+                  them, and mails your own account. If it fails, it says why. Reset emails that fail
+                  later are written to the app log as <code>mail.failed</code>.
+                </p>
                 <p>
                   Reset links use your <code>PUBLIC_URL</code> (or the saved custom address), never
                   the address a request arrived on.

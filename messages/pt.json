@@ -825,7 +825,17 @@
     "smtp_user": "Usuário SMTP",
     "smtp_pass": "Senha SMTP (deixe em branco para manter)",
     "smtp_from": "Endereço do remetente",
-    "smtp_secure": "Usar TLS",
+    "smtp_secure": "Usar TLS desde o início (porta 465)",
+    "mailTest": "Enviar e-mail de teste",
+    "mailTestSent": "E-mail de teste enviado para {email}",
+    "mailSenderInvalid": "Digite um endereço de remetente válido, como photos@example.com",
+    "mailProblem": {
+      "auth": "O servidor de e-mail não aceitou o usuário ou a senha.",
+      "certificate": "O certificado do servidor de e-mail não é confiável.",
+      "tls": "O servidor de e-mail não usa TLS desde o início nesta porta. Desative essa opção ou use a porta 465.",
+      "unreachable": "O servidor de e-mail não respondeu. Verifique o servidor, a porta e a opção de TLS.",
+      "refused": "O servidor de e-mail recusou a mensagem."
+    },
     "loginLabel": "E-mail ou nome de usuário",
     "passkeyFailed": "A entrada com chave de acesso foi cancelada ou não pôde ser concluída.",
     "passwordHint": "Escolha uma senha forte para sua conta.",
@@ -883,9 +893,14 @@
     "pageNotFound": "Página não encontrada",
     "pageNotFoundHint": "Esta página pode ter mudado de lugar, ou o endereço pode estar incorreto."
   },
+  "testEmail": {
+    "subject": "PixB: e-mail de teste",
+    "title": "Um oi do PixB",
+    "body": "Este e-mail chegou, então suas configurações funcionam."
+  },
   "passwordResetEmail": {
     "subject": "PixB: redefinir senha",
-    "instructions": "Você pediu para redefinir sua senha. Clique no link abaixo para escolher uma nova:",
+    "title": "Esqueceu a senha?",
     "button": "Redefinir senha",
     "expiry": "Este link expira em 24 horas.",
     "ignore": "Se não foi você que pediu, pode ignorar este e-mail."
