@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/db/prisma';
 import { logger, withAppRouteLogger } from '@/lib/server/logger';
@@ -46,24 +46,24 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return successResponse;
   }
 
-  // Generate token
-  const rawToken = crypto.randomBytes(32).toString('hex');
-  const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
-
-  // Store password reset
-  await prisma.passwordReset.create({
-    data: {
-      token_hash: tokenHash,
-      user_id: user.id,
-      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
-    },
+  // Once the answer is out: waiting for the mail server would show that the account exists.
+  after(async () => {
+    try {
+      const rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
+      await prisma.passwordReset.create({
+        data: {
+          token_hash: tokenHash,
+          user_id: user.id,
+          expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
+        },
+      });
+      const resetUrl = `${settings.publicUrl}/reset-password?token=${rawToken}`;
+      await sendPasswordResetEmail(user.email, resetUrl, user.locale);
+    } catch (error) {
+      logger.error({ event: 'password_reset.failed', error }, 'Password reset could not be sent');
+    }
   });
-
-  // Build reset URL
-  const baseUrl = settings.publicUrl;
-  const resetUrl = `${baseUrl}/reset-password?token=${rawToken}`;
-
-  await sendPasswordResetEmail(user.email, resetUrl, user.locale);
 
   return successResponse;
 });
