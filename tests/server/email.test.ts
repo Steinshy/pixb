@@ -185,6 +185,25 @@ describe('email utility', () => {
       expect.any(String),
     );
   });
+  it.each([
+    [
+      'ESOCKET',
+      'self-signed certificate; if the root CA',
+      'certificate',
+      'self-signed certificate',
+    ],
+    ['ETLS', 'certificate has expired', 'certificate', 'certificate has expired'],
+    ['ESOCKET', 'SSL routines: wrong version number', 'tls', undefined],
+    ['ESOCKET', '', 'unreachable', undefined],
+    ['ETIMEDOUT', 'Greeting never received', 'unreachable', undefined],
+    ['EDNS', 'getaddrinfo ENOTFOUND', 'unreachable', undefined],
+  ])('explains %s "%s" as %s', async (code, message, problem, detail) => {
+    const { explainMailError } = await import('@/lib/server/email');
+    expect(explainMailError(Object.assign(new Error(message), { code }))).toEqual({
+      problem,
+      detail,
+    });
+  });
   it('sends without SMTP authentication and reports transport failures', async () => {
     const { sendEmail, sendPasswordResetEmail } = await import('@/lib/server/email');
     process.env.SMTP_HOST = 'relay.local';

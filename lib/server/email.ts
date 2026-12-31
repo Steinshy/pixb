@@ -114,6 +114,25 @@ async function deliver(config: SmtpConfig, to: string, subject: string, html: st
   await createTransporter(config).sendMail({ from, to, subject, html });
 }
 
+export type MailProblem = 'auth' | 'certificate' | 'tls' | 'unreachable' | 'refused';
+
+/** What went wrong while sending, and the mail server's own words when it gave any. */
+export function explainMailError(error: unknown): { problem: MailProblem; detail?: string } {
+  const { code, response, message } = error as {
+    code?: string;
+    response?: string;
+    message: string;
+  };
+  if (code === 'EAUTH') return { problem: 'auth', detail: response };
+  if (code === 'ESOCKET' || code === 'ETLS') {
+    if (/certificate|altnames/i.test(message))
+      return { problem: 'certificate', detail: message.split(';')[0] };
+    if (/ssl|tls/i.test(message)) return { problem: 'tls', detail: response };
+  }
+  if (response) return { problem: 'refused', detail: response };
+  return { problem: 'unreachable' };
+}
+
 export async function sendEmail(
   to: string,
   subject: string,
@@ -133,7 +152,10 @@ export async function sendEmail(
   }
 }
 
-async function emailTranslator<N extends 'passwordResetEmail'>(namespace: N, preference?: string) {
+async function emailTranslator<N extends 'passwordResetEmail' | 'testEmail'>(
+  namespace: N,
+  preference?: string,
+) {
   const locale = resolveLocale(preference, null);
   const messages = (await import(`../../messages/${locale}.json`)).default;
   return createTranslator({ locale, messages, namespace });
@@ -145,6 +167,16 @@ const emailLayout = (content: string) => `
       ${content}
     </div>
   `;
+
+/** Unlike other mail, a failure is thrown, so the administrator can be told what is wrong. */
+export async function sendTestEmail(
+  to: string,
+  config: SmtpConfig,
+  preference?: string,
+): Promise<void> {
+  const t = await emailTranslator('testEmail', preference);
+  await deliver(config, to, t('subject'), emailLayout(`<p>${t('body')}</p>`));
+}
 
 export async function sendPasswordResetEmail(
   to: string,

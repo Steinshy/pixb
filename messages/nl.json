@@ -825,7 +825,17 @@
     "smtp_user": "SMTP-gebruikersnaam",
     "smtp_pass": "SMTP-wachtwoord (laat leeg om het te houden)",
     "smtp_from": "Afzenderadres",
-    "smtp_secure": "TLS gebruiken",
+    "smtp_secure": "TLS vanaf het begin gebruiken (poort 465)",
+    "mailTest": "Testmail versturen",
+    "mailTestSent": "Testmail verstuurd naar {email}",
+    "mailSenderInvalid": "Vul een geldig afzenderadres in, zoals photos@example.com",
+    "mailProblem": {
+      "auth": "De mailserver accepteerde de gebruikersnaam of het wachtwoord niet.",
+      "certificate": "Het certificaat van de mailserver wordt niet vertrouwd.",
+      "tls": "De mailserver gebruikt op deze poort niet vanaf het begin TLS. Zet die optie uit of gebruik poort 465.",
+      "unreachable": "De mailserver gaf geen antwoord. Controleer de server, de poort en de TLS-optie.",
+      "refused": "De mailserver heeft de e-mail geweigerd."
+    },
     "loginLabel": "E-mail of gebruikersnaam",
     "passkeyFailed": "Inloggen met een passkey is geannuleerd of niet gelukt.",
     "passwordHint": "Kies een sterk wachtwoord voor je account.",
@@ -882,6 +892,10 @@
     "recoveryCode": "Herstelcode",
     "pageNotFound": "Pagina niet gevonden",
     "pageNotFoundHint": "Misschien is deze pagina verplaatst of klopt het adres niet."
+  },
+  "testEmail": {
+    "subject": "PixB: testmail",
+    "body": "Je e-mailinstellingen werken."
   },
   "passwordResetEmail": {
     "subject": "PixB: wachtwoord resetten",

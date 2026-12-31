@@ -825,7 +825,17 @@
     "smtp_user": "Nome utente SMTP",
     "smtp_pass": "Password SMTP (lascia vuoto per mantenerla)",
     "smtp_from": "Indirizzo del mittente",
-    "smtp_secure": "Usa TLS",
+    "smtp_secure": "Usa TLS dall’inizio (porta 465)",
+    "mailTest": "Invia email di prova",
+    "mailTestSent": "Email di prova inviata a {email}",
+    "mailSenderInvalid": "Inserisci un indirizzo del mittente valido, come photos@example.com",
+    "mailProblem": {
+      "auth": "Il server di posta non ha accettato il nome utente o la password.",
+      "certificate": "Il certificato del server di posta non è attendibile.",
+      "tls": "Il server di posta non usa TLS dall’inizio su questa porta. Disattiva l’opzione o usa la porta 465.",
+      "unreachable": "Il server di posta non ha risposto. Controlla il server, la porta e l’opzione TLS.",
+      "refused": "Il server di posta ha rifiutato l’email."
+    },
     "loginLabel": "Email o nome utente",
     "passkeyFailed": "L’accesso con passkey è stato annullato o non è riuscito.",
     "passwordHint": "Scegli una password robusta per il tuo account.",
@@ -882,6 +892,10 @@
     "recoveryCode": "Codice di recupero",
     "pageNotFound": "Pagina non trovata",
     "pageNotFoundHint": "Forse questa pagina è stata spostata o l’indirizzo non è corretto."
+  },
+  "testEmail": {
+    "subject": "PixB: email di prova",
+    "body": "Le tue impostazioni email funzionano."
   },
   "passwordResetEmail": {
     "subject": "PixB: reimposta la password",
