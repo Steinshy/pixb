@@ -122,6 +122,7 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `DELETE` | `/user`                     | session | Delete your own account and everything in it; not for administrators                  |
 | `GET`    | `/settings/smtp`            | admin   | SMTP settings; never includes the password                                            |
 | `PUT`    | `/settings/smtp`            | admin   | Save SMTP settings                                                                    |
+| `POST`   | `/settings/smtp/test`       | admin   | Send yourself a test email; stores nothing                                            |
 | `GET`    | `/imports`                  | session | The address people can import from, and your import                                   |
 | `POST`   | `/imports/check`            | session | Try an Immich key; stores nothing                                                     |
 | `POST`   | `/imports`                  | session | Start importing from Immich; returns 201 {import}                                     |
@@ -566,7 +567,11 @@ The password is never returned.
 | `from`   | string  | Sender address on emails             |
 | `secure` | boolean | TLS from the first byte (port 465)   |
 
-It answers `{"message":"SMTP settings saved."}`.
+It answers `{"message":"SMTP settings saved."}`. With a `host`, `from` has to be an email address, or be empty with an email address as `user`; anything else is a 422.
+
+`POST /settings/smtp/test` · scope: admin
+
+Takes the same fields as `PUT`, stores nothing and mails your own account. It answers `{"email":"you@example.com"}`, or a 422 with the code `mailFailed`: `items.problem` is `auth`, `certificate`, `tls`, `unreachable` or `refused`, and `items.detail` has the mail server’s own words when it gave any.
 
 ### Import from Immich
 

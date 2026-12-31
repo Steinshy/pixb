@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { POST as requestReset } from '@/app/api/v1/password-resets/route';
 import { POST as confirmReset } from '@/app/api/v1/password-resets/confirm/route';
+import { logger } from '@/lib/server/logger';
 import { checkRateLimit } from '@/lib/server/rateLimit';
 
 const prismaMock = vi.hoisted(() => ({
@@ -28,6 +29,14 @@ const emailMock = vi.hoisted(() => ({
   sendPasswordResetEmail: vi.fn(),
 }));
 
+// Work left for after the answer, run by the test when it wants to.
+const later = vi.hoisted(() => ({ tasks: [] as (() => Promise<void>)[] }));
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: (task: () => Promise<void>) => later.tasks.push(task),
+}));
+const runLater = () => Promise.all(later.tasks.splice(0).map((task) => task()));
+
 const instanceMock = vi.hoisted(() => ({
   getInstanceSettings: vi.fn(),
 }));
@@ -39,6 +48,7 @@ vi.mock('@/lib/db/prisma', () => ({
 vi.mock('@/lib/server/logger', () => ({
   withAppRouteLogger: (fn: (req: Request) => Promise<Response>) => fn,
   logger: {
+    error: vi.fn(),
     warn: vi.fn(),
   },
 }));
@@ -73,6 +83,7 @@ describe('password-resets API', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllEnvs();
+    later.tasks.length = 0;
     prismaMock.$transaction.mockImplementation(async (action) => action(prismaMock));
     prismaMock.passwordReset.updateMany.mockResolvedValue({ count: 1 });
   });
@@ -101,6 +112,9 @@ describe('password-resets API', () => {
 
       const res = await requestReset(makeRequest({ email: 'user@test.com' }));
       expect(res.status).toBe(200);
+      // The answer never waits for the mail server, which would show that the account exists.
+      expect(emailMock.sendPasswordResetEmail).not.toHaveBeenCalled();
+      await runLater();
       expect(prismaMock.passwordReset.create).toHaveBeenCalled();
       expect(emailMock.sendPasswordResetEmail).toHaveBeenCalledWith(
         'user@test.com',
@@ -111,6 +125,18 @@ describe('password-resets API', () => {
         where: { email: 'user@test.com' },
         select: { id: true, email: true, locale: true },
       });
+    });
+
+    it('logs a reset that fails after the answer', async () => {
+      emailMock.isEmailConfigured.mockResolvedValue(true);
+      prismaMock.user.findFirst.mockResolvedValue({ id: 1n, email: 'user@test.com' });
+      prismaMock.passwordReset.create.mockRejectedValueOnce(new Error('offline'));
+      instanceMock.getInstanceSettings.mockResolvedValue({ publicUrl: 'https://pixb.test.com' });
+
+      expect((await requestReset(makeRequest({ email: 'user@test.com' }))).status).toBe(200);
+      await runLater();
+      expect(logger.error).toHaveBeenCalled();
+      expect(emailMock.sendPasswordResetEmail).not.toHaveBeenCalled();
     });
 
     it.each(['production', 'development'])(

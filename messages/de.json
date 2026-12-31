@@ -825,7 +825,17 @@
     "smtp_user": "SMTP-Benutzername",
     "smtp_pass": "SMTP-Passwort (leer lassen, um es zu behalten)",
     "smtp_from": "Absenderadresse",
-    "smtp_secure": "TLS verwenden",
+    "smtp_secure": "TLS von Anfang an verwenden (Port 465)",
+    "mailTest": "Test-E-Mail senden",
+    "mailTestSent": "Test-E-Mail an {email} gesendet",
+    "mailSenderInvalid": "Gib eine gültige Absenderadresse ein, zum Beispiel photos@example.com",
+    "mailProblem": {
+      "auth": "Der Mailserver hat Benutzername oder Passwort nicht akzeptiert.",
+      "certificate": "Dem Zertifikat des Mailservers wird nicht vertraut.",
+      "tls": "Der Mailserver verwendet an diesem Port TLS nicht von Anfang an. Schalte die Option aus oder nutze Port 465.",
+      "unreachable": "Der Mailserver hat nicht geantwortet. Prüfe Server, Port und die TLS-Option.",
+      "refused": "Der Mailserver hat die E-Mail abgelehnt."
+    },
     "loginLabel": "E-Mail oder Benutzername",
     "passkeyFailed": "Die Anmeldung mit Passkey wurde abgebrochen oder hat nicht geklappt.",
     "passwordHint": "Wähle ein starkes Passwort für dein Konto.",
@@ -883,9 +893,14 @@
     "pageNotFound": "Seite nicht gefunden",
     "pageNotFoundHint": "Diese Seite wurde vielleicht verschoben oder die Adresse stimmt nicht."
   },
+  "testEmail": {
+    "subject": "PixB – Test-E-Mail",
+    "title": "Hallo von PixB",
+    "body": "Diese E-Mail ist angekommen, deine Einstellungen funktionieren also."
+  },
   "passwordResetEmail": {
     "subject": "PixB – Passwort zurücksetzen",
-    "instructions": "Du möchtest dein Passwort zurücksetzen. Klicke auf den Link unten, um ein neues festzulegen:",
+    "title": "Passwort vergessen?",
     "button": "Passwort zurücksetzen",
     "expiry": "Dieser Link ist 24 Stunden gültig.",
     "ignore": "Wenn du das nicht angefordert hast, kannst du diese E-Mail einfach ignorieren."
