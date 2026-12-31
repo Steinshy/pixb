@@ -6,7 +6,7 @@ import { createDestination, verify } from '../../scripts/backup.mjs';
 let directory: string;
 let manifest: Record<string, unknown>;
 beforeEach(() => {
-  const root = path.resolve('.local-rebuild');
+  const root = path.resolve('.local/rebuild');
   mkdirSync(root, { recursive: true });
   directory = mkdtempSync(path.join(root, 'backup-unit-'));
   const artifacts: Record<string, { size: number; sha256: string }> = {};
@@ -34,7 +34,7 @@ function save() {
 }
 afterEach(() => {
   if (
-    !directory.startsWith(path.resolve('.local-rebuild') + path.sep) ||
+    !directory.startsWith(path.resolve('.local/rebuild') + path.sep) ||
     !path.basename(directory).startsWith('backup-unit-')
   )
     throw new Error('Unsafe test cleanup');

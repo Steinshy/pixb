@@ -55,9 +55,7 @@ CLAUDE.md
 *.log
 
 # Local development secrets, uploaded data, and separate build output
+.local
 .local-rebuild
-.local-logs
 backups
-.next-pixb
 deploy/
-tools

@@ -108,7 +108,7 @@ function pdf() {
 async function main() {
   const a = await actor('a'),
     b = await actor('b');
-  const fixtures = path.resolve('.local-rebuild/fixtures');
+  const fixtures = path.resolve('.local/rebuild/fixtures');
   await mkdir(fixtures, { recursive: true });
   const png = await sharp(
     Buffer.from(

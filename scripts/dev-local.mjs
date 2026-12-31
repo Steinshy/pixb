@@ -1,10 +1,14 @@
 import { spawnSync, spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cpSync, mkdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { localFfmpegPath } from './media-tools-path.mjs';
-mkdirSync('.local-rebuild', { recursive: true, mode: 0o700 });
-const configFile = resolve('.local-rebuild/config.json');
+mkdirSync('.local/rebuild', { recursive: true, mode: 0o700 });
+// Older checkouts keep their secrets in .local-rebuild, and their database only accepts those.
+for (const name of ['config.json', 'admin-password'])
+  if (existsSync(`.local-rebuild/${name}`) && !existsSync(`.local/rebuild/${name}`))
+    renameSync(`.local-rebuild/${name}`, `.local/rebuild/${name}`);
+const configFile = resolve('.local/rebuild/config.json');
 if (!existsSync(configFile))
   writeFileSync(
     configFile,
@@ -23,7 +27,7 @@ const env = {
   DATABASE_URL: `postgresql://pixb:${config.dbPassword}@127.0.0.1:5435/pixb`,
   JWT_SECRET: config.jwt,
   ENCRYPTION_KEY: config.encryption,
-  STORAGE_PATH: resolve('storage'),
+  STORAGE_PATH: resolve('.local/storage'),
   FFMPEG_PATH: process.env.FFMPEG_PATH || localFfmpegPath(),
   PORT: '3001',
   HOSTNAME: '127.0.0.1',

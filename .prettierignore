@@ -2,7 +2,7 @@ node_modules/
 .next/
 dist/
 build/
-coverage/
+.local/
 out/
 storage/
 prisma/migrations/

@@ -30,7 +30,7 @@ export default {
     './lint/stylelint-shared-states.mjs',
     './lint/stylelint-no-text-nudge.mjs',
   ],
-  ignoreFiles: ['site/**', 'node_modules/**', '.next*/**', 'coverage/**', 'storage/**'],
+  ignoreFiles: ['site/**', 'node_modules/**', '.next*/**', '.local/**', 'storage/**'],
   defaultSeverity: 'warning',
   rules: {
     'pixb/no-hover-scale': true,

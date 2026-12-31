@@ -22,11 +22,11 @@ assert.equal(process.env.PIXB_LOCAL_DEV, '1');
 assert.equal(database.hostname, '127.0.0.1');
 assert.equal(database.port, '5435');
 assert.equal(database.pathname, '/pixb');
-assert.equal(path.resolve(process.env.STORAGE_PATH || ''), path.resolve('storage'));
+assert.equal(path.resolve(process.env.STORAGE_PATH || ''), path.resolve('.local/storage'));
 const base = 'http://127.0.0.1:3002';
 const runId = randomUUID();
 const output = path.resolve(
-  '.local-rebuild/performance',
+  '.local/rebuild/performance',
   new Date().toISOString().replace(/[:.]/g, '-'),
 );
 const sessions: bigint[] = [];
@@ -188,8 +188,8 @@ async function start() {
       current.include = current.include?.filter(
         (entry: string) =>
           ![
-            '.next-pixb/performance/types/**/*.ts',
-            '.next-pixb/performance/dev/types/**/*.ts',
+            '.local/next-pixb/performance/types/**/*.ts',
+            '.local/next-pixb/performance/dev/types/**/*.ts',
           ].includes(entry) || original.include?.includes(entry),
       );
       if (JSON.stringify(current) === JSON.stringify(original))

@@ -6,7 +6,7 @@ const withNextIntl = createNextIntlPlugin();
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Keep local performance builds separate from the running development server.
-  distDir: process.env.PIXB_PERF_BUILD === '1' ? '.next-pixb/performance' : '.next',
+  distDir: process.env.PIXB_PERF_BUILD === '1' ? '.local/next-pixb/performance' : '.next',
   // Automatically memoizes components, reducing unnecessary re-renders
   reactCompiler: true,
   agentRules: false,
