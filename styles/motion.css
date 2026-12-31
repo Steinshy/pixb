@@ -78,6 +78,9 @@
   .motion-presence[data-presence='closed'] {
     transition-duration: 180ms;
   }
+  .upload-dock {
+    transition: translate var(--motion-surface) var(--motion-ease);
+  }
   .motion-presence-inline {
     transition:
       grid-template-columns var(--motion-fast) var(--motion-ease),

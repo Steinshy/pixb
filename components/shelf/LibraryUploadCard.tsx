@@ -24,10 +24,15 @@ export function LibraryUploadCard({ collectionId }: { collectionId?: string }) {
         <span className="tiny-plus">+</span>
       </span>
       <span className="drop-zone-copy" id={hintId}>
-        <strong>{t(uploads.dragging ? 'releaseToUpload' : 'drop')}</strong>
-        <span>
-          {t('dropHint')} <u>{t('browse')}</u>
-        </span>
+        <strong>
+          {uploads.dragging ? (
+            t('releaseToUpload')
+          ) : (
+            <>
+              {t('dropHint')} <u>{t('browse')}</u>
+            </>
+          )}
+        </strong>
         <small>
           {t('dropFormats')} ·{' '}
           {t(collectionId ? 'dropDestinationCollection' : 'dropDestinationLibrary')}

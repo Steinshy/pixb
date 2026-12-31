@@ -181,7 +181,7 @@ it('shows media loading for metadata and buffering, then recovers', () => {
   fireEvent.waiting(video);
   fireEvent.error(video);
   expect(screen.queryByRole('status')).not.toBeInTheDocument();
-  expect(screen.getByText(messages.shelf.playbackFallback)).toBeInTheDocument();
+  expect(screen.getByText(/may be damaged/)).toBeInTheDocument();
 });
 
 it('resolves PDF loading and replaces failed previews with the download fallback', () => {
