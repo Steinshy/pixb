@@ -44,7 +44,7 @@ export function LiveButton({ live }: { live: LivePhoto }) {
         onClick={live.toggle}
       >
         {busy ? <LoadingMark size={16} /> : <CircleDotDashed size={16} />}
-        {t('live')}
+        <span>{t('live')}</span>
       </ActionButton>
       {live.phase === 'failed' && (
         <p className="live-note" role="status">

@@ -1,7 +1,7 @@
 'use client';
 
 import { FC, JSX, useRef, useState } from 'react';
-import { Key, Plus, RefreshCw, Shield, Trash2 } from 'lucide-react';
+import { Key, Plus, RefreshCw, Shield, ShieldOff, Trash2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 
 import { Button } from '@/components/ui/primitives';
@@ -83,9 +83,13 @@ const SecuritySettings: FC = (): JSX.Element => {
               startContent={<RefreshCw size={14} />}
               onPress={security.openRegenerateModal}
             >
-              {t('regenerateCodes')}
+              {t('newCodes')}
             </Button>
-            <Button color="danger" onPress={security.disableModal.onOpen}>
+            <Button
+              color="danger"
+              startContent={<ShieldOff size={14} />}
+              onPress={security.disableModal.onOpen}
+            >
               {tc('disable')}
             </Button>
           </div>

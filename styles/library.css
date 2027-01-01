@@ -12,6 +12,19 @@
   background: var(--raised);
   color: var(--heading);
 }
+/* Longer languages need the room before the phone layout starts. */
+@media (max-width: 770px) {
+  .tabs a {
+    padding-inline: 8px;
+    gap: 6px;
+  }
+  .toolbar {
+    gap: 8px;
+  }
+  .filters button {
+    padding-inline: 10px;
+  }
+}
 .account-trigger {
   cursor: pointer;
   overflow: hidden;
@@ -324,14 +337,35 @@
     z-index: 1;
   }
 }
+/* The filters and the collection's buttons share a line only where both fit. */
+.library-heading:has(> .collection-tools) {
+  flex-wrap: wrap;
+}
 .collection-tools {
   display: flex;
   gap: 5px;
+  margin-left: auto;
 }
 .collection-share-trigger[data-shared='true'] {
   border-color: var(--accent);
   background: var(--accent);
   color: var(--raised);
+}
+/* The dates and the order end the title's line, or take the next one after a long title. */
+.intro-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-bottom: 10px;
+}
+.intro .intro-title h1 {
+  min-width: 0;
+  margin: 0;
+}
+.intro-title > .sort {
+  width: auto;
+  margin-left: auto;
 }
 .intro .collection-title {
   display: -webkit-box;
@@ -741,6 +775,7 @@ img[data-priority] {
 }
 .download-preview p {
   font-size: var(--text-small);
+  text-align: center;
 }
 .playback-pending {
   gap: 16px;
@@ -1207,6 +1242,24 @@ img[data-priority] {
 .membership-create > .button {
   align-self: flex-end;
 }
+/* Floats over the end of the page in the corner of the upload queue, and stops above the footer. */
+.back-to-top {
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  position: sticky;
+  bottom: 24px;
+  z-index: 30;
+  height: 0;
+}
+.back-to-top-button {
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--raised);
+  color: var(--text);
+}
 /* The line of an import and the upload queue share one corner, one above the other. */
 .upload-dock {
   display: flex;
@@ -1218,6 +1271,10 @@ img[data-priority] {
   z-index: 35;
   width: min(360px, calc(100vw - 36px));
   max-height: 40dvh;
+}
+/* Makes room for the button that goes back to the top. */
+body:has(.back-to-top > [data-presence='open']) .upload-dock {
+  translate: 0 -54px;
 }
 .import-bar,
 .upload-queue {
@@ -1636,7 +1693,6 @@ img[data-priority] {
 }
 .settings-feature-description {
   margin: 12px 0 0;
-  max-width: 55ch;
 }
 .settings-feature-actions {
   flex-wrap: wrap;
@@ -2283,11 +2339,14 @@ img[data-priority] {
 }
 .settings-instance-controls .settings-immich-status {
   margin: 6px 0 0;
+}
+.settings-panel :is(.settings-immich-status, .settings-mail-status) {
   color: var(--muted);
   font-size: var(--text-small);
   overflow-wrap: anywhere;
 }
-.settings-instance-controls .settings-immich-status[data-state='refused'] {
+.settings-panel .settings-immich-status[data-state='refused'],
+.settings-panel .settings-mail-status[data-state='failed'] {
   color: var(--danger);
 }
 .settings-panel .shelf-form .settings-instance-option {
@@ -2380,7 +2439,7 @@ img[data-priority] {
 .settings-instance-size > span {
   white-space: nowrap;
 }
-.settings-panel :is(.settings-instance-form, .settings-mail-form) > .button {
+.settings-panel .settings-instance-form > .button {
   align-self: flex-end;
 }
 .settings-panel .pixb-field-control {
@@ -2398,7 +2457,11 @@ img[data-priority] {
 }
 @media (max-width: 700px) {
   .settings-feature-actions {
-    gap: 4px;
+    gap: 4px 0;
+  }
+  /* Both fit on one line, and the last one stays in line with the buttons below. */
+  .settings-panel .settings-feature-actions > button:first-child {
+    padding-inline: 8px;
   }
   .settings-feature-description {
     margin-top: 10px;
@@ -2950,9 +3013,6 @@ img[data-priority] {
   .library-heading {
     gap: 10px;
   }
-  .collection-tools {
-    margin-left: auto;
-  }
   .sort {
     font-size: var(--text-small);
   }
@@ -3044,6 +3104,15 @@ img[data-priority] {
     display: flex;
     flex-basis: 100%;
     gap: 8px;
+  }
+  .selection-actions:has(.selection-action-label) {
+    justify-content: space-between;
+  }
+  /* Six of them, in a collection, get narrower where a small phone has no room for more. */
+  .selection-actions > .button:has(.selection-action-label) {
+    flex: 0 1 44px;
+    min-width: 0;
+    padding-inline: 0;
   }
   .selection-bar > .icon-button {
     margin-left: auto;
@@ -3493,12 +3562,16 @@ img[data-priority] {
   .library-sort-option {
     min-height: 44px;
   }
-}
-.collections-intro {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 16px;
+  .intro-title > .sort > span {
+    white-space: nowrap;
+  }
+  /* One line with the title on a phone: only a chosen month keeps its words. */
+  .intro-title .library-sort-trigger {
+    padding: 0 8px;
+  }
+  .intro-title .library-sort-trigger:not([data-chosen='true']) .library-menu-label {
+    display: none;
+  }
 }
 .collections-intro-actions {
   display: flex;
@@ -3512,17 +3585,6 @@ img[data-priority] {
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 440px) {
-  .library .sort > span {
-    white-space: nowrap;
-  }
-  /* One line on a phone: only the choice that matters keeps its words. */
-  .library-sort-trigger[data-chosen='false'] .library-menu-label,
-  .sort:has([data-chosen='true'])
-    .library-sort-trigger:not([data-chosen='true'])
-    .library-menu-label {
-    display: none;
-  }
-  .library > .library-heading:first-child,
   .collection-controls {
     flex-wrap: wrap;
   }

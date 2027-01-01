@@ -14,7 +14,7 @@ const env = {
   PIXB_PORT: '0',
   PIXB_BIND_ADDRESS: '127.0.0.1',
 };
-const root = path.resolve('.local-rebuild');
+const root = path.resolve('.local/rebuild');
 mkdirSync(root, { recursive: true });
 const override = path.join(root, `${project}.json`);
 function compose(args, { failure = false, modified = false, input } = {}) {

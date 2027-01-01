@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 
 /** Where `npm run media-tools:build` puts this machine's ffmpeg/ffprobe (ignored by git). */
 export function mediaToolsDir() {
-  return resolve('tools', `${process.platform}-${process.arch}`);
+  return resolve('.local/tools', `${process.platform}-${process.arch}`);
 }
 
 /** The locally built ffmpeg when present, else ffmpeg-static (fewer features than production). */

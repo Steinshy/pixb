@@ -1,5 +1,5 @@
-// Builds PixB's own ffmpeg/ffprobe for this machine into tools/<platform>/, with the same recipe as
-// the app image (docker/build-video-tools.sh), so local previews behave like production.
+// Builds PixB's own ffmpeg/ffprobe for this machine into .local/tools/<platform>/, with the same
+// recipe as the app image (docker/build-video-tools.sh), so local previews behave like production.
 import { spawnSync } from 'node:child_process';
 import { existsSync, renameSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';

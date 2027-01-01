@@ -106,14 +106,16 @@ To generate your `.env` in the browser, use the .env builder on the [website ver
 
 Optional, only for password-reset links (without it, use [administrator recovery](#password-recovery)). Set it under Settings → Server → Password recovery email:
 
-| Field          | Notes                                         |
-| -------------- | --------------------------------------------- |
-| SMTP host      | Your mail server.                             |
-| Port           | 587 if left empty.                            |
-| SMTP username  | If your server needs one.                     |
-| SMTP password  | Leave blank to keep the saved password.       |
-| Sender address | The address reset mail comes from.            |
-| Use TLS        | On if your server expects TLS from the start. |
+| Field                  | Notes                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| SMTP host              | Your mail server.                                                                                                 |
+| Port                   | 587 if left empty.                                                                                                |
+| SMTP username          | If your server needs one.                                                                                         |
+| SMTP password          | Leave blank to keep the saved password.                                                                           |
+| Sender address         | The address reset mail comes from.                                                                                |
+| Use TLS from the start | On for port 465. Leave it off for port 587, where the connection still switches to TLS when the server offers it. |
+
+**Send test email** tries the settings as typed, before you save them, and mails your own account. If it fails, it says why. Reset emails that fail later are written to the app log as `mail.failed`.
 
 Reset links use your `PUBLIC_URL` (or the saved custom address), never the address a request arrived on.
 

@@ -22,7 +22,7 @@ const {
 let directory: string;
 let env: Record<string, string>;
 beforeEach(() => {
-  const root = path.resolve('.local-rebuild');
+  const root = path.resolve('.local/rebuild');
   mkdirSync(root, { recursive: true });
   directory = mkdtempSync(path.join(root, 'persistent-config-'));
   env = {
@@ -31,7 +31,7 @@ beforeEach(() => {
   };
 });
 afterEach(() => {
-  const root = path.resolve('.local-rebuild') + path.sep;
+  const root = path.resolve('.local/rebuild') + path.sep;
   if (!directory.startsWith(root) || !path.basename(directory).startsWith('persistent-config-'))
     throw new Error('Unsafe test cleanup target');
   rmSync(directory, { recursive: true, force: true });

@@ -1,6 +1,5 @@
 .next/
 node_modules/
-tsconfig.tsbuildinfo
 *.log
 *.DS_Store
 *.lock
@@ -13,17 +12,10 @@ next-env.d.ts
 .next-profiles
 
 storage/
-coverage/
-.local-rebuild/
-.local-logs/
-backups/
-.next-pixb/
-dist/
-deploy/
+.local/
 
 
 # Local AI-agent instructions, kept private.
 AGENTS.md
 .codex/
 .claude/
-/tools/

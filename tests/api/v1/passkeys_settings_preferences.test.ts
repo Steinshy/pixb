@@ -81,7 +81,10 @@ vi.mock('@/lib/server/auth', () => authMock);
 vi.mock('@/lib/server/webauthn', () => webauthnMock);
 vi.mock('@/lib/server/cookies', () => cookieMock);
 vi.mock('@/lib/server/rateLimit', () => rateLimitMock);
-vi.mock('@/lib/server/email', () => emailMock);
+vi.mock('@/lib/server/email', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/server/email')>()),
+  ...emailMock,
+}));
 vi.mock('@/lib/server/appUrl', () => appUrlMock);
 vi.mock('@/lib/server/serializers/user', () => serializerMock);
 vi.mock('@/lib/server/totp', () => totpMock);
@@ -559,7 +562,7 @@ describe('settings and user preference APIs', () => {
     const putResponse = await smtp.PUT(
       new Request('http://localhost/api/v1/settings/smtp', {
         method: 'PUT',
-        body: JSON.stringify({ host: 'smtp.test', port: '465', secure: true }),
+        body: JSON.stringify({ host: 'smtp.test', from: 'a@smtp.test', port: '465', secure: true }),
       }),
     );
     expect(getResponse.status).toBe(200);
@@ -587,7 +590,7 @@ describe('settings and user preference APIs', () => {
       const response = await smtp.PUT(
         new Request('http://localhost/api/v1/settings/smtp', {
           method: 'PUT',
-          body: JSON.stringify({ host: 'smtp.test', pass }),
+          body: JSON.stringify({ host: 'smtp.test', from: 'a@smtp.test', pass }),
         }),
       );
       expect(response.status).toBe(200);

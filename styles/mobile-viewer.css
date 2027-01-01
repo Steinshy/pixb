@@ -47,8 +47,7 @@
     display: flex;
     flex-direction: column;
   }
-  .mobile-viewer-media:not([data-kind='image']):has(.mobile-viewer-pagination)
-    .mobile-viewer-canvas {
+  .mobile-viewer-media:not([data-kind='image']) .mobile-viewer-canvas {
     bottom: 60px;
   }
   .mobile-viewer-canvas .recipient-stage {
@@ -57,10 +56,11 @@
     min-height: 0;
     width: 100%;
   }
-  .mobile-viewer-canvas .recipient-tools {
+  .mobile-viewer-media .recipient-tools {
     position: absolute;
     right: max(12px, env(safe-area-inset-right));
     bottom: 12px;
+    gap: 4px;
     min-height: 44px;
     padding: 0;
     border: 1px solid var(--border);
@@ -68,8 +68,16 @@
     background: var(--glass);
     backdrop-filter: blur(12px);
   }
-  .mobile-viewer-canvas .recipient-tools .icon-button {
+  .mobile-viewer-media .recipient-tools .icon-button {
     border-radius: inherit;
+  }
+  /* Over the tools, which have no room for a sentence. */
+  .mobile-viewer-media .live-note {
+    position: absolute;
+    right: 0;
+    bottom: calc(100% + 8px);
+    width: max-content;
+    max-width: min(320px, calc(100vw - 24px));
   }
   .mobile-viewer-other-media,
   .mobile-viewer-other-media > .file-preview {
@@ -125,21 +133,11 @@
     background: var(--page);
   }
   .mobile-viewer-caption {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    width: 100%;
-    min-height: 48px;
-    padding: 10px max(20px, env(safe-area-inset-right)) 10px max(20px, env(safe-area-inset-left));
-    background: transparent;
+    margin: 0;
+    padding: 14px max(20px, env(safe-area-inset-right)) 14px max(20px, env(safe-area-inset-left));
+    overflow: hidden;
     color: var(--muted);
     font-size: var(--text-small);
-    text-align: left;
-  }
-  .mobile-viewer-caption span {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
   }
@@ -243,6 +241,13 @@
   }
 }
 
+/* The arrows and all the tools only fit side by side without the word. */
+@media (max-width: 379px) {
+  .mobile-viewer-media .live-button > span {
+    display: none;
+  }
+}
+
 @media (max-width: 700px) and (prefers-reduced-motion: no-preference),
   (max-height: 500px) and (max-width: 1000px) and (prefers-reduced-motion: no-preference) {
   .mobile-fullscreen-backdrop {
@@ -264,7 +269,6 @@
     animation: surface-fade var(--motion-surface) var(--motion-ease) both;
   }
   .mobile-viewer-actions :is(button, a),
-  .mobile-viewer-caption,
   .mobile-viewer-sheet-actions :is(button, a) {
     transition:
       var(--state-transition),

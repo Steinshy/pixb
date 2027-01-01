@@ -8,6 +8,7 @@ import { Brand } from './Brand';
 import { DemoBanner } from './DemoBanner';
 import { SiteFooter } from './SiteFooter';
 import { AccountMenu } from './AccountMenu';
+import { BackToTop } from './BackToTop';
 import { ThemeToggle } from './AppearanceControls';
 import { LanguageMenu } from './LanguageControls';
 import { StorageNotice, StorageUploadControl } from './StorageUsage';
@@ -78,6 +79,7 @@ export function ShelfShell({
         <div className="shelf-view" key={path}>
           {children}
         </div>
+        <BackToTop />
       </main>
       <SiteFooter className="shelf-footer" version={version} />
     </div>
