@@ -19,7 +19,7 @@ RUN DEBIAN_FRONTEND=noninteractive apt-get update && \
     rm -rf /var/lib/apt/lists/*
 
 # Upgrade npm before copying package files so dependency changes keep this layer cached.
-RUN npm install --global npm@12.2.1
+RUN npm install --global npm@12.2.3
 COPY package.json package-lock.json ./
 
 # Media tools (ffmpeg + ffprobe), built independently of application compilation and dependencies.
