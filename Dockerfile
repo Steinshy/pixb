@@ -121,14 +121,9 @@ COPY --chown=pixb:pixb LICENSES ./LICENSES
 COPY --from=builder --chown=pixb:pixb /app/prisma ./prisma
 COPY --from=builder --chown=pixb:pixb /app/prisma.config.ts ./prisma.config.ts
 
-# DB check utility (used by entrypoint for migration checks)
-COPY --chown=pixb:pixb docker/db-check.js ./docker/db-check.js
-COPY --chown=pixb:pixb docker/startup.js ./docker/startup.js
-COPY --chown=pixb:pixb docker/config.js ./docker/config.js
-COPY --chown=pixb:pixb docker/backup.js ./docker/backup.js
-COPY --chown=pixb:pixb docker/maintenance.js ./docker/maintenance.js
+# Startup, migration checks, secrets, backup, housekeeping and the media tools check
+COPY --chown=pixb:pixb docker/*.js ./docker/
 # A missing encoder, decoder or filter fails the image build instead of failing silently later.
-COPY --chown=pixb:pixb docker/media-tools.js ./docker/media-tools.js
 RUN ["node", "docker/media-tools.js", "/opt/pixb-media/bin/ffmpeg"]
 LABEL pixb.backup-format="1"
 

@@ -71,12 +71,9 @@ function main(command) {
   if (result.error || result.status !== 0) throw new Error('Backup archive operation failed.');
   if (command === 'unpack') check();
 }
-if (require.main === module) {
-  try {
-    main(process.argv[2]);
-  } catch (error) {
-    console.error(error.code ? 'Backup storage is unreadable or incomplete.' : error.message);
-    process.exitCode = 1;
-  }
+try {
+  main(process.argv[2]);
+} catch (error) {
+  console.error(error.code ? 'Backup storage is unreadable or incomplete.' : error.message);
+  process.exitCode = 1;
 }
-module.exports = { walk, check };

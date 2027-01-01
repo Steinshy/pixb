@@ -205,80 +205,27 @@ async function bindSecrets(client, config) {
     throw error;
   }
 }
-function catalogDataEntries(directory) {
-  if (!directory || !path.isAbsolute(directory))
-    throw new Error('Catalog initialization requires absolute database and library mount paths.');
-  if (!fs.lstatSync(directory).isDirectory())
-    throw new Error('Catalog installation storage must be a real directory.');
-  return fs.readdirSync(directory, { withFileTypes: true });
-}
 function libraryIsEmpty(directory) {
-  return catalogDataEntries(directory).every(
-    (entry) => entry.isDirectory() && libraryIsEmpty(path.join(directory, entry.name)),
-  );
+  if (!fs.lstatSync(directory).isDirectory())
+    throw new Error('Library storage must be a real directory.');
+  return fs
+    .readdirSync(directory, { withFileTypes: true })
+    .every((entry) => entry.isDirectory() && libraryIsEmpty(path.join(directory, entry.name)));
 }
 function libraryHasFiles(directory) {
   if (!directory || !fs.existsSync(directory)) return false;
   return !libraryIsEmpty(path.resolve(directory));
 }
-function initialize(env = process.env, { automatic = false } = {}) {
-  const databaseDirectory = env.PIXB_DATABASE_SECRET_PATH || '/app/database-secret';
-  if (!path.isAbsolute(databaseDirectory))
-    throw new Error('PIXB_DATABASE_SECRET_PATH must be absolute.');
-  const databaseFile = path.join(databaseDirectory, 'postgres-password');
-  const config = readConfig(env);
-  const info = fs.lstatSync(databaseFile, { throwIfNoEntry: false });
-  if (config || info) {
-    if (!config || !info)
-      throw new Error(
-        'Incomplete installation secrets. Restore the matching files; initialize will not replace them.',
-      );
-    if (
-      !info.isFile() ||
-      info.isSymbolicLink() ||
-      (process.platform !== 'win32' && (info.mode & 0o077) !== 0) ||
-      fs.readFileSync(databaseFile, 'utf8').trim().length < 32
-    )
-      throw new Error('Database password file is invalid or insecure. Restore the original file.');
-    assertEnvironment(config, env);
-    return 'kept';
-  }
-  if (secretNames.some((name) => Boolean(env[name])))
-    throw new Error(
-      'Fresh initialization does not import environment keys. Use normal startup with both original keys to import an existing installation.',
-    );
-  if (automatic) {
-    if (catalogDataEntries(env.PIXB_DATABASE_STATE_PATH).length)
-      throw new Error('Existing database data found. Restore the original installation secrets.');
-    if (!libraryIsEmpty(env.STORAGE_PATH))
-      throw new Error('Existing library data found. Restore the original installation secrets.');
-  }
-  publish(configFile(env), JSON.stringify(freshSecrets()) + '\n');
-  publish(databaseFile, crypto.randomBytes(32).toString('base64url') + '\n');
-  return 'created';
-}
-const initializeMessages = {
-  created: 'Installation secrets created.',
-  kept: 'Installation secrets already exist and were kept unchanged.',
-};
+// The entrypoint reads each key with `node docker/config.js value NAME`.
 if (require.main === module) {
   try {
-    if (process.argv[2] === 'initialize' || process.argv[2] === 'initialize-catalog') {
-      const result = initialize(process.env, {
-        automatic: process.argv[2] === 'initialize-catalog',
-      });
-      console.log(initializeMessages[result]);
-    } else if (process.argv[2] === 'value' && secretNames.includes(process.argv[3])) {
-      const config = readConfig();
-      if (!config) throw new Error('Persistent secrets are missing. Refusing to start.');
-      process.stdout.write(config[process.argv[3]]);
-    } else throw new Error('Unsupported config command.');
+    if (process.argv[2] !== 'value' || !secretNames.includes(process.argv[3]))
+      throw new Error('Unsupported config command.');
+    const config = readConfig();
+    if (!config) throw new Error('Persistent secrets are missing. Refusing to start.');
+    process.stdout.write(config[process.argv[3]]);
   } catch (error) {
-    console.error(
-      error.code
-        ? 'Secret storage is unavailable. Check the persistent mounts and permissions.'
-        : error.message,
-    );
+    console.error(error.message);
     process.exitCode = 1;
   }
 }
@@ -290,5 +237,4 @@ module.exports = {
   fingerprint,
   prepareSecrets,
   bindSecrets,
-  initialize,
 };
