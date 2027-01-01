@@ -19,7 +19,7 @@ const maintenance = '.next/pixb-maintenance.mjs';
 await access(path.join(standalone, 'server.js'));
 
 // Bundle the app's housekeeping code for `node docker/maintenance.js`; packages stay external
-// and are traced below. next/server needs its file name under ESM resolution.
+// and are traced below. Next's own modules need their file names under ESM resolution.
 await build({
   entryPoints: ['scripts/maintenance.ts'],
   outfile: maintenance,
@@ -27,7 +27,7 @@ await build({
   platform: 'node',
   format: 'esm',
   packages: 'external',
-  alias: { 'next/server': 'next/server.js' },
+  alias: { 'next/headers': 'next/headers.js', 'next/server': 'next/server.js' },
   logLevel: 'warning',
 });
 
