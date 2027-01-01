@@ -447,8 +447,11 @@ async function runFfmpeg(args: string[], _context: string): Promise<void> {
   });
 }
 
-// Coalesce upload-background work and on-demand thumbnail/cover/preview requests.
-const previewJobs = new Map<string, Promise<void>>();
+// Coalesce upload-background work and on-demand thumbnail/cover/preview requests. On globalThis
+// because the worker and the routes load this module separately, and two runs for one file would
+// overwrite each other's temporary picture.
+const runtime = globalThis as typeof globalThis & { pixbPreviewJobs?: Map<string, Promise<void>> };
+const previewJobs = (runtime.pixbPreviewJobs ??= new Map());
 const VIDEO_FRAME_EDGE = 2560;
 // Square pixels preserve anamorphic display proportions before Sharp crops.
 // Bound both dimensions of the intermediate image, including rotated videos.
