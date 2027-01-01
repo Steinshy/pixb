@@ -1,46 +1,42 @@
 {
   "name": "pixb",
-  "private": true,
   "version": "1.4.0",
+  "private": true,
   "license": "AGPL-3.0-only",
   "engines": {
     "node": ">=26.15.1"
   },
+  "packageManager": "npm@12.2.3",
+  "browserslist": [
+    "chrome >= 91",
+    "firefox >= 90",
+    "safari >= 14",
+    "edge >= 91"
+  ],
   "scripts": {
-    "postinstall": "prisma generate",
-    "dev": "node scripts/dev-local.mjs",
-    "preview": "node scripts/dev-local.mjs --preview",
+    "benchmark:local": "node scripts/dev-local.mjs --exec node_modules/tsx/dist/cli.mjs scripts/benchmark-local.ts",
     "build": "next build --webpack",
-    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json",
-    "media-tools:build": "node scripts/build-media-tools.mjs",
-    "lint": "eslint . --max-warnings 0 && stylelint --max-warnings 0 \"styles/**/*.css\" \"components/**/*.css\" && node scripts/check-migrations.mjs",
-    "start": "node .next/standalone/server.js",
-    "format": "prettier . -w",
-    "format:check": "prettier . --check",
-    "prisma": "prisma",
+    "db:check": "node scripts/check-database.mjs",
     "db:generate": "prisma generate",
     "db:init": "node scripts/deploy-schema.mjs",
-    "db:check": "node scripts/check-database.mjs",
     "db:studio": "prisma studio",
-    "hash:password": "tsx scripts/hash-password.ts",
-    "pretest": "prisma generate",
-    "test": "vitest run",
-    "pretest:coverage": "prisma generate",
-    "test:coverage": "vitest run --coverage",
+    "dev": "node scripts/dev-local.mjs",
+    "format": "prettier . -w",
+    "format:check": "prettier . --check",
+    "knip": "knip",
+    "lint": "eslint . --max-warnings 0 && stylelint --max-warnings 0 \"styles/**/*.css\" \"components/**/*.css\" && node scripts/check-migrations.mjs",
     "local:prepare": "node scripts/dev-local.mjs --prepare",
-    "maintenance": "tsx scripts/maintenance.ts",
-    "test:local": "node scripts/dev-local.mjs --exec node_modules/tsx/dist/cli.mjs scripts/check-local.ts",
-    "benchmark:local": "node scripts/dev-local.mjs --exec node_modules/tsx/dist/cli.mjs scripts/benchmark-local.ts",
+    "maintenance": "node scripts/dev-local.mjs --exec node_modules/tsx/dist/cli.mjs scripts/maintenance.ts",
+    "media-tools:build": "node scripts/build-media-tools.mjs",
+    "postinstall": "prisma generate",
+    "pretest": "prisma generate",
+    "preview": "node scripts/dev-local.mjs --preview",
     "site:build": "npx --yes @tailwindcss/cli@4.3.5 -i site/src/site.css -o site/site.css --minify",
     "site:lighthouse": "node scripts/site-lighthouse.mjs",
-    "knip": "knip"
-  },
-  "overrides": {
-    "@prisma/config": {
-      "effect": "3.22.6"
-    },
-    "postcss": "$postcss",
-    "mysql2": "^3.27.0"
+    "test": "vitest run",
+    "test:coverage": "npm test -- --coverage",
+    "test:local": "node scripts/dev-local.mjs --exec node_modules/tsx/dist/cli.mjs scripts/check-local.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.test.json"
   },
   "dependencies": {
     "@hyzyla/pdfium": "^3.0.1",
@@ -110,7 +106,13 @@
     "vite": "^8.4.6",
     "vitest": "^5.1.0"
   },
-  "packageManager": "npm@12.2.3",
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    },
+    "postcss": "$postcss",
+    "mysql2": "^3.27.0"
+  },
   "allowScripts": {
     "ffmpeg-static@5.3.0": true,
     "@prisma/engines@7.10.1": true,
@@ -118,13 +120,5 @@
     "esbuild@0.28.2": true,
     "prisma@7.10.1": true,
     "@parcel/watcher@2.6.0": true
-  },
-  "browserslist": [
-    "chrome >= 91",
-    "firefox >= 90",
-    "safari >= 14",
-    "edge >= 91",
-    "not IE 11",
-    "not IE_Mob 11"
-  ]
+  }
 }
