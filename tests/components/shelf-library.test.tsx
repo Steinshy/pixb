@@ -915,15 +915,16 @@ describe('new library interactions', () => {
     });
   });
   it('adds more files than one request takes, and keeps what was saved when a part fails', async () => {
+    state.filesPerRequest = 10;
     const base = state.api.getMockImplementation()!;
-    const files = Array.from({ length: 240 }, (_, index) => ({
+    const files = Array.from({ length: 12 }, (_, index) => ({
       ...file,
       id: String(index + 1),
       name: `File ${index + 1}.png`,
     }));
     const sent: string[][] = [];
     state.api.mockImplementation(async (url: string, options: RequestInit = {}) => {
-      if (url.startsWith('/api/v1/medias?')) return { files, page: 1, hasMore: false, total: 240 };
+      if (url.startsWith('/api/v1/medias?')) return { files, page: 1, hasMore: false, total: 12 };
       if (url !== '/api/v1/collections/3/members') return base(url, options);
       sent.push(JSON.parse(String(options.body)).ids);
       if (sent.length === 2) throw new Error('offline');
@@ -936,12 +937,12 @@ describe('new library interactions', () => {
     const dialog = document.querySelector<HTMLElement>('[role=dialog]')!;
     fireEvent.click(await within(dialog).findByText('Add'));
     await within(dialog).findByText(messages.shelf.requestFailed);
-    expect(sent.map((ids) => ids.length)).toEqual([200, 40]);
+    expect(sent.map((ids) => ids.length)).toEqual([10, 2]);
     // Some files are in the collection now, some are not: both actions are offered.
     expect(within(dialog).getByLabelText('Remove from collection')).toBeEnabled();
     fireEvent.click(within(dialog).getByText('Add'));
     await waitFor(() => expect(within(dialog).queryByText('Add')).not.toBeInTheDocument());
-    expect(new Set(sent.flat()).size).toBe(240);
+    expect(new Set(sent.flat()).size).toBe(12);
   });
   it('starts with nothing selected under another filter', async () => {
     render(tree());
