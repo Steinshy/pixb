@@ -401,11 +401,11 @@ Cannot read persistent config. Check the config mount and permissions.
 ```
 
 **Cause:** A host folder that replaces a named volume belongs to the wrong user.<br>
-**Fix:** Give it to the container user: UID and GID 1001 for the app (on TrueNAS, the user you set, 568 by default), 999 for the database.
+**Fix:** Give it to the container user: UID and GID 1001 for the app (on TrueNAS, the user you set, 568 by default), 70 for the database (999 on TrueNAS).
 
 ```sh
 sudo chown -R 1001:1001 /path/to/folder
-sudo chown -R 999:999 /path/to/database-folder
+sudo chown -R 70:70 /path/to/database-folder
 ```
 
 ### Secrets don’t match
