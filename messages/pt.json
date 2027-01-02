@@ -526,6 +526,8 @@
     "playerMute": "Silenciar",
     "playerUnmute": "Ativar som",
     "previewFallback": "Prévia não disponível.",
+    "taskDone": "Feito",
+    "taskOpen": "A fazer",
     "viewerPosition": "{current}/{total}",
     "viewerMore": "Mais ações",
     "viewerNavigation": "Navegação entre arquivos",

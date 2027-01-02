@@ -526,6 +526,8 @@
     "playerMute": "Couper le son",
     "playerUnmute": "Rétablir le son",
     "previewFallback": "Aucun aperçu disponible.",
+    "taskDone": "Fait",
+    "taskOpen": "À faire",
     "viewerPosition": "{current}/{total}",
     "viewerMore": "Plus d’actions",
     "viewerNavigation": "Navigation des fichiers",

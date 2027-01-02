@@ -526,6 +526,8 @@
     "playerMute": "Mute",
     "playerUnmute": "Unmute",
     "previewFallback": "No preview available.",
+    "taskDone": "Done",
+    "taskOpen": "To do",
     "viewerPosition": "{current}/{total}",
     "viewerMore": "More actions",
     "viewerNavigation": "File navigation",

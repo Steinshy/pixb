@@ -1,0 +1,134 @@
+/* A Markdown file as a page to read. */
+.text-preview[data-format='markdown'] {
+  /* The app's own font only has bold; this one has every weight. Loaded once a page is opened. */
+  font-family: 'PixB API Reference', 'Source Sans 3', sans-serif;
+  font-size: var(--text-ui);
+  line-height: 1.65;
+  white-space: normal;
+}
+.markdown {
+  display: flow-root;
+  max-width: 75ch;
+  margin-inline: auto;
+  font-weight: 400;
+}
+.markdown > * {
+  margin-block: 0 16px;
+}
+.markdown :is(h3, h4, h5, h6) {
+  margin-top: 28px;
+  color: var(--heading);
+  font-size: var(--text-body);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.markdown [data-level='1'] {
+  font-size: 1.6em;
+}
+.markdown [data-level='2'] {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-size: 1.3em;
+}
+.markdown [data-level='3'] {
+  font-size: 1.1em;
+}
+.text-preview-piece:first-child > .markdown > :first-child {
+  margin-top: 0;
+}
+.markdown strong {
+  color: var(--heading);
+  font-weight: 600;
+}
+/* The app's font has no italic of its own. */
+.markdown em {
+  font-synthesis: style;
+}
+.markdown a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: var(--link-underline-offset);
+}
+.markdown :is(ul, ol) {
+  padding-left: 24px;
+}
+.markdown ul {
+  list-style: disc;
+}
+.markdown ol {
+  list-style: decimal;
+}
+.markdown li > * {
+  margin-block: 4px;
+}
+.markdown li::marker {
+  color: var(--muted);
+}
+.markdown li[data-task] {
+  margin-left: -24px;
+  list-style: none;
+}
+.markdown svg {
+  display: inline-block;
+  vertical-align: text-bottom;
+}
+.markdown li[data-task] svg {
+  margin-right: 8px;
+  color: var(--accent);
+}
+.markdown blockquote {
+  padding-left: 16px;
+  border-left: 3px solid var(--accent-soft);
+  color: var(--muted);
+}
+.markdown blockquote > * + * {
+  margin-top: 8px;
+}
+.markdown hr {
+  margin-block: 24px;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.markdown code {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--tint-hover);
+  font-family: var(--font-code);
+  font-size: 0.9em;
+}
+.markdown pre {
+  padding: 14px 16px;
+  border-radius: 8px;
+  background: var(--tint-hover);
+  white-space: pre-wrap;
+}
+.markdown pre code {
+  padding: 0;
+  background: none;
+}
+/* A wide table moves sideways on its own, the page stays still. */
+.markdown-table {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: pan-x pan-y;
+}
+.markdown table {
+  border-collapse: collapse;
+}
+.markdown :is(th, td) {
+  padding: 8px 14px 8px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: break-word;
+  text-align: left;
+  vertical-align: top;
+}
+.markdown th {
+  color: var(--heading);
+  font-weight: 600;
+}
+.markdown [data-align='center'] {
+  text-align: center;
+}
+.markdown [data-align='right'] {
+  text-align: right;
+}

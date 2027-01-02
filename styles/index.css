@@ -16,6 +16,7 @@
 @import './media-player.css';
 @import './slideshow.css';
 @import './file-art.css';
+@import './markdown.css';
 @source '../app/**/*.{ts,tsx}';
 @source '../components/**/*.{ts,tsx}';
 @source '../lib/**/*.{ts,tsx}';

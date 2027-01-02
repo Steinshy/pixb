@@ -246,7 +246,7 @@
         .pixb-field-control > button[data-field-trigger],
         .picture-open,
         .text-button,
-        :is(p, .form-error, .settings-instance-detail) a,
+        :is(p, .markdown, .form-error, .settings-instance-detail) a,
         .settings-device-details summary,
         .recipient-image-stage,
         .collection-card,
@@ -284,7 +284,7 @@
       .pixb-field-control > button[data-field-trigger],
       .picture-open,
       .text-button,
-      :is(p, .form-error, .settings-instance-detail) a,
+      :is(p, .markdown, .form-error, .settings-instance-detail) a,
       .settings-device-details summary,
       .recipient-image-stage,
       .collection-card,
@@ -368,7 +368,7 @@
         .pixb-field-control > button[data-field-trigger],
         .picture-open,
         .text-button,
-        :is(p, .form-error, .settings-instance-detail) a, .settings-device-details summary,
+        :is(p, .markdown, .form-error, .settings-instance-detail) a, .settings-device-details summary,
         .recipient-image-stage,
         :disabled,
         [aria-disabled='true'],
@@ -410,7 +410,7 @@
    clears the letters. */
 :where(
   .text-button,
-  :is(p, .form-error, .settings-instance-detail) a,
+  :is(p, .markdown, .form-error, .settings-instance-detail) a,
   .settings-device-details summary
 ) {
   --state-ring-offset: var(--link-ring-offset);
@@ -423,7 +423,7 @@
 @media (hover: hover) and (pointer: fine) {
   :is(
       .text-button,
-      :is(p, .form-error, .settings-instance-detail) a,
+      :is(p, .markdown, .form-error, .settings-instance-detail) a,
       .settings-device-details summary
     ):where(:not(:disabled)):hover {
     color: var(--accent);
@@ -433,7 +433,7 @@
 }
 :is(
     .text-button,
-    :is(p, .form-error, .settings-instance-detail) a,
+    :is(p, .markdown, .form-error, .settings-instance-detail) a,
     .settings-device-details summary
   ):where(:not(:disabled)):active {
   color: var(--accent);

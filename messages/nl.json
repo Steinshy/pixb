@@ -526,6 +526,8 @@
     "playerMute": "Geluid uit",
     "playerUnmute": "Geluid aan",
     "previewFallback": "Geen voorbeeld beschikbaar.",
+    "taskDone": "Gedaan",
+    "taskOpen": "Te doen",
     "viewerPosition": "{current}/{total}",
     "viewerMore": "Meer acties",
     "viewerNavigation": "Bestandsnavigatie",
