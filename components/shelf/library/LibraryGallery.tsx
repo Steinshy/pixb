@@ -2,7 +2,7 @@ import { Fragment, useLayoutEffect, useRef, useState, type ReactNode } from 'rea
 import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
 import { ArrowRight } from 'lucide-react';
-import type { LibraryFile } from '@/types/library';
+import type { LibraryFile, LibraryMonth } from '@/types/library';
 import { MotionGrid } from '@/components/ui/MotionGrid';
 import { TextButton } from '@/components/ui/ShelfButtons';
 import { monthLabel, monthOf } from '@/lib/utils/months';
@@ -25,7 +25,7 @@ export function LibraryGallery({
   type,
   onReset,
   moving = null,
-  months = true,
+  months,
   uploads = true,
   children,
 }: TileActions & {
@@ -42,8 +42,8 @@ export function LibraryGallery({
   onReset: () => void;
   /** Files waiting for their new place: opening another file then puts them before it. */
   moving?: string[] | null;
-  /** Whether months head the files, which only fits an order by date. */
-  months?: boolean;
+  /** How many files each month holds. Without it no months head the files: they are not by date. */
+  months?: LibraryMonth[];
   /** Whether files can be added here, which decides how an empty library is explained. */
   uploads?: boolean;
   /** What works on the grid itself, such as dragging its tiles. */
@@ -71,21 +71,31 @@ export function LibraryGallery({
         : collectionId
           ? 'collection'
           : 'library';
+  const counts = new Map(months?.map(({ month, count }) => [month, count]));
   const empty = !loading && !error && !files.length;
   return (
     <MotionGrid
       className="gallery library-gallery"
       aria-busy={loading}
-      layoutKey={`${files.map((file) => file.id).join(',')}:${favorites}:${sharedOnly}:${search}:${type}:${months}`}
+      layoutKey={`${files.map((file) => file.id).join(',')}:${favorites}:${sharedOnly}:${search}:${type}:${Boolean(months)}`}
     >
       {files.map((file, index) => {
         const month = monthOf(file.timelineAt);
         const previous = files[index - 1];
+        const count = counts.get(month);
         return (
           <Fragment key={file.id}>
             {months && (!previous || monthOf(previous.timelineAt) !== month) && (
               <h2 className="library-month" data-motion-key={month}>
                 {monthLabel(month, locale)}
+                {count !== undefined && (
+                  <Fragment key={count}>
+                    <span className="sr-only">, {t('count', { count })}</span>
+                    <span className="library-month-count" aria-hidden="true">
+                      {count}
+                    </span>
+                  </Fragment>
+                )}
               </h2>
             )}
             <LibraryTile

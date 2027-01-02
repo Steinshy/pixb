@@ -1,4 +1,4 @@
-import type { LibraryPage } from '@/types/library';
+import type { LibraryMonth, LibraryPage } from '@/types/library';
 import { shelfApi } from '../api';
 import type { Destination } from './useLibraryFeed';
 
@@ -8,6 +8,11 @@ const PAGES_AT_ONCE = 6;
 export function appendFiles(files: LibraryPage['files'], next: LibraryPage['files']) {
   const known = new Set(files.map((file) => file.id));
   return [...files, ...next.filter((file) => !known.has(file.id))];
+}
+
+/** Adds the months of another page; the later answer knows a month they share best. */
+export function appendMonths(months: LibraryMonth[] = [], next?: LibraryMonth[]) {
+  return next && [...months.filter(({ month }) => !next.some((n) => n.month === month)), ...next];
 }
 
 /** Moves files within the list, in the order given; null when one of them isn't in it. */
@@ -60,7 +65,11 @@ export async function loadPages(
     );
     for (const next of batch) {
       if (!result.hasMore) break;
-      result = { ...next, files: appendFiles(result.files, next.files) };
+      result = {
+        ...next,
+        files: appendFiles(result.files, next.files),
+        months: appendMonths(result.months, next.months),
+      };
     }
   }
   return result;

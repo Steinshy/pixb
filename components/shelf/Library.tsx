@@ -2,7 +2,8 @@
 import { useTranslations } from 'next-intl';
 import type { InitialLibraryData } from '@/types/library';
 import { LoadError } from './LoadError';
-import { COLLECTION_ORDERS, DATE_ORDERS, LibrarySort } from './LibrarySort';
+import { COLLECTION_ORDERS, DATE_ORDERS, LIBRARY_ORDERS } from '@/lib/utils/libraryOrder';
+import { LibrarySort } from './LibrarySort';
 import { LibrarySearch } from './LibrarySearch';
 import { LibraryUploadCard } from './LibraryUploadCard';
 import { useMobileLayout } from '@/lib/hooks/useMobileLayout';
@@ -68,12 +69,12 @@ export function Library({
       >
         <div className="sort">
           {!error && total > 0 && <span>{t('count', { count: total })}</span>}
-          {/* A collection's own order has no months to go to. */}
-          {order !== 'custom' && (total > 0 || month) && (
+          {/* Only an order by date has months to go to. */}
+          {order !== 'custom' && order !== 'added' && (total > 0 || month) && (
             <LibraryMonths filters={feed.filters} value={month} onChange={setMonth} />
           )}
           <LibrarySort
-            orders={collectionId ? COLLECTION_ORDERS : DATE_ORDERS}
+            orders={collectionId ? COLLECTION_ORDERS : favorites ? DATE_ORDERS : LIBRARY_ORDERS}
             value={order}
             onChange={(next) => {
               // A place in the collection's own order can't be chosen in another one.
@@ -137,7 +138,7 @@ export function Library({
           }
           onOpen={arrange.moving ? (file) => void arrange.place({ before: file.id }) : setViewed}
           moving={arrange.moving}
-          months={order !== 'custom'}
+          months={feed.months}
           onFavorite={(file) => void fileActions.favorite(file)}
           loading={loading}
           error={error}

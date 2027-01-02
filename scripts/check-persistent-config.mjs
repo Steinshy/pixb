@@ -198,10 +198,13 @@ try {
   inspectConfig("require('node:fs').unlinkSync('/app/config/linked-config')");
 
   const readOnly = docker(
-    ['run', '--rm', '--read-only', '--entrypoint', 'node', image, 'docker/config.js', 'initialize'],
+    [
+      ...['run', '--rm', '--read-only', '--entrypoint', 'node', image, '-e'],
+      `require('./docker/config').publish('${file}','{}')`,
+    ],
     { failure: true },
   );
-  assert.match(readOnly, /Secret storage is unavailable/);
+  assert.match(readOnly, /EROFS/);
   compose(['up', '-d', '--no-build', '--wait', 'app']);
   origin = await healthy();
   assert.equal(digest(), originalDigest);

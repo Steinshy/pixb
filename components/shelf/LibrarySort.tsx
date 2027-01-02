@@ -2,18 +2,30 @@
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { MenuContent } from '@/components/ui/MenuContent';
-import { CalendarArrowDown, CalendarArrowUp, Check, LayoutGrid, Undo2 } from 'lucide-react';
+import {
+  CalendarArrowDown,
+  CalendarArrowUp,
+  Check,
+  ClockArrowDown,
+  LayoutGrid,
+  Undo2,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { LibraryOrder } from '@/types/library';
 import { LibraryMenuTrigger } from './library/LibraryMenuTrigger';
 
 const choices = {
-  newest: { icon: CalendarArrowDown, label: 'latest' },
-  oldest: { icon: CalendarArrowUp, label: 'oldest' },
+  newest: { icon: CalendarArrowDown, label: 'dateNewest' },
+  oldest: { icon: CalendarArrowUp, label: 'dateOldest' },
+  added: { icon: ClockArrowDown, label: 'recentlyAdded' },
   custom: { icon: LayoutGrid, label: 'myOrder' },
 } as const;
-export const DATE_ORDERS = ['newest', 'oldest'] as const;
-export const COLLECTION_ORDERS = ['custom', ...DATE_ORDERS] as const;
+// A collection has no date of its own, so its order doesn't name one.
+const collectionLabels = {
+  ...choices,
+  newest: { label: 'latest' },
+  oldest: { label: 'oldest' },
+} as const;
 
 export function LibrarySort<Order extends LibraryOrder>({
   orders,
@@ -30,14 +42,16 @@ export function LibrarySort<Order extends LibraryOrder>({
   scope?: 'files' | 'collections';
 }) {
   const t = useTranslations('shelf');
+  const labelOf = (order: LibraryOrder) =>
+    t((scope === 'collections' ? collectionLabels : choices)[order].label);
   return (
     <DropdownMenu.Root modal={false}>
       <DropdownMenu.Trigger asChild>
         <LibraryMenuTrigger
           icon={choices[value].icon}
-          label={t(choices[value].label)}
+          label={labelOf(value)}
           aria-label={t(scope === 'collections' ? 'sortCollectionsWithValue' : 'sortWithValue', {
-            value: t(choices[value].label),
+            value: labelOf(value),
           })}
         />
       </DropdownMenu.Trigger>
@@ -55,12 +69,12 @@ export function LibrarySort<Order extends LibraryOrder>({
             onValueChange={(order) => onChange(order as Order)}
           >
             {orders.map((order) => {
-              const { icon: Icon, label } = choices[order];
+              const Icon = choices[order].icon;
               return (
                 <DropdownMenu.RadioItem className="library-sort-option" key={order} value={order}>
                   <span className="menu-option-label">
                     <Icon size={15} aria-hidden="true" />
-                    <span className="menu-option-text">{t(label)}</span>
+                    <span className="menu-option-text">{labelOf(order)}</span>
                   </span>
                   <DropdownMenu.ItemIndicator>
                     <Check size={15} aria-hidden="true" />

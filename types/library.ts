@@ -73,13 +73,18 @@ export type PublicCollection = {
 };
 /** How many files a month holds; the month is "2026-12". */
 export type LibraryMonth = { month: string; count: number };
-/** `custom` is a collection's own order, as its owner arranged it. */
-export type LibraryOrder = 'newest' | 'oldest' | 'custom';
+/**
+ * `newest` and `oldest` go by the date taken, `added` by the upload, latest first. `custom` is a
+ * collection's own order, as its owner arranged it.
+ */
+export type LibraryOrder = 'newest' | 'oldest' | 'added' | 'custom';
 export type LibraryPage = {
   files: LibraryFile[];
   page: number;
   hasMore: boolean;
   total: number;
+  /** Only when files are by date: the months on this page, each counted whole. */
+  months?: LibraryMonth[];
   /** Only for a collection: whether its owner arranged it. */
   arranged?: boolean;
 };
@@ -92,4 +97,9 @@ export type CollectionPage = {
   deletedFiles: number;
 };
 // The active collection is present only on a collection's own page.
-export type InitialLibraryData = { page: LibraryPage; collection?: LibraryCollection };
+export type InitialLibraryData = {
+  page: LibraryPage;
+  /** The order this device remembered, which the page is in. */
+  order?: LibraryOrder;
+  collection?: LibraryCollection;
+};

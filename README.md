@@ -82,7 +82,7 @@ Your files stay home. A private library on hardware you choose, with no tracking
 
 ## Develop
 
-Use Node.js 26.15.1, npm 12.2.1, and Docker Compose.
+Use Node.js 26.15.1, npm 12.2.3, and Docker Compose.
 
 ```sh
 npm ci

@@ -81,6 +81,10 @@ function answer(url: string, options: RequestInit = {}) {
       total: files.length,
       hasMore: server.hasMore,
       arranged: server.arranged,
+      // As the server does: months only for files that are by date.
+      ...((order ? order !== 'custom' : !server.arranged) && {
+        months: [{ month: '2026-01', count: files.length }],
+      }),
     });
   }
   return Response.json({
@@ -103,7 +107,7 @@ async function select(...ids: number[]) {
 }
 const startMove = () => fireEvent.click(bar().getByRole('button', { name: 'Move' }));
 const tile = (id: number) => screen.getByRole('button', { name: `Place before Photo ${id}.jpg` });
-const months = () => screen.queryByRole('heading', { name: 'January 2026' });
+const months = () => screen.queryByRole('heading', { name: /^January 2026/ });
 async function sortBy(name: string, role: 'menuitem' | 'menuitemradio' = 'menuitemradio') {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: /^Sort files/ }));
@@ -139,7 +143,9 @@ afterEach(() => {
 it('opens by date with months until it is arranged, then in its own order without them', async () => {
   const view = render(tree());
   await waitFor(() => expect(months()).toBeInTheDocument());
-  expect(screen.getByRole('button', { name: 'Sort files: Newest first' })).toBeInTheDocument();
+  expect(
+    screen.getByRole('button', { name: 'Sort files: Date, newest first' }),
+  ).toBeInTheDocument();
   // The collection decides: no order is asked for.
   expect(listed()[0].has('order')).toBe(false);
   view.unmount();
@@ -152,7 +158,7 @@ it('opens by date with months until it is arranged, then in its own order withou
   expect(screen.queryByRole('button', { name: /^Jump to month/ })).not.toBeInTheDocument();
 
   // Looking at it by date changes nothing.
-  await sortBy('Newest first');
+  await sortBy('Date, newest first');
   await waitFor(() => expect(shown()).toEqual(byDate));
   expect(months()).toBeInTheDocument();
   expect(moves()).toEqual([]);
@@ -163,7 +169,8 @@ it('offers neither a move nor its own order outside a collection', async () => {
   await select(1);
   expect(bar().queryByRole('button', { name: 'Move' })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /^Sort files/ }));
-  expect(await screen.findAllByRole('menuitemradio')).toHaveLength(2);
+  await screen.findAllByRole('menuitemradio');
+  expect(screen.queryByRole('menuitemradio', { name: 'My order' })).not.toBeInTheDocument();
 });
 
 it('moves a selection before the chosen file, in the order on screen', async () => {
@@ -249,7 +256,7 @@ it('stops choosing a place when another order is picked', async () => {
   render(tree());
   await select(2);
   startMove();
-  await sortBy('Oldest first');
+  await sortBy('Date, oldest first');
   expect(screen.queryByText('Moving 1 file')).not.toBeInTheDocument();
   await waitFor(() => expect(listed().at(-1)!.get('order')).toBe('oldest'));
 });
@@ -316,7 +323,7 @@ it('goes back to date order only after confirmation, and keeps a failure retryab
   view.rerender(tree());
   await waitFor(() => expect(shown()).toEqual(byDate));
   expect(months()).toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Sort files: Newest first' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Sort files: Date, newest first' }));
   await screen.findAllByRole('menuitemradio');
   expect(screen.queryByRole('menuitem', { name: 'Back to date order' })).not.toBeInTheDocument();
 });

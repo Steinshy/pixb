@@ -98,6 +98,7 @@ beforeEach(() => {
   // How many files are deleted is asked with every collection page.
   db.media.count.mockImplementation(async ({ where }) => (where.deleted_at ? 2 : 1));
   db.media.findMany.mockResolvedValue([file()]);
+  db.media.groupBy.mockResolvedValue([]);
   db.media.update.mockImplementation(async ({ data }) => file(data));
   db.media.updateMany.mockResolvedValue({ count: 1 });
   db.collection.findFirst.mockResolvedValue({ id: 3n, user_id: 10n, name: 'Trips' });
@@ -636,6 +637,7 @@ describe('server-side library queries', () => {
         new URLSearchParams(`collection=3&type=audio&page=2&from=2026-01${order}`),
       );
       expect(page).toMatchObject({ files: [{ id: '9' }], arranged: true });
+      expect(page).not.toHaveProperty('months');
       expect(db.collectionMedia.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
@@ -660,6 +662,46 @@ describe('server-side library queries', () => {
       expect(db.media.findMany).not.toHaveBeenCalled();
     },
   );
+  it('counts months for a collection nobody arranged, unless its own order is asked for', async () => {
+    db.collectionMedia.findMany.mockResolvedValue([{ media: file() }]);
+    db.collectionMedia.findFirst.mockResolvedValue(null);
+    expect(await listLibrary(10n, new URLSearchParams('collection=3'))).toMatchObject({
+      arranged: false,
+      months: [],
+    });
+    expect(
+      await listLibrary(10n, new URLSearchParams('collection=3&order=custom')),
+    ).not.toHaveProperty('months');
+  });
+  it('lists the latest uploads first, where a month means nothing', async () => {
+    const page = await listLibrary(10n, new URLSearchParams('order=added&from=2026-01&page=2'));
+    expect(page).not.toHaveProperty('months');
+    expect(db.media.groupBy).not.toHaveBeenCalled();
+    expect(db.media.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { user_id: 10n, deleted_at: null, live_photo_id: null },
+        orderBy: { id: 'desc' },
+        skip: 40,
+      }),
+    );
+  });
+  it('counts the whole months of a page with the filters of the list', async () => {
+    db.media.groupBy.mockResolvedValue([
+      { timeline_month: new Date('2026-01-01'), _count: { _all: 312 } },
+    ]);
+    const page = await listLibrary(10n, new URLSearchParams('favorite=true&from=2026-01'));
+    expect(page.months).toEqual([{ month: '2026-01', count: 312 }]);
+    expect(db.media.groupBy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          AND: [
+            { user_id: 10n, deleted_at: null, live_photo_id: null, is_favorite: true },
+            { timeline_month: { in: [new Date('2026-01-01')] } },
+          ],
+        },
+      }),
+    );
+  });
   it('ignores a collection order outside a collection', async () => {
     const page = await listLibrary(10n, new URLSearchParams('order=custom'));
     expect(page).not.toHaveProperty('arranged');

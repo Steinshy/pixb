@@ -245,6 +245,10 @@ try {
   console.log(
     'PASS Sharp image previews, FFmpeg video thumbnails/posters, original bytes, and static assets',
   );
+  const maintenance = (...args) => docker(['exec', app, 'node', 'docker/maintenance.js', ...args]);
+  assert.match(maintenance(), /"items": \[/);
+  assert.match(maintenance('--apply'), /"status": "completed"/);
+  console.log('PASS maintenance lists orphaned files and runs the cleanup in the packaged image');
   const readSettings = async () =>
     (await (await fetch(`${origin}/api/v1/instance`, { headers: { Cookie: cookie } })).json())
       .settings;

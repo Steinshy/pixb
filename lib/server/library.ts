@@ -129,14 +129,10 @@ async function libraryWhere(
     };
   return where;
 }
-/** Months with files, newest first. */
-export async function listLibraryMonths(
-  userId: bigint,
-  params: URLSearchParams,
-): Promise<LibraryMonth[]> {
+async function countMonths(where: Prisma.MediaWhereInput): Promise<LibraryMonth[]> {
   const rows = await prisma.media.groupBy({
     by: ['timeline_month'],
-    where: await libraryWhere(userId, params),
+    where,
     _count: { _all: true },
     orderBy: { timeline_month: 'desc' },
   });
@@ -144,6 +140,10 @@ export async function listLibraryMonths(
     month: monthOf(row.timeline_month.toISOString()),
     count: row._count._all,
   }));
+}
+/** Months with files, newest first. */
+export async function listLibraryMonths(userId: bigint, params: URLSearchParams) {
+  return countMonths(await libraryWhere(userId, params));
 }
 export async function listLibrary(userId: bigint, params: URLSearchParams): Promise<LibraryPage> {
   const page = pageNumber(params);
@@ -154,8 +154,9 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
   const collection = params.get('collection');
   // A collection opens in its own order unless another one is asked for.
   const own = collection && (!order || order === 'custom') ? libraryId(collection) : null;
+  const added = order === 'added';
   // `from` starts the list at a month; what comes before it still counts in the total.
-  const from = own ? null : monthRange(params.get('from'));
+  const from = own || added ? null : monthRange(params.get('from'));
   const listed = from
     ? {
         AND: [where, { timeline_at: direction === 'asc' ? { gte: from.start } : { lt: from.end } }],
@@ -177,8 +178,9 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
           .then((rows) => rows.map(({ media }) => media))
       : prisma.media.findMany({
           where: listed,
-          // The timeline: when a photo or video was taken, else when the file was uploaded.
-          orderBy: [{ timeline_at: direction }, { id: direction }],
+          // The timeline: when a photo or video was taken, else when the file was uploaded. IDs
+          // grow with every upload, so they alone are the order files were added in.
+          orderBy: added ? { id: 'desc' } : [{ timeline_at: direction }, { id: direction }],
           skip,
           take: size,
           include: FILE_DETAILS,
@@ -190,6 +192,14 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
         })
       : null,
   ]);
+  // Only an order by date has months: whole ones, also when this page ends inside one. A collection
+  // nobody arranged is in that order too.
+  const byDate = own ? !placed && order !== 'custom' : !added;
+  const months = byDate
+    ? await countMonths({
+        AND: [where, { timeline_month: { in: files.map((f) => f.timeline_month) } }],
+      })
+    : null;
   // A file found by its name needs no explanation; one found by its text shows where.
   const q = searchText(params);
   const byText = q ? files.filter((f) => !f.filename.toLowerCase().includes(q.toLowerCase())) : [];
@@ -206,6 +216,7 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
     total,
     page,
     hasMore: page * size < (left ?? total),
+    ...(months && { months }),
     ...(collection && { arranged: Boolean(placed) }),
   };
 }

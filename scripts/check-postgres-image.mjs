@@ -2,11 +2,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 const image = process.argv[2] || process.env.PIXB_DATABASE_IMAGE || 'pixb-postgres:local';
-const upstream =
-  process.argv[3] ||
-  'postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71';
+const dockerfile = readFileSync(new URL('../docker/postgres.Dockerfile', import.meta.url), 'utf8');
+const upstream = process.argv[3] || dockerfile.match(/^ARG POSTGRES_BASE=(\S+)$/m)?.[1];
+assert.ok(upstream, 'docker/postgres.Dockerfile has no POSTGRES_BASE');
 const prefix = `pixb-pg-check-${randomBytes(6).toString('hex')}`;
 const volume = `${prefix}-data`;
 const freshVolume = `${prefix}-fresh`;

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import React from 'react';
+import { renderToString } from 'react-dom/server';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { NextIntlClientProvider } from 'next-intl';
 import en from '@/messages/en.json';
 import fr from '@/messages/fr.json';
-import type { LibraryFile } from '@/types/library';
+import type { InitialLibraryData, LibraryFile } from '@/types/library';
 
 const uploads = vi.hoisted(() => ({
   revision: 0,
@@ -60,18 +61,22 @@ const lists = () =>
   request.mock.calls
     .map(([url]) => new URL(url, 'http://local'))
     .filter(({ pathname }) => pathname === '/api/v1/medias');
-function show(locale: 'en' | 'fr' = 'en') {
-  return render(
-    <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : fr}>
-      <Library />
-    </NextIntlClientProvider>,
-  );
-}
+const tree = (locale: 'en' | 'fr' = 'en', favorites = false, initialData?: InitialLibraryData) => (
+  <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : fr}>
+    <Library favorites={favorites} initialData={initialData} />
+  </NextIntlClientProvider>
+);
+const show = (locale?: 'en' | 'fr') => render(tree(locale));
 const headings = () =>
   screen
     .queryAllByRole('heading', { level: 2 })
     .filter((heading) => heading.classList.contains('library-month'))
-    .map((heading) => heading.textContent);
+    .map((heading) => heading.firstChild!.textContent);
+const heading = (name: string) => screen.findByRole('heading', { level: 2, name });
+const sortBy = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: /^Sort files/ }));
+  await userEvent.click(await screen.findByRole('menuitemradio', { name }));
+};
 const openMenu = async () => {
   await userEvent.click(await screen.findByRole('button', { name: /Go to a month/ }));
   return screen.findByRole('menu');
@@ -79,18 +84,35 @@ const openMenu = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  uploads.revision = 0;
+  for (const name of ['pixb_library_order', 'pixb_favorites_order'])
+    document.cookie = `${name}=;path=/;max-age=0`;
   vi.stubGlobal('fetch', request);
   request.mockImplementation(async (address: string) => {
     const url = new URL(address, 'http://local');
     if (url.pathname === '/api/v1/medias/months') return Response.json({ months });
     if (url.searchParams.get('page') === '2')
-      return Response.json({ files: [older[1]], page: 2, total: 4, hasMore: false });
+      return Response.json({
+        files: [older[1]],
+        page: 2,
+        total: 4,
+        hasMore: false,
+        months: [months[2]],
+      });
+    if (url.searchParams.get('order') === 'added')
+      return Response.json({
+        files: [older[1], newest[0], newest[2], newest[1]],
+        page: 1,
+        total: 4,
+        hasMore: false,
+      });
     const from = url.searchParams.get('from');
     return Response.json({
       files: from ? older : newest,
       page: 1,
       total: 4,
       hasMore: !from,
+      months: from ? months.slice(1) : months.slice(0, 2),
     });
   });
 });
@@ -107,6 +129,115 @@ it('puts one heading over each month, and none twice when more files load', asyn
   await waitFor(() =>
     expect(headings()).toEqual(['December 2026', 'November 2026', 'August 2025']),
   );
+});
+
+it('counts every file of a month, also the ones not loaded yet, and follows a refresh', async () => {
+  const page = (count: number, files = newest) =>
+    Response.json({
+      files,
+      page: 1,
+      total: 400,
+      hasMore: true,
+      months: [
+        { month: '2026-12', count },
+        { month: '2026-11', count: 1 },
+      ],
+    });
+  request.mockResolvedValueOnce(page(312));
+  const view = show();
+  expect(await heading('December 2026, 312 files')).toHaveTextContent('312');
+  expect(await heading('November 2026, 1 file')).toBeInTheDocument();
+
+  // The next page goes on in the same month, and knows its count better.
+  request.mockResolvedValueOnce(page(313, [file(5, '2026-11-02T00:00:00.000Z')]));
+  fireEvent.click(screen.getByRole('button', { name: en.shelf.loadMore }));
+  expect(await heading('December 2026, 313 files')).toBeInTheDocument();
+  expect(headings()).toEqual(['December 2026', 'November 2026']);
+
+  request.mockImplementation(async () => page(314));
+  uploads.revision = 1;
+  view.rerender(tree());
+  expect(await heading('December 2026, 314 files')).toBeInTheDocument();
+});
+
+it('sorts by upload without months, and brings them back with the order by date', async () => {
+  show();
+  await heading('December 2026, 2 files');
+  // Until the files in the new order are there, the months still fit the ones on screen.
+  let answer = (_response: Response) => {};
+  request.mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)));
+  await sortBy('Recently added');
+  expect(headings()).toEqual(['December 2026', 'November 2026']);
+  answer(Response.json({ files: [older[1], newest[0]], page: 1, total: 4, hasMore: false }));
+  await waitFor(() => expect(headings()).toEqual([]));
+  expect(lists().at(-1)!.searchParams.get('order')).toBe('added');
+  const opened = screen.getAllByRole('button', { name: /^Open Photo/ });
+  expect(opened[0]).toHaveAccessibleName('Open Photo 4.jpg');
+  expect(screen.queryByRole('button', { name: /Go to a month/ })).not.toBeInTheDocument();
+  await sortBy('Date, newest first');
+  expect(await heading('December 2026, 2 files')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Go to a month/ })).toBeInTheDocument();
+});
+
+it('opens the library in the order chosen last, and the favorites in their own', async () => {
+  const view = show();
+  await heading('December 2026, 2 files');
+  await sortBy('Recently added');
+  await waitFor(() => expect(headings()).toEqual([]));
+  view.unmount();
+
+  request.mockClear();
+  const again = show();
+  await screen.findByRole('button', { name: 'Open Photo 4.jpg' });
+  expect(lists().map(({ searchParams }) => searchParams.get('order'))).toEqual(['added']);
+  expect(screen.getByRole('button', { name: 'Sort files: Recently added' })).toBeInTheDocument();
+  again.unmount();
+
+  request.mockClear();
+  const favorites = render(tree('en', true));
+  await screen.findByRole('button', { name: 'Open Photo 1.jpg' });
+  expect(lists()[0].searchParams.get('order')).toBe('newest');
+  await sortBy('Date, oldest first');
+  favorites.unmount();
+
+  request.mockClear();
+  show();
+  await screen.findByRole('button', { name: 'Open Photo 4.jpg' });
+  expect(lists()[0].searchParams.get('order')).toBe('added');
+});
+
+it.each(['custom', 'nonsense', ''])(
+  'ignores a remembered order that is not offered: "%s"',
+  async (order) => {
+    document.cookie = `pixb_library_order=${order};path=/`;
+    show();
+    expect(await heading('December 2026, 2 files')).toBeInTheDocument();
+    expect(lists()[0].searchParams.get('order')).toBe('newest');
+  },
+);
+
+it('keeps the files the server sent in the remembered order, without asking again', async () => {
+  document.cookie = 'pixb_library_order=added;path=/';
+  const page = { files: [older[1], newest[0]], page: 1, total: 2, hasMore: false };
+  const ui = tree('en', false, { page, order: 'added' });
+  const container = document.body.appendChild(document.createElement('div'));
+  container.innerHTML = renderToString(ui);
+  render(ui, { container, hydrate: true });
+  const trigger = await screen.findByRole('button', { name: 'Sort files: Recently added' });
+  expect(trigger).toBeInTheDocument();
+  expect(headings()).toEqual([]);
+  expect(lists()).toEqual([]);
+  await sortBy('Date, newest first');
+  expect(await heading('December 2026, 2 files')).toBeInTheDocument();
+  expect(document.cookie).toContain('pixb_library_order=newest');
+});
+
+it('offers the order by upload only in the library', async () => {
+  render(tree('en', true));
+  await screen.findByRole('button', { name: 'Open Photo 1.jpg' });
+  await userEvent.click(screen.getByRole('button', { name: /^Sort files/ }));
+  await screen.findByRole('menuitemradio', { name: 'Date, oldest first' });
+  expect(screen.queryByRole('menuitemradio', { name: 'Recently added' })).not.toBeInTheDocument();
 });
 
 it('writes months in French with a capital', async () => {
