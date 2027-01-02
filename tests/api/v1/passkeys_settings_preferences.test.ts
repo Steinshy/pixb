@@ -14,13 +14,14 @@ const prismaMock = vi.hoisted(() => ({
     findMany: vi.fn(),
     findUnique: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
   },
   user: {
     update: vi.fn(),
     findUnique: vi.fn(),
   },
   totpSecret: { findUnique: vi.fn() },
-  recoveryCode: { findMany: vi.fn(), update: vi.fn() },
+  recoveryCode: { findMany: vi.fn(), updateMany: vi.fn() },
   session: {
     create: vi.fn(),
   },
