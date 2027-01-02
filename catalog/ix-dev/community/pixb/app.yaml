@@ -16,8 +16,8 @@ keywords:
 - library
 - sharing
 - uploads
-lib_version: 2.3.22
-lib_version_hash: 9e1c926d174eeac7c158a956a7aa3e2d87b01c2e99c733dd500f388468e95213
+lib_version: 2.4.7
+lib_version_hash: 1585da6b2a45d0b7f5632d49b18bd6fa29628ffb9393f0ee6296eca60e71137a
 maintainers:
 - email: dev@truenas.com
   name: truenas
@@ -34,7 +34,7 @@ run_as_context:
   gid: 999
   group_name: Host group is [docker]
   uid: 999
-  user_name: Host user is [netdata]
+  user_name: Host user is [unknown (999)]
 screenshots:
 - https://media.sys.truenas.net/apps/pixb/screenshots/screenshot1.webp
 - https://media.sys.truenas.net/apps/pixb/screenshots/screenshot2.png
@@ -44,4 +44,4 @@ sources:
 - https://github.com/Vulptik/pixb
 title: PixB
 train: community
-version: 1.0.6
+version: 1.1.2
