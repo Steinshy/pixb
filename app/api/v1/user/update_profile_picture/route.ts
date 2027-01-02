@@ -63,7 +63,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     } else {
       const body = await parseJsonBody(request, JSON_MAX_BYTES);
       // Not a request to remove the picture, which would be lost.
-      if (!body && request.body) return validationError({ avatar: ['is invalid'] });
+      if (!body) return validationError({ avatar: ['is invalid'] });
       const avatar = body?.user?.avatar ?? null;
       if (typeof avatar === 'string' && avatar.startsWith('data:')) {
         assertAvatarDataUrlSize(avatar);
