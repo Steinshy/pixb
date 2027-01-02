@@ -25,7 +25,9 @@ export async function addTakenIdentityErrors(
     const value = input[field];
     if (!value) continue;
     const existing = await prisma.user.findFirst({
-      where: { [field]: { equals: value, mode: 'insensitive' }, id: { not: excludeId } },
+      // The columns are citext, so plain equality ignores letter case; `mode: 'insensitive'` would
+      // read `_` and `%` as wildcards.
+      where: { [field]: value, id: { not: excludeId } },
       select: { id: true },
     });
     if (existing) errors[field] = TAKEN;
@@ -72,9 +74,13 @@ export async function updateOwnProfile(
 /**
  * What a new password ends, in the same transaction: whoever was signed in with the old one, and
  * reset links that were sent but not used.
+ *
+ * People changing their own password pass `keepSessionId`: they stay signed in there, and keep
+ * their API keys so scripts go on working. Without it the password is being reset, which gives the
+ * account back to its owner, so the API keys end too.
  */
 export const retireOldAccess = (
-  client: Pick<Prisma.TransactionClient, 'session' | 'passwordReset'>,
+  client: Pick<Prisma.TransactionClient, 'session' | 'passwordReset' | 'apiKey'>,
   userId: bigint,
   keepSessionId?: bigint,
 ) => [
@@ -85,9 +91,10 @@ export const retireOldAccess = (
     where: { user_id: userId, used: false },
     data: { used: true, used_at: new Date() },
   }),
+  ...(keepSessionId ? [] : [client.apiKey.deleteMany({ where: { user_id: userId } })]),
 ];
 
-/** Sets a new password and signs out every other session in the same transaction. */
+/** Sets one's own new password and signs out every other session in the same transaction. */
 export async function changeOwnPassword(
   userId: bigint,
   keepSessionId: bigint,
@@ -100,7 +107,7 @@ export async function changeOwnPassword(
   if (!password) errors.password = ['is invalid'];
   if (Object.keys(errors).length > 0) return { errors };
 
-  const passwordDigest = await hashPassword(password, 12);
+  const passwordDigest = await hashPassword(password);
   const [user] = await prisma.$transaction([
     prisma.user.update({ where: { id: userId }, data: { password_digest: passwordDigest } }),
     ...retireOldAccess(prisma, userId, keepSessionId),

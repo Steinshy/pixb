@@ -8,6 +8,7 @@ import { buildPagy, pageNumber } from '@/lib/server/pagy';
 import { serializeApiKeys } from '@/lib/server/serializers/api_key';
 import { validateApiKeyCreate } from '@/lib/server/api_keys/validation';
 import { withAppRouteLogger } from '@/lib/server/logger';
+import { refuseWithoutCurrentPassword } from '@/lib/server/users/currentPassword';
 import { jsonOk, parseJsonBody, requireApiAuth, validationError } from '@/lib/server/api';
 
 export const runtime = 'nodejs';
@@ -57,13 +58,20 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   if (auth instanceof Response) return auth;
   if (isDemoLocked(auth.user)) return demoLockedResponse();
 
-  const body = await parseJsonBody<{ api_key?: Record<string, unknown> }>(request);
+  const body = await parseJsonBody<{
+    api_key?: Record<string, unknown>;
+    current_password?: unknown;
+  }>(request);
   const input = body?.api_key || {};
 
   const errors = validateApiKeyCreate(input);
   if (Object.keys(errors).length > 0) {
     return validationError(errors);
   }
+
+  // Asked last, so a mistake in another field doesn't use up a password attempt.
+  const refusal = await refuseWithoutCurrentPassword(auth.user, body?.current_password);
+  if (refusal) return refusal;
 
   const rawToken = crypto.randomBytes(32).toString('hex');
   const expiresAt = expirationToDate(Number(input.expiration));

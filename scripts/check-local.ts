@@ -64,7 +64,7 @@ async function actor(suffix: string) {
     '/api/v1/sessions',
     post({ user: { login: email, password } }),
   );
-  return { user, cookie: `pixb_session=${result.token}` };
+  return { user, password, cookie: `pixb_session=${result.token}` };
 }
 async function upload(
   name: string,
@@ -620,7 +620,10 @@ async function main() {
   await check('API keys honor scopes and require explicit share=true', async () => {
     const key = await json<{ encoded_token: string }>(
       '/api/v1/api_keys',
-      post({ api_key: { name: 'acceptance', expiration: 0, scopes: ['read'] } }),
+      post({
+        api_key: { name: 'acceptance', expiration: 0, scopes: ['read'] },
+        current_password: a.password,
+      }),
       a.cookie,
     );
     const form = new FormData();
@@ -637,7 +640,10 @@ async function main() {
     );
     const writer = await json<{ encoded_token: string }>(
       '/api/v1/api_keys',
-      post({ api_key: { name: 'writer', expiration: 0, scopes: ['write'] } }),
+      post({
+        api_key: { name: 'writer', expiration: 0, scopes: ['write'] },
+        current_password: a.password,
+      }),
       a.cookie,
     );
     const shareForm = new FormData();

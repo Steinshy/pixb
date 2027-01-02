@@ -8,6 +8,7 @@ const prismaMock = vi.hoisted(() => ({
   user: { findFirst: vi.fn(), update: vi.fn() },
   session: { deleteMany: vi.fn() },
   passwordReset: { updateMany: vi.fn() },
+  apiKey: { deleteMany: vi.fn() },
   $transaction: vi.fn((operations: Promise<unknown>[]) => Promise.all(operations)),
 }));
 
@@ -34,7 +35,7 @@ describe('updateOwnProfile', () => {
       updateOwnProfile(BigInt(1), { username: 'sam_2', email: 'sam2@example.com' }),
     ).resolves.toEqual({ user });
     expect(prismaMock.user.findFirst).toHaveBeenCalledWith({
-      where: { username: { equals: 'sam_2', mode: 'insensitive' }, id: { not: BigInt(1) } },
+      where: { username: 'sam_2', id: { not: BigInt(1) } },
       select: { id: true },
     });
     expect(prismaMock.user.update).toHaveBeenCalledWith({
@@ -130,6 +131,8 @@ describe('changeOwnPassword', () => {
     expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({
       where: { user_id: BigInt(1), id: { not: BigInt(7) } },
     });
+    // Scripts using their keys go on working.
+    expect(prismaMock.apiKey.deleteMany).not.toHaveBeenCalled();
   });
 
   // Regression: a missing password used to pass validation and be saved as the text "undefined".

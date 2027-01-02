@@ -3,6 +3,7 @@ import { useTranslations } from 'next-intl';
 import { Check, ChevronDown } from 'lucide-react';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { MenuContent } from '@/components/ui/MenuContent';
+import { PasswordField } from '@/components/ui/PasswordField';
 import { Checkbox, Input } from '@/components/ui/primitives';
 
 const EXPIRATIONS = ['day1', 'day7', 'day30', 'day365', 'never'];
@@ -14,12 +15,14 @@ export function KeyFields({
   onExpirationChange,
   scopes,
   onScopesChange,
+  passwordError,
 }: {
   busy: boolean;
   expiration: string;
   onExpirationChange: (value: string) => void;
   scopes: string[];
   onScopesChange: (scopes: string[]) => void;
+  passwordError?: string;
 }) {
   const t = useTranslations('shelf');
   return (
@@ -86,6 +89,14 @@ export function KeyFields({
           </Checkbox>
         ))}
       </fieldset>
+      <PasswordField
+        name="current_password"
+        label={t('currentPassword')}
+        autoComplete="current-password"
+        required
+        disabled={busy}
+        error={passwordError}
+      />
     </>
   );
 }

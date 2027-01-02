@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GET, POST } from '@/app/api/v1/api_keys/route';
@@ -16,6 +17,16 @@ const prismaMock = vi.hoisted(() => ({
 const authMock = vi.hoisted(() => ({
   getAuthFromRequest: vi.fn(),
 }));
+
+const rateLimitMock = vi.hoisted(() => ({ checkRateLimit: vi.fn(() => true) }));
+
+vi.mock('@/lib/server/rateLimit', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/server/rateLimit')>()),
+  ...rateLimitMock,
+}));
+
+const PASSWORD = 'Current123!';
+const passwordDigest = bcrypt.hashSync(PASSWORD, 4);
 
 vi.mock('@/lib/db/prisma', () => ({
   prisma: prismaMock,
@@ -38,6 +49,7 @@ function buildAuth() {
       username: 'admin',
       email: 'admin@example.com',
       role: 1,
+      password_digest: passwordDigest,
       quota: 1,
       cached_quota_used: BigInt(0),
       cached_media_count: 0,
@@ -106,6 +118,7 @@ describe('/api/v1/api_keys', () => {
         method: 'POST',
         body: JSON.stringify({
           api_key: { name: 'Key', description: 'Desc', expiration: 1, scopes: ['write'] },
+          current_password: PASSWORD,
         }),
       }),
     );
@@ -131,7 +144,10 @@ describe('/api/v1/api_keys', () => {
     const response = await POST(
       new Request('http://localhost/api/v1/api_keys', {
         method: 'POST',
-        body: JSON.stringify({ api_key: { name: 'Key', expiration, scopes: ['read'] } }),
+        body: JSON.stringify({
+          api_key: { name: 'Key', expiration, scopes: ['read'] },
+          current_password: PASSWORD,
+        }),
       }),
     );
 
@@ -140,6 +156,36 @@ describe('/api/v1/api_keys', () => {
     expect(stored.description).toBe('');
     expect(stored.expires_at.getTime()).toBe(now + days * 24 * 60 * 60 * 1000);
     vi.restoreAllMocks();
+  });
+
+  it.each([undefined, '', 'Wrong123!', 42])(
+    'creates no key without the current password: %j',
+    async (current_password) => {
+      authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+      const response = await POST(
+        new Request('http://localhost/api/v1/api_keys', {
+          method: 'POST',
+          body: JSON.stringify({
+            api_key: { name: 'Key', expiration: 1, scopes: ['read'] },
+            current_password,
+          }),
+        }),
+      );
+      expect(response.status).toBe(403);
+      expect(prismaMock.apiKey.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it('uses up no password attempt when another field is wrong', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth());
+    const response = await POST(
+      new Request('http://localhost/api/v1/api_keys', {
+        method: 'POST',
+        body: JSON.stringify({ api_key: { name: '' }, current_password: 'Wrong123!' }),
+      }),
+    );
+    expect(response.status).toBe(422);
+    expect(rateLimitMock.checkRateLimit).not.toHaveBeenCalled();
   });
 
   it('searches the signed-in user’s active keys by name', async () => {
