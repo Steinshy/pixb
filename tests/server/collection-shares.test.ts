@@ -223,6 +223,27 @@ describe('public collection capability', () => {
     expect(result?.files[0]).not.toHaveProperty('collections');
   });
 
+  it('gives a Live Photo the address of its clip, and counts both in its size', async () => {
+    const files = [
+      { ...media, live_clip: { size: 75n } },
+      { ...media, id: 2n, uid: 'still-uid', live_clip: null },
+    ];
+    db.collectionShare.findUnique.mockResolvedValue({
+      ...share,
+      collection: {
+        name: 'Quiet trip',
+        description: null,
+        _count: { medias: 2 },
+        medias: files.map((file) => ({ media_id: file.id, media: file })),
+      },
+    });
+    const shared = (await getPublicCollection(uid))?.files;
+    expect(shared?.map(({ size, links }) => [size, links.live])).toEqual([
+      ['200', `/c/${uid}/live/private-media-uid`],
+      ['125', null],
+    ]);
+  });
+
   it('omits downloads when disabled and rejects malformed links before querying', async () => {
     db.collectionShare.findUnique.mockResolvedValue({
       ...share,

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { locales } from '@/i18n/config';
 
 const prismaMock = vi.hoisted(() => ({
   setting: {
@@ -280,4 +281,18 @@ describe('email utility', () => {
     expect(html).toContain(locale === 'fr' ? 'Mot de passe oublié ?' : 'Forgot your password?');
     expect(html).toContain(locale === 'fr' ? 'vous pouvez ignorer' : 'you can ignore');
   });
+  it.each(locales)(
+    'writes in the language %s from the subject to the last line',
+    async (locale) => {
+      process.env.SMTP_HOST = 'relay.local';
+      process.env.SMTP_FROM = 'photos@example.test';
+      const { sendPasswordResetEmail } = await import('@/lib/server/email');
+      const words = (await import(`../../messages/${locale}.json`)).default.passwordResetEmail;
+      await sendPasswordResetEmail('person@example.test', 'https://pixb.test/reset', locale);
+      const { subject, html, text } = nodemailerMock.sendMailFn.mock.calls[0][0];
+      expect(subject).toBe(words.subject);
+      expect(html).toContain(`<html lang="${locale}">`);
+      for (const line of [words.title, words.expiry, words.ignore]) expect(text).toContain(line);
+    },
+  );
 });

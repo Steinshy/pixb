@@ -90,6 +90,17 @@ describe('reading a ZIP', () => {
     await expect(listZip(encrypted)).rejects.toMatchObject({ code: 'damaged' });
   });
 
+  it('reads a file whose checksum the ZIP leaves out', async () => {
+    // An AES field does that. The file is not marked as encrypted, so it opens like any other.
+    const aes = new Map([[0x9901, Uint8Array.of(2, 0, 0x41, 0x45, 3, 0, 0)]]);
+    const zip = await makeZip({ 'a.jpg': 'content' }, { extraField: aes });
+    const [item] = await listZip(
+      await altered(zip, (_, view) => view.setUint16(indexOf(view, 0x02014b50) + 10, 99, true)),
+    );
+    expect(item).toMatchObject({ path: 'a.jpg', size: 7, crc32: 0 });
+    expect(await (await item.open()).text()).toBe('content');
+  });
+
   it('refuses a file whose own header or packing is unusable', async () => {
     const zip = await makeZip({ 'a.jpg': LONG }, { level: 6 });
     const [noHeader] = await listZip(await altered(zip, (bytes) => bytes.fill(0, 0, 4)));

@@ -1,7 +1,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 
+import { locales } from '@/i18n/config';
 import en from '@/messages/en.json';
-import fr from '@/messages/fr.json';
 
 const request = vi.hoisted(() => ({ cookie: undefined as string | undefined, language: '' }));
 vi.mock('next-intl/server', () => ({ getRequestConfig: (load: unknown) => load }));
@@ -21,10 +21,11 @@ beforeEach(() => {
   request.language = '';
 });
 
-it('loads the messages for the saved language preference', async () => {
-  request.cookie = 'fr';
+it.each(locales)('loads the messages for the saved language preference %s', async (locale) => {
+  request.cookie = locale;
   request.language = 'en-US';
-  expect(await loadConfig()).toEqual({ locale: 'fr', messages: fr });
+  const messages = (await import(`../../messages/${locale}.json`)).default;
+  expect(await loadConfig()).toEqual({ locale, messages });
 });
 
 it('falls back to the browser language without a saved preference', async () => {

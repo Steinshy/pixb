@@ -77,6 +77,7 @@ describe('file and auth app routes', () => {
       [await import('@/app/thumb/[id]/route'), 'thumb', false],
       [await import('@/app/cover/[id]/route'), 'cover', false],
       [await import('@/app/preview/[id]/route'), 'preview', false],
+      [await import('@/app/live/[id]/route'), 'live', false],
     ] as const;
     const request = new Request('https://pixb.test/raw/token');
     for (const [route, variant, download] of routes) {

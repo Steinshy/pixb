@@ -500,6 +500,12 @@ describe('imports that end early', () => {
     await work();
     expect(row()).toMatchObject({ state: 'failed', error, secret: null, added: 1 });
   });
+  it('ends at once when Immich has become a version PixB does not work with', async () => {
+    server.version = { major: 99, minor: 0, patch: 0 };
+    await work();
+    expect(row()).toMatchObject({ state: 'failed', error: 'unsupportedVersion', secret: null });
+    expect(server.downloads()).toEqual([]);
+  });
   it('never sends the key to another address than the one it was typed for', async () => {
     db.settings.immichUrl = 'http://elsewhere.example.com';
     await work();
