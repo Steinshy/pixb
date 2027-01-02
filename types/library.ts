@@ -80,6 +80,8 @@ export type LibraryPage = {
   page: number;
   hasMore: boolean;
   total: number;
+  /** Only when files are by date: the months on this page, each counted whole. */
+  months?: LibraryMonth[];
   /** Only for a collection: whether its owner arranged it. */
   arranged?: boolean;
 };

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { InitialLibraryData, LibraryFile, LibraryOrder, LibraryPage } from '@/types/library';
 import { shelfApi } from '../api';
 import type { useShelfUploads } from '../ShelfUploads';
-import { appendFiles, loadPages, placeFiles } from './libraryPages';
+import { appendFiles, appendMonths, loadPages, placeFiles } from './libraryPages';
 import type { ErrorText } from './useErrorText';
 
 type Uploads = ReturnType<typeof useShelfUploads>;
@@ -36,6 +36,8 @@ export function useLibraryFeed({
     // Null until someone chooses: a collection then opens in its own order, the rest newest first.
     [chosenOrder, setOrder] = useState<LibraryOrder | null>(null),
     [arranged, setArranged] = useState(initialData?.page.arranged ?? false),
+    // They belong to the files on screen, so both change together.
+    [months, setMonths] = useState(initialData?.page.months),
     [page, setPage] = useState(1),
     [total, setTotal] = useState(initialData?.page.total ?? 0),
     [more, setMore] = useState(initialData?.page.hasMore ?? false),
@@ -121,6 +123,7 @@ export function useLibraryFeed({
         if (version === request.current) {
           shown.current = address(1);
           setFiles(r.files);
+          setMonths(r.months);
           setSelected((current) => current.filter((id) => r.files.some((file) => file.id === id)));
           setPage(r.page);
           setViewed((current) =>
@@ -181,6 +184,7 @@ export function useLibraryFeed({
       const r = await shelfApi<LibraryPage>(address(page + 1));
       if (version === request.current) {
         setFiles((prev) => appendFiles(prev, r.files));
+        setMonths((prev) => appendMonths(prev, r.months));
         setPage(r.page);
         setMore(r.hasMore);
       }
@@ -241,6 +245,7 @@ export function useLibraryFeed({
   }
   return {
     files,
+    months,
     setFiles,
     query,
     setQuery,

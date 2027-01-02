@@ -137,7 +137,7 @@ export function Library({
           }
           onOpen={arrange.moving ? (file) => void arrange.place({ before: file.id }) : setViewed}
           moving={arrange.moving}
-          months={order !== 'custom'}
+          months={feed.months}
           onFavorite={(file) => void fileActions.favorite(file)}
           loading={loading}
           error={error}

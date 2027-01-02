@@ -129,14 +129,10 @@ async function libraryWhere(
     };
   return where;
 }
-/** Months with files, newest first. */
-export async function listLibraryMonths(
-  userId: bigint,
-  params: URLSearchParams,
-): Promise<LibraryMonth[]> {
+async function countMonths(where: Prisma.MediaWhereInput): Promise<LibraryMonth[]> {
   const rows = await prisma.media.groupBy({
     by: ['timeline_month'],
-    where: await libraryWhere(userId, params),
+    where,
     _count: { _all: true },
     orderBy: { timeline_month: 'desc' },
   });
@@ -144,6 +140,10 @@ export async function listLibraryMonths(
     month: monthOf(row.timeline_month.toISOString()),
     count: row._count._all,
   }));
+}
+/** Months with files, newest first. */
+export async function listLibraryMonths(userId: bigint, params: URLSearchParams) {
+  return countMonths(await libraryWhere(userId, params));
 }
 export async function listLibrary(userId: bigint, params: URLSearchParams): Promise<LibraryPage> {
   const page = pageNumber(params);
@@ -190,6 +190,14 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
         })
       : null,
   ]);
+  // Only an order by date has months: whole ones, also when this page ends inside one. A collection
+  // nobody arranged is in that order too.
+  const byDate = !own || (!placed && order !== 'custom');
+  const months = byDate
+    ? await countMonths({
+        AND: [where, { timeline_month: { in: files.map((f) => f.timeline_month) } }],
+      })
+    : null;
   // A file found by its name needs no explanation; one found by its text shows where.
   const q = searchText(params);
   const byText = q ? files.filter((f) => !f.filename.toLowerCase().includes(q.toLowerCase())) : [];
@@ -206,6 +214,7 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
     total,
     page,
     hasMore: page * size < (left ?? total),
+    ...(months && { months }),
     ...(collection && { arranged: Boolean(placed) }),
   };
 }

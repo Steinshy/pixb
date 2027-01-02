@@ -460,6 +460,8 @@ async function main() {
       assert.deepEqual(await names('from=2024-08'), ['Month 0.png', 'Month 1.png', 'Month 2.png']);
       assert.deepEqual(await names('from=2024-07'), ['Month 2.png']);
       assert.deepEqual(await names('from=2024-08&order=oldest'), ['Month 1.png', 'Month 0.png']);
+      const listed = await json<LibraryPage>('/api/v1/medias?q=Month&from=2024-07', {}, a.cookie);
+      assert.deepEqual(listed.months, [{ month: '2024-07', count: 1 }]);
       assert.deepEqual((await json<Months>('/api/v1/medias/months', {}, b.cookie)).months, []);
       for (const id of ids) await json(`/api/v1/medias/${id}`, { method: 'DELETE' }, a.cookie);
       await json('/api/v1/medias/deleted', post({ ids }, 'DELETE'), a.cookie);

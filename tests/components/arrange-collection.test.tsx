@@ -81,6 +81,10 @@ function answer(url: string, options: RequestInit = {}) {
       total: files.length,
       hasMore: server.hasMore,
       arranged: server.arranged,
+      // As the server does: months only for files that are by date.
+      ...((order ? order !== 'custom' : !server.arranged) && {
+        months: [{ month: '2026-01', count: files.length }],
+      }),
     });
   }
   return Response.json({
@@ -103,7 +107,7 @@ async function select(...ids: number[]) {
 }
 const startMove = () => fireEvent.click(bar().getByRole('button', { name: 'Move' }));
 const tile = (id: number) => screen.getByRole('button', { name: `Place before Photo ${id}.jpg` });
-const months = () => screen.queryByRole('heading', { name: 'January 2026' });
+const months = () => screen.queryByRole('heading', { name: /^January 2026/ });
 async function sortBy(name: string, role: 'menuitem' | 'menuitemradio' = 'menuitemradio') {
   const user = userEvent.setup();
   await user.click(screen.getByRole('button', { name: /^Sort files/ }));

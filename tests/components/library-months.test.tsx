@@ -60,18 +60,18 @@ const lists = () =>
   request.mock.calls
     .map(([url]) => new URL(url, 'http://local'))
     .filter(({ pathname }) => pathname === '/api/v1/medias');
-function show(locale: 'en' | 'fr' = 'en') {
-  return render(
-    <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : fr}>
-      <Library />
-    </NextIntlClientProvider>,
-  );
-}
+const tree = (locale: 'en' | 'fr' = 'en') => (
+  <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : fr}>
+    <Library />
+  </NextIntlClientProvider>
+);
+const show = (locale?: 'en' | 'fr') => render(tree(locale));
 const headings = () =>
   screen
     .queryAllByRole('heading', { level: 2 })
     .filter((heading) => heading.classList.contains('library-month'))
-    .map((heading) => heading.textContent);
+    .map((heading) => heading.firstChild!.textContent);
+const heading = (name: string) => screen.findByRole('heading', { level: 2, name });
 const openMenu = async () => {
   await userEvent.click(await screen.findByRole('button', { name: /Go to a month/ }));
   return screen.findByRole('menu');
@@ -79,18 +79,26 @@ const openMenu = async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  uploads.revision = 0;
   vi.stubGlobal('fetch', request);
   request.mockImplementation(async (address: string) => {
     const url = new URL(address, 'http://local');
     if (url.pathname === '/api/v1/medias/months') return Response.json({ months });
     if (url.searchParams.get('page') === '2')
-      return Response.json({ files: [older[1]], page: 2, total: 4, hasMore: false });
+      return Response.json({
+        files: [older[1]],
+        page: 2,
+        total: 4,
+        hasMore: false,
+        months: [months[2]],
+      });
     const from = url.searchParams.get('from');
     return Response.json({
       files: from ? older : newest,
       page: 1,
       total: 4,
       hasMore: !from,
+      months: from ? months.slice(1) : months.slice(0, 2),
     });
   });
 });
@@ -107,6 +115,35 @@ it('puts one heading over each month, and none twice when more files load', asyn
   await waitFor(() =>
     expect(headings()).toEqual(['December 2026', 'November 2026', 'August 2025']),
   );
+});
+
+it('counts every file of a month, also the ones not loaded yet, and follows a refresh', async () => {
+  const page = (count: number, files = newest) =>
+    Response.json({
+      files,
+      page: 1,
+      total: 400,
+      hasMore: true,
+      months: [
+        { month: '2026-12', count },
+        { month: '2026-11', count: 1 },
+      ],
+    });
+  request.mockResolvedValueOnce(page(312));
+  const view = show();
+  expect(await heading('December 2026, 312 files')).toHaveTextContent('312');
+  expect(await heading('November 2026, 1 file')).toBeInTheDocument();
+
+  // The next page goes on in the same month, and knows its count better.
+  request.mockResolvedValueOnce(page(313, [file(5, '2026-11-02T00:00:00.000Z')]));
+  fireEvent.click(screen.getByRole('button', { name: en.shelf.loadMore }));
+  expect(await heading('December 2026, 313 files')).toBeInTheDocument();
+  expect(headings()).toEqual(['December 2026', 'November 2026']);
+
+  request.mockImplementation(async () => page(314));
+  uploads.revision = 1;
+  view.rerender(tree());
+  expect(await heading('December 2026, 314 files')).toBeInTheDocument();
 });
 
 it('writes months in French with a capital', async () => {
