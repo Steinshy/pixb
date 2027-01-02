@@ -167,7 +167,8 @@ it('offers neither a move nor its own order outside a collection', async () => {
   await select(1);
   expect(bar().queryByRole('button', { name: 'Move' })).not.toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: /^Sort files/ }));
-  expect(await screen.findAllByRole('menuitemradio')).toHaveLength(2);
+  await screen.findAllByRole('menuitemradio');
+  expect(screen.queryByRole('menuitemradio', { name: 'My order' })).not.toBeInTheDocument();
 });
 
 it('moves a selection before the chosen file, in the order on screen', async () => {

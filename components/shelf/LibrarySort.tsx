@@ -2,7 +2,14 @@
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { MenuContent } from '@/components/ui/MenuContent';
-import { CalendarArrowDown, CalendarArrowUp, Check, LayoutGrid, Undo2 } from 'lucide-react';
+import {
+  CalendarArrowDown,
+  CalendarArrowUp,
+  Check,
+  ClockArrowDown,
+  LayoutGrid,
+  Undo2,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import type { LibraryOrder } from '@/types/library';
 import { LibraryMenuTrigger } from './library/LibraryMenuTrigger';
@@ -10,9 +17,11 @@ import { LibraryMenuTrigger } from './library/LibraryMenuTrigger';
 const choices = {
   newest: { icon: CalendarArrowDown, label: 'latest' },
   oldest: { icon: CalendarArrowUp, label: 'oldest' },
+  added: { icon: ClockArrowDown, label: 'recentlyAdded' },
   custom: { icon: LayoutGrid, label: 'myOrder' },
 } as const;
 export const DATE_ORDERS = ['newest', 'oldest'] as const;
+export const LIBRARY_ORDERS = [...DATE_ORDERS, 'added'] as const;
 export const COLLECTION_ORDERS = ['custom', ...DATE_ORDERS] as const;
 
 export function LibrarySort<Order extends LibraryOrder>({

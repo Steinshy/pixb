@@ -154,8 +154,9 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
   const collection = params.get('collection');
   // A collection opens in its own order unless another one is asked for.
   const own = collection && (!order || order === 'custom') ? libraryId(collection) : null;
+  const added = order === 'added';
   // `from` starts the list at a month; what comes before it still counts in the total.
-  const from = own ? null : monthRange(params.get('from'));
+  const from = own || added ? null : monthRange(params.get('from'));
   const listed = from
     ? {
         AND: [where, { timeline_at: direction === 'asc' ? { gte: from.start } : { lt: from.end } }],
@@ -177,8 +178,9 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
           .then((rows) => rows.map(({ media }) => media))
       : prisma.media.findMany({
           where: listed,
-          // The timeline: when a photo or video was taken, else when the file was uploaded.
-          orderBy: [{ timeline_at: direction }, { id: direction }],
+          // The timeline: when a photo or video was taken, else when the file was uploaded. IDs
+          // grow with every upload, so they alone are the order files were added in.
+          orderBy: added ? { id: 'desc' } : [{ timeline_at: direction }, { id: direction }],
           skip,
           take: size,
           include: FILE_DETAILS,
@@ -192,7 +194,7 @@ export async function listLibrary(userId: bigint, params: URLSearchParams): Prom
   ]);
   // Only an order by date has months: whole ones, also when this page ends inside one. A collection
   // nobody arranged is in that order too.
-  const byDate = !own || (!placed && order !== 'custom');
+  const byDate = own ? !placed && order !== 'custom' : !added;
   const months = byDate
     ? await countMonths({
         AND: [where, { timeline_month: { in: files.map((f) => f.timeline_month) } }],

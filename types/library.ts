@@ -73,8 +73,11 @@ export type PublicCollection = {
 };
 /** How many files a month holds; the month is "2026-12". */
 export type LibraryMonth = { month: string; count: number };
-/** `custom` is a collection's own order, as its owner arranged it. */
-export type LibraryOrder = 'newest' | 'oldest' | 'custom';
+/**
+ * `newest` and `oldest` go by the date taken, `added` by the upload, latest first. `custom` is a
+ * collection's own order, as its owner arranged it.
+ */
+export type LibraryOrder = 'newest' | 'oldest' | 'added' | 'custom';
 export type LibraryPage = {
   files: LibraryFile[];
   page: number;

@@ -711,7 +711,7 @@ describe('new library interactions', () => {
       'aria-checked',
       'true',
     );
-    await user.keyboard('{End}{Enter}');
+    await user.keyboard('{ArrowDown}{Enter}');
     await waitFor(() =>
       expect(state.api.mock.calls.some(([url]) => String(url).includes('order=oldest'))).toBe(true),
     );

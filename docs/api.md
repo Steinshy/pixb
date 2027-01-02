@@ -143,13 +143,15 @@ Your own files: list them, read one, rename or favorite it, delete it.
 | ------------ | ----------------------------------------------------- | ----------------------------------------------------------------------- |
 | `q`          | text                                                  | Case-insensitive; file names, and words inside documents from 3 letters |
 | `type`       | `all`, `image`, `video`, `audio`, `document`, `other` | Filter by file kind                                                     |
-| `order`      | `newest`, `oldest`, `custom`                          | Sort by date taken, else upload; `custom` is a collection's own order   |
+| `order`      | `newest`, `oldest`, `added`, `custom`                 | See below                                                               |
 | `favorite`   | `true`                                                | Include only favorites                                                  |
 | `shared`     | `true`                                                | Only shared files                                                       |
 | `deleted`    | `true`                                                | Only deleted files, left out otherwise                                  |
 | `collection` | collection ID                                         | Owner collection ID                                                     |
-| `from`       | `2026-12`                                             | Start at this month and go on in the chosen order                       |
+| `from`       | `2026-12`                                             | Start at this month and go on, `newest` or `oldest` first               |
 | `page`       | 1, 2, …                                               | Positive page only                                                      |
+
+`newest` and `oldest` sort by the date taken, else the upload. `added` puts the latest upload first, and `custom` is a collection's own order.
 
 Returns `{files, total, page, hasMore}`, 40 per page, plus `months` when files are sorted by date: how many files each month on the page has in all. `total` ignores `from`. `GET /medias/months` takes the same fields and returns `{"months": [{"month": "2026-12", "count": 12}]}`; months are in UTC. Fields combine; an unknown `type` or a `page` below 1 still returns 200.
 

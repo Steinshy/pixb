@@ -60,9 +60,9 @@ const lists = () =>
   request.mock.calls
     .map(([url]) => new URL(url, 'http://local'))
     .filter(({ pathname }) => pathname === '/api/v1/medias');
-const tree = (locale: 'en' | 'fr' = 'en') => (
+const tree = (locale: 'en' | 'fr' = 'en', favorites = false) => (
   <NextIntlClientProvider locale={locale} messages={locale === 'en' ? en : fr}>
-    <Library />
+    <Library favorites={favorites} />
   </NextIntlClientProvider>
 );
 const show = (locale?: 'en' | 'fr') => render(tree(locale));
@@ -72,6 +72,10 @@ const headings = () =>
     .filter((heading) => heading.classList.contains('library-month'))
     .map((heading) => heading.firstChild!.textContent);
 const heading = (name: string) => screen.findByRole('heading', { level: 2, name });
+const sortBy = async (name: string) => {
+  await userEvent.click(screen.getByRole('button', { name: /^Sort files/ }));
+  await userEvent.click(await screen.findByRole('menuitemradio', { name }));
+};
 const openMenu = async () => {
   await userEvent.click(await screen.findByRole('button', { name: /Go to a month/ }));
   return screen.findByRole('menu');
@@ -91,6 +95,13 @@ beforeEach(() => {
         total: 4,
         hasMore: false,
         months: [months[2]],
+      });
+    if (url.searchParams.get('order') === 'added')
+      return Response.json({
+        files: [older[1], newest[0], newest[2], newest[1]],
+        page: 1,
+        total: 4,
+        hasMore: false,
       });
     const from = url.searchParams.get('from');
     return Response.json({
@@ -144,6 +155,33 @@ it('counts every file of a month, also the ones not loaded yet, and follows a re
   uploads.revision = 1;
   view.rerender(tree());
   expect(await heading('December 2026, 314 files')).toBeInTheDocument();
+});
+
+it('sorts by upload without months, and brings them back with the order by date', async () => {
+  show();
+  await heading('December 2026, 2 files');
+  // Until the files in the new order are there, the months still fit the ones on screen.
+  let answer = (_response: Response) => {};
+  request.mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)));
+  await sortBy('Recently added');
+  expect(headings()).toEqual(['December 2026', 'November 2026']);
+  answer(Response.json({ files: [older[1], newest[0]], page: 1, total: 4, hasMore: false }));
+  await waitFor(() => expect(headings()).toEqual([]));
+  expect(lists().at(-1)!.searchParams.get('order')).toBe('added');
+  const opened = screen.getAllByRole('button', { name: /^Open Photo/ });
+  expect(opened[0]).toHaveAccessibleName('Open Photo 4.jpg');
+  expect(screen.queryByRole('button', { name: /Go to a month/ })).not.toBeInTheDocument();
+  await sortBy('Newest first');
+  expect(await heading('December 2026, 2 files')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /Go to a month/ })).toBeInTheDocument();
+});
+
+it('offers the order by upload only in the library', async () => {
+  render(tree('en', true));
+  await screen.findByRole('button', { name: 'Open Photo 1.jpg' });
+  await userEvent.click(screen.getByRole('button', { name: /^Sort files/ }));
+  await screen.findByRole('menuitemradio', { name: 'Oldest first' });
+  expect(screen.queryByRole('menuitemradio', { name: 'Recently added' })).not.toBeInTheDocument();
 });
 
 it('writes months in French with a capital', async () => {

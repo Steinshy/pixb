@@ -440,6 +440,7 @@
     "upload": "Dateien hinzufügen",
     "latest": "Neueste zuerst",
     "oldest": "Älteste zuerst",
+    "recentlyAdded": "Zuletzt hinzugefügt",
     "count": "{count, plural, =0 {Noch keine Dateien} one {# Datei} other {# Dateien}}",
     "drop": "Dateien hier ablegen",
     "releaseToUpload": "Zum Hochladen loslassen",

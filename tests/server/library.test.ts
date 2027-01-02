@@ -673,6 +673,18 @@ describe('server-side library queries', () => {
       await listLibrary(10n, new URLSearchParams('collection=3&order=custom')),
     ).not.toHaveProperty('months');
   });
+  it('lists the latest uploads first, where a month means nothing', async () => {
+    const page = await listLibrary(10n, new URLSearchParams('order=added&from=2026-01&page=2'));
+    expect(page).not.toHaveProperty('months');
+    expect(db.media.groupBy).not.toHaveBeenCalled();
+    expect(db.media.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { user_id: 10n, deleted_at: null, live_photo_id: null },
+        orderBy: { id: 'desc' },
+        skip: 40,
+      }),
+    );
+  });
   it('counts the whole months of a page with the filters of the list', async () => {
     db.media.groupBy.mockResolvedValue([
       { timeline_month: new Date('2026-01-01'), _count: { _all: 312 } },
