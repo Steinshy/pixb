@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/db/prisma';
+import { parseJsonBody } from '@/lib/server/api';
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { getAppUrl } from '@/lib/server/appUrl';
 import { serializeUser } from '@/lib/server/serializers/user';
@@ -18,7 +19,7 @@ export const PATCH = withAppRouteLogger(async (request: Request) => {
   }
   if (isDemoLocked(auth.user)) return demoLockedResponse();
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const locale = body?.locale;
 
   if (!locale || !locales.includes(locale)) {

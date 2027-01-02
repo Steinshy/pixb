@@ -5,6 +5,7 @@ import { getAuthFromRequest } from '@/lib/server/auth';
 import { isAdmin, ROLE_VALUES } from '@/lib/server/roles';
 import { deleteUserData } from '@/lib/server/users/purge';
 import { withAppRouteLogger } from '@/lib/server/logger';
+import { parseBigInt } from '@/lib/utils/parseBigInt';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,10 @@ export const DELETE = withAppRouteLogger(
     }
 
     const { id } = await context.params;
-    const userId = BigInt(id);
+    const userId = parseBigInt(id);
+    if (userId === null) {
+      return NextResponse.json({ message: 'User not found' }, { status: 404 });
+    }
 
     const userCount = await prisma.user.count();
     if (userCount <= 1) {
@@ -36,7 +40,10 @@ export const DELETE = withAppRouteLogger(
       where: { id: userId },
       select: { role: true },
     });
-    if (targetUser && isAdmin(targetUser.role)) {
+    if (!targetUser) {
+      return NextResponse.json({ message: 'User not found' }, { status: 404 });
+    }
+    if (isAdmin(targetUser.role)) {
       const adminCount = await prisma.user.count({ where: { role: ROLE_VALUES.admin } });
       if (adminCount <= 1) {
         return NextResponse.json({ message: 'Cannot delete the last admin.' }, { status: 409 });

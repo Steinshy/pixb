@@ -18,7 +18,10 @@ const prismaMock = vi.hoisted(() => ({
 vi.mock('@/lib/server/fileProxy', () => ({ serveFile: serveFileMock }));
 vi.mock('@/lib/server/avatars/serve', () => ({ serveAvatarFile: serveAvatarFileMock }));
 vi.mock('@/lib/server/cookies', () => ({ clearPixbSessionCookie: clearCookieMock }));
-vi.mock('@/lib/server/logger', () => ({ logger: loggerMock }));
+vi.mock('@/lib/server/logger', () => ({
+  logger: loggerMock,
+  withAppRouteLogger: (handler: unknown) => handler,
+}));
 vi.mock('@/lib/server/auth', () => authMock);
 vi.mock('@/lib/db/prisma', () => ({ prisma: prismaMock }));
 
@@ -94,7 +97,9 @@ describe('file and auth app routes', () => {
   });
   it('clears the session on logout', async () => {
     const { POST } = await import('@/app/auth/logout/route');
-    expect(await (await POST()).json()).toEqual({ success: true });
+    expect(await (await POST(new Request('http://local/auth/logout'))).json()).toEqual({
+      success: true,
+    });
     expect(clearCookieMock).toHaveBeenCalled();
   });
 });

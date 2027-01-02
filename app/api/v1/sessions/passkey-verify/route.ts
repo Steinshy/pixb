@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
+import { parseJsonBody } from '@/lib/server/api';
 import { setPixbSessionCookie } from '@/lib/server/cookies';
 import { startSession } from '@/lib/server/sessions';
 import { withAppRouteLogger } from '@/lib/server/logger';
@@ -31,7 +32,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return rateLimitResponse();
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const response = body?.response as AuthenticationResponseJSON;
 
   if (!response) {

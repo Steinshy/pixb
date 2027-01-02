@@ -27,8 +27,35 @@ export async function requireApiAdmin(request?: Request): Promise<ApiAuthResult 
   return auth;
 }
 
-export async function parseJsonBody<T = unknown>(request: Request): Promise<T | null> {
-  return (await request.json().catch(() => null)) as T | null;
+// Far above the largest batch a route takes, so only a body no one should send is refused.
+const JSON_BODY_LIMIT = 1024 * 1024;
+
+/**
+ * The JSON of a request, or null when it isn't JSON or is larger than `maxBytes`. Bodies are read
+ * before some routes know who is asking, so they are never read without a limit.
+ */
+export async function parseJsonBody<T = Awaited<ReturnType<Request['json']>>>(
+  request: Request,
+  maxBytes = JSON_BODY_LIMIT,
+): Promise<T | null> {
+  try {
+    if (Number(request.headers.get('content-length')) > maxBytes) {
+      await request.body?.cancel();
+      return null;
+    }
+    if (!request.body) return null;
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    // The length header can be missing or wrong. Leaving the loop early cancels the stream.
+    for await (const chunk of request.body) {
+      size += chunk.byteLength;
+      if (size > maxBytes) return null;
+      chunks.push(chunk);
+    }
+    return JSON.parse(new TextDecoder().decode(Buffer.concat(chunks))) as T;
+  } catch {
+    return null;
+  }
 }
 
 export function jsonOk<T>(body: T, status = 200): Response {

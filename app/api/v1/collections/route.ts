@@ -7,6 +7,7 @@ import {
   listCollections,
   LibraryError,
 } from '@/lib/server/library';
+import { parseJsonBody } from '@/lib/server/api';
 import { libraryRoute } from '@/lib/server/libraryRoute';
 import { COLLECTION_NAME_MAX_LENGTH } from '@/lib/config/library';
 export const GET = libraryRoute(async (request) =>
@@ -16,7 +17,7 @@ export const GET = libraryRoute(async (request) =>
 );
 export const POST = libraryRoute(async (request) => {
   const user = await libraryAuth(request, 'write');
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   if (!body) throw new LibraryError('invalidInput', 422);
   const result = await prisma.collection.create({
     data: { user_id: user.id, name: libraryName(body.name, COLLECTION_NAME_MAX_LENGTH) },

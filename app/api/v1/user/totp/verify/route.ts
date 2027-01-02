@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
+import { parseJsonBody } from '@/lib/server/api';
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import {
@@ -21,7 +22,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   if (isDemoLocked(auth.user)) return demoLockedResponse();
   const user = auth.user;
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const token = body?.token?.toString() || '';
   if (!token || token.length !== 6) {
     return NextResponse.json({ message: 'Invalid code.' }, { status: 400 });

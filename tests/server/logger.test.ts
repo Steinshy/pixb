@@ -87,11 +87,14 @@ describe('request log', () => {
     ]);
   });
 
-  it("does not record PixB's own requests", async () => {
+  it('treats a request that calls itself internal like any other', async () => {
     const { withAppRouteLogger } = await loadLogger('production');
     const handler = withAppRouteLogger(() => new Response('ok'));
-    expect((await handler(request('POST', { 'x-internal-request': '1' }))).status).toBe(200);
-    expect(lines).toEqual([]);
+    const response = await handler(
+      request('POST', { 'x-internal-request': '1', 'sec-fetch-site': 'cross-site' }),
+    );
+    expect(response.status).toBe(403);
+    expect(lines).toEqual([expect.objectContaining({ event: 'http.request' })]);
   });
 
   it.each([

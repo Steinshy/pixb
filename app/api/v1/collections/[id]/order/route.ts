@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonBody } from '@/lib/server/api';
 import { moveInCollection, resetCollectionOrder } from '@/lib/server/collectionOrder';
 import { libraryAuth, libraryId } from '@/lib/server/library';
 import { libraryRoute } from '@/lib/server/libraryRoute';
@@ -7,7 +8,7 @@ import { libraryRoute } from '@/lib/server/libraryRoute';
 export const POST = libraryRoute(async (request, context) => {
   const user = await libraryAuth(request, 'write');
   const id = libraryId((await context.params).id, 'collectionNotFound');
-  await moveInCollection(user.id, id, await request.json().catch(() => null));
+  await moveInCollection(user.id, id, await parseJsonBody(request));
   return NextResponse.json({});
 });
 

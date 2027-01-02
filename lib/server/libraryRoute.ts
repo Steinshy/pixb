@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { errorMessageForCode } from '@/lib/server/errorCodes';
 import { LibraryError } from '@/lib/server/library';
 import { logger } from '@/lib/server/logger';
+import { isCrossOriginWrite } from '@/lib/server/sameOrigin';
 import { storageFailure } from '@/lib/server/storageStatus';
 export function libraryRoute(
   handler: (
@@ -11,6 +12,7 @@ export function libraryRoute(
 ) {
   return async (request: Request, context: { params: Promise<Record<string, string>> }) => {
     try {
+      if (isCrossOriginWrite(request)) throw new LibraryError('forbidden', 403);
       const response = await handler(request, context);
       response.headers.set('Cache-Control', 'private, no-store');
       return response;

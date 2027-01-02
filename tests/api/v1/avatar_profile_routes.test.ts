@@ -187,6 +187,21 @@ describe('avatar profile routes', () => {
     expect(avatarStorageMock.deleteAllUserAvatars).not.toHaveBeenCalled();
   });
 
+  it('keeps the current picture when the JSON cannot be read or is too large', async () => {
+    const profilePicture = await import('@/app/api/v1/user/update_profile_picture/route');
+    for (const body of ['{"user":', JSON.stringify({ user: { avatar: 'a'.repeat(8 << 20) } })]) {
+      const response = await profilePicture.POST(
+        new Request('http://localhost/api/v1/user/update_profile_picture', {
+          method: 'POST',
+          body,
+        }),
+      );
+      expect(response.status).toBe(422);
+    }
+    expect(avatarStorageMock.deleteAllUserAvatars).not.toHaveBeenCalled();
+    expect(prismaMock.user.update).not.toHaveBeenCalled();
+  });
+
   it('ignores an unreadable content length and clears the picture when no body is sent', async () => {
     const profilePicture = await import('@/app/api/v1/user/update_profile_picture/route');
     const response = await profilePicture.POST(

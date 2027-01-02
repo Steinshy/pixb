@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db/prisma';
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
+import { parseBigInt } from '@/lib/utils/parseBigInt';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,10 +22,8 @@ export const DELETE = withAppRouteLogger(
       return NextResponse.json({ message: 'Not found.' }, { status: 404 });
     }
 
-    let passkeyId: bigint;
-    try {
-      passkeyId = BigInt(id);
-    } catch {
+    const passkeyId = parseBigInt(id);
+    if (passkeyId === null) {
       return NextResponse.json({ message: 'Invalid ID.' }, { status: 400 });
     }
 
