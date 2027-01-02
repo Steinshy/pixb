@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { File, FileAudio, FileText, Film, Image as ImageIcon } from 'lucide-react';
+import { isText } from '@/lib/utils/mimeTypes';
 import type { MediaDisplayFile } from '@/types/library';
 import { FileArt } from './FileArt';
 import { TextPage } from './TextPage';
@@ -38,9 +39,10 @@ export function FileThumbnail({
     </span>
   );
   const isDocument = file.kind === 'document';
-  if (isDocument && compact) return fallback;
-  // Without permission to download, a visitor can't read the file, so neither can its tile.
-  if (file.mime.startsWith('text/') && file.links.download)
+  const text = isText(file.mime);
+  if ((isDocument || text) && compact) return fallback;
+  // Without permission to download, the original is closed to a visitor, so the tile can't read it.
+  if (text && file.links.download)
     return <TextPage key={file.links.original} src={file.links.original} fallback={fallback} />;
   return file.links.thumbnail ? (
     <PreviewThumbnail

@@ -230,7 +230,7 @@
   max-height: 100%;
   object-fit: contain;
 }
-.recipient .recipient-stage .pdf-preview {
+.recipient .recipient-stage :is(.pdf-preview, .text-preview) {
   height: 100%;
   width: 100%;
 }

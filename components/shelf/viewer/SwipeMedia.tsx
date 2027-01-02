@@ -18,10 +18,8 @@ export function SwipeMedia({
       className="mobile-viewer-other-media"
       onPointerDown={(event) => {
         if (event.button !== 0) return;
-        if (
-          (event.target as HTMLElement).closest('button,a,video,audio,object,input,[role="slider"]')
-        )
-          return;
+        const target = event.target as HTMLElement;
+        if (target.closest('button,a,video,audio,object,input,[role="slider"]')) return;
         if (start.current) {
           start.current = null;
           return;
@@ -32,12 +30,15 @@ export function SwipeMedia({
           time: Date.now(),
           id: event.pointerId,
         };
-        event.currentTarget.setPointerCapture(event.pointerId);
+        // Captured here, a tap would no longer reach the line that folds its section.
+        if (!target.closest('summary')) event.currentTarget.setPointerCapture(event.pointerId);
       }}
       onPointerUp={(event) => {
         const first = start.current;
         start.current = null;
         if (!first || first.id !== event.pointerId) return;
+        // The pointer was selecting text.
+        if (document.getSelection()?.isCollapsed === false) return;
         const dx = event.clientX - first.x,
           dy = event.clientY - first.y;
         if (Math.abs(dx) > 55 && Math.abs(dx) > Math.abs(dy) * 1.4 && Date.now() - first.time < 900)

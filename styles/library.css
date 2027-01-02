@@ -792,6 +792,93 @@ img[data-priority] {
   width: 100%;
   height: 57dvh;
 }
+.text-preview {
+  /* A column for the arrows that fold, inside the margin. */
+  --fold: 20px;
+  /* On the sheet instead of the page. */
+  --tint-hover: color-mix(in srgb, var(--text) 10%, transparent);
+  --border: color-mix(in srgb, var(--text) 18%, transparent);
+  width: 100%;
+  height: 57dvh;
+  padding: 24px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  background: var(--sheet);
+  color: var(--text);
+  /* Columns in tables and logs line up. */
+  font-family: var(--font-code);
+  font-size: var(--text-small);
+  line-height: 1.55;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 2;
+}
+/* Beside the arrows, not under them. */
+.viewer-media-stage .text-preview {
+  padding-inline: 64px;
+}
+.text-preview[data-format='json'] .text-preview-piece {
+  margin-left: calc(-1 * var(--fold));
+  padding-left: var(--fold);
+}
+.json-section {
+  margin-left: calc(-1 * var(--fold));
+  padding-left: var(--fold);
+}
+.json-section > summary {
+  position: relative;
+  margin-left: calc(-1 * var(--fold));
+  padding-left: var(--fold);
+  border-radius: var(--space-compact);
+  list-style: none;
+  cursor: pointer;
+  transform-origin: left center;
+}
+.json-section > summary::-webkit-details-marker {
+  display: none;
+}
+.json-section > summary > svg {
+  position: absolute;
+  left: 0;
+  height: 1lh;
+  color: var(--muted);
+}
+.json-section[data-expanded='false'] > summary > svg {
+  transform: rotate(-90deg);
+}
+.json-section > summary::after {
+  content: '…' / '';
+  color: var(--muted);
+  opacity: 0;
+}
+.json-section[data-expanded='false'] > summary::after {
+  opacity: 1;
+}
+/* Only the pieces near the screen are laid out, so a long file stays quick to scroll. */
+.text-preview-piece {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 1000lh;
+}
+.text-preview-end {
+  display: grid;
+  justify-items: center;
+  padding-block: 24px;
+  color: var(--accent);
+  white-space: normal;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .text-preview-piece {
+    animation: surface-fade var(--motion-surface) var(--motion-ease) both;
+  }
+  .json-section > summary > svg,
+  .json-section > summary::after {
+    transition:
+      transform var(--motion-fast) var(--motion-ease),
+      opacity var(--motion-fast) var(--motion-ease);
+  }
+}
 .file-secondary-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1887,7 +1974,7 @@ body:has(.back-to-top > [data-presence='open']) .upload-dock {
 }
 .import-permissions code {
   color: var(--heading);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--font-code);
 }
 .import-warning {
   margin: 0;
@@ -2194,7 +2281,7 @@ body:has(.back-to-top > [data-presence='open']) .upload-dock {
   font-weight: 400;
 }
 .settings-uploader-help code {
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--font-code);
   font-size: 0.95em;
   font-weight: inherit;
   overflow-wrap: anywhere;
@@ -2222,6 +2309,9 @@ body:has(.back-to-top > [data-presence='open']) .upload-dock {
 }
 .code-literal {
   color: var(--code-literal);
+}
+.code-flag {
+  color: var(--code-flag);
 }
 .code-command {
   color: var(--heading);
@@ -2555,7 +2645,7 @@ body:has(.back-to-top > [data-presence='open']) .upload-dock {
 .key-secret-value code {
   display: block;
   color: var(--heading);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--font-code);
   font-size: 13px;
   font-weight: 400;
   line-height: 1.8;

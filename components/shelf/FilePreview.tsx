@@ -4,9 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { LoadingMark } from '@/components/ui/LoadingMark';
 import { useTranslations } from 'next-intl';
 import { usePlayback } from '@/lib/hooks/usePlayback';
+import { textFormat } from '@/lib/utils/mimeTypes';
 import type { MediaDisplayFile } from '@/types/library';
 import { FileIcon } from './FileThumbnail';
 import { AudioPlayer, VideoPlayer } from './player/MediaPlayer';
+import { TextViewer } from './TextViewer';
 import { LiveButton, LiveClip } from './viewer/LivePhoto';
 import { useLivePhoto } from './viewer/useLivePhoto';
 
@@ -42,6 +44,7 @@ function FilePreviewContent({
   const videoSource = file.links.preview ?? file.links.original;
   const playback = usePlayback(file.kind === 'video' ? file.links.preview : null);
   const live = useLivePhoto(file.links.live);
+  const format = textFormat(file.mime);
   const image = useRef<HTMLImageElement>(null);
   const video = useRef<HTMLVideoElement>(null);
   const audio = useRef<HTMLAudioElement>(null);
@@ -151,6 +154,14 @@ function FilePreviewContent({
             {t('playbackFallback')}
           </AudioPlayer>
         </div>
+      ) : file.links.preview && !failed && format ? (
+        <TextViewer
+          src={file.links.preview}
+          name={file.name}
+          format={format}
+          onReady={ready}
+          onError={fail}
+        />
       ) : file.links.preview && !failed ? (
         <div className="pdf-preview">
           <object
