@@ -48,7 +48,8 @@
     flex-direction: column;
   }
   .mobile-viewer-media:not([data-kind='image']) .mobile-viewer-canvas {
-    bottom: 60px;
+    /* The buttons below, with the same space over them as under them. */
+    bottom: 70px;
   }
   .mobile-viewer-canvas .recipient-stage {
     flex: 1;
