@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listZip } from '@/lib/import/zip';
 import { makeZip } from './zips';
 
@@ -15,6 +15,8 @@ const indexOf = (view: DataView, signature: number) => {
     if (view.getUint32(at, true) === signature) return at;
   throw new Error('Not in this ZIP');
 };
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('reading a ZIP', () => {
   it.each([0, 6])('lists files, and opens them one by one (compression %s)', async (level) => {
@@ -99,6 +101,23 @@ describe('reading a ZIP', () => {
     );
     expect(item).toMatchObject({ path: 'a.jpg', size: 7, crc32: 0 });
     expect(await (await item.open()).text()).toBe('content');
+  });
+
+  it('says when the browser is too old to unpack, and still reads what is not packed', async () => {
+    const packed = await makeZip({ 'a.json': LONG }, { level: 6 });
+    const plain = await makeZip({ 'a.jpg': 'content' });
+    // Chrome before 103 has it, without this format; older Safari and Firefox don't have it at all.
+    const withoutFormat = class {
+      constructor() {
+        throw new TypeError('Unsupported compression format');
+      }
+    };
+    for (const old of [withoutFormat, undefined]) {
+      vi.stubGlobal('DecompressionStream', old);
+      await expect(listZip(packed)).rejects.toMatchObject({ code: 'oldBrowser' });
+      const [item] = await listZip(plain);
+      expect(await (await item.open()).text()).toBe('content');
+    }
   });
 
   it('refuses a file whose own header or packing is unusable', async () => {

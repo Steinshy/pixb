@@ -949,6 +949,7 @@
     "reading": "Lecture de vos fichiers…",
     "notZip": "{name} n’est pas un fichier ZIP. Demandez plutôt des fichiers ZIP à Google Takeout.",
     "damaged": "{name} est illisible. Téléchargez-le à nouveau, puis ajoutez-le ici.",
+    "oldBrowser": "Ce navigateur est trop ancien pour ouvrir vos fichiers ZIP. Mettez-le à jour ou utilisez-en un autre.",
     "unreadable": "Vos fichiers ne sont plus lisibles. Ajoutez-les à nouveau.",
     "empty": "Nous n’avons rien trouvé de Google Photos ni de Drive dans ces fichiers. Votre exportation contenait-elle l’un des deux ?",
     "ready": "Prêt à importer",

@@ -949,6 +949,7 @@
     "reading": "Je bestanden worden bekeken…",
     "notZip": "{name} is geen ZIP-bestand. Vraag bij Google Takeout om ZIP-bestanden.",
     "damaged": "{name} kan niet worden gelezen. Download het opnieuw en voeg het dan hier toe.",
+    "oldBrowser": "Deze browser is te oud om je ZIP-bestanden te openen. Werk hem bij of gebruik een andere.",
     "unreadable": "Je bestanden kunnen niet meer worden gelezen. Voeg ze opnieuw toe.",
     "empty": "We hebben niets uit Google Foto’s of Drive in deze bestanden gevonden. Zat een van beide in je export?",
     "ready": "Klaar om te importeren",

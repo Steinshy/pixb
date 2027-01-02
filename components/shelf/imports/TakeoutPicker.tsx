@@ -69,7 +69,7 @@ export function TakeoutPicker({
       if (cause instanceof ZipError) {
         setError(t(cause.code, { name: cause.zip.name }));
         // Out of the way, so a good copy of it can be added.
-        onZips(zips.filter((zip) => zip !== cause.zip));
+        if (cause.code !== 'oldBrowser') onZips(zips.filter((zip) => zip !== cause.zip));
       } else {
         setError(t('unreadable'));
         onZips([]);

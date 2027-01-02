@@ -10,10 +10,13 @@ export type ZipItem = {
   open: () => Promise<Blob>;
 };
 
-/** `notZip`: another kind of file, such as a .tgz. `damaged`: a ZIP that can't be read. */
+/**
+ * `notZip`: another kind of file, such as a .tgz. `damaged`: a ZIP that can't be read. `oldBrowser`:
+ * a good ZIP, in a browser that can't unpack it.
+ */
 export class ZipError extends Error {
   constructor(
-    readonly code: 'notZip' | 'damaged',
+    readonly code: 'notZip' | 'damaged' | 'oldBrowser',
     readonly zip: File,
   ) {
     super(`${zip.name}: ${code}`);
@@ -57,6 +60,15 @@ function californiaTime(raw: number): Date {
 /** ZIPs begin in 1980, which is what a file without a date gets. */
 const dated = (date: Date) =>
   date.getFullYear() > 1980 ? plausibleDate(date.getTime())?.toISOString() : undefined;
+
+/** Safari before 16.4, Chrome before 103 and Firefox before 113 can't. */
+function canUnpack(): boolean {
+  try {
+    return !!new DecompressionStream('deflate-raw');
+  } catch {
+    return false;
+  }
+}
 
 // The browser unpacks on its own, so the library only reads the list of files: no workers and no
 // WebAssembly, which PixB's security policy blocks.
@@ -104,6 +116,7 @@ export async function listZip(zip: File): Promise<ZipItem[]> {
     throw new ZipError(start[0] === 0x50 && start[1] === 0x4b ? 'damaged' : 'notZip', zip);
   }
   const items: ZipItem[] = [];
+  const unpacks = canUnpack();
   try {
     // Paths are only compared, never written to, so an unusual one is no reason to refuse the ZIP.
     const reader = new ZipReader(new BlobReader(zip), { filenameValidation: 'tolerant' });
@@ -111,6 +124,8 @@ export async function listZip(zip: File): Promise<ZipItem[]> {
       if (entry.directory) continue;
       if (entry.encrypted) throw new ZipError('damaged', zip);
       const { offset, uncompressedSize: size, compressedSize, compressionMethod } = entry;
+      // Said now: later, the details of the photos would only seem to be missing.
+      if (compressionMethod === DEFLATED && !unpacks) throw new ZipError('oldBrowser', zip);
       items.push({
         path: entry.filename,
         size,

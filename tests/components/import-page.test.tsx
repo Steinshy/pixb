@@ -145,6 +145,17 @@ describe('choosing the files of an export', () => {
     expect(await heading('Ready to import')).toBeVisible();
   });
 
+  it('says when the browser is too old, and keeps the files', async () => {
+    await show();
+    pick(await makeZip(year(1), { level: 6 }));
+    vi.stubGlobal('DecompressionStream', undefined);
+    press('Continue');
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This browser is too old to open your ZIP files. Update it, or use another one.',
+    );
+    expect(chosen('1 file')).toBeVisible();
+  });
+
   it('asks for the files again when they can no longer be read', async () => {
     await show();
     const gone = await zipOf(1);
