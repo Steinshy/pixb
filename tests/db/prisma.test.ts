@@ -86,6 +86,21 @@ describe('prisma client singleton', () => {
       );
     },
   );
+  it('escapes special characters in the database user, password and name', async () => {
+    vi.stubEnv('DATABASE_URL', '');
+    vi.stubEnv('DATABASE_HOST', 'db.local');
+    vi.stubEnv('DATABASE_PORT', '');
+    vi.stubEnv('POSTGRES_USER', 'pixb@home');
+    vi.stubEnv('POSTGRES_PASSWORD', 'a/b#c?d%e');
+    vi.stubEnv('POSTGRES_DB', 'my library');
+    const { getDatabasePool } = await import('@/lib/db/prisma');
+    getDatabasePool();
+    const url = new URL(poolMock.mock.calls[0][0].connectionString);
+    expect(url.hostname).toBe('db.local');
+    expect(decodeURIComponent(url.username)).toBe('pixb@home');
+    expect(decodeURIComponent(url.password)).toBe('a/b#c?d%e');
+    expect(decodeURIComponent(url.pathname)).toBe('/my library');
+  });
   it.each(['DATABASE_HOST', 'POSTGRES_USER', 'POSTGRES_PASSWORD', 'POSTGRES_DB'])(
     'rejects an incomplete fallback configuration missing %s',
     async (missing) => {
