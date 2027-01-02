@@ -18,11 +18,12 @@ import {
 import { zipResponse } from '@/lib/server/downloads/zipResponse';
 import { getMediaStorageDir, isInside } from '@/lib/server/storagePaths';
 import { mediaUidFromPath } from '@/lib/server/medias/urls';
-import { bareMimeType, isInlineType, needsBrowserPreview } from '@/lib/utils/mimeTypes';
+import { bareMimeType, isInlineType, isText, needsBrowserPreview } from '@/lib/utils/mimeTypes';
 
-// `preview` is what a browser can show in place of the original: a PDF as itself, a WebP made
-// from an image browsers can't display (HEIC, TIFF), or for a video its playable copy once made,
-// else the original. Anything else has no preview. `live` is the same for the clip of a Live Photo.
+// `preview` is what a browser can show in place of the original: a PDF as itself, any text as plain
+// text, a WebP made from an image browsers can't display (HEIC, TIFF), or for a video its playable
+// copy once made, else the original. Anything else has no preview. `live` is the same for the clip
+// of a Live Photo.
 export type FileVariant = 'original' | 'thumb' | 'cover' | 'preview' | 'live';
 const STRICT_POLICY = "default-src 'none'; frame-ancestors 'self'; sandbox";
 
@@ -106,9 +107,12 @@ export async function serveFile({
     // Files saved earlier may carry parameters or capitals.
     mime = bareMimeType(source.mime_type);
   const pdf = variant === 'preview' && mime === 'application/pdf';
+  const text = variant === 'preview' && isText(mime);
   const video = live || (variant === 'preview' && mime.startsWith('video/'));
-  if (variant === 'preview' && !pdf && !video && !needsBrowserPreview(mime))
-    return new Response(null, { status: 404 });
+  const converted = variant === 'preview' && !pdf && !text && !video;
+  if (converted && !needsBrowserPreview(mime)) return new Response(null, { status: 404 });
+  // An HTML file shows its source: it never runs as a page.
+  if (text) mime = 'text/plain';
   await mediaFilePath(file);
   // What a video's preview is, for the viewer: `ready` (the copy), `pending` (being made), or
   // `original` (plays as it is, or could not be converted).
@@ -130,7 +134,7 @@ export async function serveFile({
           : { state: 'original' };
     }
   }
-  if (variant === 'thumb' || variant === 'cover' || (variant === 'preview' && !pdf && !video)) {
+  if (variant === 'thumb' || variant === 'cover' || converted) {
     const generate =
       variant === 'thumb'
         ? ensureMediaThumbnail

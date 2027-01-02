@@ -159,8 +159,29 @@ describe('authorized file responses', () => {
     expect(preview.headers.get('content-type')).toBe('application/pdf');
     await preview.text();
   });
-  it.each(['text/html', 'image/jpeg'])(
-    'has no preview for %s, which needs none or must not render',
+  it.each(['text/plain', 'text/html', 'application/json', 'application/xml'])(
+    'serves %s as plain text in its preview, so it can be read but never runs',
+    async (mime) => {
+      db.media.findFirst.mockResolvedValue({ mime_type: mime, filename: 'x', file_data: filePath });
+      const preview = await serveFile({
+        virtualPath: 'file-uid',
+        variant: 'preview',
+        requestHeaders: new Headers({ range: 'bytes=0-3' }),
+      });
+      expect(preview.status).toBe(206);
+      expect(preview.headers.get('content-type')).toBe('text/plain');
+      expect(preview.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(preview.headers.get('content-range')).toBe('bytes 0-3/10');
+      expect(await preview.text()).toBe('0123');
+      expect(storage.preview).not.toHaveBeenCalled();
+      const original = await serveFile({ virtualPath: 'file-uid', variant: 'original' });
+      expect(original.headers.get('content-type')).toBe(mime);
+      expect(original.headers.get('content-disposition')).toContain('attachment');
+      await original.text();
+    },
+  );
+  it.each(['application/zip', 'image/jpeg'])(
+    'has no preview for %s, which needs none or has none',
     async (mime) => {
       db.media.findFirst.mockResolvedValue({ mime_type: mime, filename: 'x', file_data: filePath });
       expect((await serveFile({ virtualPath: 'file-uid', variant: 'preview' })).status).toBe(404);

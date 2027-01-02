@@ -16,6 +16,27 @@ export function needsBrowserPreview(mimeType: string): boolean {
   return BROWSER_PREVIEW_TYPES.has(mimeType);
 }
 
+export type TextFormat = 'plain' | 'json' | 'xml' | 'markdown';
+const TEXT_FORMATS = new Map<string, TextFormat>([
+  ['application/json', 'json'],
+  ['application/xml', 'xml'],
+  ['text/xml', 'xml'],
+  ['text/html', 'xml'],
+  ['text/markdown', 'markdown'],
+  ['text/x-markdown', 'markdown'],
+]);
+
+/** How the viewer shows a file that is text all through; null for any other file. */
+export function textFormat(mimeType: string): TextFormat | null {
+  const type = bareMimeType(mimeType);
+  return TEXT_FORMATS.get(type) ?? (type.startsWith('text/') ? 'plain' : null);
+}
+
+/** Files that are text all through: their tile and the viewer show their own lines. */
+export function isText(mimeType: string): boolean {
+  return textFormat(mimeType) !== null;
+}
+
 /** Sharp can't decode these or read their EXIF block, as it does for other images. */
 export function isHeif(mimeType: string): boolean {
   return mimeType === 'image/heic' || mimeType === 'image/heif';

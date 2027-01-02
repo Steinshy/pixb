@@ -1,11 +1,17 @@
 import type { Media, Prisma } from '@prisma/client';
 import type { FileKind, LibraryFile } from '@/types/library';
 import { mediaUrlExtension } from '@/lib/server/medias/urls';
-import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
+import { isText, needsBrowserPreview } from '@/lib/utils/mimeTypes';
 
-/** PDFs open in the browser's reader, HEIC and TIFF as a WebP, a video as its playable copy. */
+/** PDFs open in the browser's reader, text in PixB's, HEIC and TIFF as a WebP, a video as its
+ * playable copy. */
 export function hasBrowserPreview(mime: string): boolean {
-  return mime === 'application/pdf' || mime.startsWith('video/') || needsBrowserPreview(mime);
+  return (
+    mime === 'application/pdf' ||
+    isText(mime) ||
+    mime.startsWith('video/') ||
+    needsBrowserPreview(mime)
+  );
 }
 /** Photos, videos and PDFs (their first page) have a picture for their tile. */
 export function hasThumbnail(mime: string): boolean {
