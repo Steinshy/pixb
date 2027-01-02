@@ -1,7 +1,12 @@
+# /// script
+# requires-python = ">=3.11"
+# dependencies = ["fonttools[woff]", "uharfbuzz"]
+# ///
 """Repackage the existing fonts as WOFF2 without changing typography.
 
-Requires fonttools[woff] and uharfbuzz. Original files remain untouched. Verify all glyph
-outlines, character mappings, layout tables, and metrics after decompression.
+Run from the repository root: uv run scripts/compress-fonts.py
+
+Original files remain untouched. Verify all glyph outlines, character mappings, layout tables, and metrics after decompression.
 """
 
 from pathlib import Path
@@ -71,7 +76,7 @@ def license_records(font):
 
 
 for name in ("source-sans-3", "lora", "jetbrains-mono"):
-    source = Path("assets/fonts") / f"{name}.woff2"
+    source = Path("scripts/fonts") / f"{name}.woff2"
     target = Path("public/fonts") / f"{name}.web.woff2"
     original = TTFont(source, recalcTimestamp=False)
     original.flavor = "woff2"

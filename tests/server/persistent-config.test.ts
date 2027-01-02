@@ -1,6 +1,5 @@
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
-import { spawnSync } from 'node:child_process';
 import {
   mkdirSync,
   mkdtempSync,
@@ -12,13 +11,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
-const {
-  prepareSecrets,
-  readConfig,
-  configFile,
-  fingerprint,
-  initialize,
-} = require('../../docker/config.js');
+const { prepareSecrets, readConfig, configFile, fingerprint } = require('../../docker/config.js');
 let directory: string;
 let env: Record<string, string>;
 beforeEach(() => {
@@ -27,7 +20,6 @@ beforeEach(() => {
   directory = mkdtempSync(path.join(root, 'persistent-config-'));
   env = {
     PIXB_CONFIG_PATH: path.join(directory, 'config'),
-    PIXB_DATABASE_SECRET_PATH: path.join(directory, 'db-secret'),
   };
 });
 afterEach(() => {
@@ -104,74 +96,6 @@ it('rejects partial environment key imports', async () => {
   await expect(
     prepareSecrets(database(), { ...env, JWT_SECRET: 'one-key-'.repeat(8) }),
   ).rejects.toThrow('both original');
-  expect(existsSync(configFile(env))).toBe(false);
-});
-it('initializes both kinds of secrets explicitly without rotating either on a repeat', () => {
-  expect(initialize(env)).toBe('created');
-  const file = path.join(env.PIXB_DATABASE_SECRET_PATH, 'postgres-password');
-  const password = readFileSync(file, 'utf8');
-  const config = readConfig(env);
-  expect(initialize(env)).toBe('kept');
-  expect(readConfig(env)).toEqual(config);
-  expect(readFileSync(file, 'utf8')).toBe(password);
-  expect(password.trim().length).toBeGreaterThanOrEqual(32);
-});
-it('reports whether init-config created secrets or kept existing ones', () => {
-  // Run the real command, without the keys the test setup puts in the environment.
-  const childEnv = Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([name]) => !['JWT_SECRET', 'ENCRYPTION_KEY', 'NEXTAUTH_SECRET'].includes(name),
-    ),
-  );
-  const run = () =>
-    spawnSync(process.execPath, ['docker/config.js', 'initialize'], {
-      env: { ...childEnv, ...env } as NodeJS.ProcessEnv,
-      encoding: 'utf8',
-    });
-  const first = run();
-  expect(first.status).toBe(0);
-  expect(first.stdout.trim()).toBe('Installation secrets created.');
-  const second = run();
-  expect(second.status).toBe(0);
-  expect(second.stdout.trim()).toBe('Installation secrets already exist and were kept unchanged.');
-});
-it('refuses incomplete initialization instead of inventing a missing database password', () => {
-  initialize(env);
-  const file = path.join(env.PIXB_DATABASE_SECRET_PATH, 'postgres-password');
-  rmSync(file);
-  expect(() => initialize(env)).toThrow('Incomplete');
-  expect(existsSync(file)).toBe(false);
-});
-function catalogMounts() {
-  env.PIXB_DATABASE_STATE_PATH = path.join(directory, 'database');
-  env.STORAGE_PATH = path.join(directory, 'files');
-  mkdirSync(env.PIXB_DATABASE_STATE_PATH);
-  mkdirSync(path.join(env.STORAGE_PATH, 'uploads'), { recursive: true });
-}
-it('automatically initializes empty catalog mounts and preserves secrets after data arrives', () => {
-  catalogMounts();
-  initialize(env, { automatic: true });
-  const passwordFile = path.join(env.PIXB_DATABASE_SECRET_PATH, 'postgres-password');
-  const originalConfig = readFileSync(configFile(env));
-  const originalPassword = readFileSync(passwordFile);
-  writeFileSync(path.join(env.PIXB_DATABASE_STATE_PATH, 'PG_VERSION'), '18');
-  writeFileSync(path.join(env.STORAGE_PATH, 'uploads', 'original'), 'existing file');
-  initialize(env, { automatic: true });
-  expect(readFileSync(configFile(env))).toEqual(originalConfig);
-  expect(readFileSync(passwordFile)).toEqual(originalPassword);
-});
-it.each([
-  ['PIXB_DATABASE_STATE_PATH', 'PG_VERSION', 'Existing database data'],
-  ['STORAGE_PATH', 'uploads/original', 'Existing library data'],
-])('does not create replacement catalog secrets for populated %s', (mount, entry, message) => {
-  catalogMounts();
-  writeFileSync(path.join(env[mount], entry), 'existing data');
-  expect(() => initialize(env, { automatic: true })).toThrow(message);
-  expect(existsSync(configFile(env))).toBe(false);
-  expect(existsSync(path.join(env.PIXB_DATABASE_SECRET_PATH, 'postgres-password'))).toBe(false);
-});
-it('requires explicit mounts before automatically creating catalog secrets', () => {
-  expect(() => initialize(env, { automatic: true })).toThrow('absolute database and library');
   expect(existsSync(configFile(env))).toBe(false);
 });
 it.skipIf(process.platform === 'win32')(

@@ -36,10 +36,10 @@ const REQUIRED = {
   // PNG frames for Sharp; H.264 + AAC for browser playback.
   encoders: ['png', 'libx264', 'aac'],
   muxers: ['image2', 'mp4'],
-  // Resize, HEIF tile-grid join, color tags, HDR tonemapping, Dolby Vision colors, audio resampling, and the
-  // rotation/crop filters the CLI inserts on its own.
   // Files only, plus the pipe a playable-copy encode reports its progress through.
   protocols: ['file', 'pipe'],
+  // Resize, HEIF tile-grid join, color tags, HDR tonemapping, Dolby Vision colors, audio
+  // resampling, and the rotation/crop filters the CLI inserts on its own.
   filters: [
     'scale',
     'setsar',
@@ -132,4 +132,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { REQUIRED, parseList, parseProtocols, missingFeatures, checkMediaTools };
+module.exports = { REQUIRED, parseList, parseProtocols, missingFeatures };

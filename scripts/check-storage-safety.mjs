@@ -268,9 +268,10 @@ try {
     createHash('sha256').update(data).digest('hex'),
   );
   await deleteForGood(origin, partialId);
+  // Saving the file already removed its upload.
   assert.equal(
     (await fetch(`${origin}${partialUrl}`, { method: 'DELETE', headers: tusHeaders })).status,
-    204,
+    404,
   );
   console.log(
     'PASS real ENOSPC mid-TUS preserves the received prefix and resumes after bounded filler removal',

@@ -6,7 +6,7 @@ function resolveDatabaseUrl() {
     process.env.PRISMA_ALLOW_MISSING_DB === '1' ||
     process.env.NODE_ENV === 'test' ||
     process.env.VITEST === '1' ||
-    ['postinstall', 'db:generate', 'pretest', 'pretest:coverage', 'test', 'test:coverage'].includes(
+    ['postinstall', 'db:generate', 'pretest', 'test'].includes(
       process.env.npm_lifecycle_event ?? '',
     );
 
