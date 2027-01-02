@@ -4,7 +4,7 @@ import { useEffect, useEffectEvent, useRef, type RefObject } from 'react';
 /** Space plays or pauses from anywhere on the page; in fullscreen the arrow keys seek. */
 export function usePlayerKeys(
   root: RefObject<HTMLElement | null>,
-  { toggle, seekBy }: { toggle: () => void; seekBy: (steps: number) => void },
+  { toggle, seekBy }: { toggle: () => void; seekBy?: (steps: number) => void },
 ) {
   // The viewer opens with one of its arrows focused, so focus alone does not mean the user chose
   // that button. Moving there with Tab does.
@@ -22,7 +22,7 @@ export function usePlayerKeys(
       if (tabbed.current && target.closest('button,summary')) return;
       event.preventDefault();
       if (!event.repeat) toggle();
-    } else if (document.fullscreenElement === player) {
+    } else if (seekBy && document.fullscreenElement === player) {
       const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
       if (!step) return;
       // Outside fullscreen the arrows change file, which would close this view.

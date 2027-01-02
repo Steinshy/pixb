@@ -198,6 +198,7 @@ describe('public collection routes', () => {
   it.each([
     ['cover', () => import('@/app/(recipient)/c/[uid]/cover/[id]/route'), 'cover', false],
     ['dl', () => import('@/app/(recipient)/c/[uid]/dl/[id]/route'), 'original', true],
+    ['live', () => import('@/app/(recipient)/c/[uid]/live/[id]/route'), 'live', false],
     ['preview', () => import('@/app/(recipient)/c/[uid]/preview/[id]/route'), 'preview', false],
     ['raw', () => import('@/app/(recipient)/c/[uid]/raw/[id]/route'), 'original', false],
     ['thumb', () => import('@/app/(recipient)/c/[uid]/thumb/[id]/route'), 'thumb', false],

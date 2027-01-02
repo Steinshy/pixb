@@ -708,7 +708,12 @@ describe('auth and preference edge cases', () => {
   });
 
   it.each([
+    ['de', 'Mein Passkey'],
+    ['es', 'Mi llave de acceso'],
     ['fr', 'Ma clé d’accès'],
+    ['it', 'La mia passkey'],
+    ['nl', 'Mijn passkey'],
+    ['pt', 'Minha chave de acesso'],
     ['xx', 'My Passkey'],
     [null, 'My Passkey'],
   ])(

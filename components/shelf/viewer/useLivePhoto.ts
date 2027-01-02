@@ -18,8 +18,8 @@ export function useLivePhoto(src: string | null) {
   const setPhase = (next: Phase) => setCurrent({ src, phase: next });
 
   function toggle() {
-    const video = clip.current;
-    if (!video) return;
+    // The button only works while the clip is on the page.
+    const video = clip.current!;
     if (phase === 'starting' || phase === 'playing') {
       video.pause();
       setPhase('still');

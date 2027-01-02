@@ -165,6 +165,30 @@ it('starts still again on the next photo of the open viewer, without mixing the 
   expect(clip()).toBeNull();
 });
 
+it('offers nothing to play over a photo that can’t be shown', async () => {
+  render(
+    wrap(
+      <MobileLibraryViewer
+        file={file('1')}
+        position={1}
+        total={1}
+        onClose={() => {}}
+        onNavigate={() => {}}
+      />,
+    ),
+  );
+  await settle();
+  fireEvent.click(button());
+  fireEvent.playing(clip());
+  fireEvent.error(screen.getByRole('img', { name: 'Photo 1.heic' }));
+  expect(clip()).toBeNull();
+  // Like the zoom button beside it.
+  expect(screen.getByRole('button', { name: en.shelf.viewerZoomIn })).toBeDisabled();
+  expect(button()).toBeDisabled();
+  expect(button()).toHaveAttribute('aria-pressed', 'false');
+  expect(button()).not.toHaveAttribute('aria-busy');
+});
+
 it('marks its tile, for eyes and screen readers', () => {
   const { container, rerender } = render(wrap(<MediaCard file={file('1')} onOpen={() => {}} />));
   expect(container.querySelector('.file-kind-indicator')).toHaveAttribute('title', 'Live Photo');

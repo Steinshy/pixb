@@ -24,7 +24,7 @@ export function Slideshow({ source, onClose }: { source: SlideSource; onClose: (
   const { idle, wake } = useIdle();
   useStage(stage, close);
   useAwake(show.playing, show.pause);
-  usePlayerKeys(stage, { toggle: show.toggle, seekBy: () => undefined });
+  usePlayerKeys(stage, { toggle: show.toggle });
   useViewerKeys(true, show.move);
   useEffect(() => {
     // Any key or movement brings the controls back, also when they hold the focus.

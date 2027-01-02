@@ -82,7 +82,7 @@ export function RecipientImage({
         )}
       </div>
       <ZoomTools zoom={zoom} compactTools={compactTools} controls={controls}>
-        <LiveButton live={live} />
+        <LiveButton live={live} disabled={failed} />
       </ZoomTools>
     </>
   );

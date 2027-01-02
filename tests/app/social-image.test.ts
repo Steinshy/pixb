@@ -1,5 +1,6 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 import { GET } from '@/app/og/[image]/route';
+import { locales } from '@/i18n/config';
 
 const state = vi.hoisted(() => ({ publicUrl: '' }));
 vi.mock('@/lib/server/instance', () => ({
@@ -42,6 +43,13 @@ it('renders the request origin when the public URL is unset', async () => {
   const first = await renderImage('pixb-en.png', 'first.example.test');
   const second = await renderImage('pixb-en.png', 'second.example.test');
   expect(first.equals(second)).toBe(false);
+});
+
+it('renders a preview of its own for every language', async () => {
+  const images = new Set<string>();
+  for (const locale of locales)
+    images.add((await renderImage(`pixb-${locale}.png`)).toString('base64'));
+  expect(images.size).toBe(locales.length);
 });
 
 it('returns 404 for an unsupported image name', async () => {
