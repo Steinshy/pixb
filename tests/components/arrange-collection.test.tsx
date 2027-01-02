@@ -17,6 +17,10 @@ const uploads = vi.hoisted(() => ({
   refresh: vi.fn(),
 }));
 vi.mock('@/components/shelf/ShelfUploads', () => ({ useShelfUploads: () => uploads }));
+vi.mock('@/lib/config/library', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/config/library')>()),
+  FILE_IDS_PER_REQUEST: 10,
+}));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 
 import { Library } from '@/components/shelf/Library';
@@ -281,20 +285,20 @@ it('sends one move at a time and keeps the files waiting after a failure', async
 });
 
 it('moves many files in parts that keep their order, and finishes after a failed part', async () => {
-  server = { ids: Array.from({ length: 202 }, (_, i) => i + 1), arranged: true, hasMore: false };
+  server = { ids: Array.from({ length: 12 }, (_, i) => i + 1), arranged: true, hasMore: false };
   failMove = (call) => call === 2;
   render(tree());
-  await select(202);
+  await select(12);
   fireEvent.click(screen.getByRole('button', { name: 'Select loaded files' }));
   startMove();
   fireEvent.click(bar().getByRole('button', { name: 'Start' }));
   // The last part goes first, so the first one ends up in front of it.
-  await waitFor(() => expect(screen.getByText('Moving 200 files')).toBeInTheDocument());
-  expect(moves()[0]).toEqual({ ids: ['201', '202'], to: 'start' });
+  await waitFor(() => expect(screen.getByText('Moving 10 files')).toBeInTheDocument());
+  expect(moves()[0]).toEqual({ ids: ['11', '12'], to: 'start' });
   expect(uploads.refresh).toHaveBeenCalledTimes(1);
   fireEvent.click(bar().getByRole('button', { name: 'Start' }));
   await waitFor(() => expect(moves()).toHaveLength(3));
-  expect(moves()[2].ids).toHaveLength(200);
+  expect(moves()[2].ids).toHaveLength(10);
   expect(moves()[2].ids[0]).toBe('1');
 });
 
