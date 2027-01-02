@@ -5,6 +5,7 @@ const calls = vi.hoisted(() => ({
   library: vi.fn(),
   collections: vi.fn(),
   summary: vi.fn(),
+  textStarts: vi.fn(),
   cookies: {} as Record<string, string>,
 }));
 vi.mock('next/headers', async (original) => ({
@@ -20,6 +21,7 @@ vi.mock('@/lib/server/library', () => ({
   collectionSummary: calls.summary,
   libraryId: (value: string) => BigInt(value),
 }));
+vi.mock('@/lib/server/medias/textStarts', () => ({ withTextStarts: calls.textStarts }));
 import { getInitialCollections, getInitialLibraryData } from '@/lib/server/libraryInitialData';
 
 beforeEach(() => {
@@ -27,6 +29,7 @@ beforeEach(() => {
   calls.cookies = {};
   calls.auth.mockResolvedValue({ user: { id: 7n }, session: { id: 1n } });
   calls.library.mockResolvedValue({ files: [], total: 0, page: 1, hasMore: false });
+  calls.textStarts.mockImplementation(async (_userId, files) => files);
   calls.collections.mockResolvedValue({ collections: [], total: 0, page: 1, hasMore: false });
   calls.summary.mockResolvedValue({ id: '42', name: 'Trips' });
 });
@@ -48,6 +51,16 @@ it('loads only the current authenticated owner and keeps favorites and collectio
   expect(calls.summary).toHaveBeenCalledTimes(1);
   await getInitialCollections();
   expect(calls.collections).toHaveBeenCalledWith(8n);
+});
+
+it('opens with the first lines of its text files', async () => {
+  const note = { id: '1', mime: 'text/plain' };
+  calls.library.mockResolvedValue({ files: [note], total: 1, page: 1, hasMore: false });
+  calls.textStarts.mockResolvedValue([{ ...note, textStart: 'Packing list' }]);
+  expect(await getInitialLibraryData()).toEqual({
+    page: { files: [{ ...note, textStart: 'Packing list' }], total: 1, page: 1, hasMore: false },
+  });
+  expect(calls.textStarts).toHaveBeenCalledWith(7n, [note]);
 });
 
 it('loads the library and the favorites in the order each remembered, never a collection', async () => {

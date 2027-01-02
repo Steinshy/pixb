@@ -9,6 +9,7 @@ let comeIntoView: (visible: boolean) => void;
 const disconnect = vi.fn();
 const fetchMock = vi.fn();
 beforeEach(() => {
+  comeIntoView = undefined!;
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal(
     'IntersectionObserver',
@@ -120,6 +121,25 @@ it.each([
   comeIntoView(true);
   await waitFor(() => expect(container.querySelector('.file-art-paper')).toHaveTextContent('TXT'));
   expect(container.querySelector('.first-page')).not.toBeInTheDocument();
+});
+
+it('shows the lines that came with the page at once, and keeps them after a refresh', () => {
+  const { container, rerender } = render(
+    <FileThumbnail file={{ ...note, textStart: 'Packing list' }} />,
+  );
+  expect(container.querySelector('.first-page-text')).toHaveTextContent('Packing list');
+  // The list asks for its files again once the page runs, and that answer has no lines.
+  rerender(<FileThumbnail file={{ ...note }} />);
+  expect(container.querySelector('.first-page-text')).toHaveTextContent('Packing list');
+  expect(comeIntoView).toBeUndefined();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('keeps the plain sheet without asking when the page found nothing to show', () => {
+  const { container } = render(<FileThumbnail file={{ ...note, textStart: '' }} />);
+  expect(container.querySelector('.file-art-paper')).toHaveTextContent('TXT');
+  expect(comeIntoView).toBeUndefined();
+  expect(fetchMock).not.toHaveBeenCalled();
 });
 
 it('stops reading when the tile goes away', async () => {

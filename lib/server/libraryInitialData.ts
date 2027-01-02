@@ -2,6 +2,7 @@ import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { getPageAuth } from '@/lib/server/pageAuth';
 import { collectionSummary, libraryId, listCollections, listLibrary } from '@/lib/server/library';
+import { withTextStarts } from '@/lib/server/medias/textStarts';
 import { orderCookie, rememberedOrder } from '@/lib/utils/libraryOrder';
 import type { InitialLibraryData } from '@/types/library';
 
@@ -35,7 +36,12 @@ const initialLibrary = cache((favorites: boolean, collectionId: string | undefin
         ? collectionSummary(userId, libraryId(collectionId, 'collectionNotFound'))
         : undefined,
     ]);
-    return { page, ...(order ? { order } : {}), ...(collection ? { collection } : {}) };
+    const files = await withTextStarts(userId, page.files);
+    return {
+      page: { ...page, files },
+      ...(order ? { order } : {}),
+      ...(collection ? { collection } : {}),
+    };
   }),
 );
 

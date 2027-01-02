@@ -1,4 +1,29 @@
+import { cutText } from '@/lib/utils/cutText';
+
 const PIECE_BYTES = 64 * 1024;
+
+/** How much of a text file its tile needs. */
+export const TEXT_START_BYTES = 1024;
+const START_LINES = 16;
+const START_LINE_LENGTH = 60;
+
+/** The first lines of a text file, from its first bytes; '' when they hold nothing readable. */
+export function firstLines(bytes: ArrayBuffer | Uint8Array<ArrayBuffer>): string {
+  let text: string;
+  try {
+    // `stream` leaves out a letter the cut went through instead of calling it broken.
+    text = new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: true });
+  } catch {
+    return '';
+  }
+  if (text.includes('\0')) return '';
+  return text
+    .trimStart()
+    .split(/\r\n?|\n/, START_LINES)
+    .map((line) => cutText(line, START_LINE_LENGTH))
+    .join('\n')
+    .trimEnd();
+}
 
 /** Some bytes of a file; null for any answer but those bytes: an error, or the whole file. */
 export async function readBytes(

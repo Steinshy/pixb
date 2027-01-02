@@ -1,31 +1,25 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { readBytes } from '@/lib/utils/textFile';
-
-const BYTES = 1024;
-const LINES = 16;
-const LINE_LENGTH = 60;
+import { firstLines, readBytes, TEXT_START_BYTES } from '@/lib/utils/textFile';
 
 /** The first lines of a text file, or '' when it has nothing readable to show. */
-export async function readTextStart(url: string, signal: AbortSignal): Promise<string> {
-  const start = await readBytes(url, 0, BYTES, signal);
-  if (!start) return '';
-  // `stream` leaves out a letter the cut went through instead of calling it broken.
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(start.bytes, {
-    stream: true,
-  });
-  if (text.includes('\0')) return '';
-  return text
-    .trimStart()
-    .split(/\r\n?|\n/, LINES)
-    .map((line) => line.slice(0, LINE_LENGTH))
-    .join('\n')
-    .trimEnd();
+async function readTextStart(url: string, signal: AbortSignal): Promise<string> {
+  const start = await readBytes(url, 0, TEXT_START_BYTES, signal);
+  return start ? firstLines(start.bytes) : '';
 }
 
-/** Reads the start of a file once `target` comes near the screen; null until it is known. */
-export function useTextStart(url: string, target: RefObject<Element | null>): string | null {
-  const [text, setText] = useState<string | null>(null);
+/**
+ * Reads the start of a file once `target` comes near the screen; null until it is known. A `given`
+ * start is kept, also when a refresh of the list no longer brings it.
+ */
+export function useTextStart(
+  url: string,
+  target: RefObject<Element | null>,
+  given?: string,
+): string | null {
+  const [text, setText] = useState(given ?? null);
+  const known = text !== null;
   useEffect(() => {
+    if (known) return;
     const controller = new AbortController();
     const read = () =>
       readTextStart(url, controller.signal)
@@ -46,6 +40,6 @@ export function useTextStart(url: string, target: RefObject<Element | null>): st
       observer.disconnect();
       controller.abort();
     };
-  }, [url, target]);
+  }, [url, target, known]);
   return text;
 }

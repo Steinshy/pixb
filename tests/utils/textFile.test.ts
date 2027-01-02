@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { textFileReader } from '@/lib/utils/textFile';
+import { firstLines, textFileReader } from '@/lib/utils/textFile';
 
 const PIECE = 64 * 1024;
 const fetchMock = vi.fn();
@@ -84,4 +84,10 @@ it('reads the same piece again after a failure', async () => {
   const second = await next();
   expect(second.last).toBe(true);
   expect(first.text + second.text).toBe(content);
+});
+
+it('never cuts an emoji in half at the end of a line', () => {
+  // Half an emoji in the page would differ from what the browser makes of it.
+  const line = 'a'.repeat(59);
+  expect(firstLines(new TextEncoder().encode(`${line}🎒 and more\nsocks`))).toBe(`${line}\nsocks`);
 });

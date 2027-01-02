@@ -8,6 +8,8 @@ export type MediaDisplayFile = {
   kind: FileKind;
   /** How big a photo or video looks, after rotation; null when unknown or not visual. */
   dimensions?: { width: number; height: number } | null;
+  /** A text file's first lines, only in the files a page opens with; its tile reads the others. */
+  textStart?: string;
   links: {
     original: string;
     download: string | null;

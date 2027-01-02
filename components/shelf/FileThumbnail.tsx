@@ -43,7 +43,14 @@ export function FileThumbnail({
   if ((isDocument || text) && compact) return fallback;
   // Without permission to download, the original is closed to a visitor, so the tile can't read it.
   if (text && file.links.download)
-    return <TextPage key={file.links.original} src={file.links.original} fallback={fallback} />;
+    return (
+      <TextPage
+        key={file.links.original}
+        src={file.links.original}
+        start={file.textStart}
+        fallback={fallback}
+      />
+    );
   return file.links.thumbnail ? (
     <PreviewThumbnail
       key={file.links.thumbnail}
