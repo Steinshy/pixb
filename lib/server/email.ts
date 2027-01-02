@@ -5,6 +5,7 @@ import { createTranslator } from 'next-intl';
 import { prisma } from '@/lib/db/prisma';
 import { resolveLocale } from '@/i18n/locale';
 import { emailLayout } from '@/lib/server/emailLayout';
+import { decrypt, encrypt } from '@/lib/server/encryption';
 import { logger } from '@/lib/server/logger';
 import { parseBooleanInput } from '@/lib/utils/parseBoolean';
 import { mailSender } from '@/lib/utils/validationPatterns';
@@ -49,6 +50,55 @@ export function parseSmtpInput(
   };
 }
 
+// The shape `encrypt` gives (salt:iv:tag:data). Anything else was saved as it is, before passwords
+// were encrypted.
+const ENCRYPTED = /^[0-9a-f]{32}:[0-9a-f]{24}:[0-9a-f]{32}:(?:[0-9a-f]{2})+$/;
+
+function readStoredPassword(stored: string): string {
+  if (!ENCRYPTED.test(stored)) return stored;
+  try {
+    return decrypt(stored);
+  } catch (error) {
+    logger.warn(
+      { event: 'mail.password_unreadable', error },
+      'The saved mail password cannot be read; enter it again in Settings',
+    );
+    return '';
+  }
+}
+
+async function readSmtpSettings(): Promise<Map<string, string>> {
+  const allKeys = Object.values(SMTP_SETTING_KEYS);
+  // eslint-disable-next-line pixb/bounded-find-many -- one row per fixed SMTP setting key.
+  const rows = await prisma.setting.findMany({
+    where: { key: { in: allKeys } },
+    select: { key: true, value: true },
+  });
+  return new Map(rows.map((r) => [r.key, r.value]));
+}
+
+/** The saved host and password, whatever the SMTP_* variables say. The password may be encrypted. */
+export async function getStoredSmtpTarget(): Promise<{ host: string; pass: string }> {
+  const map = await readSmtpSettings();
+  return {
+    host: map.get(SMTP_SETTING_KEYS.host) || '',
+    pass: map.get(SMTP_SETTING_KEYS.pass) || '',
+  };
+}
+
+/**
+ * A saved password only goes to the server it was saved for. With the field left blank and another
+ * host typed, it has to be entered again, or is dropped when there is no user name to use it with.
+ */
+export function savedPasswordFate(
+  input: { host: string; user: string; pass?: string },
+  saved: { host: string; pass: string } | null,
+): 'keep' | 'ask' | 'drop' {
+  if (input.pass || !input.host || !saved?.pass) return 'keep';
+  if (saved.host.toLowerCase() === input.host.toLowerCase()) return 'keep';
+  return input.user ? 'ask' : 'drop';
+}
+
 export async function getSmtpConfig(): Promise<SmtpConfig | null> {
   // Check env vars first
   if (process.env.SMTP_HOST) {
@@ -64,14 +114,7 @@ export async function getSmtpConfig(): Promise<SmtpConfig | null> {
 
   // Fall back to DB settings
   try {
-    const allKeys = Object.values(SMTP_SETTING_KEYS);
-    // eslint-disable-next-line pixb/bounded-find-many -- one row per fixed SMTP setting key.
-    const rows = await prisma.setting.findMany({
-      where: { key: { in: allKeys } },
-      select: { key: true, value: true },
-    });
-
-    const map = new Map(rows.map((r) => [r.key, r.value]));
+    const map = await readSmtpSettings();
     const host = map.get(SMTP_SETTING_KEYS.host) || '';
 
     if (!host) return null;
@@ -80,7 +123,7 @@ export async function getSmtpConfig(): Promise<SmtpConfig | null> {
       host,
       port: parseInt(map.get(SMTP_SETTING_KEYS.port) || '587', 10),
       user: map.get(SMTP_SETTING_KEYS.user) || '',
-      pass: map.get(SMTP_SETTING_KEYS.pass) || '',
+      pass: readStoredPassword(map.get(SMTP_SETTING_KEYS.pass) || ''),
       from: map.get(SMTP_SETTING_KEYS.from) || '',
       secure: map.get(SMTP_SETTING_KEYS.secure) === 'true',
     };
@@ -90,8 +133,13 @@ export async function getSmtpConfig(): Promise<SmtpConfig | null> {
 }
 
 export async function isEmailConfigured(): Promise<boolean> {
-  const config = await getSmtpConfig();
-  return config !== null && !!config.host;
+  // Only the host is read: every sign-in page asks, and has no use for the slow decryption.
+  if (process.env.SMTP_HOST) return true;
+  try {
+    return !!(await getStoredSmtpTarget()).host;
+  } catch {
+    return false;
+  }
 }
 
 function createTransporter(config: SmtpConfig): Transporter {
@@ -189,14 +237,20 @@ export async function sendPasswordResetEmail(
   });
 }
 
+/** A `pass` left out keeps the saved password; an empty one removes it. */
 export async function saveSmtpSettings(config: Partial<SmtpConfig>): Promise<void> {
   const updates: Array<[string, string]> = [];
 
   if (config.host !== undefined) updates.push([SMTP_SETTING_KEYS.host, config.host]);
   if (config.port !== undefined) updates.push([SMTP_SETTING_KEYS.port, String(config.port)]);
   if (config.user !== undefined) updates.push([SMTP_SETTING_KEYS.user, config.user]);
-  if (config.pass !== undefined && config.pass !== '')
-    updates.push([SMTP_SETTING_KEYS.pass, config.pass]);
+  let { pass } = config;
+  if (pass === undefined) {
+    // One saved before passwords were encrypted is encrypted now.
+    const stored = (await readSmtpSettings()).get(SMTP_SETTING_KEYS.pass);
+    if (stored && !ENCRYPTED.test(stored)) pass = stored;
+  }
+  if (pass !== undefined) updates.push([SMTP_SETTING_KEYS.pass, pass && encrypt(pass)]);
   if (config.from !== undefined) updates.push([SMTP_SETTING_KEYS.from, config.from]);
   if (config.secure !== undefined) updates.push([SMTP_SETTING_KEYS.secure, String(config.secure)]);
 

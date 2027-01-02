@@ -131,6 +131,9 @@
     "itemsMadePublicSuccess": "{count} items zijn nu openbaar",
     "itemsMadePrivateSuccess": "{count} items zijn nu privé",
     "fieldValidation": {
+      "pass": {
+        "required": "Voer het wachtwoord opnieuw in voor deze nieuwe server."
+      },
       "username": {
         "required": "Vul een gebruikersnaam in.",
         "invalid": "Gebruik {min} tot {max} letters, cijfers of liggende streepjes voor je gebruikersnaam.",
@@ -829,6 +832,7 @@
     "smtp_port": "Poort",
     "smtp_user": "SMTP-gebruikersnaam",
     "smtp_pass": "SMTP-wachtwoord (laat leeg om het te houden)",
+    "smtp_pass_new": "SMTP-wachtwoord",
     "smtp_from": "Afzenderadres",
     "smtp_secure": "TLS vanaf het begin gebruiken (poort 465)",
     "mailTest": "Testmail versturen",

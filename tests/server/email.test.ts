@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { locales } from '@/i18n/config';
 
 const prismaMock = vi.hoisted(() => ({
@@ -16,7 +16,7 @@ const nodemailerMock = vi.hoisted(() => {
   };
 });
 
-const loggerMock = vi.hoisted(() => ({ error: vi.fn() }));
+const loggerMock = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn() }));
 
 vi.mock('@/lib/db/prisma', () => ({
   prisma: prismaMock,
@@ -32,6 +32,8 @@ vi.mock('nodemailer', () => ({
 
 const email = { subject: 'Subject', html: '<p>Body</p>', text: 'Body' };
 
+const KEY = 'a-made-up-key-of-at-least-32-characters';
+
 describe('email utility', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -42,7 +44,10 @@ describe('email utility', () => {
     delete process.env.SMTP_PASS;
     delete process.env.SMTP_FROM;
     delete process.env.SMTP_SECURE;
+    prismaMock.setting.findMany.mockResolvedValue([]);
+    vi.stubEnv('ENCRYPTION_KEY', KEY);
   });
+  afterEach(() => vi.unstubAllEnvs());
 
   it('getSmtpConfig returns env-based config when SMTP_HOST is set', async () => {
     process.env.SMTP_HOST = 'smtp.test.com';
@@ -240,19 +245,71 @@ describe('email utility', () => {
       create: { key: 'smtp.user', value: '' },
     });
   });
-  it.each([undefined, ''])(
-    'preserves the stored SMTP password when the input is %j',
-    async (pass) => {
+  describe('the saved mail password', () => {
+    const rows = (pass: string) =>
+      prismaMock.setting.findMany.mockResolvedValue([
+        { key: 'smtp.host', value: 'relay.local' },
+        { key: 'smtp.pass', value: pass },
+      ]);
+    const savedPass = () =>
+      prismaMock.setting.upsert.mock.calls.find(([call]) => call.where.key === 'smtp.pass')?.[0]
+        .update.value;
+
+    it('is encrypted when saved, and read back', async () => {
+      const { getSmtpConfig, saveSmtpSettings } = await import('@/lib/server/email');
+      await saveSmtpSettings({ pass: 'mail-secret' });
+      const stored = savedPass() as string;
+      expect(stored).not.toContain('mail-secret');
+      rows(stored);
+      expect((await getSmtpConfig())?.pass).toBe('mail-secret');
+    });
+
+    it.each(['mail-secret', 'aa:bb:cc:dd'])(
+      'saved as it is (%s) still works, and is encrypted on the next save',
+      async (plain) => {
+        rows(plain);
+        const { getSmtpConfig, saveSmtpSettings } = await import('@/lib/server/email');
+        expect((await getSmtpConfig())?.pass).toBe(plain);
+        await saveSmtpSettings({ host: 'relay.local' });
+        rows(savedPass() as string);
+        expect(savedPass()).not.toBe(plain);
+        expect((await getSmtpConfig())?.pass).toBe(plain);
+      },
+    );
+
+    it('is kept as stored when left out and already encrypted, and removed when empty', async () => {
       const { saveSmtpSettings } = await import('@/lib/server/email');
-      await saveSmtpSettings({ host: 'relay.local', pass });
-      expect(prismaMock.setting.upsert).toHaveBeenCalledTimes(1);
-      expect(prismaMock.setting.upsert).toHaveBeenCalledWith({
-        where: { key: 'smtp.host' },
-        update: { value: 'relay.local' },
-        create: { key: 'smtp.host', value: 'relay.local' },
-      });
-    },
-  );
+      await saveSmtpSettings({ pass: 'mail-secret' });
+      rows(savedPass() as string);
+      prismaMock.setting.upsert.mockClear();
+      await saveSmtpSettings({ host: 'relay.local' });
+      expect(savedPass()).toBeUndefined();
+      await saveSmtpSettings({ pass: '' });
+      expect(savedPass()).toBe('');
+    });
+
+    it('is not opened just to tell whether email is set up', async () => {
+      rows(`${'a'.repeat(32)}:${'b'.repeat(24)}:${'c'.repeat(32)}:dd`);
+      const { isEmailConfigured } = await import('@/lib/server/email');
+      expect(await isEmailConfigured()).toBe(true);
+      expect(loggerMock.warn).not.toHaveBeenCalled();
+      prismaMock.setting.findMany.mockRejectedValueOnce(new Error('database down'));
+      expect(await isEmailConfigured()).toBe(false);
+    });
+
+    it('counts as missing when the key no longer opens it, without logging it', async () => {
+      const { getSmtpConfig, saveSmtpSettings } = await import('@/lib/server/email');
+      await saveSmtpSettings({ pass: 'mail-secret' });
+      const stored = savedPass() as string;
+      rows(stored);
+      vi.stubEnv('ENCRYPTION_KEY', 'another-made-up-key-of-at-least-32-chars');
+      expect((await getSmtpConfig())?.pass).toBe('');
+      expect(loggerMock.warn).toHaveBeenCalledOnce();
+      expect(JSON.stringify(loggerMock.warn.mock.calls)).not.toMatch(
+        new RegExp(`mail-secret|${stored}`),
+      );
+    });
+  });
   it.each([
     ['fr', 'PixB : réinitialiser le mot de passe', 'Ce lien expirera dans 24 heures.'],
     ['en', 'PixB: reset your password', 'This link will expire in 24 hours.'],
