@@ -1,5 +1,5 @@
 import path from 'path';
-import { lstat, mkdir, readdir, rm } from 'fs/promises';
+import { lstat, mkdir, readdir, readFile, rm } from 'fs/promises';
 import type { Stats } from 'fs';
 
 import { getTusStorageDir } from '@/lib/server/storagePaths';
@@ -23,6 +23,33 @@ export async function getTusUploadPath(id: string): Promise<string> {
   validateTusId(id);
   const dir = await getTusStorageDir();
   return path.join(dir, id);
+}
+
+/**
+ * The declared sizes of a member's uploads that are still in the upload folder. The folder only
+ * holds the uploads of the last day (older ones are cleaned up), which bounds the scan.
+ */
+export async function memberTusUploads(owner: string): Promise<{ id: string; size: number }[]> {
+  const dir = await getTusStorageDir();
+  const entries = await readdir(dir).catch((error: unknown) => {
+    if (missing(error)) return [];
+    throw error;
+  });
+  const uploads: { id: string; size: number }[] = [];
+  for (const entry of entries) {
+    if (!entry.endsWith('.json')) continue;
+    const id = entry.slice(0, -'.json'.length);
+    try {
+      const info = JSON.parse(await readFile(path.join(dir, entry), 'utf8'));
+      if (info?.metadata?.pixb_owner !== owner) continue;
+      if (!Number.isSafeInteger(info.size) || info.size <= 0) continue;
+      // Without its data, the upload is gone.
+      if (await inspect(path.join(dir, id))) uploads.push({ id, size: info.size });
+    } catch {
+      // Removed meanwhile, or unreadable: nothing to count.
+    }
+  }
+  return uploads;
 }
 
 const TUS_MAX_AGE_MS = 24 * 60 * 60 * 1000; // 24 hours

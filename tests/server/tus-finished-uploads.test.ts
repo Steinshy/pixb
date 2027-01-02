@@ -25,7 +25,10 @@ vi.mock('@/lib/db/prisma', () => ({
   },
 }));
 vi.mock('@/lib/server/auth', () => ({
-  getAuthFromCookieHeader: async () => ({ user: { id: state.user, role: 0 }, session: {} }),
+  getAuthFromCookieHeader: async () => ({
+    user: { id: state.user, role: 0, quota: 0 },
+    session: {},
+  }),
 }));
 vi.mock('@/lib/server/instance', () => ({ getInstanceSettings: async () => ({}) }));
 vi.mock('@/lib/server/storagePaths', () => ({ getTusStorageDir: async () => state.dir }));

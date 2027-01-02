@@ -92,6 +92,8 @@ export async function finalizeWithUserQuota<T>(
 export function checkUserQuotaSnapshot(
   user: { cached_quota_used: bigint | number | null; quota: number },
   size: number,
+  // Bytes promised to uploads that are not in the library yet.
+  pending = 0n,
 ) {
   const validation = validateQuotaRequest(user, size);
   if (!validation.ok) {
@@ -101,7 +103,7 @@ export function checkUserQuotaSnapshot(
     };
   }
   const used = BigInt(user.cached_quota_used || 0);
-  const nextUsed = used + validation.requested;
+  const nextUsed = used + pending + validation.requested;
   if (validation.limit !== null && nextUsed > validation.limit) {
     return {
       status: 400,
