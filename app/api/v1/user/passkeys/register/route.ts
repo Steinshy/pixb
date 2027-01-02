@@ -1,3 +1,4 @@
+import { parseJsonBody } from '@/lib/server/api';
 import { demoLockedResponse, isDemoLocked } from '@/lib/server/demo';
 import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db/prisma';
@@ -26,7 +27,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   }
   if (isDemoLocked(auth.user)) return demoLockedResponse();
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const name = body?.name?.toString() || (await getDefaultPasskeyName(auth.user.locale));
   const response = body?.response as RegistrationResponseJSON;
 

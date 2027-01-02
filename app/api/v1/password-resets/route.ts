@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import { after, NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/db/prisma';
+import { parseJsonBody } from '@/lib/server/api';
 import { logger, withAppRouteLogger } from '@/lib/server/logger';
 import { checkRateLimit, rateLimitResponse, getClientIp } from '@/lib/server/rateLimit';
 import { isEmailConfigured, sendPasswordResetEmail } from '@/lib/server/email';
@@ -24,11 +25,17 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return successResponse;
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const email = body?.email?.toString().trim().toLowerCase() || '';
 
   if (!email) {
     return successResponse;
+  }
+
+  // Per mailbox too, whatever the address. Counted before the lookup, so it answers the same
+  // whether or not the account exists.
+  if (!checkRateLimit(`password-reset:account:${email}`, { maxAttempts: 3 })) {
+    return rateLimitResponse();
   }
 
   const user = await prisma.user.findFirst({

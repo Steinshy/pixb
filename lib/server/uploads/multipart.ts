@@ -11,6 +11,10 @@ import { assertStorageCapacity } from '@/lib/server/storageStatus';
 
 const HEADER_SEPARATOR = Buffer.from('\r\n\r\n');
 const FIELD_SIZE_LIMIT = 64 * 1024;
+// The text before the first part, and the headers of one part: both are kept in memory.
+const HEADER_SIZE_LIMIT = 16 * 1024;
+// PixB reads a file and two fields; this leaves room for whatever else a client sends.
+const PART_LIMIT = 50;
 
 export class MultipartUploadError extends Error {
   constructor(
@@ -127,6 +131,7 @@ export async function parseMultipartUpload(
   let currentTempPath: string | null = null;
   let currentSize = 0;
   let lastCapacityCheck = 0;
+  let parts = 0;
 
   async function cleanupCurrentFile() {
     if (fileStream) {
@@ -196,23 +201,38 @@ export async function parseMultipartUpload(
     lastCapacityCheck = 0;
   }
 
+  // Where `separator` ends a preamble or a header block, or -1 while it is still to come. The
+  // limit is on that block alone: the same chunk may go on with megabytes of file.
+  function endOfBlock(separator: Buffer): number {
+    const index = buffer.indexOf(separator);
+    // Until the separator is found, its first bytes may already be at the end of the buffer.
+    const length = index < 0 ? buffer.length - separator.length : index;
+    if (length > HEADER_SIZE_LIMIT) {
+      throw new MultipartUploadError('Multipart headers are too large', 413);
+    }
+    return index;
+  }
+
   async function processBuffer(final = false) {
     while (state !== 'done') {
       if (state === 'preamble') {
-        const index = buffer.indexOf(boundary);
+        const index = endOfBlock(boundary);
         if (index < 0) return;
         buffer = buffer.subarray(index + boundary.length);
         if (buffer.subarray(0, 2).toString() === '--') {
           state = 'done';
-          return;
+          break;
         }
         if (buffer.subarray(0, 2).toString() === '\r\n') buffer = buffer.subarray(2);
         state = 'headers';
       }
 
       if (state === 'headers') {
-        const index = buffer.indexOf(HEADER_SEPARATOR);
+        const index = endOfBlock(HEADER_SEPARATOR);
         if (index < 0) return;
+        if (++parts > PART_LIMIT) {
+          throw new MultipartUploadError('Multipart request has too many parts', 413);
+        }
         const headers = parseHeaderBlock(buffer.subarray(0, index));
         const disposition = parseContentDisposition(headers.get('content-disposition'));
         currentName = disposition.name;
@@ -234,7 +254,7 @@ export async function parseMultipartUpload(
         buffer = buffer.subarray(index + partBoundary.length);
         if (buffer.subarray(0, 2).toString() === '--') {
           state = 'done';
-          return;
+          break;
         }
         if (buffer.subarray(0, 2).toString() === '\r\n') buffer = buffer.subarray(2);
         state = 'headers';
@@ -250,6 +270,8 @@ export async function parseMultipartUpload(
       await cleanupCurrentFile();
       throw new MultipartUploadError('Malformed multipart request', 400);
     }
+    // Whatever follows the closing boundary is not kept.
+    buffer = Buffer.alloc(0);
   }
 
   try {

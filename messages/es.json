@@ -131,6 +131,9 @@
     "itemsMadePublicSuccess": "{count} elementos ahora son públicos",
     "itemsMadePrivateSuccess": "{count} elementos ahora son privados",
     "fieldValidation": {
+      "pass": {
+        "required": "Vuelve a escribir la contraseña para este nuevo servidor."
+      },
       "username": {
         "required": "Escribe un nombre de usuario.",
         "invalid": "Usa entre {min} y {max} letras, números o guiones bajos en tu nombre de usuario.",
@@ -829,6 +832,7 @@
     "smtp_port": "Puerto",
     "smtp_user": "Usuario SMTP",
     "smtp_pass": "Contraseña SMTP (déjala vacía para conservarla)",
+    "smtp_pass_new": "Contraseña SMTP",
     "smtp_from": "Dirección del remitente",
     "smtp_secure": "Usar TLS desde el inicio (puerto 465)",
     "mailTest": "Enviar correo de prueba",

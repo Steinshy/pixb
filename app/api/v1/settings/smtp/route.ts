@@ -2,8 +2,14 @@ import { NextResponse } from 'next/server';
 
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { withAppRouteLogger } from '@/lib/server/logger';
-import { getSmtpConfig, parseSmtpInput, saveSmtpSettings } from '@/lib/server/email';
-import { validationError } from '@/lib/server/api';
+import {
+  getSmtpConfig,
+  getStoredSmtpTarget,
+  parseSmtpInput,
+  savedPasswordFate,
+  saveSmtpSettings,
+} from '@/lib/server/email';
+import { validationError, parseJsonBody } from '@/lib/server/api';
 import { isDemoVisitor } from '@/lib/server/demo';
 import { DEMO_MAIL } from '@/lib/server/demoSamples';
 import { mailSender } from '@/lib/utils/validationPatterns';
@@ -38,7 +44,7 @@ export const PUT = withAppRouteLogger(async (request: Request) => {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   if (!body) {
     return NextResponse.json({ message: 'Invalid request.' }, { status: 400 });
   }
@@ -46,7 +52,9 @@ export const PUT = withAppRouteLogger(async (request: Request) => {
   const input = parseSmtpInput(body);
   // Without a host, email is off and needs no sender.
   if (input.host && !mailSender(input)) return validationError({ from: ['is invalid'] });
-  await saveSmtpSettings(input);
+  const fate = savedPasswordFate(input, input.pass ? null : await getStoredSmtpTarget());
+  if (fate === 'ask') return validationError({ pass: ['is required'] });
+  await saveSmtpSettings(fate === 'drop' ? { ...input, pass: '' } : input);
 
   return NextResponse.json({ message: 'SMTP settings saved.' });
 });

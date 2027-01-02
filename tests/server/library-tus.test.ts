@@ -49,6 +49,7 @@ vi.mock('@/lib/server/storagePaths', () => ({ getTusStorageDir: async () => '/te
 vi.mock('@/lib/server/tusStorage', () => ({
   ensureTusUploadDir: vi.fn(),
   getTusUploadPath: async (id: string) => `/test/tus/${id}`,
+  memberTusUploads: async () => [],
 }));
 vi.mock('@/lib/server/medias/create', () => ({ createMediaFromPath: state.create }));
 // Only the date rules are used here; reading files (and ffprobe with it) stays out.

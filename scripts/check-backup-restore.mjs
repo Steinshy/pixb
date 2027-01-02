@@ -272,6 +272,7 @@ try {
   const sharePath = new URL((await shared.json()).shareUrl).pathname;
   const keyResponse = await json(url, '/api/v1/api_keys', {
     api_key: { name: 'backup-read', expiration: 4, scopes: ['read'] },
+    current_password: 'Backup-Test-Password-2026!',
   });
   assert.equal(keyResponse.status, 201);
   const key = (await keyResponse.json()).encoded_token;

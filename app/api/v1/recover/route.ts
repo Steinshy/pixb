@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 
-import { validationError } from '@/lib/server/api';
+import { validationError, parseJsonBody } from '@/lib/server/api';
 import { hashPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { withAppRouteLogger } from '@/lib/server/logger';
@@ -61,7 +61,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return NextResponse.json({ message: 'Recovery mode is not available.' }, { status: 403 });
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const password = body?.password?.toString() || '';
 
   if (!PASSWORD_REGEX.test(password)) return validationError({ password: ['is invalid'] });
@@ -76,7 +76,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return NextResponse.json({ message: 'No admin account found.' }, { status: 404 });
   }
 
-  const passwordDigest = await hashPassword(password, 10);
+  const passwordDigest = await hashPassword(password);
 
   const recovered = await prisma.$transaction(async (tx) => {
     // Claim once under a row lock. A concurrent reset must not overwrite the

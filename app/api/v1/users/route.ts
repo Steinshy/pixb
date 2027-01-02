@@ -8,6 +8,7 @@ import { isDemoVisitor } from '@/lib/server/demo';
 import { DEMO_USERS } from '@/lib/server/demoSamples';
 import { serializeUsers, serializeUser } from '@/lib/server/serializers/user';
 import { parseRoleValue } from '@/lib/server/roles';
+import { addTakenIdentityErrors } from '@/lib/server/users/account';
 import { validateUserCreate } from '@/lib/server/users/validation';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import { jsonOk, parseJsonBody, requireApiAdmin, validationError } from '@/lib/server/api';
@@ -60,29 +61,21 @@ export const POST = withAppRouteLogger(async (request: Request) => {
   const body = await parseJsonBody<{ user?: Record<string, unknown> }>(request);
   const input = body?.user || {};
   const errors = validateUserCreate(input);
-  if (input.username) {
-    const existing = await prisma.user.findFirst({
-      where: { username: { equals: String(input.username), mode: 'insensitive' } },
-      select: { id: true },
-    });
-    if (existing) {
-      errors.username = ['has already been taken'];
-    }
-  }
-  if (input.email) {
-    const existing = await prisma.user.findFirst({
-      where: { email: { equals: String(input.email), mode: 'insensitive' } },
-      select: { id: true },
-    });
-    if (existing) {
-      errors.email = ['has already been taken'];
-    }
-  }
+  // No account has the id 0, so every account is compared.
+  await addTakenIdentityErrors(
+    errors,
+    {
+      username: input.username ? String(input.username) : undefined,
+      email: input.email ? String(input.email) : undefined,
+    },
+    BigInt(0),
+  );
+
   if (Object.keys(errors).length > 0) {
     return validationError(errors);
   }
 
-  const passwordDigest = await hashPassword(String(input.password), 12);
+  const passwordDigest = await hashPassword(String(input.password));
   const roleValue = parseRoleValue(input.role) ?? 0;
 
   const user = await prisma.user.create({

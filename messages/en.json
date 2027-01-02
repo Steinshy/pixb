@@ -131,6 +131,9 @@
     "itemsMadePublicSuccess": "{count} items made public",
     "itemsMadePrivateSuccess": "{count} items made private",
     "fieldValidation": {
+      "pass": {
+        "required": "Enter the password again for this new host."
+      },
       "username": {
         "required": "Username is required.",
         "invalid": "Use {min}–{max} letters, numbers or underscores for your username.",
@@ -829,6 +832,7 @@
     "smtp_port": "Port",
     "smtp_user": "SMTP username",
     "smtp_pass": "SMTP password (leave blank to keep it)",
+    "smtp_pass_new": "SMTP password",
     "smtp_from": "Sender address",
     "smtp_secure": "Use TLS from the start (port 465)",
     "mailTest": "Send test email",

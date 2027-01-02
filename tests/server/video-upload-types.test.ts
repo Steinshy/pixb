@@ -78,3 +78,22 @@ describe('video uploads a browser sends without a type', () => {
     await expect(validateMagicBytes(file, 'image/png')).rejects.toThrow('does not match');
   });
 });
+
+describe('the type a file is saved with', () => {
+  it.each([
+    ['IMAGE/SVG+XML', 'image/svg+xml'],
+    ['image/svg+xml;x=1', 'image/svg+xml'],
+    [' audio/webm; codecs=opus ', 'audio/webm'],
+    ['text/plain; charset=utf-8', 'text/plain'],
+  ])('keeps %j as the bare %s', (declared, expected) => {
+    expect(resolveUploadMimeType('file.bin', declared)).toBe(expected);
+  });
+
+  it.each(['video', 'image/ png', 'a/b/c', '/png', 'image/<x>'])(
+    'treats %j as no type at all',
+    (declared) => {
+      expect(resolveUploadMimeType('file.unknown', declared)).toBe('application/octet-stream');
+      expect(resolveUploadMimeType('song.flac', declared)).toBe('audio/flac');
+    },
+  );
+});

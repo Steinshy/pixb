@@ -115,7 +115,7 @@ Every endpoint with its parameters, plus a curl command builder, is in the [endp
 | `PATCH`  | `/instance`                 | admin   | Update instance settings; set or clear the public URL override                        |
 | `POST`   | `/instance/immich`          | admin   | Check an Immich address before saving it; returns {address, version}                  |
 | `GET`    | `/api_keys`                 | session | List your unexpired keys, 10 per page; the secret is never shown                      |
-| `POST`   | `/api_keys`                 | session | Create a key; the secret is returned once as encoded_token (HTTP 201)                 |
+| `POST`   | `/api_keys`                 | session | Create a key (needs current_password); secret returned once as encoded_token (201)    |
 | `DELETE` | `/api_keys/:id`             | session | Revoke a key                                                                          |
 | `PATCH`  | `/user`                     | session | Change your own username or email; a new email needs current_password                 |
 | `PATCH`  | `/user/password`            | session | Change your own password; signs out your other sessions                               |
@@ -471,7 +471,7 @@ These routes need a signed-in session; an API key, even an administrator’s, ge
 
 ### Your account
 
-The `PATCH` endpoints return your user, the same as `GET /user`; `DELETE` returns `{}`. A name or email in use gives HTTP 422 with `has already been taken`. A new email or password, or deleting the account, needs `current_password`: HTTP 403 when it is wrong, and five tries per account every 15 minutes, shared by all three and by adding a passkey.
+The `PATCH` endpoints return your user, the same as `GET /user`; `DELETE` returns `{}`. A name or email in use gives HTTP 422 with `has already been taken`. A new email or password, or deleting the account, needs `current_password`: HTTP 403 when it is wrong, and five tries per account every 15 minutes, shared by all three, adding a passkey and creating an API key.
 
 | Endpoint                 | What it does                                                                                                                                              |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -560,16 +560,16 @@ The password is never returned.
 
 `PUT /settings/smtp` · scope: admin
 
-| Field    | Details | Description                          |
-| -------- | ------- | ------------------------------------ |
-| `host`   | string  | Mail server hostname                 |
-| `port`   | number  | 587 if empty                         |
-| `user`   | string  | Sign-in username                     |
-| `pass`   | string  | Leave out to keep the saved password |
-| `from`   | string  | Sender address on emails             |
-| `secure` | boolean | TLS from the first byte (port 465)   |
+| Field    | Details | Description                                     |
+| -------- | ------- | ----------------------------------------------- |
+| `host`   | string  | Mail server hostname                            |
+| `port`   | number  | 587 if empty                                    |
+| `user`   | string  | Sign-in username                                |
+| `pass`   | string  | Leave out to keep the saved password; see below |
+| `from`   | string  | Sender address on emails                        |
+| `secure` | boolean | TLS from the first byte (port 465)              |
 
-It answers `{"message":"SMTP settings saved."}`. With a `host`, `from` has to be an email address, or be empty with an email address as `user`; anything else is a 422.
+It answers `{"message":"SMTP settings saved."}`. The saved password is kept for its own `host` only: with another one and a `user`, leaving `pass` out is a 422. With a `host`, `from` has to be an email address, or be empty with an email address as `user`; anything else is a 422.
 
 `POST /settings/smtp/test` · scope: admin
 
@@ -629,12 +629,13 @@ Create keys under Settings → API keys or over the API with a session. Copy the
 
 `POST /api_keys` · scope: session
 
-| Field                   | Details  | Description                                                             |
-| ----------------------- | -------- | ----------------------------------------------------------------------- |
-| `name` (required)       | string   | Up to 20 characters                                                     |
-| `description`           | string   | Up to 80 characters                                                     |
-| `expiration` (required) | number   | Key lifetime: `0` 1 day, `1` 1 week, `2` 30 days, `3` 1 year, `4` never |
-| `scopes` (required)     | string[] | Any of `read`, `write`, `delete`                                        |
+| Field                         | Details  | Description                                                             |
+| ----------------------------- | -------- | ----------------------------------------------------------------------- |
+| `name` (required)             | string   | Up to 20 characters                                                     |
+| `description`                 | string   | Up to 80 characters                                                     |
+| `expiration` (required)       | number   | Key lifetime: `0` 1 day, `1` 1 week, `2` 30 days, `3` 1 year, `4` never |
+| `scopes` (required)           | string[] | Any of `read`, `write`, `delete`                                        |
+| `current_password` (required) | string   | Your account password, next to `api_key`, not inside it                 |
 
 ```json
 {
@@ -642,7 +643,8 @@ Create keys under Settings → API keys or over the API with a session. Copy the
     "name": "backup",
     "expiration": 1,
     "scopes": ["read"]
-  }
+  },
+  "current_password": "YOUR_PASSWORD"
 }
 ```
 
@@ -652,12 +654,16 @@ Response (HTTP 201):
 { "encoded_token": "…" }
 ```
 
+A wrong password is an HTTP 403; the five tries per account every 15 minutes are shared with [account changes](#your-account).
+
 ### List and revoke
 
 | Endpoint                 | Scope   | What it does                                                 |
 | ------------------------ | ------- | ------------------------------------------------------------ |
 | `GET` `/api_keys`        | session | Lists active keys, 10 per page; filter by name with `query`. |
 | `DELETE` `/api_keys/:id` | session | Revokes a key.                                               |
+
+Resetting a password by email, recovering the account, or an administrator setting a new one ends all its keys. Changing your own password keeps them.
 
 ### Scopes
 

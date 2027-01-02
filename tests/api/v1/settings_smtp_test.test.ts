@@ -56,7 +56,7 @@ it('delivers a test email to the administrator, in their language, and saves not
 });
 it('signs in with the saved password when the field is blank', async () => {
   state.settings.mockResolvedValue([
-    { key: 'smtp.host', value: 'old.example.test' },
+    { key: 'smtp.host', value: '127.0.0.1' },
     { key: 'smtp.pass', value: 'kept' },
   ]);
   const signedInWith = () =>
@@ -135,4 +135,47 @@ it('does not save a mail server without a usable sender', async () => {
   expect(await save({ from: '', user: 'mailer@example.test' })).toBe(200);
   expect(await save({ from: 'PixB <pixb@nas>' })).toBe(200);
   expect(await save({ host: '', from: '' })).toBe(200);
+});
+it.each(['POST', 'PUT'])(
+  'asks for the password again before using it with another server (%s)',
+  async (method) => {
+    vi.stubEnv('ENCRYPTION_KEY', 'a-made-up-key-of-at-least-32-characters');
+    state.settings.mockResolvedValue([
+      { key: 'smtp.host', value: 'Old.Example.Test' },
+      { key: 'smtp.pass', value: 'kept' },
+    ]);
+    const send = (body: unknown) => (method === 'POST' ? POST(ask(body)) : PUT(ask(body, 'PUT')));
+    const response = await send(settings({ user: 'mailer', pass: '' }));
+    expect(response.status).toBe(422);
+    expect((await response.json()).items).toEqual({ pass: ['is required'] });
+    expect(server.commands).toEqual([]);
+    expect(state.upsert).not.toHaveBeenCalled();
+  },
+);
+it('saves a blank password field for the same server, in any letter case and on any port', async () => {
+  vi.stubEnv('ENCRYPTION_KEY', 'a-made-up-key-of-at-least-32-characters');
+  state.settings.mockResolvedValue([
+    { key: 'smtp.host', value: 'Mail.Example.Test' },
+    { key: 'smtp.pass', value: 'kept' },
+  ]);
+  const body = settings({ host: 'mail.example.test', port: 2525, user: 'mailer' });
+  expect((await PUT(ask(body, 'PUT'))).status).toBe(200);
+});
+it('drops the saved password when the new server has no user name to use it with', async () => {
+  state.settings.mockResolvedValue([
+    { key: 'smtp.host', value: 'old.example.test' },
+    { key: 'smtp.pass', value: 'kept' },
+  ]);
+  expect((await PUT(ask(settings(), 'PUT'))).status).toBe(200);
+  expect(state.upsert).toHaveBeenCalledWith(
+    expect.objectContaining({ where: { key: 'smtp.pass' }, update: { value: '' } }),
+  );
+});
+it('keeps the saved password while email is turned off', async () => {
+  vi.stubEnv('ENCRYPTION_KEY', 'a-made-up-key-of-at-least-32-characters');
+  state.settings.mockResolvedValue([
+    { key: 'smtp.host', value: 'old.example.test' },
+    { key: 'smtp.pass', value: 'kept' },
+  ]);
+  expect((await PUT(ask(settings({ host: '', user: 'mailer' }), 'PUT'))).status).toBe(200);
 });

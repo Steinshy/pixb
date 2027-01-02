@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { Prisma } from '@prisma/client';
 
-import { verifyPassword } from '@/lib/server/passwords';
+import { NO_ACCOUNT_DIGEST, verifyPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { buildPagy, pageNumber } from '@/lib/server/pagy';
 import { setPixbSessionCookie } from '@/lib/server/cookies';
@@ -94,21 +94,15 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return jsonError('Invalid credentials.', 401);
   }
 
+  // Both columns ignore letter case by themselves; `mode: 'insensitive'` would read % and _ as
+  // wildcards.
   const user = await prisma.user.findFirst({
-    where: {
-      OR: [
-        { username: { equals: login, mode: 'insensitive' } },
-        { email: { equals: login, mode: 'insensitive' } },
-      ],
-    },
+    where: { OR: [{ username: login }, { email: login }] },
   });
 
-  if (!user) {
-    return jsonError('Invalid credentials.', 401);
-  }
-
-  const isValid = await verifyPassword(password, user.password_digest);
-  if (!isValid) {
+  // An unknown account is checked too, so the answer takes as long either way.
+  const isValid = await verifyPassword(password, user?.password_digest ?? NO_ACCOUNT_DIGEST);
+  if (!user || !isValid) {
     return jsonError('Invalid credentials.', 401);
   }
 

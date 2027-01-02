@@ -95,7 +95,7 @@ it('reads a hostile name without stalling', async () => {
   const started = performance.now();
   await parseMultipartUpload(
     rawRequest(
-      `--test-boundary\r\nContent-Disposition: form-data; name="file"; filename="${'\\'.repeat(20_001)}\r\n\r\nbytes\r\n--test-boundary--\r\n`,
+      `--test-boundary\r\nContent-Disposition: form-data; name="file"; filename="${'\\'.repeat(16_001)}\r\n\r\nbytes\r\n--test-boundary--\r\n`,
     ),
   );
   expect(performance.now() - started).toBeLessThan(1000);
@@ -264,4 +264,48 @@ it('reports an oversized file even when its partial copy cannot be removed', asy
   await expect(parseMultipartUpload(rawRequest(body), { maxFileBytes: 2 })).rejects.toMatchObject({
     status: 413,
   });
+});
+
+const field = (value = '1') => part('Content-Disposition: form-data; name="a"', value);
+const filePart = (content: string, filename = 'a.jpg') =>
+  part(`Content-Disposition: form-data; name="file"; filename="${filename}"`, content);
+const long = 'x'.repeat(17 * 1024);
+
+it.each([
+  ['a long text before the first boundary', [long, filePart('bytes') + end]],
+  ['a long text and no boundary', [long]],
+  ['a long text and a boundary in one chunk', [`${long}\r\n${filePart('bytes')}${end}`]],
+  ['an unfinished header block', [`--test-boundary\r\nX-Padding: ${long}`]],
+  ['a long header block', [part(`X-Padding: ${long}`, '') + end]],
+  ['too many parts', [field().repeat(51) + end]],
+  ['too many nameless parts', [part('X-A: 1', '').repeat(51) + end]],
+])('refuses %s', async (_, chunks) => {
+  await expect(parseMultipartUpload(rawRequest(chunks))).rejects.toMatchObject({ status: 413 });
+});
+
+it('removes the file it had already written when it refuses what follows', async () => {
+  await expect(
+    parseMultipartUpload(rawRequest([filePart('bytes'), field().repeat(50) + end])),
+  ).rejects.toMatchObject({ message: 'Multipart request has too many parts' });
+  expect(state.rm.mock.calls[0][0].replaceAll('\\', '/')).toMatch(/^\/safe\/tus\/multipart-/);
+});
+
+it('takes a long name, many fields and megabytes of file in the chunk that ends a header', async () => {
+  const filename = `${'é'.repeat(1000)}.jpg`;
+  const content = 'y'.repeat(2 * 1024 * 1024);
+  const result = await parseMultipartUpload(
+    rawRequest(field().repeat(49) + filePart(content, filename) + end),
+  );
+  expect(result.file).toMatchObject({ filename, size: content.length });
+});
+
+it('keeps nothing of what follows the closing boundary', async () => {
+  const joined = vi.spyOn(Buffer, 'concat');
+  const trailing = Array<string>(20).fill(long);
+  const result = await parseMultipartUpload(rawRequest([field() + end, ...trailing]));
+  expect(result.fields.get('a')).toBe('1');
+  const sizes = joined.mock.results.map(({ value }) => (value as Buffer).length);
+  joined.mockRestore();
+  // Never more than one piece of the body at a time.
+  expect(Math.max(...sizes)).toBeLessThan(2 * long.length);
 });

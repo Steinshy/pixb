@@ -133,8 +133,21 @@ describe('entering the demo', () => {
       '/demo',
       '/demo?next=/',
       '/demo/x',
+      '/demo#top',
+      '/./demo',
+      '/\t/other.example',
+      '/\n/other.example',
+      '/.//other.example',
+      '/x/..//other.example',
+      '//[',
+      '/\t/[',
     ])
       expect(demoDestination(next)).toBe('/');
+  });
+
+  it('continues to the page as a browser reads it', () => {
+    expect(demoDestination('/collections/4?page=2#top')).toBe('/collections/4?page=2#top');
+    expect(demoDestination('/col\nlections/4')).toBe('/collections/4');
   });
 });
 
@@ -150,10 +163,7 @@ describe('finding the demo account', () => {
     expect(await findDemoUser()).toEqual({ id: 5n, role: 0 });
     expect(prismaMock.user.findFirst).toHaveBeenCalledWith({
       where: {
-        OR: [
-          { username: { equals: 'Demo@Example.com', mode: 'insensitive' } },
-          { email: { equals: 'Demo@Example.com', mode: 'insensitive' } },
-        ],
+        OR: [{ username: 'Demo@Example.com' }, { email: 'Demo@Example.com' }],
       },
       orderBy: { id: 'asc' },
     });

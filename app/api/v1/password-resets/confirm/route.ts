@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import { NextResponse } from 'next/server';
 
-import { validationError } from '@/lib/server/api';
+import { validationError, parseJsonBody } from '@/lib/server/api';
 import { hashPassword } from '@/lib/server/passwords';
 import { prisma } from '@/lib/db/prisma';
 import { withAppRouteLogger } from '@/lib/server/logger';
@@ -20,7 +20,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return rateLimitResponse();
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const token = body?.token?.toString() || '';
   const password = body?.password?.toString() || '';
 
@@ -40,7 +40,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return NextResponse.json({ message: 'Invalid or expired token.' }, { status: 400 });
   }
 
-  const passwordDigest = await hashPassword(password, 10);
+  const passwordDigest = await hashPassword(password);
 
   const reset = await prisma.$transaction(async (tx) => {
     // Claimed first: of two requests with the same link, only one sets the password.

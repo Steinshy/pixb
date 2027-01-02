@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import type { MailProblem } from '@/lib/server/email';
-import { getApiErrorMessage } from '@/lib/utils/apiErrorMessages';
+import { getApiErrorMessage, getApiFieldErrors } from '@/lib/utils/apiErrorMessages';
 import { shelfApi, ShelfApiError } from '../api';
 import type { Mail } from './types';
 
-type Result = { state: 'sent' | 'failed'; text: string };
+type Result = { state: 'sent' | 'failed'; text: string; passwordError?: string };
 
 /** Sends a test email with the settings as typed, and says in words how it went. */
 export function useMailTest() {
@@ -40,7 +40,11 @@ export function useMailTest() {
       signal: run.signal,
     }).then<Result, Result>(
       ({ email }) => ({ state: 'sent', text: t('mailTestSent', { email }) }),
-      (cause) => ({ state: 'failed', text: explain(cause) }),
+      (cause) => {
+        // Said on the password field, not a second time below.
+        const passwordError = getApiFieldErrors(cause, tc).pass;
+        return { state: 'failed', text: passwordError ? '' : explain(cause), passwordError };
+      },
     );
     if (run.signal.aborted) return;
     setTesting(false);

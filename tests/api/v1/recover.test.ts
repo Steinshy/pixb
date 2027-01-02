@@ -13,6 +13,7 @@ const prismaMock = vi.hoisted(() => ({
     findFirst: vi.fn(),
     update: vi.fn(),
   },
+  apiKey: { deleteMany: vi.fn() },
   session: {
     deleteMany: vi.fn(),
   },
@@ -132,6 +133,9 @@ describe('recover API', () => {
       const data = await res.json();
       expect(data.message).toBe('Password reset successfully.');
       expect(prismaMock.$transaction).toHaveBeenCalled();
+      expect(prismaMock.apiKey.deleteMany).toHaveBeenCalledWith({
+        where: { user_id: BigInt(1) },
+      });
     });
   });
 

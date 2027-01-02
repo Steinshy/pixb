@@ -8,6 +8,7 @@ import {
   libraryFile,
   LibraryError,
 } from '@/lib/server/library';
+import { parseJsonBody } from '@/lib/server/api';
 import { libraryRoute } from '@/lib/server/libraryRoute';
 export const GET = libraryRoute(async (request, context) =>
   NextResponse.json({
@@ -18,7 +19,7 @@ export const GET = libraryRoute(async (request, context) =>
 );
 export const PATCH = libraryRoute(async (request, context) => {
   const user = await libraryAuth(request, 'write');
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   if (!body) throw new LibraryError('invalidInput', 422);
   return NextResponse.json({
     file: await updateLibraryFile(user.id, libraryId((await context.params).id), body),

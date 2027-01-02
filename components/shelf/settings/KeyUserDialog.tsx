@@ -6,7 +6,7 @@ import { FormError } from '@/components/ui/FormError';
 import { Button } from '@/components/ui/primitives';
 import { ActionButton } from '@/components/ui/ShelfButtons';
 import { validateAccountForm } from '@/lib/utils/accountValidation';
-import { shelfApi } from '../api';
+import { currentPasswordApi, shelfApi } from '../api';
 import { ApiKeySecret } from '../ApiKeySecret';
 import { Dialog } from '../Dialog';
 import { KeyFields } from './KeyFields';
@@ -45,11 +45,9 @@ export function KeyUserDialog({
     if (!Object.keys(remaining).length) setError('');
   };
   const createKey = async (values: Record<string, FormDataEntryValue>) => {
-    const r = await shelfApi<{ encoded_token: string }>('/api/v1/api_keys', {
-      method: 'POST',
-      body: JSON.stringify({
-        api_key: { name: values.name, expiration: Number(values.expiration), scopes },
-      }),
+    const r = await currentPasswordApi<{ encoded_token: string }>('/api/v1/api_keys', 'POST', {
+      api_key: { name: values.name, expiration: Number(values.expiration), scopes },
+      current_password: values.current_password,
     });
     setSecret(r.encoded_token);
     onKeyCreated();
@@ -126,6 +124,7 @@ export function KeyUserDialog({
                 onExpirationChange={setKeyExpiration}
                 scopes={scopes}
                 onScopesChange={setScopes}
+                passwordError={fieldErrors.current_password}
               />
             ) : (
               <UserFields

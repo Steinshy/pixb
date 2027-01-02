@@ -140,6 +140,28 @@ describe('rateLimit helpers', () => {
       expect(getClientIp(request)).toBe('192.168.1.1');
     });
 
+    const counted = (address: string) =>
+      getClientIp(new Request('http://localhost', { headers: { 'x-forwarded-for': address } }));
+
+    it('counts every address of an IPv6 /64 as one visitor', () => {
+      expect(counted('2001:db8::1')).toBe('2001:db8:0:0::/64');
+      expect(counted('2001:0DB8:0:0:ffff::2')).toBe(counted('2001:db8::1'));
+      expect(counted('[2001:db8::1]:443')).toBe(counted('2001:db8::1'));
+      expect(counted('2001:db8:0:1::1')).not.toBe(counted('2001:db8::1'));
+      expect(counted('::1')).toBe('0:0:0:0::/64');
+      expect(counted('2001:db8:1:2:3:4:5:6')).toBe('2001:db8:1:2::/64');
+      expect(counted('2001:db8::')).toBe('2001:db8:0:0::/64');
+      expect(counted('fe80::1%eth0')).toBe('fe80:0:0:0::/64');
+    });
+
+    it('keeps an IPv4 address whole, however it is written', () => {
+      expect(counted('198.51.100.7')).toBe('198.51.100.7');
+      expect(counted('::ffff:198.51.100.7')).toBe('198.51.100.7');
+      expect(counted('0:0:0:0:0:ffff:198.51.100.7')).not.toBe(
+        counted('0:0:0:0:0:ffff:198.51.100.8'),
+      );
+    });
+
     it('returns "unknown" when no IP headers present', () => {
       const request = new Request('http://localhost');
       expect(getClientIp(request)).toBe('unknown');

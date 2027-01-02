@@ -14,13 +14,14 @@ const prismaMock = vi.hoisted(() => ({
     findMany: vi.fn(),
     findUnique: vi.fn(),
     delete: vi.fn(),
+    deleteMany: vi.fn(),
   },
   user: {
     update: vi.fn(),
     findUnique: vi.fn(),
   },
   totpSecret: { findUnique: vi.fn() },
-  recoveryCode: { findMany: vi.fn(), update: vi.fn() },
+  recoveryCode: { findMany: vi.fn(), updateMany: vi.fn() },
   session: {
     create: vi.fn(),
   },
@@ -60,6 +61,7 @@ const rateLimitMock = vi.hoisted(() => ({
 const emailMock = vi.hoisted(() => ({
   getSmtpConfig: vi.fn(),
   saveSmtpSettings: vi.fn(),
+  getStoredSmtpTarget: vi.fn(),
 }));
 
 const appUrlMock = vi.hoisted(() => ({
@@ -71,6 +73,7 @@ const serializerMock = vi.hoisted(() => ({
 }));
 
 const totpMock = vi.hoisted(() => ({
+  TOTP_CODE_LIFETIME_MS: 90_000,
   decryptTotpSecret: vi.fn(),
   verifyTotpToken: vi.fn(),
   verifyRecoveryCode: vi.fn(),
@@ -444,7 +447,7 @@ describe('TOTP login verification API', () => {
 
   it('rejects invalid TOTP requests and accepts valid codes', async () => {
     prismaMock.authChallenge.findMany.mockReset();
-    prismaMock.authChallenge.delete.mockResolvedValue({});
+    prismaMock.authChallenge.deleteMany = vi.fn().mockResolvedValue({ count: 1 });
     prismaMock.authChallenge.findUnique = vi.fn().mockResolvedValue({
       id: 1n,
       type: 'totp',
@@ -513,7 +516,7 @@ describe('TOTP login verification API', () => {
 
     prismaMock.recoveryCode = {
       findMany: vi.fn().mockResolvedValue([{ id: 1n, code: 'hash' }]),
-      update: vi.fn().mockResolvedValue({}),
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     };
     totpMock.verifyRecoveryCode.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     const badRecovery = await POST(
@@ -599,6 +602,46 @@ describe('settings and user preference APIs', () => {
       );
     },
   );
+
+  it.each([
+    ['asks for it again', 'mailer', 422],
+    ['removes it when nobody signs in there', '', 200],
+  ])('never keeps the saved password for another mail server: %s', async (_, user, status) => {
+    emailMock.getStoredSmtpTarget.mockResolvedValueOnce({ host: 'smtp.test', pass: 'stored' });
+    const smtp = await import('@/app/api/v1/settings/smtp/route');
+    const response = await smtp.PUT(
+      new Request('http://localhost/api/v1/settings/smtp', {
+        method: 'PUT',
+        body: JSON.stringify({ host: 'other.test', from: 'a@smtp.test', user }),
+      }),
+    );
+    expect(response.status).toBe(status);
+    if (status === 200)
+      expect(emailMock.saveSmtpSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ host: 'other.test', pass: '' }),
+      );
+    else expect(emailMock.saveSmtpSettings).not.toHaveBeenCalled();
+  });
+
+  it('saves a typed password without looking at the saved one', async () => {
+    const smtp = await import('@/app/api/v1/settings/smtp/route');
+    const response = await smtp.PUT(
+      new Request('http://localhost/api/v1/settings/smtp', {
+        method: 'PUT',
+        body: JSON.stringify({
+          host: 'other.test',
+          from: 'a@smtp.test',
+          user: 'mailer',
+          pass: 'new',
+        }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(emailMock.getStoredSmtpTarget).not.toHaveBeenCalled();
+    expect(emailMock.saveSmtpSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ host: 'other.test', pass: 'new' }),
+    );
+  });
 
   it.each(['dark', 'system'])('updates locale and the %s theme preference', async (mode) => {
     const locale = await import('@/app/api/v1/user/update_locale/route');

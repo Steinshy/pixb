@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonBody } from '@/lib/server/api';
 import { updateFileSharing } from '@/lib/server/fileShares';
 import { libraryAuth, libraryId, LibraryError, setFileSharing } from '@/lib/server/library';
 import { libraryRoute } from '@/lib/server/libraryRoute';
@@ -17,7 +18,7 @@ const change = (apply: (userId: bigint, id: bigint, request: Request) => Promise
   });
 export const POST = change((userId, id) => setFileSharing(userId, id, true));
 export const PATCH = change(async (userId, id, request) => {
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   if (!body) throw new LibraryError('invalidInput', 422);
   return updateFileSharing(userId, id, body);
 });

@@ -10,6 +10,7 @@ import {
   ownedCollection,
   LibraryError,
 } from '@/lib/server/library';
+import { parseJsonBody } from '@/lib/server/api';
 import { libraryRoute } from '@/lib/server/libraryRoute';
 import {
   COLLECTION_DESCRIPTION_MAX_LENGTH,
@@ -25,7 +26,7 @@ export const PATCH = libraryRoute(async (request, context) => {
   const user = await libraryAuth(request, 'write');
   const id = libraryId((await context.params).id, 'collectionNotFound');
   await ownedCollection(user.id, id);
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   if (!body || typeof body !== 'object') throw new LibraryError('invalidInput', 422);
   const has = (key: string) => Object.hasOwn(body, key);
   if (!has('name') && !has('description') && !has('coverMediaId'))

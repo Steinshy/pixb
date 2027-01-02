@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonBody } from '@/lib/server/api';
 import { downloadFiles } from '@/lib/server/downloads/files';
 import { createDownloadTicket, findDownloadTicket } from '@/lib/server/downloads/tickets';
 import { LibraryError, libraryAuth, libraryId, libraryName } from '@/lib/server/library';
@@ -8,7 +9,7 @@ const MAX_FILES = 10_000;
 
 export const POST = libraryRoute(async (request) => {
   const user = await libraryAuth(request);
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const ids: unknown = body?.ids;
   if (
     !Array.isArray(ids) ||

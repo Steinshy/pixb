@@ -9,11 +9,14 @@ import { NumberInput } from '@/components/ui/NumberInput';
 import { PasswordField } from '@/components/ui/PasswordField';
 import { Checkbox, Input } from '@/components/ui/primitives';
 import { ActionButton } from '@/components/ui/ShelfButtons';
+import { getApiFieldErrors } from '@/lib/utils/apiErrorMessages';
 import { mailSender } from '@/lib/utils/validationPatterns';
 import { shelfApi } from '../api';
 import { useShelfUploads } from '../ShelfUploads';
 import type { Mail, SubmitForm } from './types';
 import { useMailTest } from './useMailTest';
+
+const hostName = (host: Mail['host']) => (host ?? '').trim().toLowerCase();
 
 export function MailForm({
   initial,
@@ -28,16 +31,21 @@ export function MailForm({
   const tc = useTranslations('common');
   const uploads = useShelfUploads();
   const [mail, setMail] = useState<Mail>(initial),
-    [reviewed, setReviewed] = useState(false);
+    [reviewed, setReviewed] = useState(false),
+    [savedHost, setSavedHost] = useState(initial.host),
+    [saveError, setSaveError] = useState('');
   const { testing, result, test, reset } = useMailTest();
   const change = (next: Partial<Mail>) => {
     reset();
+    setSaveError('');
     setMail((prev) => ({ ...prev, ...next }));
   };
   const hasHost = !!mail.host?.trim();
   // Without a host, email is off and needs no sender.
   const senderIssue = hasHost && !mailSender(mail) ? t('mailSenderInvalid') : '';
   const locked = busy || testing;
+  // The saved password is only kept for the server it was saved for.
+  const newHost = hostName(mail.host) !== hostName(savedHost);
   return (
     <MotionDetails className="settings-disclosure">
       <summary>
@@ -53,10 +61,16 @@ export function MailForm({
           void submit(
             e,
             async () => {
-              await shelfApi('/api/v1/settings/smtp', {
-                method: 'PUT',
-                body: JSON.stringify(mail),
-              });
+              try {
+                await shelfApi('/api/v1/settings/smtp', {
+                  method: 'PUT',
+                  body: JSON.stringify(mail),
+                });
+              } catch (cause) {
+                setSaveError(getApiFieldErrors(cause, tc).pass ?? '');
+                throw cause;
+              }
+              setSavedHost(mail.host);
               uploads.notify(t('mailSaved'));
             },
             (): Record<string, string> => {
@@ -71,7 +85,8 @@ export function MailForm({
             <PasswordField
               key={key}
               id="smtp-password"
-              label={t('smtp_pass')}
+              label={t(newHost ? 'smtp_pass_new' : 'smtp_pass')}
+              error={saveError || result?.passwordError}
               autoComplete="off"
               value={mail.pass ?? ''}
               disabled={busy}
@@ -105,7 +120,7 @@ export function MailForm({
           {t('smtp_secure')}
         </Checkbox>
         <div role="status">
-          <MotionPresence present={!!result}>
+          <MotionPresence present={!!result?.text}>
             <p className="settings-mail-status" data-state={result?.state}>
               {result?.text}
             </p>

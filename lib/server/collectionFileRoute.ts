@@ -5,6 +5,7 @@ import {
 } from '@/lib/server/collectionShares';
 import { logger } from '@/lib/server/logger';
 import { fileKind } from '@/lib/server/serializers/library';
+import { bareMimeType } from '@/lib/utils/mimeTypes';
 
 export const collectionFileRoute =
   (variant: FileVariant, download = false) =>
@@ -23,7 +24,7 @@ export const collectionFileRoute =
           const requiresDownloadPermission =
             download ||
             (variant === 'original' &&
-              !['image', 'video', 'audio'].includes(fileKind(media.mime_type)));
+              !['image', 'video', 'audio'].includes(fileKind(bareMimeType(media.mime_type))));
           return canAccessCollectionMedia(
             uid,
             media,

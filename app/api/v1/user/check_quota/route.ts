@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 
+import { parseJsonBody } from '@/lib/server/api';
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import { getInstanceSettings } from '@/lib/server/instance';
@@ -20,7 +21,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const sizeValue = body?.size ?? body?.user?.size;
   const size = parsePositiveSize(sizeValue);
 

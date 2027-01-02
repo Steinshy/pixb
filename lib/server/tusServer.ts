@@ -9,12 +9,13 @@ import { prisma } from '@/lib/db/prisma';
 import { getAuthFromCookieHeader } from '@/lib/server/auth';
 import { getInstanceSettings } from '@/lib/server/instance';
 import { getTusStorageDir } from '@/lib/server/storagePaths';
-import { getTusUploadPath, ensureTusUploadDir } from '@/lib/server/tusStorage';
+import { getTusUploadPath, ensureTusUploadDir, memberTusUploads } from '@/lib/server/tusStorage';
 import { parseServiceDate } from '@/lib/server/medias/captureDate';
 import { createMediaFromPath } from '@/lib/server/medias/create';
 import { checkUserQuotaSnapshot } from '@/lib/server/medias/quota';
 import { assertStorageCapacity, storageFailure } from '@/lib/server/storageStatus';
 import { demoBrowseOnly } from '@/lib/server/demo';
+import { parseBigInt } from '@/lib/utils/parseBigInt';
 type TusRequest = Parameters<NonNullable<ServerOptions['onUploadCreate']>>[0];
 // FileStore's default writer replaces filesystem errors with a generic error.
 // Preserve the actual cause so disk-full/permission failures remain actionable,
@@ -129,6 +130,22 @@ async function finalizeUpload(store: FileStore, req: TusRequest, upload: TusUplo
     await unlink(staging).catch(() => {});
   }
 }
+/** What the member's unfinished uploads will take once they are saved. */
+async function pendingBytes(userId: bigint): Promise<bigint> {
+  const uploads = await memberTusUploads(userId.toString());
+  if (!uploads.length) return 0n;
+  // A saved upload can still be in the folder for a moment; the library already counts it.
+  const files = await prisma.media.findMany({
+    where: { upload_id: { in: uploads.map((upload) => upload.id) } },
+    select: { upload_id: true },
+    take: uploads.length,
+  });
+  const saved = new Set(files.map((file) => file.upload_id));
+  return uploads.reduce(
+    (total, upload) => (saved.has(upload.id) ? total : total + BigInt(upload.size)),
+    0n,
+  );
+}
 export async function getTusServer(): Promise<Server> {
   if (instance) return instance;
   await ensureTusUploadDir();
@@ -187,7 +204,9 @@ export async function getTusServer(): Promise<Server> {
       if (settings.maxUploadSize > 0 && upload.size > settings.maxUploadSize * 1024 * 1024)
         throw { status_code: 413, body: 'File exceeds upload limit' };
       const name = String(upload.metadata?.filename || upload.metadata?.name || 'upload');
-      const issue = checkUserQuotaSnapshot(user, upload.size);
+      // Without a storage limit there is nothing to add them up for.
+      const pending = user.quota === 0 ? 0n : await pendingBytes(user.id);
+      const issue = checkUserQuotaSnapshot(user, upload.size, pending);
       if (issue) throw { status_code: issue.status, body: issue.error.message };
       await assertStorageCapacity(await getTusStorageDir(), BigInt(upload.size) * 2n);
       // An import brings the dates and favorite its service had; empty means it had none.
@@ -199,10 +218,11 @@ export async function getTusServer(): Promise<Server> {
       if (favorite && favorite !== 'true') throw { status_code: 422, body: 'Invalid favorite' };
       const collection = upload.metadata?.collection;
       if (collection) {
+        const collectionId = /^\d+$/.test(collection) ? parseBigInt(collection) : null;
         if (
-          !/^\d+$/.test(collection) ||
+          collectionId === null ||
           !(await prisma.collection.findFirst({
-            where: { id: BigInt(collection), user_id: user.id },
+            where: { id: collectionId, user_id: user.id },
           }))
         )
           throw { status_code: 404, body: 'Collection not found' };

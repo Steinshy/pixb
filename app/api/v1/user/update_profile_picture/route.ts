@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/db/prisma';
 import { getAuthFromRequest } from '@/lib/server/auth';
-import { validationError } from '@/lib/server/api';
+import { parseJsonBody, validationError } from '@/lib/server/api';
 import { getAppUrl } from '@/lib/server/appUrl';
 import { serializeUser } from '@/lib/server/serializers/user';
 import {
@@ -21,16 +21,18 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 const REQUEST_OVERHEAD_BYTES = 64 * 1024;
+// A picture sent as text grows by a third.
+const JSON_MAX_BYTES = Math.ceil(AVATAR_MAX_BYTES / 3) * 4 + REQUEST_OVERHEAD_BYTES;
 
 function assertAvatarRequestSize(request: Request, contentType: string): void {
   const value = request.headers.get('content-length');
   if (!value) return;
   const contentLength = Number(value);
   if (!Number.isFinite(contentLength)) return;
-  const payloadLimit = contentType.includes('multipart/form-data')
-    ? AVATAR_MAX_BYTES
-    : Math.ceil(AVATAR_MAX_BYTES / 3) * 4;
-  if (contentLength > payloadLimit + REQUEST_OVERHEAD_BYTES) throw new AvatarTooLargeError();
+  const limit = contentType.includes('multipart/form-data')
+    ? AVATAR_MAX_BYTES + REQUEST_OVERHEAD_BYTES
+    : JSON_MAX_BYTES;
+  if (contentLength > limit) throw new AvatarTooLargeError();
 }
 
 export const POST = withAppRouteLogger(async (request: Request) => {
@@ -59,7 +61,9 @@ export const POST = withAppRouteLogger(async (request: Request) => {
       const stored = await storeAvatarFile(file, auth.user.id);
       avatarData = stored.path;
     } else {
-      const body = await request.json().catch(() => null);
+      const body = await parseJsonBody(request, JSON_MAX_BYTES);
+      // Not a request to remove the picture, which would be lost.
+      if (!body) return validationError({ avatar: ['is invalid'] });
       const avatar = body?.user?.avatar ?? null;
       if (typeof avatar === 'string' && avatar.startsWith('data:')) {
         assertAvatarDataUrlSize(avatar);

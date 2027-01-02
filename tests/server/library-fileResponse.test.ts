@@ -367,3 +367,102 @@ describe('Live Photos', () => {
     await alone.arrayBuffer();
   });
 });
+
+describe('how the browser may show a file', () => {
+  const strict = "default-src 'none'; frame-ancestors 'self'; sandbox";
+  const picture = `${strict}; style-src 'unsafe-inline'`;
+  const media =
+    "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'";
+
+  async function serve(
+    mime: string,
+    variant: 'original' | 'preview' = 'original',
+    download = false,
+  ) {
+    db.media.findFirst.mockResolvedValue({
+      ...(await db.media.findFirst()),
+      mime_type: mime,
+    });
+    const response = await serveFile({ virtualPath: 'file-uid', variant, download });
+    await response.body?.cancel();
+    return {
+      type: response.headers.get('content-type'),
+      shown: response.headers.get('content-disposition')!.split(';')[0],
+      policy: response.headers.get('content-security-policy'),
+    };
+  }
+
+  it.each([
+    ['image/jpeg', picture],
+    ['image/avif', picture],
+    ['image/bmp', picture],
+    ['image/heic', picture],
+    ['video/quicktime', media],
+    ['video/x-matroska', media],
+    ['audio/flac', media],
+    ['audio/mp4', media],
+    ['audio/ogg', media],
+  ])('shows %s', async (mime, policy) => {
+    expect(await serve(mime)).toEqual({ type: mime, shown: 'inline', policy });
+  });
+
+  it.each([
+    ['image/svg+xml', 'image/svg+xml'],
+    ['image/svg+xml;x=1', 'image/svg+xml'],
+    ['IMAGE/SVG+XML', 'image/svg+xml'],
+    ['video/x+xml', 'video/x+xml'],
+    ['audio/x+xml', 'audio/x+xml'],
+    ['text/html', 'text/html'],
+    ['application/pdf', 'application/pdf'],
+    ['nonsense', 'application/octet-stream'],
+  ])('downloads an original saved as %s', async (saved, type) => {
+    expect(await serve(saved)).toEqual({ type, shown: 'attachment', policy: strict });
+  });
+
+  it('serves a saved type without its parameters and capitals', async () => {
+    expect(await serve('IMAGE/PNG; x=1')).toMatchObject({ type: 'image/png', shown: 'inline' });
+  });
+
+  it('shows a PDF preview without a sandbox, which Chrome would refuse', async () => {
+    expect(await serve('application/pdf', 'preview')).toEqual({
+      type: 'application/pdf',
+      shown: 'inline',
+      policy: "frame-ancestors 'self'",
+    });
+  });
+
+  it('downloads the preview of a video with a type browsers do not know', async () => {
+    db.mediaJob.findUnique.mockResolvedValue(null);
+    expect(await serve('video/x+xml', 'preview')).toMatchObject({
+      shown: 'attachment',
+      policy: strict,
+    });
+  });
+
+  it('keeps the strict policy on anything asked for as a download', async () => {
+    expect(await serve('video/mp4', 'original', true)).toMatchObject({
+      shown: 'attachment',
+      policy: strict,
+    });
+  });
+});
+
+describe('both originals of a Live Photo', () => {
+  it('come with their own strict policy', async () => {
+    db.media.findFirst.mockResolvedValue({
+      ...(await db.media.findFirst()),
+      timeline_at: new Date(),
+      live_clip: { filename: 'test.mov', file_data: filePath },
+    });
+    const response = await serveFile({
+      virtualPath: 'file-uid',
+      variant: 'original',
+      download: true,
+    });
+    await response.body?.cancel();
+    expect(response.headers.get('content-type')).toBe('application/zip');
+    expect(response.headers.get('content-security-policy')).toBe(
+      "default-src 'none'; frame-ancestors 'self'; sandbox",
+    );
+  });
+});

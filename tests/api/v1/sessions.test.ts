@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, type Mock } from 'vitest';
 
 import { GET, POST } from '@/app/api/v1/sessions/route';
+import { NO_ACCOUNT_DIGEST } from '@/lib/server/passwords';
 
 const prismaMock = vi.hoisted(() => ({
   session: {
@@ -164,6 +165,26 @@ describe('/api/v1/sessions', () => {
       );
       expect(response.status).toBe(429);
       expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+    },
+  );
+  it.each(['a%', 'a_ice'])(
+    'looks up "%s" as typed and checks a password even with no account',
+    async (login) => {
+      prismaMock.user.findFirst.mockResolvedValue(null);
+      // Even a matching password opens nothing when there is no account.
+      vi.mocked(bcrypt.compare).mockImplementation(async () => true);
+      const response = await POST(
+        new Request('http://local', {
+          method: 'POST',
+          body: JSON.stringify({ user: { login, password: 'secret' } }),
+        }),
+      );
+      expect(response.status).toBe(401);
+      expect(prismaMock.user.findFirst).toHaveBeenCalledWith({
+        where: { OR: [{ username: login }, { email: login }] },
+      });
+      expect(bcrypt.compare).toHaveBeenCalledWith('secret', NO_ACCOUNT_DIGEST);
+      expect(prismaMock.session.create).not.toHaveBeenCalled();
     },
   );
   it('rejects a wrong password for an existing account', async () => {

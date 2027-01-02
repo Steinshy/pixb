@@ -55,8 +55,12 @@ vi.mock('@/components/shelf/ShelfUploads', async () => {
 vi.mock('@/components/shelf/api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/components/shelf/api')>()),
   shelfApi: state.api,
+  // It calls shelfApi inside its own module, which the line above cannot reach.
+  currentPasswordApi: vi.fn((url: string, method: string, body: object) =>
+    state.api(url, { method, body: JSON.stringify(body) }),
+  ),
 }));
-import { ShelfApiError } from '@/components/shelf/api';
+import { currentPasswordApi, ShelfApiError } from '@/components/shelf/api';
 import { ShelfSettings } from '@/components/shelf/ShelfSettings';
 beforeEach(() => {
   state.role = 'admin';
@@ -188,6 +192,7 @@ it('submits the themed expiry picker and permission rows and resets them for the
   await user.click(screen.getByRole('menuitemradio', { name: 'Never' }));
   await user.click(within(dialog).getByRole('checkbox', { name: 'Read files' }));
   await user.click(within(dialog).getByRole('checkbox', { name: 'Delete files' }));
+  await user.type(within(dialog).getByLabelText('Current password'), 'Current123!');
   await user.click(within(dialog).getByRole('button', { name: 'Create' }));
   await waitFor(() =>
     expect(state.api).toHaveBeenCalledWith(
@@ -196,6 +201,7 @@ it('submits the themed expiry picker and permission rows and resets them for the
     ),
   );
   const submitted = state.api.mock.calls.find(([, options]) => options?.method === 'POST');
+  expect(JSON.parse(submitted![1].body).current_password).toBe('Current123!');
   expect(JSON.parse(submitted![1].body).api_key).toEqual({
     name: 'Desktop',
     expiration: 4,
@@ -207,6 +213,41 @@ it('submits the themed expiry picker and permission rows and resets them for the
   expect(screen.getByLabelText('Expires after')).toHaveTextContent('30 days');
   expect(screen.getByRole('checkbox', { name: 'Read files' })).toBeChecked();
   expect(screen.getByRole('checkbox', { name: 'Delete files' })).not.toBeChecked();
+});
+
+it('keeps what was typed for a new key when the current password is wrong', async () => {
+  const user = userEvent.setup();
+  state.api.mockReset();
+  state.api.mockResolvedValue({ apiKeys: { data: [] }, pagy: { pages: 1 } });
+  const actual =
+    await vi.importActual<typeof import('@/components/shelf/api')>('@/components/shelf/api');
+  vi.mocked(currentPasswordApi).mockImplementationOnce(actual.currentPasswordApi);
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ message: 'Invalid credentials.' }, { status: 403 })),
+  );
+  render(
+    <NextIntlClientProvider locale="en" messages={messages}>
+      <ShelfSettings />
+    </NextIntlClientProvider>,
+  );
+  await user.click(screen.getByRole('button', { name: 'Settings section' }));
+  await user.click(screen.getByRole('menuitemradio', { name: 'API keys' }));
+  await user.click(await screen.findByRole('button', { name: 'Create API key' }));
+  const dialog = within(screen.getByRole('dialog'));
+  await user.type(dialog.getByRole('textbox'), 'Desktop');
+  await user.click(dialog.getByRole('checkbox', { name: 'Delete files' }));
+  const password = dialog.getByLabelText('Current password');
+  expect(password).toHaveAttribute('autocomplete', 'current-password');
+  await user.type(password, 'Wrong123!');
+  await user.click(dialog.getByRole('button', { name: 'Create' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent(
+    messages.common.fieldValidation.current_password.invalid,
+  );
+  expect(password).toBeInvalid();
+  expect(dialog.getByRole('textbox')).toHaveValue('Desktop');
+  expect(dialog.getByRole('checkbox', { name: 'Delete files' })).toBeChecked();
+  expect(dialog.getByLabelText('Expires after')).toHaveTextContent('30 days');
 });
 
 it('gives user creation password guidance, independent toggles, and specific server errors', async () => {
@@ -582,6 +623,9 @@ it('requires a permission before creating a key and recovers when one is selecte
   expect(state.api.mock.calls.some(([, options]) => options?.method === 'POST')).toBe(false);
   fireEvent.click(dialog.getByRole('checkbox', { name: 'Read files' }));
   expect(dialog.getByRole('button', { name: 'Create' })).toBeEnabled();
+  fireEvent.change(dialog.getByLabelText('Current password'), {
+    target: { value: 'Current123!' },
+  });
   fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
   await waitFor(() =>
     expect(state.api).toHaveBeenCalledWith(
@@ -804,7 +848,8 @@ it('updates all SMTP fields and custom instance address, then reports a save fai
     ['SMTP host', 'smtp.example.com'],
     ['Port', '465'],
     ['SMTP username', 'mailer'],
-    ['SMTP password (leave blank to keep it)', 'secret'],
+    // Another server than the saved one, so nothing is kept.
+    ['SMTP password', 'secret'],
     ['Sender address', 'photos@example.com'],
   ]) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -879,6 +924,43 @@ describe('test email', () => {
     fireEvent.click(button());
     expect(await screen.findByText(messages.common.apiErrorRequestFailed)).toBeVisible();
     expect(button()).toBeEnabled();
+  });
+
+  it('asks for the password again, on its field, when the server changed', async () => {
+    const refusal = () => new ShelfApiError('invalidInput', 422, { pass: ['is required'] });
+    const asked = messages.common.fieldValidation.pass.required;
+    await open({ ...saved, from: 'photos@example.com' }, async () => {
+      throw refusal();
+    });
+    const host = screen.getByLabelText(messages.shelf.smtp_host);
+    const password = () => screen.getByLabelText(/^SMTP password/, { selector: 'input' });
+    expect(screen.getByLabelText(messages.shelf.smtp_pass)).toBe(password());
+    fireEvent.change(host, { target: { value: 'SMTP.example.com ' } });
+    expect(screen.getByLabelText(messages.shelf.smtp_pass)).toBe(password());
+    fireEvent.change(host, { target: { value: 'other.example.com' } });
+    expect(screen.getByLabelText(messages.shelf.smtp_pass_new)).toBe(password());
+
+    fireEvent.click(button());
+    expect(await screen.findAllByText(asked)).toHaveLength(1);
+    expect(password()).toBeInvalid();
+    fireEvent.change(password(), { target: { value: 'x' } });
+    await waitFor(() => expect(password()).toBeValid());
+
+    state.api.mockRejectedValueOnce(refusal());
+    const save = () => screen.getAllByRole('button', { name: 'Save' })[1];
+    fireEvent.click(save());
+    expect(await screen.findByText(asked, { selector: ':not(li)' })).toBeVisible();
+    expect(password()).toBeInvalid();
+
+    // Another failure says nothing about the password.
+    state.api.mockRejectedValueOnce(new Error('offline'));
+    fireEvent.click(save());
+    await waitFor(() => expect(password()).toBeValid());
+
+    // Saved: the new server is now the one the password belongs to.
+    state.api.mockResolvedValueOnce({});
+    fireEvent.click(save());
+    await waitFor(() => expect(screen.getByLabelText(messages.shelf.smtp_pass)).toBe(password()));
   });
 
   it('drops the answer when the settings changed meanwhile, and sends once at a time', async () => {
@@ -1106,6 +1188,9 @@ it('clears key field errors once corrected and closes the dialog with Escape', a
   fireEvent.click(await screen.findByRole('button', { name: 'Create API key' }));
   const dialog = within(screen.getByRole('dialog'));
   fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Desktop' } });
+  fireEvent.change(dialog.getByLabelText('Current password'), {
+    target: { value: 'Current123!' },
+  });
   fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
   expect(await dialog.findByRole('alert')).toBeInTheDocument();
   await userEvent.setup().click(dialog.getByLabelText('Expires after'));

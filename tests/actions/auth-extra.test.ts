@@ -13,22 +13,24 @@ beforeEach(() => {
   vi.clearAllMocks();
   state.auth.mockResolvedValue({ user: { id: 1n }, session: { id: 2n, user_id: 1n } });
 });
+const signOut = () => new Request('http://local/auth/logout', { method: 'POST' });
+
 describe('POST /auth/logout', () => {
   it('ends the session on the server, not just in this browser', async () => {
-    const response = await POST();
+    const response = await POST(signOut());
     expect(await response.json()).toEqual({ success: true });
     expect(state.deleteSessions).toHaveBeenCalledWith({ where: { id: 2n, user_id: 1n } });
     expect(state.clearCookie).toHaveBeenCalledOnce();
   });
   it('still succeeds when the session has already ended', async () => {
     state.auth.mockResolvedValue(null);
-    expect((await POST()).status).toBe(200);
+    expect((await POST(signOut())).status).toBe(200);
     expect(state.deleteSessions).not.toHaveBeenCalled();
     expect(state.clearCookie).toHaveBeenCalledOnce();
   });
   it('keeps the cookie for a retry when the session could not be ended', async () => {
     state.deleteSessions.mockRejectedValueOnce(new Error('database down'));
-    await expect(POST()).rejects.toThrow('database down');
+    await expect(POST(signOut())).rejects.toThrow('database down');
     expect(state.clearCookie).not.toHaveBeenCalled();
   });
 });

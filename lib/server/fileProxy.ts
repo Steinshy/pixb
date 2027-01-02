@@ -18,12 +18,25 @@ import {
 import { zipResponse } from '@/lib/server/downloads/zipResponse';
 import { getMediaStorageDir, isInside } from '@/lib/server/storagePaths';
 import { mediaUidFromPath } from '@/lib/server/medias/urls';
-import { needsBrowserPreview } from '@/lib/utils/mimeTypes';
+import { bareMimeType, isInlineType, needsBrowserPreview } from '@/lib/utils/mimeTypes';
 
 // `preview` is what a browser can show in place of the original: a PDF as itself, a WebP made
 // from an image browsers can't display (HEIC, TIFF), or for a video its playable copy once made,
 // else the original. Anything else has no preview. `live` is the same for the clip of a Live Photo.
 export type FileVariant = 'original' | 'thumb' | 'cover' | 'preview' | 'live';
+const STRICT_POLICY = "default-src 'none'; frame-ancestors 'self'; sandbox";
+
+// What the browser may do with the file when it opens it. Chrome refuses a sandboxed PDF, and a
+// sandboxed video or sound opened in a tab could not load itself again with the session cookie.
+function contentPolicy(mime: string, inline: boolean): string {
+  if (inline && mime === 'application/pdf') return "frame-ancestors 'self'";
+  if (inline && /^(video|audio)\//.test(mime))
+    return "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; frame-ancestors 'self'";
+  // The browser's picture viewer centers and fits with its own inline styles.
+  if (inline) return `${STRICT_POLICY}; style-src 'unsafe-inline'`;
+  return STRICT_POLICY;
+}
+
 /** A stored file's path, refused when it leads outside the media folder. */
 export async function mediaFilePath(file: string): Promise<string> {
   if (!isInside(await getMediaStorageDir(), file)) throw new Error('Invalid file path');
@@ -43,7 +56,11 @@ async function livePhotoZip(
       return { name: safeFileName(names[index]), path, size, date: photo.timeline_at };
     }),
   ).catch(() => null);
-  return entries && zipResponse(request, entries, nameWithoutExtension(photo.filename));
+  if (!entries) return null;
+  const response = zipResponse(request, entries, nameWithoutExtension(photo.filename));
+  // File routes get no policy from the app's headers, so each answer brings its own.
+  response.headers.set('Content-Security-Policy', STRICT_POLICY);
+  return response;
 }
 export async function serveFile({
   virtualPath,
@@ -86,7 +103,8 @@ export async function serveFile({
   }
   const source = live ? media.live_clip! : media;
   let file = source.file_data,
-    mime = source.mime_type;
+    // Files saved earlier may carry parameters or capitals.
+    mime = bareMimeType(source.mime_type);
   const pdf = variant === 'preview' && mime === 'application/pdf';
   const video = live || (variant === 'preview' && mime.startsWith('video/'));
   if (variant === 'preview' && !pdf && !video && !needsBrowserPreview(mime))
@@ -126,15 +144,8 @@ export async function serveFile({
   }
   const info = await stat(file).catch(() => null);
   if (!info?.isFile()) return new Response(null, { status: 404 });
-  const inline =
-    !download &&
-    (variant === 'preview' ||
-      variant === 'thumb' ||
-      variant === 'cover' ||
-      live ||
-      (mime.startsWith('image/') && mime !== 'image/svg+xml') ||
-      mime.startsWith('video/') ||
-      mime.startsWith('audio/'));
+  // A PDF is shown only as its own preview; the original is a download.
+  const inline = !download && (pdf || isInlineType(mime));
   const headers = new Headers({
     'Content-Type': mime,
     'Content-Disposition': disposition(inline ? 'inline' : 'attachment', source.filename),
@@ -142,7 +153,7 @@ export async function serveFile({
     'Cache-Control': 'private, no-store',
     'X-Content-Type-Options': 'nosniff',
     'Accept-Ranges': 'bytes',
-    'Content-Security-Policy': "default-src 'none'; frame-ancestors 'self'; sandbox",
+    'Content-Security-Policy': contentPolicy(mime, inline),
   });
   if (playback) {
     headers.set('X-PixB-Playback', playback.state);

@@ -171,6 +171,21 @@ describe('/api/v1/users', () => {
     expect(skip).toBe(take);
   });
 
+  it('looks up a new name and email as plain text', async () => {
+    authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
+    prismaMock.user.findFirst.mockResolvedValue({ id: BigInt(4) });
+    await POST(
+      new Request('http://localhost/api/v1/users', {
+        method: 'POST',
+        body: JSON.stringify({ user: { username: 'a_ice', email: ['a%@example.com'] } }),
+      }),
+    );
+    expect(prismaMock.user.findFirst.mock.calls.map(([query]) => query.where)).toEqual([
+      { username: 'a_ice', id: { not: BigInt(0) } },
+      { email: 'a%@example.com', id: { not: BigInt(0) } },
+    ]);
+  });
+
   it('rejects creating a user whose username or email is already taken', async () => {
     authMock.getAuthFromRequest.mockResolvedValue(buildAuth(1));
     prismaMock.user.findFirst.mockResolvedValue({ id: BigInt(4) });
@@ -382,6 +397,7 @@ describe('/api/v1/users', () => {
       data: { role: 1, quota: 5, password_digest: 'hashed-password' },
     });
     expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({ where: { user_id: BigInt(3) } });
+    expect(prismaMock.apiKey.deleteMany).toHaveBeenCalledWith({ where: { user_id: BigInt(3) } });
   });
 
   it.each([
@@ -404,6 +420,7 @@ describe('/api/v1/users', () => {
     );
     expect(response.status).toBe(200);
     expect(prismaMock.session.deleteMany.mock.calls).toEqual(expected);
+    expect(prismaMock.apiKey.deleteMany).not.toHaveBeenCalled();
   });
 
   it('rejects update for non-admin', async () => {

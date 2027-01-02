@@ -65,10 +65,11 @@ export const PATCH = withAppRouteLogger(
     }
     if (input.quota !== undefined) updates.quota = Number(input.quota);
     if (input.password) {
-      updates.password_digest = await hashPassword(String(input.password), 12);
+      updates.password_digest = await hashPassword(String(input.password));
     }
 
-    // Someone changing their own password here stays signed in, as they do in Settings.
+    // Someone changing their own password here stays signed in and keeps their API keys, as they
+    // do in Settings. For anyone else this is a reset.
     const keepSessionId = auth.user.id === userId ? auth.session.id : undefined;
     const [user] = await prisma.$transaction([
       prisma.user.update({ where: { id: userId }, data: updates }),

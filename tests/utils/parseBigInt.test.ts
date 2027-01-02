@@ -8,9 +8,15 @@ describe('parseBigInt', () => {
     expect(parseBigInt('9007199254740991')).toBe(BigInt(9007199254740991));
   });
 
-  it('parses large bigint values', () => {
-    const large = '123456789012345678901234567890';
-    expect(parseBigInt(large)).toBe(BigInt(large));
+  it('parses the largest ids a database column holds', () => {
+    expect(parseBigInt('9223372036854775807')).toBe(9223372036854775807n);
+    expect(parseBigInt('-9223372036854775807')).toBe(-9223372036854775807n);
+  });
+
+  it('returns null beyond the database range', () => {
+    expect(parseBigInt('9223372036854775808')).toBeNull();
+    expect(parseBigInt('-9223372036854775808')).toBeNull();
+    expect(parseBigInt('123456789012345678901234567890')).toBeNull();
   });
 
   it('parses negative bigint values', () => {

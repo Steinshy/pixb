@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { parseJsonBody } from '@/lib/server/api';
 import { requestOrigin } from '@/lib/server/publicUrl';
 import { checkRateLimit, getClientIp, rateLimitResponse } from '@/lib/server/rateLimit';
 import type { UnlockResult } from '@/lib/server/shareUnlock';
@@ -18,9 +19,14 @@ export async function unlockResponse(
     unlock: (password: unknown) => Promise<UnlockResult>;
   },
 ): Promise<Response> {
-  if (!checkRateLimit(`${limit}:${getClientIp(request)}`, { maxAttempts: 5 }))
+  // Per address first, so one that is already stopped uses none of the link's allowance. The
+  // link's own limit holds however many addresses the attempts come from.
+  if (
+    !checkRateLimit(`${limit}:${getClientIp(request)}`, { maxAttempts: 5 }) ||
+    !checkRateLimit(`link:${limit}`, { maxAttempts: 100 })
+  )
     return rateLimitResponse();
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const result = await unlock(body?.password);
   if (result.state === 'expired')
     return NextResponse.json({ state: result.state }, { status: 410 });

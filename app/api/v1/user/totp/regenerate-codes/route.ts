@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 
 import { prisma } from '@/lib/db/prisma';
+import { parseJsonBody } from '@/lib/server/api';
 import { getAuthFromRequest } from '@/lib/server/auth';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import { checkRateLimit, rateLimitResponse, getClientIp } from '@/lib/server/rateLimit';
@@ -34,7 +35,7 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return NextResponse.json({ message: '2FA is not enabled.' }, { status: 400 });
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const totpCode = body?.totp_code?.toString() || '';
   // Never the password: recovery codes get past the second step, so only that step may renew them.
   if (!verifyTotpToken(decryptTotpSecret(totpRecord.secret), totpCode)) {
