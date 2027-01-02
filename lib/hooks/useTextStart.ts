@@ -1,4 +1,5 @@
 import { useEffect, useState, type RefObject } from 'react';
+import { readBytes } from '@/lib/utils/textFile';
 
 const BYTES = 1024;
 const LINES = 16;
@@ -6,14 +7,10 @@ const LINE_LENGTH = 60;
 
 /** The first lines of a text file, or '' when it has nothing readable to show. */
 export async function readTextStart(url: string, signal: AbortSignal): Promise<string> {
-  const response = await fetch(url, { headers: { Range: `bytes=0-${BYTES - 1}` }, signal });
-  // Anything but a partial answer would be an error, or the whole file.
-  if (response.status !== 206) {
-    await response.body?.cancel();
-    return '';
-  }
+  const start = await readBytes(url, 0, BYTES, signal);
+  if (!start) return '';
   // `stream` leaves out a letter the cut went through instead of calling it broken.
-  const text = new TextDecoder('utf-8', { fatal: true }).decode(await response.arrayBuffer(), {
+  const text = new TextDecoder('utf-8', { fatal: true }).decode(start.bytes, {
     stream: true,
   });
   if (text.includes('\0')) return '';

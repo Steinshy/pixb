@@ -83,6 +83,18 @@ it('reads only the start of a text file, once its tile comes near the screen', a
   expect(disconnect).toHaveBeenCalled();
 });
 
+it('shows the first lines of a JSON file, but not in the small lists', async () => {
+  const data = { ...file('data.json', 'application/json'), kind: 'other' as const };
+  fetchMock.mockResolvedValue(answer('{ "a": 1 }'));
+  const { container, rerender } = render(<FileThumbnail file={data} />);
+  comeIntoView(true);
+  await waitFor(() =>
+    expect(container.querySelector('.first-page-text')?.textContent).toBe('{ "a": 1 }'),
+  );
+  rerender(<FileThumbnail file={data} compact />);
+  expect(container.querySelector('.file-art-paper')).toHaveTextContent('JSON');
+});
+
 it('keeps long files and long lines to what fits on the page', async () => {
   fetchMock.mockResolvedValue(answer(`${'a'.repeat(200)}\n${'line\n'.repeat(40)}`));
   const { container } = render(<FileThumbnail file={note} />);
