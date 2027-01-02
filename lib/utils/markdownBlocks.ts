@@ -32,7 +32,7 @@ export function markdownBlocks() {
     const blocks: Token[] = [...lexer.lex(source)];
     unfinished = '';
     if (!last) {
-      const end = blocks.findLastIndex((block) => block.type !== 'space');
+      const end = blocks.map((block) => block.type !== 'space').lastIndexOf(true);
       const waiting = blocks.slice(Math.max(end, 0)).map((block) => block.raw);
       if (waiting.join('').length < MAX_UNFINISHED) {
         unfinished = waiting.join('');

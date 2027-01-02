@@ -30,6 +30,13 @@ const hardcodedText = [
     message: 'Visible text goes through next-intl, in English and French.',
   },
 ];
+// Safari before 16.4 can't read this, and then the whole script of the page doesn't load.
+const lookbehind = [
+  {
+    selector: 'Literal[regex.pattern=/\\(\\?<[=!]/]',
+    message: 'Older Safari cannot load a lookbehind, (?<=…) or (?<!…), in browser code.',
+  },
+];
 export default defineConfig(
   // Global ignores
   {
@@ -110,11 +117,15 @@ export default defineConfig(
   {
     files: ['components/**/*.tsx', 'app/**/*.tsx'],
     ignores: ['components/ui/**'],
-    rules: { 'no-restricted-syntax': ['warn', ...nativeControls, ...hardcodedText] },
+    rules: { 'no-restricted-syntax': ['warn', ...nativeControls, ...hardcodedText, ...lookbehind] },
   },
   {
     files: ['components/ui/**/*.tsx'],
-    rules: { 'no-restricted-syntax': ['warn', ...hardcodedText] },
+    rules: { 'no-restricted-syntax': ['warn', ...hardcodedText, ...lookbehind] },
+  },
+  {
+    files: ['components/**/*.ts', 'lib/{contexts,hooks,import,utils}/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-syntax': ['warn', ...lookbehind] },
   },
   {
     files: ['app/**/*.{ts,tsx}', 'lib/**/*.{ts,tsx}'],

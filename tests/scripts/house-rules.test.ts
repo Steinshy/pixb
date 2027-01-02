@@ -76,6 +76,17 @@ describe('ESLint house rules', () => {
     expect(messages.filter((m) => m.includes('take limit'))).toHaveLength(2);
   });
 
+  it('flags lookbehind patterns in browser code, which older Safari cannot load', async () => {
+    const code =
+      'export const a = /(?<=x)y/; export const b = /(?<!x)y/; export const c = /(?<d>x)/;';
+    for (const file of ['lib/utils/example.ts', 'components/shelf/Example.tsx']) {
+      const messages = await eslintMessages(code, file);
+      expect(messages.filter((m) => m.includes('lookbehind'))).toHaveLength(2);
+    }
+    const server = await eslintMessages(code, 'lib/server/example.ts');
+    expect(server.some((m) => m.includes('lookbehind'))).toBe(false);
+  });
+
   it('warns when a component grows past 200 lines', async () => {
     const lines = Array.from({ length: 205 }, (_, i) => `export const v${i} = ${i};`).join('\n');
     const messages = await eslintMessages(lines, 'components/shelf/Example.tsx');

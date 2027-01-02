@@ -4,6 +4,8 @@ export type JsonPart = string | { opening: string; inside: JsonPart[] };
 // Anything deeper is still shown, without folding on its own.
 const MAX_DEPTH = 20;
 
+/** The lines of a text, each with its line break. */
+export const wholeLines = (text: string): string[] => text.match(/[^\n]*\n|[^\n]+/g) ?? [];
 export const opensSection = (line: string) => /[{[]\s*$/.test(line);
 export const closesSection = (line: string) => /^\s*[}\]]/.test(line);
 
@@ -20,7 +22,7 @@ export function jsonSections(text: string): JsonPart[] {
       else inside.push(part);
     }
   };
-  for (const line of text.split(/(?<=\n)/)) {
+  for (const line of wholeLines(text)) {
     if (closesSection(line)) {
       if (tooDeep > 0) tooDeep -= 1;
       else if (open.length > 1) add(open.pop()!);

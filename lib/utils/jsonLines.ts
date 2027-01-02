@@ -1,4 +1,4 @@
-import { closesSection, opensSection } from './jsonSections';
+import { closesSection, opensSection, wholeLines } from './jsonSections';
 
 const INDENT = '  ';
 // Deeper levels stay in line with this one, so there is always room for their words.
@@ -8,7 +8,7 @@ const MAX_INDENTS = 20;
 function pieceEnd(lines: string): number {
   const open: number[] = [];
   let start = 0;
-  for (const line of lines.split(/(?<=\n)/)) {
+  for (const line of wholeLines(lines)) {
     if (closesSection(line)) open.pop();
     if (opensSection(line)) open.push(start);
     start += line.length;
