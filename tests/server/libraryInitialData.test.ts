@@ -5,6 +5,13 @@ const calls = vi.hoisted(() => ({
   library: vi.fn(),
   collections: vi.fn(),
   summary: vi.fn(),
+  cookies: {} as Record<string, string>,
+}));
+vi.mock('next/headers', async (original) => ({
+  ...(await original<typeof import('next/headers')>()),
+  cookies: async () => ({
+    get: (name: string) => (name in calls.cookies ? { value: calls.cookies[name] } : undefined),
+  }),
 }));
 vi.mock('@/lib/server/auth', () => ({ getAuthFromRequest: calls.auth }));
 vi.mock('@/lib/server/library', () => ({
@@ -17,6 +24,7 @@ import { getInitialCollections, getInitialLibraryData } from '@/lib/server/libra
 
 beforeEach(() => {
   vi.resetAllMocks();
+  calls.cookies = {};
   calls.auth.mockResolvedValue({ user: { id: 7n }, session: { id: 1n } });
   calls.library.mockResolvedValue({ files: [], total: 0, page: 1, hasMore: false });
   calls.collections.mockResolvedValue({ collections: [], total: 0, page: 1, hasMore: false });
@@ -40,6 +48,23 @@ it('loads only the current authenticated owner and keeps favorites and collectio
   expect(calls.summary).toHaveBeenCalledTimes(1);
   await getInitialCollections();
   expect(calls.collections).toHaveBeenCalledWith(8n);
+});
+
+it('loads the library and the favorites in the order each remembered, never a collection', async () => {
+  calls.cookies = { pixb_library_order: 'added', pixb_favorites_order: 'oldest' };
+  expect(await getInitialLibraryData()).toMatchObject({ order: 'added' });
+  expect(calls.library).toHaveBeenLastCalledWith(7n, new URLSearchParams({ order: 'added' }));
+  expect(await getInitialLibraryData({ favorites: true })).toMatchObject({ order: 'oldest' });
+  expect(calls.library).toHaveBeenLastCalledWith(
+    7n,
+    new URLSearchParams({ order: 'oldest', favorite: 'true' }),
+  );
+  expect(await getInitialLibraryData({ collectionId: '42' })).not.toHaveProperty('order');
+  expect(calls.library).toHaveBeenLastCalledWith(7n, new URLSearchParams({ collection: '42' }));
+  // Favorites don't offer the order by upload, and a cookie can hold anything.
+  calls.cookies = { pixb_library_order: 'custom', pixb_favorites_order: 'added' };
+  expect(await getInitialLibraryData()).not.toHaveProperty('order');
+  expect(await getInitialLibraryData({ favorites: true })).not.toHaveProperty('order');
 });
 
 it.each([null, { user: { id: 7n }, session: null }])(

@@ -2,7 +2,8 @@
 import { useTranslations } from 'next-intl';
 import type { InitialLibraryData } from '@/types/library';
 import { LoadError } from './LoadError';
-import { COLLECTION_ORDERS, DATE_ORDERS, LIBRARY_ORDERS, LibrarySort } from './LibrarySort';
+import { COLLECTION_ORDERS, DATE_ORDERS, LIBRARY_ORDERS } from '@/lib/utils/libraryOrder';
+import { LibrarySort } from './LibrarySort';
 import { LibrarySearch } from './LibrarySearch';
 import { LibraryUploadCard } from './LibraryUploadCard';
 import { useMobileLayout } from '@/lib/hooks/useMobileLayout';

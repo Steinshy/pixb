@@ -117,6 +117,7 @@ function hydrate(element: React.ReactElement) {
   return render(element, { container, hydrate: true });
 }
 beforeEach(() => {
+  document.cookie = 'pixb_library_order=;path=/;max-age=0';
   vi.clearAllMocks();
   state.readOnly = false;
   state.revision = 0;
@@ -704,19 +705,18 @@ describe('new library interactions', () => {
     const user = userEvent.setup();
     render(tree());
     await screen.findByRole('button', { name: 'Open Quiet afternoon.png' });
-    const trigger = screen.getByRole('button', { name: 'Sort files: Newest first' });
+    const trigger = screen.getByRole('button', { name: 'Sort files: Date, newest first' });
     trigger.focus();
     await user.keyboard('{Enter}');
-    expect(await screen.findByRole('menuitemradio', { name: 'Newest first' })).toHaveAttribute(
-      'aria-checked',
-      'true',
-    );
+    expect(
+      await screen.findByRole('menuitemradio', { name: 'Date, newest first' }),
+    ).toHaveAttribute('aria-checked', 'true');
     await user.keyboard('{ArrowDown}{Enter}');
     await waitFor(() =>
       expect(state.api.mock.calls.some(([url]) => String(url).includes('order=oldest'))).toBe(true),
     );
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sort files: Oldest first' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Sort files: Date, oldest first' })).toHaveFocus();
   });
   it('searches filenames through the server', async () => {
     render(tree());
@@ -1450,7 +1450,7 @@ describe('library recovery and editing', () => {
     await answer({ files: [file], page: 1, total: 41, hasMore: true });
     const line = within(screen.getByRole('heading', { level: 1, name: 'Library' }).parentElement!);
     expect(line.getByText('41 files')).toBeVisible();
-    expect(line.getByRole('button', { name: 'Sort files: Newest first' })).toBeVisible();
+    expect(line.getByRole('button', { name: 'Sort files: Date, newest first' })).toBeVisible();
 
     fireEvent.click(screen.getByRole('button', { name: 'Load more' }));
     await waitFor(() => expect(pending).toHaveLength(2));

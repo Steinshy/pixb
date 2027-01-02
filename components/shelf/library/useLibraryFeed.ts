@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { InitialLibraryData, LibraryFile, LibraryOrder, LibraryPage } from '@/types/library';
+import { readOrder, saveOrder } from '@/lib/utils/libraryOrder';
 import { shelfApi } from '../api';
 import type { useShelfUploads } from '../ShelfUploads';
 import { appendFiles, appendMonths, loadPages, placeFiles } from './libraryPages';
@@ -28,13 +29,18 @@ export function useLibraryFeed({
   uploads: Uploads;
   errorText: ErrorText;
 }) {
+  // The library and the favorites open in the order chosen last; the other lists start afresh.
+  const remembers = !deleted && !collectionId;
   const [files, setFiles] = useState<LibraryFile[]>(initialData?.page.files ?? []),
     [query, setQuery] = useState(''),
     [search, setSearch] = useState(''),
     [type, setType] = useState('all'),
     [sharedOnly, setSharedOnly] = useState(false),
     // Null until someone chooses: a collection then opens in its own order, the rest newest first.
-    [chosenOrder, setOrder] = useState<LibraryOrder | null>(null),
+    // The server already read a remembered choice; a page opened later may be older than the last.
+    [chosenOrder, setChosenOrder] = useState<LibraryOrder | null>(() =>
+      hydrated ? (initialData?.order ?? null) : remembers ? readOrder(favorites) : null,
+    ),
     [arranged, setArranged] = useState(initialData?.page.arranged ?? false),
     // They belong to the files on screen, so both change together.
     [months, setMonths] = useState(initialData?.page.months),
@@ -77,17 +83,18 @@ export function useLibraryFeed({
   const shown = useRef(address(1));
   const initialRequest = useRef(Boolean(initialData) && hydrated);
   const initialRevalidation = useRef(Boolean(initialData) && !hydrated);
-  const initialContext = useRef({ favorites, collectionId });
+  const initialContext = useRef({ favorites, collectionId, order: initialData?.order ?? null });
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query), 220);
     return () => clearTimeout(timer);
   }, [query]);
   useEffect(() => {
+    const reordered = chosenOrder !== initialContext.current.order;
     if (
       initialRequest.current &&
       !search &&
       type === 'all' &&
-      !chosenOrder &&
+      !reordered &&
       !sharedOnly &&
       !month &&
       uploads.revision === 0 &&
@@ -106,7 +113,7 @@ export function useLibraryFeed({
       !initialRevalidation.current ||
       search ||
       type !== 'all' ||
-      chosenOrder ||
+      reordered ||
       sharedOnly ||
       month
     )
@@ -235,6 +242,10 @@ export function useLibraryFeed({
       setArranged(true);
     }
     return Boolean(placed);
+  }
+  function setOrder(next: LibraryOrder | null) {
+    setChosenOrder(next);
+    if (remembers && next) saveOrder(favorites, next);
   }
   function clearFilters() {
     setQuery('');

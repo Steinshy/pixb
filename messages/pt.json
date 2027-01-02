@@ -440,6 +440,8 @@
     "upload": "Adicionar arquivos",
     "latest": "Mais recentes",
     "oldest": "Mais antigos",
+    "dateNewest": "Data, recentes primeiro",
+    "dateOldest": "Data, antigos primeiro",
     "recentlyAdded": "Adicionados recentemente",
     "count": "{count, plural, =0 {Nenhum arquivo ainda} one {# arquivo} other {# arquivos}}",
     "drop": "Solte arquivos aqui",

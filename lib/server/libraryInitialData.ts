@@ -1,6 +1,8 @@
 import { cache } from 'react';
+import { cookies } from 'next/headers';
 import { getPageAuth } from '@/lib/server/pageAuth';
 import { collectionSummary, libraryId, listCollections, listLibrary } from '@/lib/server/library';
+import { orderCookie, rememberedOrder } from '@/lib/utils/libraryOrder';
 import type { InitialLibraryData } from '@/types/library';
 
 // Resolve each page from its own authenticated request. Never share a cached
@@ -18,7 +20,11 @@ async function forCurrentUser<T>(load: (userId: bigint) => Promise<T>) {
 
 const initialLibrary = cache((favorites: boolean, collectionId: string | undefined) =>
   forCurrentUser(async (userId) => {
+    const order = collectionId
+      ? null
+      : rememberedOrder(favorites, (await cookies()).get(orderCookie(favorites))?.value);
     const params = new URLSearchParams({
+      ...(order ? { order } : {}),
       ...(favorites ? { favorite: 'true' } : {}),
       ...(collectionId ? { collection: collectionId } : {}),
     });
@@ -29,7 +35,7 @@ const initialLibrary = cache((favorites: boolean, collectionId: string | undefin
         ? collectionSummary(userId, libraryId(collectionId, 'collectionNotFound'))
         : undefined,
     ]);
-    return { page, ...(collection ? { collection } : {}) };
+    return { page, ...(order ? { order } : {}), ...(collection ? { collection } : {}) };
   }),
 );
 

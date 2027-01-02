@@ -440,6 +440,8 @@
     "upload": "Bestanden toevoegen",
     "latest": "Nieuwste eerst",
     "oldest": "Oudste eerst",
+    "dateNewest": "Datum, nieuwste eerst",
+    "dateOldest": "Datum, oudste eerst",
     "recentlyAdded": "Onlangs toegevoegd",
     "count": "{count, plural, =0 {Nog geen bestanden} one {# bestand} other {# bestanden}}",
     "drop": "Zet bestanden hier neer",

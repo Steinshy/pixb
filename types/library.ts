@@ -97,4 +97,9 @@ export type CollectionPage = {
   deletedFiles: number;
 };
 // The active collection is present only on a collection's own page.
-export type InitialLibraryData = { page: LibraryPage; collection?: LibraryCollection };
+export type InitialLibraryData = {
+  page: LibraryPage;
+  /** The order this device remembered, which the page is in. */
+  order?: LibraryOrder;
+  collection?: LibraryCollection;
+};

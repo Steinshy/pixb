@@ -10,7 +10,8 @@ const uploads = vi.hoisted(() => ({ dragging: false, choose: vi.fn() }));
 vi.mock('@/components/shelf/ShelfUploads', () => ({ useShelfUploads: () => uploads }));
 
 import { LibrarySearch } from '@/components/shelf/LibrarySearch';
-import { DATE_ORDERS, LibrarySort } from '@/components/shelf/LibrarySort';
+import { DATE_ORDERS } from '@/lib/utils/libraryOrder';
+import { LibrarySort } from '@/components/shelf/LibrarySort';
 import { LibraryUploadCard } from '@/components/shelf/LibraryUploadCard';
 import { LiquidHeart } from '@/components/shelf/LiquidHeart';
 
