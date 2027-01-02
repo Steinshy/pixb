@@ -1,6 +1,7 @@
 /* Warm paper, charcoal, and restrained gold, inspired by vulptik.dev. */
 :root,
 :root[data-theme='light'] {
+  --font-code: ui-monospace, SFMono-Regular, Consolas, monospace;
   --text-small: 0.875rem;
   --text-ui: 0.9375rem;
   --text-body: 1rem;
@@ -64,8 +65,9 @@
   --danger: #a93632;
   --success: #356342;
   --warning: #8a601b;
-  /* true, false and null in a code example. */
+  /* Numbers, then true and false, in code. */
   --code-literal: #2a5a94;
+  --code-flag: #9a4a0c;
 }
 :root[data-theme='dark'] {
   color-scheme: dark;
@@ -103,6 +105,7 @@
   --success: #91c9a0;
   --warning: #e2b66f;
   --code-literal: #8fb8e8;
+  --code-flag: #f0a868;
 }
 .intro h1,
 .recipient-caption h1,

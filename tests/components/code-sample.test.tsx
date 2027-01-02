@@ -16,9 +16,9 @@ it('colors JSON without changing what is copied', () => {
     ['code-key', '"name"'],
     ['code-text', '"null: a"'],
     ['code-key', '"shared"'],
-    ['code-literal', 'true'],
+    ['code-flag', 'true'],
     ['code-key', '"share"'],
-    ['code-literal', 'null'],
+    ['code-quiet', 'null'],
   ]);
 });
 it('colors a command over several lines', () => {
