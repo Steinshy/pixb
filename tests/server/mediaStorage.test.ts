@@ -201,6 +201,23 @@ describe('media storage helpers', () => {
     expect(sharpInstance.toFile).toHaveBeenCalledTimes(2);
   });
 
+  // Regression: the worker and the routes each load this module, so a photo opened right after its
+  // upload was decoded twice into one temporary file, and neither run could read it.
+  it.each([
+    ['clip.mp4', 'video/mp4'],
+    ['IMG_0001.heic', 'image/heic'],
+  ])('shares one decode of %s between two copies of this module', async (name, type) => {
+    const worker = await import('@/lib/server/medias/storage');
+    vi.resetModules();
+    const route = await import('@/lib/server/medias/storage');
+    expect(route).not.toBe(worker);
+    await Promise.all(
+      [worker, route].map((storage) => storage.generateMediaPreview(`/tmp/${name}`, type)),
+    );
+    expect(ffmpegCalls()).toHaveLength(1);
+    expect(sharpInstance.toFile).toHaveBeenCalledTimes(2);
+  });
+
   it('cleans up a failed frame extraction and permits a later retry', async () => {
     probe.ffmpegFailures = 2;
     const storage = await import('@/lib/server/medias/storage');

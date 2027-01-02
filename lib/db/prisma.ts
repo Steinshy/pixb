@@ -26,7 +26,7 @@ function resolveDatabaseUrl(): string {
     throw new Error('DATABASE_URL is not set and DATABASE_* vars are missing');
   }
 
-  return `postgresql://${user}:${password}@${host}:${port}/${dbName}?schema=public`;
+  return `postgresql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}:${port}/${encodeURIComponent(dbName)}?schema=public`;
 }
 
 export function getDatabasePool(): Pool {
