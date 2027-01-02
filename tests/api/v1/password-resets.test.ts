@@ -16,6 +16,7 @@ const prismaMock = vi.hoisted(() => ({
     findUnique: vi.fn(),
     updateMany: vi.fn(),
   },
+  apiKey: { deleteMany: vi.fn() },
   session: {
     deleteMany: vi.fn(),
   },
@@ -170,6 +171,23 @@ describe('password-resets API', () => {
       },
     );
 
+    it.each([null, { id: 1n, email: 'user@test.com' }])(
+      'limits requests per mailbox the same way whether or not it has an account (%#)',
+      async (account) => {
+        emailMock.isEmailConfigured.mockResolvedValue(true);
+        prismaMock.user.findFirst.mockResolvedValue(account);
+        vi.mocked(checkRateLimit).mockReturnValueOnce(true).mockReturnValueOnce(false);
+
+        const res = await requestReset(makeRequest({ email: ' User@Test.com ' }));
+
+        expect(res.status).toBe(429);
+        expect(checkRateLimit).toHaveBeenLastCalledWith('password-reset:account:user@test.com', {
+          maxAttempts: 3,
+        });
+        expect(prismaMock.user.findFirst).not.toHaveBeenCalled();
+      },
+    );
+
     it('returns 200 without sending email for unknown user', async () => {
       emailMock.isEmailConfigured.mockResolvedValue(true);
       prismaMock.user.findFirst.mockResolvedValue(null);
@@ -239,6 +257,9 @@ describe('password-resets API', () => {
         data: { password_digest: 'hashed-password' },
       });
       expect(prismaMock.session.deleteMany).toHaveBeenCalledWith({
+        where: { user_id: BigInt(1) },
+      });
+      expect(prismaMock.apiKey.deleteMany).toHaveBeenCalledWith({
         where: { user_id: BigInt(1) },
       });
       expect(prismaMock.passwordReset.updateMany).toHaveBeenLastCalledWith({

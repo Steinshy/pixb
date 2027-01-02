@@ -69,7 +69,8 @@ export function clientIpFrom(headers: { get(name: string): string | null }): str
   for (let i = chain.length - 1; i >= 0; i--) {
     if (!isTrusted(chain[i])) return chain[i];
   }
-  // Every hop is local, so the visitor is on your own network: the furthest one is them.
+  // Every hop is local, so the visitor is on your own network: take the furthest one. A visitor
+  // there can write that entry themselves, so limits don't rely on the address alone.
   if (chain.length > 0) return chain[0];
   return normalize(headers.get('x-real-ip') ?? '');
 }

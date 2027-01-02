@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import { describe, expect, it } from 'vitest';
-import { hashPassword, verifyPassword } from '@/lib/server/passwords';
+import { NO_ACCOUNT_DIGEST, hashPassword, verifyPassword } from '@/lib/server/passwords';
 
 // The same visible password, with "é" as one character and as "e" plus an accent.
 const composed = 'Mon \u00e9t\u00e9 4 pattes!';
@@ -17,6 +17,13 @@ describe('password hashing', () => {
     expect(await verifyPassword(decomposed, digest)).toBe(true);
     expect(await verifyPassword('Mon ete 4 pattes!', digest)).toBe(false);
     expect(await verifyPassword(` ${composed}`, digest)).toBe(false);
+  });
+
+  // A malformed or cheaper hash would answer sooner than a real one.
+  it('checks a missing account against a whole hash of the same cost', async () => {
+    expect(NO_ACCOUNT_DIGEST).toMatch(/^\$2b\$12\$[./A-Za-z0-9]{53}$/);
+    const digest = await hashPassword(composed);
+    expect(bcrypt.getRounds(digest)).toBe(bcrypt.getRounds(NO_ACCOUNT_DIGEST));
   });
 
   it('still opens digests saved before passwords were normalized', async () => {

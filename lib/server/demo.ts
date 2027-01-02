@@ -52,7 +52,18 @@ export function demoEntry(next = '/'): string {
 /** Only a path on this site, never another site or the demo entry itself. */
 export function demoDestination(next: string | null): string {
   if (!next?.startsWith('/') || next.startsWith('//') || next.includes('\\')) return '/';
-  return next === '/demo' || next.startsWith('/demo?') || next.startsWith('/demo/') ? '/' : next;
+  // Read the address the way a browser will, which drops tabs and folds "." and ".." segments.
+  const base = 'http://localhost';
+  let url: URL;
+  try {
+    url = new URL(next, base);
+  } catch {
+    return '/';
+  }
+  const { origin, pathname, search, hash } = url;
+  if (origin !== base || pathname.startsWith('//')) return '/';
+  if (pathname === '/demo' || pathname.startsWith('/demo/')) return '/';
+  return pathname + search + hash;
 }
 
 /** The account visitors open. An administrator is never handed to the public. */
@@ -70,10 +81,7 @@ export async function findDemoUser() {
 const lookUp = (login: string) =>
   prisma.user.findFirst({
     where: {
-      OR: [
-        { username: { equals: login, mode: 'insensitive' } },
-        { email: { equals: login, mode: 'insensitive' } },
-      ],
+      OR: [{ username: login }, { email: login }],
     },
     orderBy: { id: 'asc' },
   });

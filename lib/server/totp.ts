@@ -8,6 +8,8 @@ const PERIOD = 30;
 const DIGITS = 6;
 const ALGORITHM = 'SHA1';
 const WINDOW = 1;
+// How long one code is accepted: its own period and the ones around it.
+export const TOTP_CODE_LIFETIME_MS = (2 * WINDOW + 1) * PERIOD * 1000;
 
 export function generateTotpSecret(): string {
   const bytes = crypto.randomBytes(20);

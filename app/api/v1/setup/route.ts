@@ -1,11 +1,12 @@
 import { NextResponse } from 'next/server';
 
+import { parseJsonBody } from '@/lib/server/api';
 import { hashPassword } from '@/lib/server/passwords';
-import { prisma } from '@/lib/db/prisma';
 import { setPixbSessionCookie } from '@/lib/server/cookies';
 import { startSession } from '@/lib/server/sessions';
 import { getSetupStatus } from '@/lib/server/instance';
 import { createInitialAdmin, SetupAlreadyCompletedError } from '@/lib/server/setup';
+import { addTakenIdentityErrors } from '@/lib/server/users/account';
 import { validateUserCreate } from '@/lib/server/users/validation';
 import { withAppRouteLogger } from '@/lib/server/logger';
 import {
@@ -28,13 +29,15 @@ export const POST = withAppRouteLogger(async (request: Request) => {
     return NextResponse.json({ message: 'Setup already completed.' }, { status: 409 });
   }
 
-  const body = await request.json().catch(() => null);
+  const body = await parseJsonBody(request);
   const admin = body?.admin || {};
   const settings = body?.settings || {};
 
+  // Only text reaches the database: an object or list would be read as a search filter.
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
   const input = {
-    username: admin.username,
-    email: admin.email,
+    username: text(admin.username),
+    email: text(admin.email),
     password: admin.password,
     password_confirmation: admin.password_confirmation,
     role: 1,
@@ -43,31 +46,21 @@ export const POST = withAppRouteLogger(async (request: Request) => {
 
   const errors = validateUserCreate(input);
 
-  if (input.username) {
-    const existing = await prisma.user.findFirst({
-      where: { username: { equals: input.username, mode: 'insensitive' } },
-      select: { id: true },
-    });
-    if (existing) {
-      errors.username = ['has already been taken'];
-    }
-  }
-
-  if (input.email) {
-    const existing = await prisma.user.findFirst({
-      where: { email: { equals: input.email, mode: 'insensitive' } },
-      select: { id: true },
-    });
-    if (existing) {
-      errors.email = ['has already been taken'];
-    }
-  }
+  // No account has the id 0, so every account is compared.
+  await addTakenIdentityErrors(
+    errors,
+    {
+      username: input.username,
+      email: input.email,
+    },
+    BigInt(0),
+  );
 
   if (Object.keys(errors).length > 0) {
     return NextResponse.json({ message: 'Validation failed', items: errors }, { status: 422 });
   }
 
-  const passwordDigest = await hashPassword(input.password, 12);
+  const passwordDigest = await hashPassword(input.password);
   let user;
   try {
     user = await createInitialAdmin(

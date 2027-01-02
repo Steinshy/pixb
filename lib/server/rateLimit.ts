@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 import { NextResponse } from 'next/server';
 import { clientIpFrom } from '@/lib/server/clientIp';
 
@@ -53,7 +54,22 @@ export function rateLimitResponse() {
   );
 }
 
-/** The visitor’s address, which they can’t choose: see clientIp.ts. */
+/** One connection owns a whole IPv6 /64, so all of its addresses count as one visitor. */
+function network(address: string): string {
+  if (isIP(address) !== 6) return address;
+  // The URL parser writes every spelling of an address the same way; it takes no zone id.
+  const canonical = new URL(`http://[${address.split('%')[0]}]`).hostname.slice(1, -1);
+  // An IPv4 address written the IPv6 way stays one address.
+  if (canonical.startsWith('::ffff:')) return canonical;
+  const [head, tail] = canonical.split('::').map((part) => part.split(':').filter(Boolean));
+  const zeros = tail ? Array<string>(8 - head.length - tail.length).fill('0') : [];
+  return `${[...head, ...zeros, ...(tail ?? [])].slice(0, 4).join(':')}::/64`;
+}
+
+/**
+ * What limits count a visitor by. On your own network a visitor can choose the address (see
+ * clientIp.ts), so sign-in is also limited per account and share passwords per link.
+ */
 export function getClientIp(request: Request): string {
-  return clientIpFrom(request.headers) ?? 'unknown';
+  return network(clientIpFrom(request.headers) ?? 'unknown');
 }
