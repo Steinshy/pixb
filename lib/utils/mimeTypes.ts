@@ -26,6 +26,67 @@ export function isBmp(mimeType: string): boolean {
   return mimeType === 'image/bmp' || mimeType === 'image/x-ms-bmp';
 }
 
+/** A type without its parameters, in lower case; anything that isn't `type/subtype` is unknown. */
+export function bareMimeType(mimeType: string): string {
+  const bare = mimeType.split(';')[0].trim().toLowerCase();
+  return /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/.test(bare) ? bare : 'application/octet-stream';
+}
+
+// Pictures, videos and sounds that browsers display safely. Nothing here can run code, unlike SVG.
+const INLINE_TYPES = new Set([
+  'image/apng',
+  'image/avif',
+  'image/bmp',
+  'image/gif',
+  'image/heic',
+  'image/heif',
+  'image/jpeg',
+  'image/jpg',
+  'image/jxl',
+  'image/png',
+  'image/tiff',
+  'image/vnd.microsoft.icon',
+  'image/webp',
+  'image/x-icon',
+  'image/x-ms-bmp',
+  'video/3gpp',
+  'video/3gpp2',
+  'video/mp2t',
+  'video/mp4',
+  'video/mpeg',
+  'video/ogg',
+  'video/quicktime',
+  'video/webm',
+  'video/x-flv',
+  'video/x-m4v',
+  'video/x-matroska',
+  'video/x-ms-wmv',
+  'video/x-msvideo',
+  'audio/3gpp',
+  'audio/aac',
+  'audio/aiff',
+  'audio/amr',
+  'audio/flac',
+  'audio/mp3',
+  'audio/mp4',
+  'audio/mpeg',
+  'audio/ogg',
+  'audio/opus',
+  'audio/vnd.wave',
+  'audio/wav',
+  'audio/wave',
+  'audio/webm',
+  'audio/x-aiff',
+  'audio/x-flac',
+  'audio/x-m4a',
+  'audio/x-wav',
+]);
+
+/** Whether a file of this bare type is shown in the browser rather than downloaded. */
+export function isInlineType(mimeType: string): boolean {
+  return INLINE_TYPES.has(mimeType);
+}
+
 export const MIME_EXTENSION_MAP: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/jpg': '.jpg',
@@ -124,7 +185,7 @@ export function guessMimeType(filename: string): string | null {
 }
 
 export function resolveUploadMimeType(filename: string, declaredMimeType?: string | null): string {
-  const declared = declaredMimeType?.trim();
+  const declared = declaredMimeType?.trim() ? bareMimeType(declaredMimeType) : '';
   if (declared && declared !== 'application/octet-stream') return declared;
   return guessMimeType(filename) || declared || 'application/octet-stream';
 }

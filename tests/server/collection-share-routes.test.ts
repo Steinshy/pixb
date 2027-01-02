@@ -248,6 +248,24 @@ describe('public collection routes', () => {
   });
 });
 
+describe('a shared file saved with an unusual type', () => {
+  it('needs the download permission when its bare type is not shown in the gallery', async () => {
+    state.serve.mockImplementation(async ({ authorize }) => {
+      await authorize({ id: 2n, user_id: 10n, is_shared: false, mime_type: 'image/svg+xml;x=1' });
+      return new Response('hidden');
+    });
+    await collectionFileRoute('original')(new Request('https://pixb.test'), {
+      params: Promise.resolve({ uid: 'abcdefghijklmnopqrstuv', id: 'drawing.svg' }),
+    });
+    expect(state.canAccess).toHaveBeenCalledWith(
+      'abcdefghijklmnopqrstuv',
+      expect.objectContaining({ id: 2n }),
+      true,
+      'cookie-token',
+    );
+  });
+});
+
 describe('collection unlock route', () => {
   it('sets an HttpOnly collection-scoped cookie only after a valid password', async () => {
     state.unlock.mockResolvedValue({

@@ -120,13 +120,12 @@ export function findHeifExif(head: Buffer): { offset: number; length: number } |
     const extents = head.readUInt16BE(p);
     p += 2;
     const first = { offset: 0, length: 0 };
-    for (let e = 0; e < extents; e++) {
-      p += indexSize;
-      const offset = read(p, offsetSize);
-      const length = read(p + offsetSize, lengthSize);
-      p += offsetSize + lengthSize;
-      if (e === 0) Object.assign(first, { offset: base + offset, length });
+    if (extents > 0) {
+      first.offset = base + read(p + indexSize, offsetSize);
+      first.length = read(p + indexSize + offsetSize, lengthSize);
     }
+    // Only the first extent is used, so the others are skipped at once.
+    p += extents * (indexSize + offsetSize + lengthSize);
     // Only items stored in the file itself (construction method 0) can be read directly.
     if (id === exifId) return method === 0 && first.length > 4 ? first : null;
   }

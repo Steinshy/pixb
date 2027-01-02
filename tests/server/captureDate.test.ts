@@ -355,3 +355,40 @@ describe('video capture dates', () => {
     await expect(readCaptureDate('/media/clip.mp4', 'video/mp4')).resolves.toBeNull();
   });
 });
+
+describe('a HEIF file that declares a huge number of parts', () => {
+  const box = (type: string, body: Buffer) => {
+    const header = Buffer.alloc(8);
+    header.writeUInt32BE(8 + body.length);
+    header.write(type, 4, 'latin1');
+    return Buffer.concat([header, body]);
+  };
+
+  it('skips parts that take no bytes without counting through them', () => {
+    const infe = Buffer.from([2, 0, 0, 0, 0, 1, 0, 0, ...Buffer.from('Exif')]);
+    const iinf = box('iinf', Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 1]), box('infe', infe)]));
+    // 100,000 items of 10 bytes, none of them the Exif one, each with 65,535 empty extents.
+    const count = 100_000;
+    const items = Buffer.alloc(count * 10);
+    for (let at = 0; at < items.length; at += 10) {
+      items.writeUInt32BE(2, at);
+      items.writeUInt16BE(0xffff, at + 8);
+    }
+    const head = Buffer.alloc(10);
+    head[0] = 2;
+    head.writeUInt32BE(count, 6);
+    const iloc = box('iloc', Buffer.concat([head, items]));
+    const file = box('meta', Buffer.concat([Buffer.alloc(4), iinf, iloc]));
+
+    expect(findHeifExif(file)).toBeNull();
+  });
+
+  it('finds no date when the Exif part itself has no bytes', () => {
+    const infe = Buffer.from([2, 0, 0, 0, 0, 1, 0, 0, ...Buffer.from('Exif')]);
+    const iinf = box('iinf', Buffer.concat([Buffer.from([0, 0, 0, 0, 0, 1]), box('infe', infe)]));
+    // One item, the Exif one, with no extent.
+    const iloc = box('iloc', Buffer.from([0, 0, 0, 0, 0x44, 0, 0, 1, 0, 1, 0, 0, 0, 0]));
+
+    expect(findHeifExif(box('meta', Buffer.concat([Buffer.alloc(4), iinf, iloc])))).toBeNull();
+  });
+});

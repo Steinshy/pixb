@@ -3,6 +3,10 @@ import { networkInterfaces } from 'node:os';
 
 const withNextIntl = createNextIntlPlugin();
 
+// Every path except the routes that send a stored file: those set their own, stricter policy, and
+// a header set here would replace it. `/c/<link>/` has the same routes.
+const PAGES = '/((?!(?:c/[^/]+/)?(?:raw|dl|thumb|cover|preview|live)/[^/]+/?$).*)';
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Keep local performance builds separate from the running development server.
@@ -72,6 +76,11 @@ const nextConfig = {
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+        ],
+      },
+      {
+        source: PAGES,
+        headers: [
           {
             key: 'Content-Security-Policy',
             value: [

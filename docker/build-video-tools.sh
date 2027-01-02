@@ -141,7 +141,9 @@ cd "$src/ffmpeg"
 
 # Inputs: every native demuxer, parser and video decoder stays, so any upload still gets a
 # thumbnail and a playable copy (HEIF/HEIC stills with tile grids need >= 8.1; HEVC is FFmpeg's
-# native decoder). Subtitle decoders are out: PixB never reads or burns in subtitle tracks.
+# native decoder). The exceptions are the playlist and index demuxers (hls, concat, vobsub): they
+# open other files named inside them, and PixB reads one file at a time.
+# Subtitle decoders are out: PixB never reads or burns in subtitle tracks.
 # Audio decoders cover what cameras, phones and the web record: AAC, AC-3/E-AC-3, MPEG audio,
 # Opus, Vorbis, FLAC, every PCM, ALAC and APAC (iPhone), AMR (older phones), DV (camcorders),
 # WMA v1/v2 and the ADPCM kinds of older cameras. A video whose sound is anything else (game,
@@ -177,6 +179,7 @@ audio_off=$audio_off,wmavoice,xan_dpcm,xma1,xma2
   --disable-decoder=ssa,ass,dvbsub,dvdsub,ccaption,pgssub,jacosub,microdvd,movtext,mpl2,pjs \
   --disable-decoder=realtext,sami,stl,srt,subrip,subviewer,subviewer1,text,vplayer,webvtt,xsub \
   --disable-decoder="$audio_off" \
+  --disable-demuxer=hls,concat,vobsub \
   --enable-decoder=adpcm_ima_qt,adpcm_ima_wav,adpcm_ms \
   --disable-encoders --enable-encoder=png,libx264,aac \
   --disable-muxers --enable-muxer=image2,mp4 \
@@ -199,6 +202,12 @@ for name in $(printf '%s' "$audio_off" | tr ',' ' '); do
   fi
 done
 set +f
+for name in HLS CONCAT VOBSUB; do
+  if ! grep -Eq "^#define CONFIG_${name}_DEMUXER 0\$" config_components.h; then
+    echo "Demuxer not disabled: $name" >&2
+    exit 1
+  fi
+done
 make -j "$jobs"
 make install
 
