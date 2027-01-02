@@ -84,10 +84,11 @@ async function claim(): Promise<Import | null | undefined> {
 /** Why it can't go on for good, or null when a later try may work. */
 function finalFailure(error: unknown, lastTry: boolean): ImportFailure | null {
   if (error instanceof ImportStopped) return error.code;
-  if (error instanceof ImmichError && error.code !== 'unreachable' && error.code !== 'notFound')
-    return error.code === 'tooLarge' || error.code === 'invalidAddress'
-      ? 'interrupted'
-      : error.code;
+  if (error instanceof ImmichError) {
+    const { code } = error;
+    if (code === 'keyRefused' || code === 'permissionMissing' || code === 'unsupportedVersion')
+      return code;
+  }
   if (storageFailure(error)?.code === 'storageFull') return 'storageFull';
   if (!lastTry) return null;
   return error instanceof ImmichError ? 'unreachable' : 'interrupted';
